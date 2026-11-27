@@ -316,6 +316,10 @@ A harness whose tokens are used up is hidden from the new-task picker and the sw
 
 In a task window, More, Switch harness (or the harness chip) lists the available harnesses. After you confirm, `POST /api/tasks/{id}/switch` with `{"harness":"codex","note":"optional"}` waits up to one minute for the current turn to end (it denies a pending permission question first, and stops the run if the turn does not end), builds a redacted handoff (the task's prompt, where it stood, files changed, the journal and live git state), and starts a new run on the chosen harness in the same worktree and branch. The task record gets a new session with the role `handoff`, the previous session ends with the reason "switched to Codex", the graph gets a `resumed-on-other-harness` step, and the memory summary mentions the handoff. The old run stays visible and read only. It refuses the current harness, an unavailable one and an exhausted one.
 
+## MCP Apps (design only)
+
+Some MCP tools ship an interactive app (a `ui://` resource shown in a sandboxed frame). Cully does not render these yet. [The design](superpowers/specs/2026-11-27-mcp-apps-design.md) covers what Cully can do while the harness owns the MCP connection, the sandbox and permission model, and a phased plan. It would be off by default behind `CULLY_MCP_APPS=1`.
+
 ## Security model
 
 - Every API call needs the token (cookie or bearer); changes also need the `X-Cully-UI` header; loopback binds reject other `Host` names.
