@@ -487,7 +487,8 @@ func TestSetupAnalyseRunsOnlyOnRequestAndSendsNoTranscripts(t *testing.T) {
 	if strings.Contains(prompt, "tok-aaa1") {
 		t.Fatalf("a token went to the advisor: %s", prompt)
 	}
-	if q := questionByID(t, iv, "test_cmd"); q.Suggested != "make test && make lint" || !strings.Contains(q.Evidence, "3 of your sessions") {
+	// a command written by the advisor never becomes the default: only what Cully found in the repos does
+	if q := questionByID(t, iv, "test_cmd"); q.Suggested != "make test" || strings.Contains(q.Evidence, "advisor") {
 		t.Fatalf("test_cmd = %+v", q)
 	}
 	if q := questionByID(t, iv, "review"); q.Suggested != setupChoiceReview[0] {
@@ -591,5 +592,24 @@ func TestInstallKeepsRulesLinkedAfterApproval(t *testing.T) {
 	}
 	if linked, _ := setupLinkState(setupHarnessHomes()[0]); !linked {
 		t.Fatal("cully setup removed the approved rules link")
+	}
+}
+
+func TestAdvisorOutputCannotBecomeFreeTextDefaults(t *testing.T) {
+	for _, d := range setupQuestionDefs() {
+		if d.Kind == "choice" {
+			continue
+		}
+		// the polish step only keeps a value for a question with fixed choices
+		if d.Kind != "text" && d.Kind != "list" {
+			t.Fatalf("unexpected kind %q for %s", d.Kind, d.ID)
+		}
+	}
+	src, err := os.ReadFile("setup_interview.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), `if q.Kind != "choice" {`) {
+		t.Error("advisor polish must skip free-text questions")
 	}
 }

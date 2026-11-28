@@ -518,16 +518,20 @@ func (e *setupEngine) Analyse() (setupInterview, error) {
 		if !ok || v == "" || len(v) > setupAnswerMax || e.checkAnswer(def, v) != nil {
 			continue
 		}
-		if q.Kind == "choice" {
-			match := false
-			for _, c := range q.Choices {
-				match = match || c == v
-			}
-			if !match {
-				continue
-			}
+		// What the advisor writes can end up in a skill that every harness reads in every session, so it is
+		// accepted only where it picks one of the fixed choices. Free text, commands and lists come from
+		// facts Cully found, or from the user, never from model output.
+		if q.Kind != "choice" {
+			continue
 		}
-		polished[q.ID] = setupQuestion{Suggested: v, Evidence: fmt.Sprintf("Improved from the titles of %d of your sessions.", lib.Totals.Sessions)}
+		match := false
+		for _, c := range q.Choices {
+			match = match || c == v
+		}
+		if !match {
+			continue
+		}
+		polished[q.ID] = setupQuestion{Suggested: v, Evidence: fmt.Sprintf("Picked by the advisor from the titles of %d of your sessions. Check it.", lib.Totals.Sessions)}
 	}
 	uiDB().put("setup", "polished", polished)
 	return e.Interview(), nil
