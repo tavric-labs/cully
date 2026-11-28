@@ -504,21 +504,28 @@ func (m *uiManager) matchFolder(name, remote string) *uiFolderMatch {
 // ---- continue here
 
 var (
-	uiSafeMachineRe = regexp.MustCompile(`^[A-Za-z0-9._ -]{1,40}$`)
+	uiSafeMachineRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,40}$`)
 	uiSafeRefRe     = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,100}$`)
 )
 
-// uiUntrustedText makes text from another machine safe to quote: control characters out, the closing tag
-// of the fence made impossible, and a length limit.
+// uiUntrustedText makes text from another machine safe to quote inside the fence: control characters out,
+// every angle bracket replaced so no tag of any spelling can open or close anything, line breaks collapsed
+// to spaces (one line per field), and a length limit.
 func uiUntrustedText(s string, n int) string {
 	s = strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\t' || r >= 0x20 && r != 0x7f {
-			return r
+		switch {
+		case r == '<':
+			return '\u2039' // a single angle quote, harmless
+		case r == '>':
+			return '\u203a'
+		case r == '\n' || r == '\r' || r == '\t':
+			return ' '
+		case r < 0x20 || r == 0x7f:
+			return -1
 		}
-		return -1
+		return r
 	}, s)
-	s = strings.ReplaceAll(s, "</untrusted_notes", "< /untrusted_notes")
-	return uiClipWords(strings.TrimSpace(s), n)
+	return uiClipWords(strings.Join(strings.Fields(s), " "), n)
 }
 
 // uiRemoteHandoff is the first message of a task that continues a session from another machine. What
