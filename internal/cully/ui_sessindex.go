@@ -783,6 +783,7 @@ func (m *uiManager) indexerTick() {
 	m.agentSuggestIfDue()
 	m.jobSuggestIfDue()
 	m.rulesIfDue()
+	m.mcpSyncIfDue()
 	m.syncAgentsIfDue()
 	m.retitleTasks()
 	m.syncTasksIfDue()

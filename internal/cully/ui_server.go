@@ -225,6 +225,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/mcp/{agent}/login/paste", s.api(s.mcpPaste))
 	mux.Handle("POST /api/mcp/{agent}/login/cancel", s.api(s.mcpCancel))
 	mux.Handle("GET /api/panel/{name}", s.api(s.panel))
+	s.registerSyncRoutes(mux)
 	mux.Handle("GET /", http.FileServerFS(static))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -3356,6 +3356,7 @@
     out.replaceChildren(head(refreshBtn(() => drawPanel('overview', true))),
       h('div', { id: 'needs', class: 'overview-needs' }),
       kpis,
+      memoryMode() === 'mcp' ? h('section', { class: 'lib-card' }, window.CullySync.card()) : null,
       h('div', { class: 'insight-grid' }, nowCard, lookCard, teamCard, limitsCard),
       h('div', { class: 'glance' },
         h('a', { class: 'glance-row', href: '#/dashboard/savings' }, h('span', { class: 'gl' }, 'Savings'), h('span', { class: 'gv' }, impact && impact.net > 0 ? 'Cully saved about ' + fmtTokens(impact.net) + ' tokens in 14 days' : 'Nothing saved yet'), h('span', { class: 'ga' }, 'Details')),
@@ -3374,6 +3375,10 @@
   // A guided, never blocking stepper. Every step can be skipped and revisited; Finish always works.
   const SETUP_DOCS = 'https://docs.cully.net/choose-a-mode';
   const SETUP_STEPS = [['check', 'Welcome and check'], ['mode', 'Choose a mode'], ['rules', 'Rules interview'], ['review', 'Review and approve'], ['plan', 'What Cully could do for you'], ['done', 'Done']];
+  window.CullySync.init({ h, api, toast, icon, openAgentForm, goTask: (a) => { location.hash = '#/task/' + a.id; } });
+  const suMcp = () => (SU.state && SU.state.mode ? SU.state.mode === 'mcp' : memoryMode() === 'mcp');
+  const setupSteps = () => (suMcp() ? [...SETUP_STEPS.slice(0, 2), ['sync', 'Sync from your Cully memory'], ...SETUP_STEPS.slice(2)] : SETUP_STEPS);
+  const suSync = () => window.CullySync.step();
   const SETUP_HARNESS = ['claude', 'codex', 'cursor'];
   const SU = { step: 'check', state: null, interview: null, ans: {}, qi: 0, proposal: null, approved: null, sugg: null, mcpUrl: '', busy: '', err: '', added: [] };
   const suPost = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
@@ -3404,17 +3409,17 @@
     const box = $('setup');
     if (!box || S.route.name !== 'setup') return;
     const st = SU.state || {};
-    const idx = SETUP_STEPS.findIndex((x) => x[0] === SU.step);
-    const doneIds = { check: SETUP_HARNESS.length && (st.harnesses || []).some((x) => x.linked), mode: !!st.mode, rules: !!(st.rules && st.rules.exists) || !!SU.approved, review: !!SU.approved || !!(st.rules && st.rules.exists), plan: SU.added.length > 0, done: !!st.done };
-    const rail = h('ol', { class: 'su-rail', 'aria-label': 'Setup steps' }, ...SETUP_STEPS.map(([id, title], i) => {
+    const idx = setupSteps().findIndex((x) => x[0] === SU.step);
+    const doneIds = { sync: !!(window.CullySync && window.CullySync.synced()), check: SETUP_HARNESS.length && (st.harnesses || []).some((x) => x.linked), mode: !!st.mode, rules: !!(st.rules && st.rules.exists) || !!SU.approved, review: !!SU.approved || !!(st.rules && st.rules.exists), plan: SU.added.length > 0, done: !!st.done };
+    const rail = h('ol', { class: 'su-rail', 'aria-label': 'Setup steps' }, ...setupSteps().map(([id, title], i) => {
       const done = !!(doneIds[id] || window.CullySetup.stepDone(id, st));
       return h('li', {}, h('button', { class: 'su-step' + (id === SU.step ? ' on' : '') + (done ? ' done' : ''), 'aria-current': id === SU.step ? 'step' : null, onclick: () => goStep(id) },
         h('span', { class: 'su-num' }, done ? icon('check') : String(i + 1)), h('span', { class: 'su-st' }, title)));
     }));
-    const body = { check: suCheck, mode: suMode, rules: suRules, review: suReview, plan: suPlan, done: suDone }[SU.step]();
+    const body = { check: suCheck, mode: suMode, sync: suSync, rules: suRules, review: suReview, plan: suPlan, done: suDone }[SU.step]();
     const nav = h('div', { class: 'su-nav' },
-      idx > 0 ? h('button', { class: 'btn ghost', onclick: () => goStep(SETUP_STEPS[idx - 1][0]) }, 'Back') : null, h('span', { class: 'sp' }),
-      SU.step !== 'done' ? h('button', { class: 'btn ghost', onclick: () => goStep(SETUP_STEPS[idx + 1][0]) }, 'Skip this step') : null,
+      idx > 0 ? h('button', { class: 'btn ghost', onclick: () => goStep(setupSteps()[idx - 1][0]) }, 'Back') : null, h('span', { class: 'sp' }),
+      SU.step !== 'done' ? h('button', { class: 'btn ghost', onclick: () => goStep(setupSteps()[idx + 1][0]) }, 'Skip this step') : null,
       SU.step !== 'done' ? h('button', { class: 'btn ghost', onclick: suFinish }, 'Finish') : null);
     box.replaceChildren(h('div', { class: 'su' },
       h('header', { class: 'su-head' }, h('h1', {}, 'Set up Cully'), h('p', { class: 'faint' }, 'Take the steps in any order, skip any of them, and come back later. Nothing here blocks you.'), st.done ? h('span', { class: 'pill working' }, 'Setup finished') : h('span', { class: 'pill waiting' }, 'Not finished')),
@@ -4194,6 +4199,7 @@
     if (toggles.length) kids.push(h('div', { class: 'row' }, ...toggles));
     const mine = S.agents.length;
     if (mine) kids.push(h('p', { class: 'faint small' }, mine + (mine === 1 ? ' agent was' : ' agents were') + ' started from this page. ', h('a', { class: 'ext', href: '#/' }, 'See them on the Tasks tab')));
+    if (memoryMode() === 'mcp') kids.push(window.CullySync.sessionsPanel());
     kids.push(sessionSearchBar(), h('div', { id: 'history' }));
     box.replaceChildren(...kids);
     drawActive();

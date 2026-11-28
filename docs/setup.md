@@ -53,3 +53,17 @@ The analysis uses counts, hours and tokens, and session titles. No transcripts l
 ## Suggestions need history
 
 Suggestions of agents and background jobs need at least 20 analysed sessions. With fewer, Setup skips them and says so. See [agents](/agents) and [scheduled jobs](/scheduled-jobs).
+
+## Setting up a new machine
+
+In MCP mode a machine you have not used before can pick up where your other machines left off. Connect the MCP, open Setup, and use the step "Sync from your Cully memory" (also a Sync card on the Dashboard). This machine gets a random id, kept in `~/.cully`, and a name you can edit (the hostname by default). The id, not the name, tells machines apart.
+
+What syncs:
+
+- Session records: title, a one-sentence summary, harness, folder name (the last part of the path only), repo remote (host/owner/name, no credentials), branch, task goal, times and counts. Tasks go with the records of their sessions.
+- Agent definitions: name, role, instructions, tool groups, mode, schedule, folder name and remote.
+- Your workflow rules text and your tool policy (rules longer than 7000 characters are not synced).
+
+What does not sync: transcripts, files, absolute paths, agent notes and run history, secrets. A session's own file stays on the machine that made it, so a past session from another machine is continued from its stored summary ("Continue here" starts a new task in a folder you choose), not resumed in place. Sessions that are not summarised yet wait until they are.
+
+"Bring them here" reads your memory and keeps the other machines' sessions in a separate, read-only list (the Sessions page has a filter: all, this machine, other machines; they are also found by local recall). Found agents open the review form, or "Restore as draft": a restored agent is a draft and nothing runs until you approve it. Rules show the before and after and are written only when you approve; the change is in the ledger and can be rolled back. "Share this machine's sessions" sends this machine's new records. Both are incremental, resumable and capped at 10 calls per run, because each call is a short model call that costs tokens; the page shows the estimate (about 17 calls and ten minutes for 200 sessions). After your first press, Cully shares new sessions on its own, at most every 30 minutes, and never while new work is paused. In local mode none of this runs and nothing leaves the machine.

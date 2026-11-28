@@ -1789,3 +1789,25 @@ details.toolcounts > summary { cursor: pointer; color: var(--forest-hi); font-si
 .gw-clamp { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
 .gw-clamp.cut { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .gw-more { font-size: 12px; justify-self: start; }
+
+/* Sync */
+.sy { display: grid; gap: 10px; }
+.sy h3, .sy h2 { margin: 0; }
+.sy-name { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sy-name input { min-width: 160px; }
+.sy-prog { display: grid; gap: 4px; }
+.sy-bar { height: 8px; border-radius: 4px; background: var(--accent, #174c38); transition: width 0.4s ease; }
+.sy-prog { background: var(--line, rgba(127, 127, 127, 0.2)); border-radius: 4px; padding: 0 0 4px; }
+.sy-prog > span { padding: 0 2px; }
+.sy-indet { animation: sy-pulse 1.4s ease-in-out infinite; }
+@keyframes sy-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+.sy-item { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line, rgba(127, 127, 127, 0.25)); border-radius: 8px; }
+.sy-item p { margin: 0; }
+.sy-from { font-weight: 600; }
+.sy-filter { display: inline-flex; gap: 6px; }
+.sy-filter .chip.on { outline: 2px solid var(--accent, #174c38); }
+.sy-diffbox { font-family: ui-monospace, monospace; font-size: 12px; max-height: 240px; overflow: auto; display: grid; gap: 1px; }
+.sy-diff.add { background: rgba(40, 140, 80, 0.15); }
+.sy-diff.del { background: rgba(200, 60, 60, 0.15); }
+.sy-cont { display: grid; gap: 6px; }
+.sy-found { display: grid; gap: 8px; }

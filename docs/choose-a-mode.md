@@ -54,3 +54,7 @@ Deploy four things:
 Both modes use the same CLI, the same agents (Claude Code, Codex and Cursor), the same skill and hooks, the same advisor and the same [browser UI](/ui). Neither mode writes into your project folders. Memory stays private to you; shared infrastructure does not share notes. See [privacy](/privacy).
 
 Next: [Set up Cully](/setup).
+
+## Setting up a new machine
+
+MCP mode is what lets a second machine, a shared VM or a laptop know what the first one did. After you connect the MCP on the new machine, Setup's "Sync from your Cully memory" step brings over your session records (not transcripts or files), agent definitions, workflow rules and tool policy, and shares this machine's own sessions back. Past sessions are continued from their stored summary, since the harness's own session file stays on the machine that made it. Restored agents are drafts and rules need your approval. Local mode is enough for one machine and never sends anything. The full list of what syncs is in [setup](/setup).
