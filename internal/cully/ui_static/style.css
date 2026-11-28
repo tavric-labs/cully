@@ -1811,3 +1811,5 @@ details.toolcounts > summary { cursor: pointer; color: var(--forest-hi); font-si
 .sy-diff.del { background: rgba(200, 60, 60, 0.15); }
 .sy-cont { display: grid; gap: 6px; }
 .sy-found { display: grid; gap: 8px; }
+.sy-preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--code-bg); font: 12.5px/1.5 var(--mono); }
+.sy-policy { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }

@@ -235,13 +235,13 @@ func (s *uiServer) syncRestoreRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Approve bool `json:"approve"`
-		Policy  bool `json:"policy"`
+		Approve       bool `json:"approve"`
+		ApprovePolicy bool `json:"approvePolicy"`
 	}
 	if r.ContentLength > 0 && !uiDecode(w, r, &body) {
 		return
 	}
-	v, err := s.m.restoreRules(body.Approve, body.Policy)
+	v, err := s.m.restoreRules(body.Approve, body.ApprovePolicy)
 	if err != nil {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return
@@ -254,10 +254,20 @@ func (s *uiServer) syncContinue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Folder string `json:"folder"`
-		Prompt string `json:"prompt"`
+		Folder  string `json:"folder"`
+		Prompt  string `json:"prompt"`
+		Preview bool   `json:"preview"`
 	}
 	if r.ContentLength > 0 && !uiDecode(w, r, &body) {
+		return
+	}
+	if body.Preview { // the message the task would start with, to be read before it starts
+		text, err := s.m.previewRemote(r.PathValue("ref"), body.Folder)
+		if err != nil {
+			uiError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		uiJSON(w, http.StatusOK, map[string]string{"prompt": text})
 		return
 	}
 	a, err := s.m.continueRemote(r.PathValue("ref"), body.Folder, body.Prompt)

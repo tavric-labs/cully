@@ -130,13 +130,20 @@
     const box = X.h('div', {});
     const show = async () => {
       try {
-        const v = await post('/api/sync/remote/rules/restore', { approve: false, policy: !!data.policy });
+        const v = await post('/api/sync/remote/rules/restore', { approve: false });
         const lines = (v.diff || []).filter((d) => d.op !== ' ').slice(0, 60).map((d) => X.h('div', { class: 'sy-diff ' + (d.op === '+' ? 'add' : 'del') }, d.op + ' ' + d.text));
+        const plines = (v.policyDiff || []).filter((d) => d.op !== ' ').slice(0, 60).map((d) => X.h('div', { class: 'sy-diff ' + (d.op === '+' ? 'add' : 'del') }, d.op + ' ' + d.text));
         box.replaceChildren(X.h('div', { class: 'sy-diffbox' }, ...(lines.length ? lines : [X.h('p', { class: 'faint small' }, 'No difference from your current rules.')])),
-          data.policy ? X.h('p', { class: 'faint small' }, 'Your tool policy from your memory is also saved and is applied with the rules.') : null,
           X.h('div', { class: 'row' }, X.h('button', { class: 'btn small', onclick: async () => {
-            try { await post('/api/sync/remote/rules/restore', { approve: true, policy: !!data.policy }); X.toast('Installed. You can roll it back from the ledger.'); S.agents = null; redrawAll(true); } catch (e) { X.toast(e.message, true); }
-          } }, 'Approve and install')));
+            try { await post('/api/sync/remote/rules/restore', { approve: true }); X.toast('Rules installed. You can roll it back from the ledger.'); S.agents = null; redrawAll(true); } catch (e) { X.toast(e.message, true); }
+          } }, 'Approve and install the rules')),
+          data.policy ? X.h('div', { class: 'sy-policy' }, X.h('b', {}, 'Your tool policy'),
+            X.h('p', { class: 'faint small' }, 'Only changes that make your policy stricter are imported: block rules are added and asking about risky commands is turned on. Nothing is ever loosened. This is approved on its own.'),
+            X.h('div', { class: 'sy-diffbox' }, ...(plines.length ? plines : [X.h('p', { class: 'faint small' }, 'No stricter changes to import.')])),
+            (v.policyNotImported || []).length ? X.h('p', { class: 'faint small' }, 'Not imported, because it would loosen the policy: ' + v.policyNotImported.join('; ') + '.') : null,
+            plines.length ? X.h('div', { class: 'row' }, X.h('button', { class: 'btn small', onclick: async () => {
+              try { await post('/api/sync/remote/rules/restore', { approvePolicy: true }); X.toast('Stricter policy applied. You can roll it back from the ledger.'); redrawAll(true); } catch (e) { X.toast(e.message, true); }
+            } }, 'Apply the stricter policy')) : null) : null);
       } catch (e) { box.replaceChildren(X.h('div', { class: 'err' }, e.message)); }
     };
     out.append(X.h('div', { class: 'row' }, X.h('button', { class: 'btn ghost small', onclick: show }, 'Review the change')), box);
@@ -169,11 +176,22 @@
     inp.value = r.match ? r.match.path : '';
     const err = X.h('div', { class: 'err', hidden: true });
     const go = X.h('button', { class: 'btn' }, 'Continue here');
+    const holder = X.h('div', {});
     go.addEventListener('click', async () => {
       go.disabled = true; err.hidden = true;
-      try { const a = await post('/api/sync/remote/sessions/' + r.ref + '/continue', { folder: inp.value }); done(a); } catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = false; }
+      try {
+        // the message is shown first: it is built from text another machine wrote, so you read it before it starts
+        const pv = await post('/api/sync/remote/sessions/' + r.ref + '/continue', { folder: inp.value, preview: true });
+        const start = X.h('button', { class: 'btn' }, 'Start the task');
+        start.addEventListener('click', async () => {
+          start.disabled = true;
+          try { const a = await post('/api/sync/remote/sessions/' + r.ref + '/continue', { folder: inp.value }); done(a); } catch (e) { err.textContent = e.message; err.hidden = false; start.disabled = false; }
+        });
+        holder.replaceChildren(X.h('p', { class: 'faint small' }, 'This is the first message the task will get. The part inside untrusted_notes was written on another machine.'), X.h('pre', { class: 'sy-preview' }, pv.prompt || ''),
+          X.h('div', { class: 'row' }, start, X.h('button', { class: 'btn ghost', onclick: () => { holder.replaceChildren(); go.disabled = false; } }, 'Cancel')));
+      } catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = false; }
     });
-    return X.h('div', { class: 'sy-cont' }, X.h('p', { class: 'faint small' }, r.match ? 'Found a matching folder here (by ' + (r.match.how === 'remote' ? 'its repo' : 'its name') + '). Change it if you like.' : 'No matching folder was found here. Choose where to continue.'), inp, err, go);
+    return X.h('div', { class: 'sy-cont' }, X.h('p', { class: 'faint small' }, r.match ? 'Found a matching folder here (by ' + (r.match.how === 'remote' ? 'its repo' : 'its name') + '). Change it if you like.' : 'No matching folder was found here. Choose where to continue.'), inp, err, go, holder);
   }
 
   function remoteRow(r) {
