@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -303,10 +304,15 @@ func waitState(t *testing.T, name string, ok func(*jobState) bool) {
 	t.Fatalf("state never reached the expected condition: %+v", readJobStates()[name])
 }
 
+// jobsClockMu guards a test clock that a running job reads while the test moves it.
+var jobsClockMu sync.Mutex
+
+func moveJobsClock(at *time.Time, to time.Time) { jobsClockMu.Lock(); *at = to; jobsClockMu.Unlock() }
+
 func setJobsClock(t *testing.T, at *time.Time) {
 	t.Helper()
 	old := jobsNow
-	jobsNow = func() time.Time { return *at }
+	jobsNow = func() time.Time { jobsClockMu.Lock(); defer jobsClockMu.Unlock(); return *at }
 	t.Cleanup(func() { jobsNow = old })
 }
 
@@ -321,15 +327,15 @@ func TestCheckScheduledJobsWaitsForTheFirstSlotThenRunsOnce(t *testing.T) {
 	if st := readJobStates()["nightly-audit"]; st == nil || st.FirstSeen.IsZero() || !st.LastStart.IsZero() {
 		t.Fatalf("first sight state = %+v", st)
 	}
-	clock = jobAt("02", "10:00")
+	moveJobsClock(&clock, jobAt("02", "10:00"))
 	checkScheduledJobs(clock) // before the slot: nothing
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("job ran before its first slot")
 	}
-	clock = jobAt("02", "22:31")
+	moveJobsClock(&clock, jobAt("02", "22:31"))
 	checkScheduledJobs(clock)
 	waitState(t, "nightly-audit", func(s *jobState) bool { return !s.Running && !s.LastSuccess.IsZero() })
-	clock = jobAt("02", "22:40")
+	moveJobsClock(&clock, jobAt("02", "22:40"))
 	checkScheduledJobs(clock) // already succeeded this slot
 	time.Sleep(300 * time.Millisecond)
 	data, _ := os.ReadFile(marker)
@@ -530,7 +536,7 @@ func TestCheckForgetsRemovedJobsSoAReAddedOneWaitsForItsFirstSlot(t *testing.T) 
 		t.Fatal("state of a removed job was kept")
 	}
 	writeJobsFile(t, home, `{"jobs":[{"name":"nightly-audit","command":["/bin/true"],"after":"22:30"}]}`, 0o600)
-	clock = jobAt("02", "22:31")
+	moveJobsClock(&clock, jobAt("02", "22:31"))
 	checkScheduledJobs(clock) // re-added: first sight again, so recorded only
 	if st := readJobStates()["nightly-audit"]; st == nil || !st.LastStart.IsZero() {
 		t.Fatalf("a re-added job ran immediately: %+v", st)

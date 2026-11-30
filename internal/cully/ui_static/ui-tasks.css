@@ -922,6 +922,7 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 #view-agents .callfail { flex: none; height: 28px; min-height: var(--target); }
 #view-agents .callfail.on { background: var(--red-bg); color: var(--red); border-color: var(--red); }
 #view-agents .callmore { list-style: none; text-align: center; padding: 2px 0 6px; }
+#view-agents .feed-earlier { text-align: center; padding: 6px 0 10px; }
 #view-agents .callnone { list-style: none; padding: 10px 2px; }
 #view-agents .agent-stage .calls { gap: 6px; }
 #view-agents .agent-stage .crow { border: 1px solid var(--line); border-left: 3px solid var(--line2); border-radius: var(--r-m); background: var(--raised); padding: 2px 10px; transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }

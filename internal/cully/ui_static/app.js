@@ -1674,19 +1674,90 @@
   }
 
   // ---------- chat feed ----------
+  // A task opens on its latest FEED_TAIL events, not its whole history: the stream starts there, "Show earlier" pages
+  // back with ?before=, and the page keeps a bounded number of nodes and tool records however long the task runs.
+  const FEED_TAIL = 200; const FEED_KEEP_NODES = 1200; const FEED_KEEP_CALLS = 500; const FEED_KEEP_ROWS = 400;
+  // The newest chat node that is not the typing dots or an end-of-feed marker.
+  const feedLastNode = (f) => { let n = f.body.lastElementChild; while (n && (n === f.typing || n === f.stopEl || n === f.pend)) n = n.previousElementSibling; return n; };
+  // Draws one event and tags the top-level node it produced (the first event to land in a node names it), so the page
+  // knows which Seq the oldest node on screen starts at.
+  function drawEvent(ev, hist) {
+    const f = S.feed; const before = feedLastNode(f);
+    f.hist = !!hist; try { appendEvent(ev); } finally { f.hist = false; }
+    const n = feedLastNode(f); if (n && n !== before && !n.dataset.seq) n.dataset.seq = String(ev.seq);
+  }
+  function paintEarlier(f) {
+    if (!f.more) { if (f.earlier) { f.earlier.remove(); f.earlier = null; } return; }
+    if (!f.earlier) {
+      const btn = h('button', { type: 'button', class: 'btn ghost small', onclick: () => loadEarlier(f) }, 'Show earlier messages');
+      f.earlier = h('div', { class: 'feed-earlier' }, btn);
+    }
+    // at the top, under the Summary so far card when there is one
+    const top = [...f.body.children].find((n) => !n.classList.contains('thread-sum'));
+    if (top !== f.earlier) { if (top) top.before(f.earlier); else f.body.append(f.earlier); }
+    const btn = f.earlier.firstChild; btn.disabled = !!f.loadingEarlier;
+    btn.textContent = f.loadingEarlier ? 'Loading…' : 'Show earlier messages';
+  }
+  // Fetches the page of events before the oldest one drawn and puts it above, keeping what you were reading in place.
+  async function loadEarlier(f) {
+    if (f.loadingEarlier || !f.firstSeq) return;
+    f.loadingEarlier = true; paintEarlier(f);
+    const id = S.route && S.route.id;
+    let r; try { r = await api('/api/agents/' + id + '?tail=' + FEED_TAIL + '&before=' + f.firstSeq); } catch (e) { toast('Could not load earlier messages. ' + e.message, true); r = null; }
+    f.loadingEarlier = false;
+    if (S.feed !== f || !r) { if (S.feed === f) paintEarlier(f); return; }
+    const evs = (r.eventList || []).filter((e) => e.seq < f.firstSeq);
+    // Draw the page into a detached box with its own run state, then put it above the live feed.
+    const live = { body: f.body, group: f.group, lastRole: f.lastRole, turnOut: f.turnOut, turnT0: f.turnT0, calls: f.calls, callLast: f.callLast, running: f.running, typing: f.typing, batch: f.batch, batchSeen: f.batchSeen };
+    const box = h('div', {}); let older = [];
+    Object.assign(f, { body: box, group: null, lastRole: '', turnOut: undefined, turnT0: 0, calls: [], callLast: null, typing: null, batch: true, batchSeen: 0 });
+    try { for (const ev of evs) drawEvent(ev, true); older = f.calls; } finally { Object.assign(f, live); }
+    const b = f.body; const h0 = b.scrollHeight; const t0 = b.scrollTop; const smooth = b.style.scrollBehavior; b.style.scrollBehavior = 'auto';
+    if (f.earlier) f.earlier.after(...box.childNodes); else b.prepend(...box.childNodes);
+    b.scrollTop = t0 + (b.scrollHeight - h0); b.style.scrollBehavior = smooth;
+    f.calls = older.concat(f.calls); f.calls.forEach((c, i) => { c.n = i + 1; });
+    if (evs.length) f.firstSeq = evs[0].seq;
+    f.more = !!r.more && evs.length > 0;
+    paintEarlier(f);
+    const ag = S.agents.find((x) => x.id === S.route.id); if (ag && sideKindNow() === 'calls') drawCalls(ag);
+  }
+  // Keeps the page bounded on a long run: drops the oldest nodes and tool records, and offers them again via "Show earlier".
+  function trimFeed(f) {
+    const b = f.body;
+    if (f.calls.length > FEED_KEEP_CALLS * 1.25) f.calls.splice(0, f.calls.length - FEED_KEEP_CALLS);
+    if (b.childElementCount <= FEED_KEEP_NODES * 1.25) return;
+    const h0 = b.scrollHeight; const t0 = b.scrollTop; let drop = b.childElementCount - FEED_KEEP_NODES;
+    for (let n = b.firstElementChild; n && drop > 0;) {
+      const next = n.nextElementSibling;
+      if (n === f.earlier || n.classList.contains('thread-sum')) { n = next; continue; } // fixed at the top
+      if (f.group && n === f.group.el) break; // never the group still filling
+      n.remove(); drop--; n = next;
+    }
+    const first = [...b.children].find((n) => n.dataset && n.dataset.seq);
+    if (first) { f.firstSeq = Number(first.dataset.seq); f.more = true; paintEarlier(f); }
+    b.scrollTop = Math.max(0, t0 - (h0 - b.scrollHeight));
+  }
   function openFeed(id) {
-    const es = new EventSource('/api/agents/' + id + '/events?since=0');
+    const es = new EventSource('/api/agents/' + id + '/events?tail=' + FEED_TAIL);
     S.es = es;
-    // Events that arrive together (the whole history when a task opens) are drawn in one pass, with the scroll
-    // position measured once, so a task with hundreds of messages opens quickly instead of re-laying out per message.
+    // Events that arrive together are drawn in one pass, with the scroll position measured once, so opening a task
+    // draws once instead of laying out per message. A reconnect resumes after the last Seq (Last-Event-ID); anything
+    // at or below the last Seq drawn is dropped, so a replay cannot repeat a message.
     let pending = []; let timer = 0;
     const flush = () => {
       timer = 0; const evs = pending; pending = [];
       const f = S.feed; if (S.es !== es || !f) return;
       const b = f.body; const stick = b.scrollTop + b.clientHeight >= b.scrollHeight - 60 && (window.CullyPrefs.get('autoScroll') || !f.loaded);
       f.batch = true; f.batchSeen = 0;
-      try { for (const ev of evs) appendEvent(ev); } finally { f.batch = false; }
+      try {
+        for (const ev of evs) {
+          if (typeof ev.seq === 'number') { if (ev.seq <= (f.lastSeq || 0)) continue; f.lastSeq = ev.seq; if (!f.firstSeq) { f.firstSeq = ev.seq; f.more = ev.seq > 1; } }
+          drawEvent(ev, false);
+        }
+      } finally { f.batch = false; }
       if (stick || f.forceStick) { b.scrollTop = b.scrollHeight; f.forceStick = false; f.unseen = 0; } else f.unseen = (f.unseen || 0) + f.batchSeen;
+      if (stick || f.forceStick) trimFeed(f); // never while you read older messages above
+      paintEarlier(f);
       paintJump(); updateActivity();
       const ag = S.agents.find((x) => x.id === S.route.id); if (ag && evs.length > 1 && sideKindNow() === 'calls') drawCalls(ag);
     };
@@ -1782,6 +1853,7 @@
     const f = S.feed;
     if (!f) return;
     if (ev.kind === 'queue_update') {
+      if (f.hist) return; // an old queue state must not replace the current one
       const ag = S.agents.find((x) => x.id === S.route.id);
       if (ag) { try { ag.queue = JSON.parse(ev.text); } catch (_) { return; } drawSteerUI(ag); if (sideKindNow() === 'queue') drawQueue(ag); else if ($('tabs-side')) drawAgentChrome(ag); if (S.route.name === 'board') renderBoard(); renderRail(); }
       return;
@@ -1792,13 +1864,13 @@
     if (ev.kind === 'tool_result' && !ev.failed && !(f.group && f.group.last)) return;
     const b = f.body;
     const stick = f.batch ? false : b.scrollTop + b.clientHeight >= b.scrollHeight - 60 && window.CullyPrefs.get('autoScroll');
-    if (f.typing) f.typing.remove();
+    if (f.typing && !f.hist) f.typing.remove();
     if (ev.kind === 'user') f.turnOut = false;
     else if (ev.kind === 'text' || ev.kind === 'tool' || ev.kind === 'error') f.turnOut = true;
     if (ev.kind === 'result' && !ev.failed && f.turnOut === false) { f.group = null; b.append(h('div', { class: 'note-card quiet' }, 'The agent ended its turn without a reply. Ask again or say what you expected.')); }
     if (ev.kind === 'user' && !f.turnT0) f.turnT0 = Date.parse(ev.t) || Date.now(); // start of the turn, for the clock in the status line
     if (ev.kind === 'result') f.turnT0 = 0;
-    if (ev.kind === 'plan') { renderPlan(ev.text); return; }
+    if (ev.kind === 'plan') { if (!f.hist) renderPlan(ev.text); return; } // only the latest plan is the plan
     if (ev.kind === 'tool' || ev.kind === 'tool_result') addToolRow(ev);
     else {
       f.group = null;
@@ -1819,6 +1891,7 @@
       else if (ev.kind === 'note') b.append(h('div', { class: 'note-card' + (/^Waiting for you to allow/.test(ev.text) ? ' askmark' : '') }, ev.text));
       else if (ev.kind === 'stage' && /failed/.test(ev.text)) b.append(h('div', { class: 'note' }, ev.text));
     }
+    if (f.hist) return; // an older page is drawn off screen: no dots, markers, summaries or scrolling
     if (f.loaded && b.lastElementChild) b.lastElementChild.classList.add('fresh');
     const a = S.agents.find((x) => x.id === S.route.id);
     if (a && (a.state === 'working' || a.state === 'preparing')) setTyping(true);
@@ -1857,6 +1930,7 @@
       const c = f.callLast; f.callLast = null;
       if (c) { c.status = ev.failed ? 'failed' : 'ok'; c.t1 = new Date(ev.t).getTime() || Date.now(); c.result = ev.text || 'ok'; }
     }
+    while (g.rows.childElementCount > FEED_KEEP_ROWS && g.rows.firstElementChild !== g.last) g.rows.firstElementChild.remove(); // g.n still counts every call
     const parts = Object.entries(g.names).map(([k, v]) => toolLabel(k) + (v > 1 ? ' ×' + v : '')).join(', ');
     if (!f.batch && sideKindNow() === 'calls' && S.agents.some((x) => x.id === S.route.id)) drawCalls(S.agents.find((x) => x.id === S.route.id));
     g.el.classList.toggle('running', !!g.last);
@@ -5368,7 +5442,7 @@
     return null;
   }
   function sessionSearchBar() {
-    const input = h('input', { type: 'search', class: 'session-search', id: 'session-search', placeholder: 'Search title, summary, folder or branch', 'aria-label': 'Search sessions', autocomplete: 'off', spellcheck: 'false' });
+    const input = h('input', { type: 'search', class: 'session-search', id: 'session-search', placeholder: 'Search sessions', 'aria-label': 'Search sessions', autocomplete: 'off', spellcheck: 'false' });
     input.value = S.sessionQuery || '';
     const clear = h('button', { type: 'button', class: 'ssclear', 'aria-label': 'Clear the search', title: 'Clear (Esc)', hidden: !input.value, onclick: () => { input.value = ''; S.sessionQuery = ''; clear.hidden = true; drawHistory(); input.focus(); } }, '×');
     let timer = 0;

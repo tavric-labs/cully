@@ -431,8 +431,11 @@
       h('summary', {}, h('b', {}, 'Summary so far'), h('span', { class: 'faint small' }, plural(T.msgs.length, 'message') + ', ' + plural(T.turns.length, 'turn') + ', ' + plural(tools, 'tool call') + (fails ? ', ' + fails + ' failed' : ''))),
       ...rows);
     card.addEventListener('toggle', () => { try { localStorage.setItem('cully.thread.sum', card.open ? 'open' : 'closed'); } catch (_) { /* storage off */ } });
+    // A card that lands above what you are reading must not push it down: keep the reader's place.
+    const h0 = f.scrollHeight; const t0 = f.scrollTop; const sb = f.style.scrollBehavior;
     if (T.sumEl) T.sumEl.remove();
     T.sumEl = card; f.prepend(card);
+    if (t0 > 0) { f.style.scrollBehavior = 'auto'; f.scrollTop = Math.max(0, t0 + (f.scrollHeight - h0)); f.style.scrollBehavior = sb; }
   }
 
   // ---------- export ----------
