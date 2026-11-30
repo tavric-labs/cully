@@ -18,7 +18,7 @@ import (
 const (
 	uiAgentSuggestMax  = 1  // new proposals per run: one idea at a time
 	uiAgentWaitingMax  = 2  // no new proposal while this many wait for an answer
-	uiAgentSuggestKeep = 16 // proposals kept in all
+	uiAgentSuggestKeep = 40 // proposals kept in all; a dismissed one is kept for 90 days regardless, so it cannot come back by being forgotten
 )
 
 type uiAgentSuggestion struct {
@@ -37,6 +37,8 @@ type uiAgentSuggestion struct {
 	State        string          `json:"state"`              // new, accepted or dismissed
 	Replaces     string          `json:"replaces,omitempty"` // the id of an existing agent this would change instead of adding another
 	Pinned       bool            `json:"pinned,omitempty"`   // never goes stale
+	Decided      time.Time       `json:"decided,omitempty"`  // when it was dismissed or accepted
+	Gate         *uiGateInfo     `json:"gate,omitempty"`     // what the proposal gate learned: close matches, expected value, when to stop it
 }
 
 var uiSuggestMu sync.Mutex
@@ -59,8 +61,17 @@ func uiWriteAgentSuggestions(l []uiAgentSuggestion) {
 		db.put("agentsuggest", x.ID, x)
 	}
 	if all := uiReadAgentSuggestions(); len(all) > uiAgentSuggestKeep {
-		for _, x := range all[:len(all)-uiAgentSuggestKeep] {
+		drop := len(all) - uiAgentSuggestKeep
+		for _, x := range all { // oldest first
+			if drop == 0 {
+				break
+			}
+			// A waiting proposal, and a dismissal still resting, are never forgotten to make room.
+			if x.State == "new" || (x.State == "dismissed" && time.Since(firstTime(x.Decided, x.Created)) < 90*24*time.Hour) {
+				continue
+			}
 			db.del("agentsuggest", x.ID)
+			drop--
 		}
 	}
 }
@@ -98,7 +109,7 @@ func (m *uiManager) agentSuggestionSet(id, state string) error {
 	l := uiReadAgentSuggestions()
 	for i := range l {
 		if l[i].ID == id {
-			l[i].State = state
+			l[i].State, l[i].Decided = state, time.Now().UTC()
 			uiWriteAgentSuggestions(l)
 			return nil
 		}
@@ -171,6 +182,13 @@ func (m *uiManager) agentSuggestRun() (int, error) {
 		return 0, nil // answer the ones waiting first
 	}
 	repeats = repeats[:1] // only the strongest pattern
+	gctx := m.gateCatalog()
+	if v := uiGatePattern(repeats[0], gctx); v != nil {
+		if v.Code != gateCap {
+			m.gateHold(repeats[0].Folder+": "+uiClipWords(strings.Join(repeats[0].Examples, " "), 70), *v)
+		}
+		return 0, nil // held before the advisor is asked: nothing is spent on it
+	}
 	folders := map[string]string{}
 	var fl, lines []string
 	for _, f := range lib.Folders {
@@ -211,7 +229,7 @@ func (m *uiManager) agentSuggestRun() (int, error) {
 		}
 	}
 	data := "REPEATED WORK (propose agents only for this):\n" + strings.Join(ev, "\n") + "\nFOLDERS:\n" + strings.Join(fl, "\n") + "\nSESSIONS:\n" + strings.Join(lines, "\n") + "\nEXISTING AGENTS (do not propose one that overlaps these; to change one, reuse its exact name with the improved role, tools or schedule):\n" + strings.Join(have, "\n") + "\n"
-	out, err := m.cfg.Advisor("claude", cwd, false, uiAgentSuggestPrompt+m.cfg.Tokens.redact(data))
+	out, err := m.adviseWorker("agent-proposals", cwd, false, uiAgentSuggestPrompt+m.cfg.Tokens.redact(data))
 	if err != nil {
 		return 0, errors.New("Cully could not ask the advisor right now; try again in a few minutes")
 	}
@@ -228,6 +246,13 @@ func (m *uiManager) agentSuggestRun() (int, error) {
 			continue // not about what the sessions show
 		}
 		f.Evidence, f.Count, f.Days = top.Evidence, top.Count, top.Days
+		v := uiGateProposal(f, top, gctx)
+		if v.Hold {
+			m.gateHold(f.Name, v) // not proposed, but not silent either: Housekeeping lists it with the reason
+			continue
+		}
+		info := v.Info
+		f.Gate = &info
 		fresh = append(fresh, f)
 	}
 	if len(fresh) == 0 {
@@ -278,7 +303,8 @@ func uiAgentSame(nameA, roleA, folderA, nameB, roleB, folderB string) bool {
 	if folderA != folderB {
 		return false
 	}
-	return uiWordOverlap(uiNameWords(nameA), uiNameWords(nameB)) >= 0.66 || uiSimilar(uiGoalWords(nameA+" "+roleA), uiGoalWords(nameB+" "+roleB))
+	return uiWordOverlap(uiNameWords(nameA), uiNameWords(nameB)) >= 0.66 || uiSimilar(uiGoalWords(nameA+" "+roleA), uiGoalWords(nameB+" "+roleB)) ||
+		uiTextSim(nameA+" "+roleA, nameB+" "+roleB) >= uiGate.Block
 }
 
 func uiSameGroups(a, b map[string]bool) bool {
@@ -296,8 +322,8 @@ func uiSameGroups(a, b map[string]bool) bool {
 }
 
 // uiAgentSuggestFilter checks fresh proposals against the agents that already
-// exist and the proposals already made. One about the same job as a waiting or
-// rejected proposal is dropped. One about the same job as an existing agent
+// exist and the proposals already waiting. One about the same job as a waiting
+// proposal is dropped. One about the same job as an existing agent
 // becomes an update of that agent (under its name), or is dropped when it would
 // change nothing. Only a job nothing covers stays a new agent.
 func uiAgentSuggestFilter(fresh []uiAgentSuggestion, existing []uiIdentity, prior []uiAgentSuggestion) []uiAgentSuggestion {
@@ -305,7 +331,10 @@ func uiAgentSuggestFilter(fresh []uiAgentSuggestion, existing []uiIdentity, prio
 next:
 	for _, f := range fresh {
 		for _, p := range prior {
-			if (p.State == "new" || p.State == "dismissed" || p.State == "archived") && uiAgentSame(f.Name, f.Role, f.Folder, p.Name, p.Role, p.Folder) {
+			// Only a proposal still waiting blocks here. A dismissed or expired one is handled by the proposal gate,
+			// which keeps it quiet for 30 days and lets it back with new evidence; blocking it for ever here would
+			// make the cool-down meaningless.
+			if p.State == "new" && uiAgentSame(f.Name, f.Role, f.Folder, p.Name, p.Role, p.Folder) {
 				continue next
 			}
 		}

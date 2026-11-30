@@ -68,6 +68,7 @@ type uiEvidence struct {
 	Agent string    `json:"agent"`
 	Title string    `json:"title"`
 	At    time.Time `json:"at"`
+	Sec   int       `json:"sec,omitempty"` // active time of the session, for the expected-value estimate
 }
 
 // uiRepeatWindow: only recent sessions count. Work you did eight months ago is not a habit now.
@@ -129,7 +130,7 @@ func uiRepeatedWork(sessions []uiIndexed) []uiRepeat {
 						r.Examples = append(r.Examples, uiClipWords(list[k].Task, 100))
 					}
 					if len(r.Evidence) < 12 {
-						r.Evidence = append(r.Evidence, uiEvidence{ID: list[k].ID, Agent: list[k].Agent, Title: uiClipWords(firstNonEmpty(list[k].Title, list[k].Task), 80), At: list[k].Updated})
+						r.Evidence = append(r.Evidence, uiEvidence{ID: list[k].ID, Agent: list[k].Agent, Title: uiClipWords(firstNonEmpty(list[k].Title, list[k].Task), 80), At: list[k].Updated, Sec: list[k].ActiveSec})
 					}
 				}
 				out = append(out, r)
@@ -147,7 +148,7 @@ func uiRepeatedWork(sessions []uiIndexed) []uiRepeat {
 					ex = append(ex, uiClipWords(s.Task, 100))
 				}
 				if len(evid) < 12 {
-					evid = append(evid, uiEvidence{ID: s.ID, Agent: s.Agent, Title: uiClipWords(firstNonEmpty(s.Title, s.Task), 80), At: s.Updated})
+					evid = append(evid, uiEvidence{ID: s.ID, Agent: s.Agent, Title: uiClipWords(firstNonEmpty(s.Title, s.Task), 80), At: s.Updated, Sec: s.ActiveSec})
 				}
 			}
 		}

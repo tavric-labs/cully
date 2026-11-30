@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// The queue holds tasks that wait for a free agent slot. It lives in memory:
-// restarting the page's server clears it.
+// The queue holds tasks that wait for a free agent slot. It is kept in the database, in order, and
+// comes back when the page's server restarts (see ui_restart.go).
 
 const (
 	uiQueueMax  = 20
@@ -45,7 +45,7 @@ func (m *uiManager) hasRoom() bool {
 
 // validateQueued applies the checks start would, so a task that can never run
 // is refused when it is queued rather than failing later.
-func (m *uiManager) validateQueued(req *uiStartRequest) error {
+func (m *uiManager) validateQueued(req *uiStartRequest, fanout bool) error {
 	req.Prompt = strings.TrimSpace(req.Prompt)
 	if req.Prompt == "" {
 		return errors.New("prompt is required")
@@ -58,6 +58,9 @@ func (m *uiManager) validateQueued(req *uiStartRequest) error {
 	}
 	if req.Model != "" && !uiModelName.MatchString(req.Model) {
 		return errors.New("invalid model name")
+	}
+	if err := m.checkRecipeQueued(*req, fanout); err != nil {
+		return err
 	}
 	repo, err := m.resolveRepo(req.Repo)
 	if err != nil {
@@ -79,7 +82,7 @@ func uiQueueTitle(req uiStartRequest) string {
 }
 
 func (m *uiManager) enqueue(req uiStartRequest) (uiQueuedView, error) {
-	if err := m.validateQueued(&req); err != nil {
+	if err := m.validateQueued(&req, false); err != nil {
 		return uiQueuedView{}, err
 	}
 	m.qmu.Lock()
@@ -89,6 +92,7 @@ func (m *uiManager) enqueue(req uiStartRequest) (uiQueuedView, error) {
 	}
 	item := &uiQueued{id: uiNewID(), title: uiQueueTitle(req), repo: req.Repo, added: time.Now().UTC(), req: req}
 	m.queue = append(m.queue, item)
+	m.persistQueueLocked()
 	m.qmu.Unlock()
 	v := item.view()
 	m.drainQueue()
@@ -111,6 +115,7 @@ func (m *uiManager) dequeue(id string) error {
 	for i, q := range m.queue {
 		if q.id == id {
 			m.queue = append(m.queue[:i:i], m.queue[i+1:]...)
+			m.persistQueueLocked()
 			return nil
 		}
 	}
@@ -181,7 +186,7 @@ func (m *uiManager) fanout(req uiStartRequest, count int) (uiFanoutResult, error
 	if count < uiFanoutMin || count > uiFanoutMax {
 		return uiFanoutResult{}, errors.New("choose between 2 and 4 options")
 	}
-	if err := m.validateQueued(&req); err != nil {
+	if err := m.validateQueued(&req, true); err != nil {
 		return uiFanoutResult{}, err
 	}
 	base := uiQueueTitle(req)
@@ -202,6 +207,7 @@ func (m *uiManager) fanout(req uiStartRequest, count int) (uiFanoutResult, error
 			return res, errors.New("the queue is full")
 		}
 		m.queue = append(m.queue, &uiQueued{id: uiNewID(), title: r.Title, repo: r.Repo, added: time.Now().UTC(), req: r})
+		m.persistQueueLocked()
 		m.qmu.Unlock()
 		res.Queued++
 	}

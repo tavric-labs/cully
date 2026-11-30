@@ -23,6 +23,7 @@ type uiRunInfo struct {
 	Resume      string   `json:"resume,omitempty"`
 	Identity    string   `json:"identity,omitempty"` // the named agent this run is for
 	Brief       []string `json:"brief"`              // what Cully put in front of the first turn
+	Recipe      string   `json:"recipe,omitempty"`   // the recipe it was started with, in words
 	Loop        bool     `json:"loop"`
 	LoopChecks  []string `json:"loopChecks,omitempty"` // what Cully does after each turn
 	DoneWhen    bool     `json:"doneWhen"`
@@ -86,6 +87,17 @@ func (m *uiManager) describeRun(a *uiAgent, permission, allowed, denied string, 
 			r.Brief = []string{"Only your task"}
 		}
 	}
+	a.describeLoop(r)
+	return r
+}
+
+// describeLoop adds the recipe and the keep-going loop to a run's description. Every harness shows them the
+// same way: the loop is Cully's, not the harness's.
+func (a *uiAgent) describeLoop(r *uiRunInfo) {
+	if l := uiRecipeLabel(a.req.Recipe); l != "" {
+		r.Recipe = l
+		r.Brief = append(r.Brief, "Recipe: "+l)
+	}
 	if a.req.appendSystem != "" {
 		r.Brief = append(r.Brief, "The agent's identity and its notes")
 	}
@@ -102,5 +114,4 @@ func (m *uiManager) describeRun(a *uiAgent, permission, allowed, denied string, 
 			r.LoopChecks = append(r.LoopChecks, "Asks "+strings.Join(a.req.helperNames, ", ")+" to review the finished work")
 		}
 	}
-	return r
 }

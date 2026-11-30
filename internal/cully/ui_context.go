@@ -108,7 +108,7 @@ func (a *uiAgent) prepare(m *uiManager) string {
 				defer cancel()
 				text, err = m.cfg.ScoutStream(ctx, a.repo, prompt, func(line string) { a.appendStageLog(name, line) })
 			} else {
-				text, err = m.cfg.Advisor("claude", a.repo, research, prompt)
+				text, err = m.cfg.Advisor(m.advisorHarness(research), a.repo, research, prompt)
 			}
 			if err != nil || strings.TrimSpace(text) == "" {
 				reason := "no result"

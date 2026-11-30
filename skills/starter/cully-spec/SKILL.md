@@ -23,6 +23,10 @@ An agent that is not told an assumption will guess it. Writing the intent down f
 - Keep the scenarios apart from the code you write. A check the implementer wrote to its own measure proves little; scenarios held back from the implementer are how StrongDM's software factory keeps agents from gaming their tests. In Cully, tick "Keep these checks hidden from the agent" on the task.
 - When the code changes the behaviour, change the spec in the same step. A spec that no longer matches the code is worse than none (spec drift).
 
+## Recipes
+
+When the person starts the task in Cully, they can pick a recipe (Factory, Test first, Debug, Fix, Best of N). Factory and Best of N need the scenarios in a Done when, so write them as above.
+
 ## Do not
 
 - Pad the spec with requirements to look thorough. Every line is something the agent will try to obey, and extra requirements make tasks harder (arXiv 2602.11988).

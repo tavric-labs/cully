@@ -95,9 +95,10 @@ func TestStaticAssetsEmbedded(t *testing.T) {
 	if strings.Contains(string(html), "<script>") || strings.Contains(string(html), "onclick=") {
 		t.Fatal("index.html has inline script, blocked by CSP")
 	}
-	css, _ := uiStaticFS.ReadFile("ui_static/style.css")
-	if !strings.Contains(string(css), "#174c38") {
-		t.Fatal("style.css does not use the Cully forest green")
+	// colour tokens are generated in ui-shell.css from per-theme inputs (the Cully accent is hue 165, forest green)
+	shell, _ := uiStaticFS.ReadFile("ui_static/ui-shell.css")
+	if !strings.Contains(string(shell), "--ah: 165") {
+		t.Fatal("ui-shell.css does not define the Cully forest-green accent hue")
 	}
 }
 
@@ -115,10 +116,10 @@ func TestThemesAreSelectableWithoutInlineScript(t *testing.T) {
 			t.Fatalf("theme.js lacks %q", want)
 		}
 	}
-	css, _ := uiStaticFS.ReadFile("ui_static/style.css")
-	for _, want := range []string{`[data-theme="harbor"]`, `[data-theme="graphite"]`, "--serif"} {
+	css, _ := uiStaticFS.ReadFile("ui_static/ui-shell.css")
+	for _, want := range []string{`[data-theme="harbor"]`, `[data-theme="graphite"]`, "--serif", `data-density="compact"`} {
 		if !strings.Contains(string(css), want) {
-			t.Fatalf("style.css lacks %q", want)
+			t.Fatalf("ui-shell.css lacks %q", want)
 		}
 	}
 }
@@ -180,5 +181,17 @@ func TestAppFocusesOnAgentsInUse(t *testing.T) {
 	js, _ := uiStaticFS.ReadFile("ui_static/app.js")
 	if !strings.Contains(string(js), "inUse") {
 		t.Fatal("app.js ignores which agents are in use")
+	}
+}
+
+// A task page opened before the task reached the page's list says so, and must show the task once it arrives.
+func TestTaskPageRecoversWhenTheTaskAppears(t *testing.T) {
+	js, err := uiStaticFS.ReadFile("ui_static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(js)
+	if !strings.Contains(src, "class: 'empty gone'") || !strings.Contains(src, "querySelector('.empty.gone')") {
+		t.Fatal("the not-found box is not tagged, or the refresh does not re-route when the task appears")
 	}
 }

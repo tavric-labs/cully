@@ -3,6 +3,7 @@ package cully
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -164,5 +165,37 @@ func TestTaskSessionsAreTrackedAndGrouped(t *testing.T) {
 	}
 	if st, _ := uiTaskStatus(uiTaskRecord{State: uiWorking}, uiAgentView{State: uiWorking}, true); st != uiLaneRunning {
 		t.Fatal(st)
+	}
+}
+
+// Continuing a task whose session cannot be resumed runs in the folder it worked in, so its uncommitted work
+// is still there, and does not add that worktree to the project folders.
+func TestContinuingARunsInTheTaskWorktreeAndKeepsItsUncommittedWork(t *testing.T) {
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, a, "waiting")
+	wt := a.snapshot().Worktree
+	if err := os.WriteFile(filepath.Join(wt, "unsaved.txt"), []byte("work\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.stop()
+	uiWaitFor(t, "stopped", func() bool { return !uiLive(a.snapshot().State) })
+	repos := len(m.repoInfos)
+	b, err := m.taskContinue(a.taskID(), "carry on")
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, b, "waiting")
+	if b.snapshot().Worktree != wt {
+		t.Fatalf("continued in %q, want the task's own %q", b.snapshot().Worktree, wt)
+	}
+	if _, err := os.Stat(filepath.Join(wt, "unsaved.txt")); err != nil {
+		t.Fatal("the uncommitted work is gone")
+	}
+	if len(m.repoInfos) != repos {
+		t.Fatalf("the worktree was added as a project folder: %+v", m.repoInfos)
 	}
 }

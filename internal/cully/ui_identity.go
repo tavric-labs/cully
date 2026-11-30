@@ -33,6 +33,7 @@ type uiIdentityRun struct {
 	Summary string    `json:"summary,omitempty"`
 	TaskID  string    `json:"taskId,omitempty"`
 	Seconds int       `json:"seconds,omitempty"`
+	Tokens  int       `json:"tokens,omitempty"` // everything the run handled, for what an agent costs
 }
 
 type uiIdentity struct {
@@ -456,7 +457,11 @@ func (m *uiManager) finishIdentityRun(identID, runID string, a *uiAgent, keepNot
 		time.Sleep(500 * time.Millisecond)
 	}
 done:
-	state := a.snapshot().State
+	snapEnd := a.snapshot()
+	state, runTokens := snapEnd.State, 0
+	if snapEnd.Usage != nil {
+		runTokens = snapEnd.Usage.Tokens
+	}
 	lastText, lastResult := "", ""
 	for _, ev := range a.allEvents() {
 		switch ev.Kind {
@@ -485,6 +490,7 @@ done:
 			if x.Runs[i].ID == runID {
 				x.Runs[i].Status = status
 				x.Runs[i].Seconds = int(time.Since(x.Runs[i].Started).Seconds())
+				x.Runs[i].Tokens = runTokens
 				var kept []string
 				for _, l := range strings.Split(last, "\n") {
 					if !strings.HasPrefix(strings.TrimSpace(l), "MEMORY:") {

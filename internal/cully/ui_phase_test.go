@@ -29,7 +29,7 @@ func TestUIPhase(t *testing.T) {
 		{"limit", uiPhaseIn{State: uiStopped, StopReason: "cost_limit"}, "limit", "Stopped by a limit", []string{"limit:cost"}},
 		{"turn limit", uiPhaseIn{State: uiStopped, StopReason: "turn_limit"}, "limit", "Stopped by a limit", []string{"limit:turn"}},
 		{"stopped", uiPhaseIn{State: uiStopped}, "stopped", "Stopped", []string{"user"}},
-		{"restart", uiPhaseIn{State: uiStopped, StopReason: "restart"}, "stopped", "Stopped", []string{"restart"}},
+		{"restart", uiPhaseIn{State: uiStopped, StopReason: "restart"}, "interrupted", "Interrupted by a restart", []string{"restart"}},
 		{"closed", uiPhaseIn{State: uiDone, Closed: true}, "closed", "Closed", nil},
 	}
 	for _, c := range cases {

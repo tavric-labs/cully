@@ -57,6 +57,8 @@ type uiRulesView struct {
 	Diff     []uiDiffLine     `json:"diff,omitempty"`
 	Named    int              `json:"named"` // named sessions Cully can write from
 	Needed   int              `json:"needed"`
+	// Overlaps lists rules in the current file that repeat or may contradict another rule.
+	Overlaps []uiRuleOverlap `json:"overlaps,omitempty"`
 }
 
 var uiRulesMu sync.Mutex
@@ -218,7 +220,7 @@ func (m *uiManager) rulesView() uiRulesView {
 	uiRulesMu.Lock()
 	defer uiRulesMu.Unlock()
 	cur := uiRulesCurrent()
-	v := uiRulesView{Targets: uiRulesTargets(), Current: uiClip(cur, 20000), Exists: cur != "", Needed: uiRulesMinNamed, Named: m.sessionLibrary().Totals.Analyzed}
+	v := uiRulesView{Targets: uiRulesTargets(), Current: uiClip(cur, 20000), Exists: cur != "", Needed: uiRulesMinNamed, Named: m.sessionLibrary().Totals.Analyzed, Overlaps: rulesOverlaps(cur)}
 	if p := uiReadRulesProposal(); p != nil && p.State == "new" {
 		v.Proposal = p
 		v.Diff = uiLineDiff(cur, p.Text)
@@ -272,13 +274,13 @@ func (m *uiManager) rulesPropose() (bool, error) {
 		}
 	}
 	var mix []string
-	for k, v := range harness {
-		mix = append(mix, k+" "+uiItoa(v))
+	for _, c := range workerSortedCounts(harness) { // sorted: the same sessions give the same text, so an answer can be reused
+		mix = append(mix, c)
 	}
 	data := "CURRENT FILE:\n" + cur + "\nFOLDERS:\n" + strings.Join(folders, "\n") + "\nHARNESSES (sessions): " + strings.Join(mix, ", ") +
 		"\nOUTCOMES: " + uiItoa(done) + " of " + uiItoa(judged) + " judged sessions finished the job; " + uiItoa(untested) + " changed files and never ran tests\nTOP TOOLS: "
-	for k, v := range uiTopTools(tools, 6) {
-		data += k + " " + uiItoa(v) + ", "
+	for _, c := range workerSortedCounts(uiTopTools(tools, 6)) {
+		data += c + ", "
 	}
 	data += "\nSESSIONS:\n" + strings.Join(lines, "\n") + "\n"
 	for _, r := range uiRepeatedWork(lib.Sessions) {
@@ -288,7 +290,7 @@ func (m *uiManager) rulesPropose() (bool, error) {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	out, err := m.cfg.Advisor("claude", cwd, false, uiRulesPrompt+m.cfg.Tokens.redact(data))
+	out, err := m.adviseWorker("rules-draft", cwd, false, uiRulesPrompt+m.cfg.Tokens.redact(data))
 	if err != nil {
 		return false, errors.New("Cully could not ask the advisor right now; try again in a few minutes")
 	}
@@ -308,7 +310,7 @@ func (m *uiManager) rulesPropose() (bool, error) {
 	}
 	uiRulesMu.Lock()
 	defer uiRulesMu.Unlock()
-	if old := uiReadRulesProposal(); old != nil && old.State == "dismissed" && old.Hash == p.Hash {
+	if old := uiReadRulesProposal(); old != nil && old.State == "dismissed" && (old.Hash == p.Hash || uiRulesNearlySame(old.Text, p.Text)) {
 		return false, nil // the same draft you already turned down
 	}
 	uiWriteRulesProposal(p)

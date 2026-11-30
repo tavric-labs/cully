@@ -64,24 +64,7 @@ func (m *uiManager) followIndexer(ctx context.Context) {
 // curatorPass runs the indexer's work once, and keeps analysing until nothing is left or the hourly limit is
 // reached, so a single pass from a scheduled job makes real progress.
 func (m *uiManager) curatorPass() (analysed int) {
-	m.indexSessions(200)
-	for i := 0; i < 20; i++ {
-		n := m.analyzeNext()
-		if n == 0 {
-			break
-		}
-		analysed += n
-	}
-	m.coachIfDue()
-	m.scoutIfDue()
-	m.identitiesDue()
-	m.agentSuggestIfDue()
-	m.jobSuggestIfDue()
-	m.rulesIfDue()
-	m.syncAgentsIfDue()
-	m.retitleTasks()
-	m.syncTasksIfDue()
-	return analysed
+	return m.backgroundTick(20)
 }
 
 // RunCurator implements `cully curator`.

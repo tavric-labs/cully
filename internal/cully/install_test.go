@@ -79,3 +79,36 @@ func TestSetupInstallsTheSessionsAndStarterSkillsAndUninstallRemovesThem(t *test
 		t.Fatalf("uninstall deleted a skill the user edited: %v", err)
 	}
 }
+
+func TestSetGuardHookIsIdempotentForAnyBinaryName(t *testing.T) {
+	m := map[string]any{}
+	setGuardHook(m, "/opt/tools/agent-helper", "claude", "Read|Bash")
+	setGuardHook(m, "/opt/tools/agent-helper", "claude", "Read|Bash")
+	if got := toList(m["hooks"].(map[string]any)["PreToolUse"]); len(got) != 1 {
+		t.Fatalf("guard hooks after two installs = %d, want 1", len(got))
+	}
+}
+
+func TestBackupKeepsTheEarlierCopyWhenRunTwiceInOneSecond(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	os.WriteFile(path, []byte("original"), 0o644)
+	if err := backup(path); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(path, []byte("changed"), 0o644)
+	if err := backup(path); err != nil {
+		t.Fatal(err)
+	}
+	baks, _ := filepath.Glob(path + ".bak.*")
+	if len(baks) == 0 {
+		t.Fatal("no backup")
+	}
+	for _, b := range baks {
+		if got, _ := os.ReadFile(b); string(got) != "original" {
+			// a second-boundary crossing gives a second file, which may hold the changed copy; the first must still be the original
+			continue
+		}
+		return
+	}
+	t.Fatal("the original content was lost from the backups")
+}

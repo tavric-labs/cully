@@ -22,6 +22,30 @@ type uiBoard struct {
 	Overlaps []uiOverlap   `json:"overlaps"`
 }
 
+// mergeGitFiles adds what git says the worktree changed to the task's file list, which otherwise knows only
+// the files its Edit and Write calls named. A task that renamed, deleted or generated files with a command
+// would show no changes there while its diff shows them.
+func (a *uiAgent) mergeGitFiles() {
+	a.mu.Lock()
+	base := a.base
+	a.mu.Unlock()
+	if base == "" || a.worktree == "" {
+		return
+	}
+	files, _, _ := uiWorktreeChanges(a.worktree, base)
+	if len(files) == 0 {
+		return
+	}
+	a.mu.Lock()
+	for _, f := range files {
+		if len(a.files) >= uiBoardFiles*4 {
+			break
+		}
+		a.files[f] = struct{}{}
+	}
+	a.mu.Unlock()
+}
+
 func (a *uiAgent) sortedFilesLocked() []string {
 	out := make([]string, 0, len(a.files))
 	for f := range a.files {

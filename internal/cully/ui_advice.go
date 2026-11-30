@@ -168,7 +168,7 @@ func (m *uiManager) advise(id string) error {
 	a.adviceStatus, a.adviceError, a.adviceAsked = "asking", "", time.Now().UTC()
 	a.mu.Unlock()
 	go func() {
-		out, err := m.cfg.Advisor("claude", a.worktree, false, uiAdvicePrompt+"\n\nSIGNALS:\n"+signals)
+		out, err := m.cfg.Advisor(m.advisorHarness(false), a.worktree, false, uiAdvicePrompt+"\n\nSIGNALS:\n"+signals)
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if err != nil || strings.TrimSpace(out) == "" {

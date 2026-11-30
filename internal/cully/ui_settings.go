@@ -29,7 +29,7 @@ type uiToolPreset struct {
 var uiToolPresets = []uiToolPreset{
 	{ID: "read", Label: "Read files", Description: "Look at files and search the project.", Tools: []string{"Read", "Glob", "Grep"}, Default: true},
 	{ID: "edit", Label: "Edit files", Description: "Change and create files in the agent's own branch.", Tools: []string{"Edit", "Write"}, Default: true},
-	{ID: "commands", Label: "Run commands", Description: "Run shell commands, such as tests. The block list below still applies.", Tools: []string{"Bash"}, Default: true},
+	{ID: "commands", Label: "Run commands", Description: "Run shell commands, such as tests. The blocked commands still apply.", Tools: []string{"Bash"}, Default: true},
 	{ID: "memory-read", Label: "Cully memory: read", Description: "Look up what Cully already knows about the project.", Tools: strings.Split(uiCullyReadTools, ","), Default: true},
 	{ID: "memory-save", Label: "Cully memory: save summaries", Description: "Let the agent save a short summary of its work. Never offered to plan-only agents.", Tools: strings.Split(uiCullyWriteTools, ","), Default: true, NotInPlan: true},
 	{ID: "web", Label: "Web search and fetch", Description: "Search the web and read pages. Off unless you turn it on.", Tools: []string{"WebSearch", "WebFetch"}},
@@ -44,6 +44,9 @@ type uiPolicy struct {
 	// AskRisky: the default blocks (git push, curl, ssh...) become questions on a permission card instead of
 	// refusals. Nil means yes; it is on unless you turn it off.
 	AskRisky *bool `json:"askRisky,omitempty"`
+	// SilenceMinutes is how long a working task may print nothing before it is flagged as quiet; 0 means
+	// the default of 5 minutes (20 while a tool call is open).
+	SilenceMinutes int `json:"silenceMinutes,omitempty"`
 }
 
 func (p uiPolicy) askRisky() bool { return p.AskRisky == nil || *p.AskRisky }
@@ -55,6 +58,8 @@ type uiPolicyInput struct {
 	Deny     []string        `json:"deny"`
 	McpOnly  []string        `json:"mcpOnly"`
 	AskRisky *bool           `json:"askRisky"`
+	// SilenceMinutes is left as it is when absent.
+	SilenceMinutes *int `json:"silenceMinutes"`
 }
 
 type uiToolPresetView struct {
@@ -67,12 +72,13 @@ type uiToolPresetView struct {
 }
 
 type uiToolsView struct {
-	Presets     []uiToolPresetView `json:"presets"`
-	Allow       []string           `json:"allow"`
-	Deny        []string           `json:"deny"`
-	DefaultDeny []string           `json:"defaultDeny"`
-	AskRisky    bool               `json:"askRisky"` // the default blocks become questions when a task can show a permission card
-	Mcp         struct {
+	Presets        []uiToolPresetView `json:"presets"`
+	Allow          []string           `json:"allow"`
+	Deny           []string           `json:"deny"`
+	DefaultDeny    []string           `json:"defaultDeny"`
+	SilenceMinutes int                `json:"silenceMinutes"` // minutes with no output before a working task is flagged as quiet
+	AskRisky       bool               `json:"askRisky"`       // the default blocks become questions when a task can show a permission card
+	Mcp            struct {
 		Available []string `json:"available"` // servers found in Claude's own config
 		Only      []string `json:"only"`      // the ones tasks load; empty means all
 	} `json:"mcp"`
@@ -242,6 +248,16 @@ func (m *uiManager) setToolPolicy(in uiPolicyInput) error {
 	}
 	next.McpOnly = uiDedupe(in.McpOnly)
 	next.AskRisky = in.AskRisky
+	m.policyMu.Lock()
+	m.loadPolicyLocked()
+	next.SilenceMinutes = m.policy.SilenceMinutes
+	m.policyMu.Unlock()
+	if in.SilenceMinutes != nil {
+		if *in.SilenceMinutes < 0 || *in.SilenceMinutes > uiSilenceMaxSetting {
+			return fmt.Errorf("the quiet time must be from 1 to %d minutes, or 0 for the default", uiSilenceMaxSetting)
+		}
+		next.SilenceMinutes = *in.SilenceMinutes
+	}
 	uiDB().put("settings", "policy", next)
 	m.policyMu.Lock()
 	m.policy, m.policyLoaded = next, true
@@ -254,7 +270,7 @@ func (m *uiManager) toolsView() uiToolsView {
 	m.loadPolicyLocked()
 	p := m.policy
 	m.policyMu.Unlock()
-	v := uiToolsView{Presets: []uiToolPresetView{}, Allow: append([]string{}, p.Allow...), DefaultDeny: uiSplitTools(uiDeniedTools), AskRisky: p.askRisky()}
+	v := uiToolsView{Presets: []uiToolPresetView{}, Allow: append([]string{}, p.Allow...), DefaultDeny: uiSplitTools(uiDeniedTools), AskRisky: p.askRisky(), SilenceMinutes: p.SilenceMinutes}
 	for _, pr := range uiToolPresets {
 		v.Presets = append(v.Presets, uiToolPresetView{ID: pr.ID, Label: pr.Label, Description: pr.Description, Tools: pr.Tools, On: p.presetOn(pr), NotInPlan: pr.NotInPlan})
 	}

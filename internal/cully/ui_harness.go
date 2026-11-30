@@ -276,7 +276,7 @@ func (a *uiAgent) harnessJudge(criteria string) (string, string) {
 	if a.harness != nil && a.harness.holdout {
 		prompt += "The agent must not learn the checks. In your reason, describe what is missing as behaviour a person could observe, and do not quote or list the checks.\n\n"
 	}
-	out, err := a.mgr.cfg.Advisor("claude", a.worktree, false, prompt+a.tokens.redact(data))
+	out, err := a.mgr.cfg.Advisor(a.mgr.advisorHarness(false), a.worktree, false, prompt+a.tokens.redact(data))
 	if err != nil {
 		return "error", ""
 	}

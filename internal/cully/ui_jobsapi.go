@@ -144,7 +144,7 @@ func (m *uiManager) jobDraft(text string) (uiJobDraft, error) {
 		cwd = repos[0].Path
 	}
 	existing, _ := loadJobs(jobsConfigFile())
-	out, err := m.cfg.Advisor("claude", cwd, false, uiJobDraftPrompt+m.cfg.Tokens.redact("FOLDERS:\n"+strings.Join(lines, "\n")+"\nDESCRIPTION:\n"+text)+"\n")
+	out, err := m.cfg.Advisor(m.advisorHarness(false), cwd, false, uiJobDraftPrompt+m.cfg.Tokens.redact("FOLDERS:\n"+strings.Join(lines, "\n")+"\nDESCRIPTION:\n"+text)+"\n")
 	if err != nil {
 		return uiJobDraft{}, errors.New("Cully could not ask the advisor right now; try again in a moment")
 	}

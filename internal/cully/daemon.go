@@ -156,9 +156,15 @@ func RunDaemon() {
 	<-advisorDone
 }
 
+// daemonLogMax is the size at which the daemon log starts a new file.
+const daemonLogMax = 1 << 20
+
 func daemonLog(format string, args ...any) {
 	msg := fmt.Sprintf("%s "+format+"\n", append([]any{time.Now().Format(time.RFC3339)}, args...)...)
 	_ = os.MkdirAll(cullyDir(), 0o755)
+	if info, err := os.Stat(daemonLogFile()); err == nil && info.Size() > daemonLogMax {
+		_ = os.Rename(daemonLogFile(), daemonLogFile()+".1") // keep one earlier file; the log was unbounded
+	}
 	f, err := os.OpenFile(daemonLogFile(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		return
@@ -227,7 +233,12 @@ func runAdvisorQueue(ctx context.Context, interval time.Duration, run func(conte
 	var workers sync.WaitGroup
 	defer workers.Wait()
 	for {
-		for ctx.Err() == nil && len(active) < advisorConcurrency {
+		// Paused or over its daily budget: take no new jobs, and drop old ones so they do not all run on stale signals later.
+		blocked := workerBlocked("daemon-advisor") != ""
+		if blocked {
+			dropStaleAdvisorJobs(30 * time.Minute)
+		}
+		for ctx.Err() == nil && !blocked && len(active) < advisorConcurrency {
 			job, path, ok := nextAdvisorJob(active)
 			if !ok {
 				break

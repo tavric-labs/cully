@@ -239,7 +239,7 @@ func (m *uiManager) startScoutFrom(query, source string) (uiScoutRunView, error)
 			defer cancel()
 			text, err = m.cfg.ScoutStream(ctx, cwd, prompt, progress)
 		} else {
-			text, err = m.cfg.Advisor("claude", cwd, true, prompt)
+			text, err = m.cfg.Advisor(m.advisorHarness(true), cwd, true, prompt)
 		}
 		m.scout.mu.Lock()
 		defer m.scout.mu.Unlock()

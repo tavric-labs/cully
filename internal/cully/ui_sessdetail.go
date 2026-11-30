@@ -103,6 +103,7 @@ func (m *uiManager) sessionDetail(id string, offset int) (uiSessionDetail, error
 	if err != nil {
 		return uiSessionDetail{}, err
 	}
+	m.prioritize(id) // a session the owner opens is analysed before the rest
 	activity := uiSessionActivity{Calls: []uiSessionCall{}, Files: []string{}, start: offset, ids: map[string]int{}}
 	facts, _, ok := uiScanAgent(e.Agent, e.File, false, &activity)
 	if !ok {
@@ -129,6 +130,7 @@ func (m *uiManager) sessionDetail(id string, offset int) (uiSessionDetail, error
 func uiSessionView(e uiIndexed) uiIndexed {
 	e.File = ""
 	e.Health, e.Signals = uiHealthOf(e)
+	e.State, e.Confidence, e.Evidence = uiViewState(e)
 	return e
 }
 

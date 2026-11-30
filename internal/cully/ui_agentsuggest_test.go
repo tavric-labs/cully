@@ -259,10 +259,15 @@ func TestAgentProposalsCheckExistingAgentsFirst(t *testing.T) {
 	if len(got) != 1 || got[0].Replaces != "" {
 		t.Fatalf("new = %+v", got)
 	}
-	// One already waiting, or rejected, is not proposed again.
-	prior := []uiAgentSuggestion{{Name: "Release notes", Role: "Drafts release notes from merged changes.", Folder: "/tmp/proj", State: "dismissed"}}
+	// One already waiting is not proposed again. A dismissed one is the proposal gate's to judge (it rests for
+	// 30 days; see TestGateRules), so the filter lets it through.
+	prior := []uiAgentSuggestion{{Name: "Release notes", Role: "Drafts release notes from merged changes.", Folder: "/tmp/proj", State: "new"}}
 	if got := uiAgentSuggestFilter([]uiAgentSuggestion{mk("Release writer", "Drafts release notes from merged changes.", groups, "none")}, existing, prior); len(got) != 0 {
-		t.Fatalf("proposed a rejected idea again: %+v", got)
+		t.Fatalf("proposed a waiting idea again: %+v", got)
+	}
+	prior[0].State = "dismissed"
+	if got := uiAgentSuggestFilter([]uiAgentSuggestion{mk("Release writer", "Drafts release notes from merged changes.", groups, "none")}, existing, prior); len(got) != 1 {
+		t.Fatalf("the filter must leave a dismissed idea to the gate: %+v", got)
 	}
 }
 

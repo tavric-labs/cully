@@ -1,6 +1,6 @@
 # MCP Apps in the task window: design
 
-Status: design only. Nothing is built. Date: 2026-11-27.
+Status: phase 1 (read-only viewer) is built behind `CULLY_MCP_APPS=1`; phases 2 to 5 are design only. Date: 2026-11-27.
 
 ## What MCP Apps are
 
@@ -28,7 +28,7 @@ Read-only viewer, Claude tasks, servers Cully can already start:
 2. If present, Cully calls `resources/read` for the `ui://` URI and keeps the HTML and `_meta.ui` in memory.
 3. The tool row gets an "Open app" button. The app opens in a sandboxed frame, receives `tool-input` and `tool-result` from the event, and nothing else. Its `tools/call` and `resources/read` requests are answered with an error ("not enabled") in this step.
 
-This needs an MCP client in Go (initialize, tools/list, resources/read over stdio and streamable HTTP, plus the server's auth). That is well over 150 lines with tests, and OAuth servers need token handling Cully avoids by design. So it is not prototyped here.
+This needs an MCP client in Go (initialize, tools/list, resources/read over stdio and streamable HTTP, plus the server's auth). That is well over 150 lines with tests, and OAuth servers need token handling Cully avoids by design. Phase 1 implements it for stdio and unauthenticated HTTP servers (`ui_mcpapp.go`).
 
 ## Security model
 

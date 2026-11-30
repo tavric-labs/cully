@@ -155,6 +155,10 @@ func (m *uiManager) switchHarness(id, target, note string) (*uiAgent, error) {
 	req := uiStartRequest{
 		Title: a.title, Prompt: text, Mode: a.req.Mode, Harness: target,
 		MaxCost: a.req.MaxCost, MaxTurns: a.req.MaxTurns,
+		// The recipe and its loop settings carry over; recipeApplied keeps start from adding the brief twice.
+		// The judge that reads DoneWhen runs on Claude whichever harness the task moves to.
+		Recipe: a.req.Recipe, Loop: a.req.Loop, DoneWhen: a.req.DoneWhen, Holdout: a.req.Holdout,
+		Helpers: a.req.Helpers, MaxRounds: a.req.MaxRounds, recipeApplied: a.req.Recipe != "",
 		taskRef: a.taskID(), originID: firstNonEmpty(oldSession, a.id), originAgent: from,
 	}
 	if a.req.inPlaceDir != "" || a.branch == "no git" {

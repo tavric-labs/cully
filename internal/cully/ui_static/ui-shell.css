@@ -1,0 +1,779 @@
+/* ui-shell.css: design system and app shell, loaded after polish.css.
+   This file owns every colour token. A theme is a handful of inputs (neutral hue and chroma, accent
+   hue and chroma, a contrast level) plus one lightness table per scheme; OKLCH turns them into a
+   12-step neutral scale, an accent scale and four status scales. The old token names (--bg, --ink,
+   --forest-hi, --red ...) stay and now point at scale steps, so no component had to change.
+   Contrast holds by construction: text steps (n10 to n12) sit 7+ lightness steps from every surface
+   step (n0 to n3), UI steps (n8) 5+, and scripts/ui-contrast.js proves it for every theme. */
+
+:root, .tsw {
+  /* type: one UI sans and one code mono. --serif stays as a name for old rules but resolves to the sans. */
+  --sans: "Inter var", Inter, "SF Pro Text", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --serif: var(--sans);
+  --mono: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --dh: 0;  /* accent lightness nudge for the hues Preferences offers (set with data-accent) */
+  --ts: 1;  /* UI text size factor: Preferences sets html[data-text] (90, 110, 125 percent) and every type step follows */
+  --t-xs: calc(12px * var(--ts)); --t-s: calc(13px * var(--ts)); --t-b: calc(14px * var(--ts)); --t-m: calc(15.5px * var(--ts)); --t-l: calc(20px * var(--ts)); --t-xl: calc(30px * var(--ts));
+  --r-s: 6px; --r-m: 9px; --r-l: 14px; --r-xl: 20px; --r-pill: 999px;  /* the radius set: nothing else */
+  /* one spacing scale (--sp-1..--sp-6 come from polish.css): gaps inside a group use sp-1..sp-3, gaps between groups sp-4..sp-6 */
+  --sp-7: 48px; --sp-8: 64px;
+  /* heading scale: page title, section title, card title */
+  --h1: 24px; --h2: var(--t-l); --h3: var(--t-m);
+  /* page frame shared by every route */
+  --page-max: 1320px; --page-pad: clamp(16px, 3vw, 36px);
+  --header-h: 54px;
+
+  /* motion: define once, use everywhere. Feedback 100ms, menus 160ms, panels and dialogs 240ms; enter eases out, exit eases in.
+     prefers-reduced-motion zeroes the durations (below), so anything built on these tokens stops moving. */
+  --dur-fast: 100ms; --dur-base: 160ms; --dur-slow: 240ms;
+  --ease-out: cubic-bezier(.2, 0, 0, 1); --ease-in: cubic-bezier(.4, 0, 1, 1); --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  --ease: var(--ease-out); --dur: var(--dur-base);
+
+  /* density: Comfortable is the default, html[data-density="compact"] (below) shrinks rows, paddings and the type step */
+  --d-ctl: 34px;        /* primary control height */
+  --d-ctl-s: 28px;      /* small control height */
+  --d-row-y: 10px;      /* list row padding, vertical */
+  --d-card-y: 14px;     /* card padding, vertical */
+  --d-gap: 12px;        /* gap between cards and rows */
+  --d-cell-y: 10px;     /* table cell padding, vertical */
+  --target: 24px;       /* WCAG 2.2 AA minimum target (2.5.8); no control is ever smaller */
+
+  /* ---------------- colour engine ----------------
+     Inputs (per theme):  --nh/--nc neutral hue and chroma (surfaces, borders), --th/--tc text hue and chroma,
+     --ah/--ac accent hue and chroma, --ct contrast 0..1 (1 = high contrast), --dir -1 light / +1 dark scheme.
+     Lightness tables (per scheme): --L0..--L12 neutral steps, --LA* accent steps, --S* status steps.
+     Step roles (Radix-like):  n0 raised, n1 page, n2 panel, n3 sunken/secondary panel, n4 hover, n5 pressed,
+     n6 hairline border, n7 interactive border, n8 field border and switch track (3:1), n9 muted icon,
+     n10 faint text, n11 secondary text, n12 primary text. */
+  --n0: oklch(var(--L0) var(--c0) var(--nh));
+  --n1: oklch(var(--L1) var(--nc) var(--nh));
+  --n2: oklch(var(--L2) calc(var(--nc) * .75) var(--nh));
+  --n3: oklch(var(--L3) calc(var(--nc) * 1.1) var(--nh));
+  --n4: oklch(var(--L4) calc(var(--nc) * 1.15) var(--nh));
+  --n5: oklch(var(--L5) calc(var(--nc) * 1.2) var(--nh));
+  --n6: oklch(calc(var(--L6) + var(--dir) * var(--ct) * .08) calc(var(--nc) * 1.3) var(--nh));
+  --n7: oklch(calc(var(--L7) + var(--dir) * var(--ct) * .12) calc(var(--nc) * 1.6) var(--nh));
+  --n8: oklch(calc(var(--L8) + var(--dir) * var(--ct) * .08) calc(var(--tc) * .6) var(--th));
+  --n9: oklch(calc(var(--L9) + var(--dir) * var(--ct) * .08) calc(var(--tc) * .7) var(--th));
+  --n10: oklch(calc(var(--L10) + var(--dir) * var(--ct) * .1) calc(var(--tc) * .8) var(--th));
+  --n11: oklch(calc(var(--L11) + var(--dir) * var(--ct) * .1) calc(var(--tc) * .9) var(--th));
+  --n12: oklch(calc(var(--L12) + var(--dir) * var(--ct) * .08) var(--tc) var(--th));
+  --overlay: oklch(var(--LO) var(--c0) var(--nh));            /* menus, dialogs, palette: one step above raised in dark schemes */
+
+  /* accent scale */
+  --a-deep: oklch(var(--LAd) calc(var(--ac) * .6) var(--ah));
+  --a-solid: oklch(var(--LAs) calc(var(--ac) * .86) var(--ah));
+  --a-hi: oklch(calc(var(--LAh) + var(--dh)) var(--ac) var(--ah));              /* fills, hover, the focus ring: 3:1 on every surface */
+  --a-btn: oklch(var(--LAb) var(--ac) var(--ah));             /* button top colour: 4.5:1 with its label */
+  --a-text: oklch(var(--LAt) var(--ac) var(--ah));            /* accent used as text: 4.5:1 on every surface */
+  --a-sub: oklch(var(--LAu) var(--Cau) var(--ah));            /* subtle accent fill (pills) */
+  --a-sub-ink: oklch(var(--LAui) calc(var(--ac) * .5) var(--ah));
+
+  /* status scales: bg (step 3), line (7), solid (9, dots and bars, 3:1), text (11, 4.5:1 on page, panel and its own bg) */
+  --ok-bg: oklch(var(--Sbg) calc(var(--Cbg)) var(--h-ok));    --ok-line: oklch(var(--Sline) .08 var(--h-ok));
+  --ok-solid: oklch(var(--Ssolid) .13 var(--h-ok));           --ok-text: oklch(var(--Stext) .11 var(--h-ok));
+  --warn-bg: oklch(var(--Wbg) .053 var(--h-warn));            --warn-line: oklch(var(--Wline) .09 var(--h-warn));
+  --warn-solid: oklch(var(--Wsolid) .115 var(--h-warn));      --warn-text: oklch(var(--Wtext) .075 var(--h-warn));
+  --bad-bg: oklch(var(--Bbg) .04 var(--h-bad));               --bad-line: oklch(var(--Bline) .09 var(--h-bad));
+  --bad-solid: oklch(var(--Bsolid) .15 var(--h-bad));         --bad-text: oklch(var(--Btext) .135 var(--h-bad));
+  --info-bg: oklch(var(--Sbg) calc(var(--Cbg) * .8) var(--h-info)); --info-line: oklch(var(--Sline) .07 var(--h-info));
+  --info-solid: oklch(var(--Ssolid) .12 var(--h-info));       --info-text: oklch(var(--Stext) .1 var(--h-info));
+  --warn-mark: oklch(var(--Wmark) .13 var(--h-warn));          /* amber as a dot, bar or icon on a page surface (3:1); --warn-solid stays the bright fill behind --warn-on */
+  --warn-on: #2a1a05;                                          /* label on --warn-solid */
+
+  /* ---------------- colour language: one meaning per colour ----------------
+     blue = working or info, amber = needs you or warning, green = done, ok, added, red = failed, danger, removed,
+     grey = idle, stopped, queued, neutral, accent = the primary action, focus and links, never a state.
+     Each state has four tokens: --state-X (dot, bar, icon: 3:1 on every surface), -ink (text: 4.5:1 on every surface and on its own -bg),
+     -bg (subtle fill for pills and cards) and -line (border). Hue families are fixed; only lightness and chroma follow the theme.
+     States that share a meaning share the token (preparing is working with a hollow dot, stuck is waiting with a dashed ring,
+     queued and closed are stopped); shape and the word carry the rest, so colour is never the only cue. */
+  --state-working: var(--info-solid);  --state-working-ink: var(--info-text);  --state-working-bg: var(--info-bg);  --state-working-line: var(--info-line);
+  --state-waiting: var(--warn-mark);   --state-waiting-ink: var(--warn-text);  --state-waiting-bg: var(--warn-bg);  --state-waiting-line: var(--warn-line);
+  --state-done: var(--ok-solid);       --state-done-ink: var(--ok-text);       --state-done-bg: var(--ok-bg);       --state-done-line: var(--ok-line);
+  --state-failed: var(--bad-solid);    --state-failed-ink: var(--bad-text);    --state-failed-bg: var(--bad-bg);    --state-failed-line: var(--bad-line);
+  --state-stopped: var(--n9);          --state-stopped-ink: var(--n11);        --state-stopped-bg: var(--n3);       --state-stopped-line: var(--n7);
+  /* two working sub-phases keep the working colour and differ by shape (helper is a ring, checking is striped) and by word: hue shifts inside blue were not distinguishable by anyone with deuteranopia */
+  --phase-helper: var(--state-working);  --phase-helper-ink: var(--state-working-ink);  --phase-helper-bg: var(--state-working-bg);
+  --phase-check: var(--state-working);   --phase-check-ink: var(--state-working-ink);   --phase-check-bg: var(--state-working-bg);
+  /* harness identity: hues that no state uses (orchid, cyan, ink), same lightness steps as the status scales so contrast holds;
+     every harness mark also carries a shape (diamond, square, triangle) and the name, and a circle always means a state */
+  --harness-claude: oklch(var(--Lc1) .14 318);  --harness-claude-ink: oklch(var(--Stext) .12 318);  --harness-claude-bg: oklch(var(--Sbg) .035 318);
+  --harness-codex: oklch(var(--Lc3) .11 205);   --harness-codex-ink: oklch(var(--Stext) .09 205);   --harness-codex-bg: oklch(var(--Sbg) .03 205);
+  --harness-cursor: var(--n12);                    --harness-cursor-ink: var(--n12);                    --harness-cursor-bg: var(--n4);
+  /* risk of an approval: safe is done-green, reaches the web is waiting-amber, high risk is failed-red */
+  --risk-low: var(--state-done); --risk-mid: var(--state-waiting); --risk-high: var(--state-failed);
+  /* diff: added is done-green, removed is failed-red, a hunk header is neutral info */
+  --diff-add-bg: var(--ok-bg); --diff-add-ink: var(--ok-text); --diff-del-bg: var(--bad-bg); --diff-del-ink: var(--bad-text); --diff-hunk-bg: var(--info-bg); --diff-hunk-ink: var(--info-text);
+
+  /* legacy names, now scale steps */
+  --bg: var(--n1); --surface: var(--n2); --surface2: var(--n3); --raised: var(--n0);
+  --line: var(--n6); --line2: var(--n7);
+  --ink: var(--n12); --soft: var(--n11); --faint: var(--n10);
+  --field-line: var(--n8); --track-off: var(--n8);
+  --forest: var(--a-solid); --forest-deep: var(--a-deep); --forest-hi: var(--a-hi);
+  --btn-hi: var(--a-btn); --link: var(--a-text);
+  --green: var(--a-sub); --green-ink: var(--a-sub-ink);
+  --peach: var(--warn-bg); --peach-ink: var(--warn-text); --amber: var(--warn-solid);
+  --red: var(--bad-text); --red-bg: var(--bad-bg); --add-bg: var(--ok-bg); --add-ink: var(--ok-text);
+  --code-bg: oklch(var(--Lcode) calc(var(--nc) * 1.1) var(--nh));
+  --hd-bg: oklch(var(--LH) var(--Chd) var(--hh)); --hd-ink: oklch(.955 .01 var(--nh)); --hd-soft: oklch(.8 calc(var(--ac) * .5) var(--ah));
+  --on-primary: oklch(.985 .004 var(--nh));
+  --focus: oklch(calc(var(--LAh) + var(--dh)) var(--ac) var(--ah) / var(--focus-a));
+  --toast-bad: oklch(.46 .125 var(--h-bad));
+  --ring: 0 0 0 3px var(--focus);
+  --glass: color-mix(in srgb, var(--overlay) 86%, transparent);
+  --shadow-ink: oklch(.18 .02 var(--nh));                      /* the colour every ad-hoc shadow mixes from */
+  /* chart palette. Categorical: six hues apart (blue, orange, green, violet, yellow, teal) on a three-step lightness ladder, so neighbours in hue
+     differ in lightness too and stay apart under protanopia and deuteranopia; every one is 3:1 on every surface. Series 1 is the default for a single-series chart.
+     Sequential: five steps of the info hue, light to strong (dark schemes run dark to light). Diverging: blue to neutral to amber, never red to green. */
+  --chart-1: oklch(var(--Lc2) .12 250); --chart-2: oklch(var(--Lc1) .14 55); --chart-3: oklch(var(--Lc3) .13 150);
+  --chart-4: oklch(var(--Lc1) .12 310); --chart-5: oklch(var(--Lc2) .12 95); --chart-6: oklch(var(--Lc1) .1 195);
+  --seq-1: oklch(var(--Sq0) .02 var(--h-info)); --seq-2: oklch(calc(var(--Sq0) + var(--Sqd)) .05 var(--h-info)); --seq-3: oklch(calc(var(--Sq0) + var(--Sqd) * 2) .08 var(--h-info));
+  --seq-4: oklch(calc(var(--Sq0) + var(--Sqd) * 3) .11 var(--h-info)); --seq-5: oklch(calc(var(--Sq0) + var(--Sqd) * 4) .13 var(--h-info));
+  --div-neg: var(--chart-1); --div-mid: var(--n7); --div-pos: var(--chart-2);
+  /* the timeline lanes are chart series */
+  --cat-edit: var(--chart-3); --cat-read: var(--chart-1); --cat-shell: var(--chart-2);
+  --cat-web: var(--chart-4); --cat-agent: var(--chart-5); --cat-mcp: var(--chart-6);
+  /* code review: syntax colours (4.5:1 on the panel, the added and removed line tints and the changed-word tints) and the changed-word tints */
+  --tk-kw: oklch(var(--LT) .13 300); --tk-str: oklch(var(--LT) .11 45); --tk-num: oklch(var(--LT) .1 205); --tk-fn: oklch(var(--LT) .11 255); --tk-com: oklch(var(--LTc) .02 var(--nh));
+  --wd-add: oklch(var(--WD) .1 var(--h-ok)); --wd-del: oklch(calc(var(--WD) - var(--dir) * .045) .08 var(--h-bad));
+}
+
+/* ---- inputs and tables: Cully (light), Harbor (light, cool) ---- */
+:root, :root[data-theme="harbor"], .tsw, .tsw[data-theme="harbor"] {
+  color-scheme: light; --dir: -1; --ct: 0; --focus-a: .22; --c0: 0;
+  --Lc1: .46; --Lc2: .53; --Lc3: .6; --Sq0: .94; --Sqd: -.115;   /* chart lightness ladder (3:1 on every surface) and the sequential scale start and step */
+  --L0: 1; --L1: .966; --L2: .992; --L3: .945; --L4: .93; --L5: .91; --L6: .91; --L7: .865; --L8: .62; --L9: .56; --L10: .5; --L11: .455; --L12: .3; --LO: 1; --Lcode: .935; --LT: .42; --LTc: .43; --WD: .88;
+  --LH: .294; --Chd: .047; --hh: 171;
+  --LAd: .294; --LAs: .375; --LAh: .441; --LAb: .441; --LAt: .441; --LAu: .872; --Cau: .06; --LAui: .27;
+  --Sbg: .946; --Cbg: .025; --Sline: .8; --Ssolid: .6; --Stext: .46;
+  --Wbg: .896; --Wline: .78; --Wsolid: .818; --Wmark: .6; --Wtext: .379; --Bbg: .937; --Bline: .75; --Bsolid: .5; --Btext: .5;
+  --h-ok: 150; --h-warn: 73; --h-bad: 34; --h-info: 245;
+  --nh: 100; --nc: .012; --th: 165; --tc: .045; --ah: 165; --ac: .077;
+  --e1: 0 1px 2px rgba(10, 24, 18, .06), 0 0 0 1px rgba(10, 24, 18, .02);
+  --e2: 0 2px 6px rgba(10, 24, 18, .07), 0 8px 24px rgba(10, 24, 18, .08);
+  --pop: 0 0 0 1px rgba(10, 24, 18, .05), 0 4px 10px rgba(10, 24, 18, .08), 0 24px 56px rgba(10, 24, 18, .22);
+  --soft-shadow: 0 2px 6px rgba(10, 24, 18, .12), 0 14px 36px rgba(10, 24, 18, .22);
+  --scrim: rgba(8, 20, 15, .36);
+  --hd-line: rgba(255, 255, 255, .12); --hl: inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+:root[data-theme="harbor"], .tsw[data-theme="harbor"] {
+  --LH: .328; --Chd: .056; --hh: 230;
+  --LAd: .328; --LAs: .492; --LAh: .567; --LAb: .542; --LAt: .492; --LAu: .91; --Cau: .028; --LAui: .27;
+  --Wbg: .914; --Wline: .8; --Wsolid: .675; --Wmark: .6; --Wtext: .38; --Bbg: .939; --Bline: .75; --Bsolid: .5; --Btext: .5; --h-warn: 70; --h-bad: 27;
+  --nh: 240; --nc: .008; --th: 240; --tc: .03; --ah: 227; --ac: .092;
+  --e1: 0 1px 2px rgba(15, 40, 55, .07), 0 0 0 1px rgba(15, 40, 55, .02);
+  --e2: 0 2px 6px rgba(15, 40, 55, .07), 0 8px 24px rgba(15, 40, 55, .09);
+  --pop: 0 0 0 1px rgba(15, 40, 55, .06), 0 4px 10px rgba(15, 40, 55, .08), 0 24px 56px rgba(15, 40, 55, .22);
+  --soft-shadow: 0 2px 6px rgba(15, 40, 55, .12), 0 14px 36px rgba(15, 40, 55, .22);
+  --scrim: rgba(10, 28, 38, .42);
+  --hd-line: rgba(255, 255, 255, .14);
+  --Lcode: .94;
+}
+
+/* ---- Cully dark (follows the system). Elevation is a lighter surface plus a hairline, not a shadow: bg .20 < panel .24 < sunken .268 < raised .29 < overlay .315 ---- */
+@media (prefers-color-scheme: dark) {
+  :root, .tsw:not([data-theme]) {
+    color-scheme: dark; --dir: 1; --focus-a: .35; --c0: .034;
+    --Lc1: .64; --Lc2: .72; --Lc3: .8; --Sq0: .32; --Sqd: .1;
+    --L0: .29; --L1: .2; --L2: .24; --L3: .268; --L4: .31; --L5: .335; --L6: .335; --L7: .41; --L8: .58; --L9: .64; --L10: .7; --L11: .78; --L12: .945; --LO: .315; --Lcode: .175; --LT: .86; --LTc: .83; --WD: .36;
+    --LH: .236; --Chd: .038; --hh: 169;
+    --LAd: .236; --LAs: .469; --LAh: .585; --LAb: .507; --LAt: .735; --LAu: .475; --Cau: .079; --LAui: .93;
+    --Sbg: .296; --Cbg: .05; --Sline: .45; --Ssolid: .7; --Stext: .823;
+    --Wbg: .402; --Wline: .55; --Wsolid: .818; --Wmark: .818; --Wtext: .917; --Bbg: .282; --Bline: .5; --Bsolid: .62; --Btext: .724;
+    --nh: 168; --nc: .024; --th: 150; --tc: .02; --ah: 165; --ac: .093;
+    --e1: 0 0 0 0 transparent;
+    --e2: 0 1px 2px rgba(0, 0, 0, .25);
+    --pop: 0 0 0 1px rgba(255, 255, 255, .07), 0 4px 10px rgba(0, 0, 0, .4), 0 24px 60px rgba(0, 0, 0, .55);
+    --soft-shadow: 0 2px 6px rgba(0, 0, 0, .4), 0 14px 36px rgba(0, 0, 0, .5);
+    --scrim: rgba(2, 8, 6, .62);
+    --hl: inset 0 1px 0 rgba(255, 255, 255, .08);
+    --hd-line: rgba(255, 255, 255, .12);
+  }
+}
+
+/* ---- Graphite: its own table, not derived from dark. A calm slate grey (bg .24, lighter and less saturated than dark's .20), ice-blue accent ---- */
+:root[data-theme="graphite"], .tsw[data-theme="graphite"] {
+  color-scheme: dark; --dir: 1; --ct: 0; --focus-a: .38; --c0: .01;
+  --Lc1: .66; --Lc2: .73; --Lc3: .8; --Sq0: .34; --Sqd: .1;
+  --L0: .325; --L1: .24; --L2: .272; --L3: .304; --L4: .345; --L5: .37; --L6: .38; --L7: .455; --L8: .615; --L9: .67; --L10: .72; --L11: .8; --L12: .94; --LO: .352; --Lcode: .205; --LT: .86; --LTc: .84; --WD: .38;
+  --LH: .2; --Chd: .008; --hh: 258;
+  --LAd: .2; --LAs: .51; --LAh: .62; --LAb: .544; --LAt: .75; --LAu: .38; --Cau: .05; --LAui: .9;
+  --Sbg: .33; --Cbg: .045; --Sline: .5; --Ssolid: .72; --Stext: .83;
+  --Wbg: .4; --Wline: .56; --Wsolid: .806; --Wmark: .806; --Wtext: .92; --Bbg: .32; --Bline: .54; --Bsolid: .63; --Btext: .745;
+  --h-ok: 152; --h-warn: 77; --h-bad: 32; --h-info: 245;
+  --nh: 258; --nc: .008; --th: 255; --tc: .012; --ah: 250; --ac: .1;
+  --e1: 0 0 0 0 transparent;
+  --e2: 0 1px 2px rgba(0, 0, 0, .28);
+  --pop: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 10px rgba(0, 0, 0, .45), 0 24px 60px rgba(0, 0, 0, .6);
+  --soft-shadow: 0 2px 6px rgba(0, 0, 0, .45), 0 14px 36px rgba(0, 0, 0, .55);
+  --scrim: rgba(0, 0, 0, .6);
+  --hl: inset 0 1px 0 rgba(255, 255, 255, .08);
+  --hd-line: rgba(255, 255, 255, .1);
+}
+/* a dark scheme's floating layers sit one step above raised; light themes keep raised (white) */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="harbor"]) { --glass: color-mix(in srgb, var(--overlay) 90%, transparent); } }
+:root[data-theme="graphite"] { --glass: color-mix(in srgb, var(--overlay) 90%, transparent); }
+
+/* density: Compact trims rows, paddings and the type step. Nothing goes below 12px type or a 24px target. */
+html[data-density="compact"] {
+  --d-ctl: 30px; --d-ctl-s: 26px; --d-row-y: 6px; --d-card-y: 9px; --d-gap: 8px; --d-cell-y: 5px;
+  --t-s: calc(12.5px * var(--ts)); --t-b: calc(13.5px * var(--ts)); --t-m: calc(14.5px * var(--ts));
+}
+/* UI text size and the accent hue are Preferences: they only move input tokens, so every contrast pair holds (scripts/ui-contrast.js checks each hue) */
+html[data-text="90"] { --ts: .9; } html[data-text="110"] { --ts: 1.1; } html[data-text="125"] { --ts: 1.25; }
+:root[data-accent="green"] { --ah: 150; } :root[data-accent="teal"] { --ah: 178; } :root[data-accent="blue"] { --ah: 250; }
+:root[data-accent="violet"] { --ah: 290; --dh: .04; } :root[data-accent="rose"] { --ah: 345; --dh: .05; } :root[data-accent="amber"] { --ah: 60; --dh: .03; }
+
+/* the soft multi-layer shadows are for floating layers; surfaces rely on borders (dark themes drop --e1 entirely) */
+/* base typography */
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--sans); font-size: var(--t-b); line-height: 1.55; letter-spacing: -.003em;
+  font-feature-settings: "cv11", "ss03", "calt"; font-variant-numeric: tabular-nums;
+  -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4 { letter-spacing: -.02em; line-height: 1.25; }
+h1 { font-size: var(--h1); } h2 { font-size: var(--h2); } h3 { font-size: var(--h3); } h4 { font-size: var(--t-b); }
+small { font-size: var(--t-xs); }
+p { max-width: 80ch; }   /* a line of prose never runs past about 80 characters, on any width */
+code, samp { font-size: var(--t-s); }
+code, pre, kbd, samp { font-family: var(--mono); font-feature-settings: "calt" 0; }
+::selection { background: color-mix(in srgb, var(--forest-hi) 70%, transparent); color: var(--on-primary); }
+:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 2px; }
+
+/* scrollbars: thin, quiet until hovered */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--faint) 40%, transparent) transparent; }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--faint) 38%, transparent); border: 4px solid transparent; background-clip: content-box; border-radius: var(--r-pill); transition: background var(--dur); }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--faint) 70%, transparent); background-clip: content-box; border: 4px solid transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* header: sticky and 95% opaque. No backdrop blur: nothing scrolls under it, and the blur repainted on every scroll frame of every page (26 ms a frame, 17 ms without). */
+.top {
+  position: sticky; top: 0; height: 54px;
+  background: color-mix(in srgb, var(--hd-bg) 95%, transparent);
+  border-bottom: 1px solid var(--hd-line);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--shadow-ink) 12%, transparent), 0 6px 18px -10px color-mix(in srgb, var(--shadow-ink) 40%, transparent);
+}
+.brand { font: 600 var(--t-m) var(--mono); letter-spacing: -.03em; gap: 9px; transition: opacity var(--dur); }
+.brand img { border-radius: var(--r-s); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hd-ink) 12%, transparent), 0 2px 6px color-mix(in srgb, var(--shadow-ink) 30%, transparent); }
+.brand:hover span { color: var(--hd-ink); }
+.brand:hover { opacity: .88; }
+nav#nav { gap: 2px; }
+nav#nav > a, .navmore > summary {
+  height: 32px; padding: 0 12px; border-radius: var(--r-m); font-size: var(--t-b); font-weight: 500; letter-spacing: -.005em;
+  color: var(--hd-soft); display: flex; align-items: center; gap: 7px; cursor: pointer;
+}
+nav#nav > a:hover, .navmore > summary:hover { background: color-mix(in srgb, var(--hd-ink) 7%, transparent); color: var(--hd-ink); }
+nav#nav > a.active, .navmore.active > summary { background: color-mix(in srgb, var(--hd-ink) 10%, transparent); color: var(--hd-ink); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hd-ink) 6%, transparent); }
+nav#nav > a.active::before, .navmore.active > summary::before {
+  left: 14px; right: 14px; bottom: -11px; height: 2px; background: var(--amber);
+  border-radius: 2px 2px 0 0; box-shadow: 0 -2px 10px color-mix(in srgb, var(--amber) 55%, transparent);
+}
+.navmore > summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .7; font-size: 0; transition: transform var(--dur) var(--ease); }
+.navmore[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+.navmore[open] > summary { background: color-mix(in srgb, var(--hd-ink) 7%, transparent); color: var(--hd-ink); }
+.top :focus-visible { outline-color: var(--hd-ink); outline-offset: 1px; }
+.badge { min-width: 18px; padding: 0 5px; font: 700 var(--t-xs)/18px var(--mono); box-shadow: 0 0 0 2px color-mix(in srgb, var(--hd-bg) 80%, transparent); }
+
+/* header controls */
+.meta #meta { opacity: .75; }
+.cmdk-btn, .mcpchip, .pausebtn, .themebtn, .inboxbtn {
+  height: 30px; border-color: var(--hd-line); background: color-mix(in srgb, var(--on-primary) 4%, transparent); color: var(--hd-soft);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.cmdk-btn { justify-content: space-between; border-radius: var(--r-m); padding: 0 6px 0 10px; font: 500 var(--t-s) var(--sans); }
+.cmdk-btn::before { content: ""; width: 14px; height: 14px; flex: none; margin-right: -2px; background: currentColor; opacity: .85; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.cmdk-btn span { margin-right: auto; }
+.cmdk-btn kbd { font: 500 var(--t-xs) var(--mono); padding: 1px 6px; border-radius: var(--r-s); border: 1px solid var(--hd-line); background: color-mix(in srgb, var(--hd-ink) 6%, transparent); color: var(--hd-soft); }
+.cmdk-btn:hover, .mcpchip:hover, .pausebtn:hover, .themebtn:hover, .inboxbtn:hover { background: color-mix(in srgb, var(--hd-ink) 10%, transparent); border-color: color-mix(in srgb, var(--hd-ink) 24%, transparent); color: var(--hd-ink); }
+.themebtn { border-radius: var(--r-m); }
+.mcpchip { padding: 0 11px; border-radius: var(--r-pill); }
+.pausebtn { border-radius: var(--r-pill); padding: 0 12px; }
+.mcpchip.warn, .pausebtn.on { background: var(--amber); border-color: var(--amber); color: var(--warn-on); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 22%, transparent); }
+.inboxbtn.ask { background: var(--peach); color: var(--peach-ink); border-color: transparent; }
+
+/* connection indicator: a breathing dot, red and still when down */
+.live { height: 26px; padding: 0 10px 0 9px; gap: 0; background: color-mix(in srgb, var(--hd-ink) 4%, transparent); color: var(--hd-soft); border-color: var(--hd-line); font: 500 var(--t-xs) var(--sans); letter-spacing: .01em; }
+.live { position: relative; }
+.live::before { width: 7px; height: 7px; margin-right: 7px; background: var(--ok-solid); }
+/* the pulse ring is a scaled, fading copy of the dot: transform and opacity run on the compositor, a box-shadow animation repaints every frame */
+.live::after { content: ""; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--ok-solid); opacity: 0; pointer-events: none; animation: shell-live 2.4s ease-out infinite; }
+.live.down { color: var(--hd-ink); border-color: color-mix(in srgb, var(--bad-solid) 70%, transparent); background: color-mix(in srgb, var(--bad-solid) 22%, transparent); }
+.live.down::before { background: var(--bad-solid); }
+.live.down::after { display: none; }
+@keyframes shell-live { 0% { opacity: .5; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(2.7); } }
+
+/* where bar and banner */
+.where { background: color-mix(in srgb, var(--surface2) 70%, var(--bg)); border-bottom: 1px solid var(--line); padding: 6px 20px; color: var(--soft); font-size: var(--t-xs); }
+/* before the server answers, the bar holds one empty line, so the page does not jump down when its text arrives */
+.where:empty::before { content: "\00a0"; }
+
+/* buttons */
+.btn {
+  min-height: var(--d-ctl); padding: 6px 14px; border-radius: var(--r-m); font-size: var(--t-b); font-weight: 550; letter-spacing: -.005em;
+  background: linear-gradient(180deg, var(--btn-hi), var(--forest)); color: var(--on-primary);
+  border: 1px solid color-mix(in srgb, var(--forest-deep) 70%, transparent);
+  box-shadow: var(--hl), var(--e1);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur-fast) var(--ease), filter var(--dur);
+}
+.btn:hover { background: linear-gradient(180deg, var(--btn-hi), var(--btn-hi)); box-shadow: var(--hl), var(--e2); }
+.btn:active { transform: translateY(.5px) scale(.985); filter: brightness(.95); box-shadow: var(--e1); }
+.btn.ghost { background: var(--raised); color: var(--ink); border-color: var(--line2); box-shadow: var(--e1); font-weight: 500; }
+.btn.ghost:hover { background: var(--surface2); border-color: color-mix(in srgb, var(--faint) 70%, var(--line2)); box-shadow: var(--e1); }
+.btn.ghost:active { background: var(--line); }
+.btn.danger { background: transparent; color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, transparent); box-shadow: none; }
+.btn.danger:hover { background: var(--red-bg); border-color: var(--red); box-shadow: none; }
+.btn.small { min-height: var(--d-ctl-s); padding: 3px 11px; font-size: var(--t-s); border-radius: var(--r-s); }
+.btn.round { border-radius: 50%; padding: 0; }
+.btn.done { background: var(--green); color: var(--green-ink); box-shadow: none; }
+.btn[disabled], .btn[aria-disabled="true"] { opacity: .45; box-shadow: none; transform: none; }
+.newbtn { border-radius: var(--r-m); box-shadow: var(--hl), var(--e1); background: linear-gradient(180deg, var(--btn-hi), var(--forest)); transition: box-shadow var(--dur) var(--ease), filter var(--dur); }
+.newbtn:hover { box-shadow: var(--hl), var(--e2); filter: brightness(1.06); }
+.linkbtn { text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); transition: color var(--dur), text-decoration-color var(--dur); }
+.linkbtn:hover { text-decoration-color: currentColor; }
+
+/* inputs */
+input[type=text], input[type=search], input[type=url], input[type=number], input[type=password], input:not([type]), textarea, select {
+  background-color: var(--raised); border: 1px solid var(--field-line); border-radius: var(--r-m);
+  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--shadow-ink) 3%, transparent); font-size: var(--t-b);
+}
+input:hover, textarea:hover, select:hover { border-color: color-mix(in srgb, var(--faint) 60%, var(--line2)); }
+input:focus, textarea:focus, select:focus { border-color: var(--forest-hi); box-shadow: var(--ring); }
+input[type=checkbox], input[type=radio] { accent-color: var(--forest-hi); }
+
+/* switches */
+.switch { width: 40px; height: 22px; background: var(--track-off); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--shadow-ink) 18%, transparent); transition: background var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.switch .knob, .switch i { top: 2px; left: 2px; width: 18px; height: 18px; background: var(--on-primary); box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-ink) 30%, transparent), 0 0 0 .5px color-mix(in srgb, var(--shadow-ink) 10%, transparent); transition: transform var(--dur-base) var(--ease); }
+.switch[aria-checked="true"] { background: var(--forest-hi); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--shadow-ink) 20%, transparent); }
+.switch[aria-checked="true"] .knob, .switch[aria-checked="true"] i { transform: translateX(18px); }
+.switch:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 2px; border-radius: var(--r-pill); }
+
+/* chips and badges */
+.chip, .pill, .step { border-radius: var(--r-pill); font-size: var(--t-xs); font-weight: 500; letter-spacing: .005em; padding: 1px 9px; line-height: 1.55; }
+.chip { background: var(--surface2); border-color: var(--line); }
+.chip.mono { font-family: var(--mono); font-size: var(--t-xs); }
+.pill { font-weight: 600; }
+kbd { font: 500 var(--t-xs) var(--mono); padding: 1px 6px; border-radius: var(--r-s); border: 1px solid var(--line2); border-bottom-width: 2px; background: var(--surface2); color: var(--soft); }
+
+/* menus and popovers */
+.menu-pop, .navpop, .thememenu, .inboxpop {
+  background: var(--glass); -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
+  border: 1px solid var(--line2); border-radius: var(--r-l); box-shadow: var(--pop); padding: 5px;
+  animation: shell-menu var(--dur-base) var(--ease-out) both; transform-origin: top right;
+}
+.navpop { transform-origin: top left; }
+/* a popover lands with a small overshoot (about 1 percent) so it feels placed, not faded; transform and opacity only, 160ms */
+@keyframes shell-menu { 0% { opacity: 0; transform: translateY(-6px) scale(.96); } 60% { opacity: 1; transform: translateY(1px) scale(1.008); } 100% { opacity: 1; transform: none; } }
+.menuitem, nav#nav .navpop a { border-radius: var(--r-m); padding: 7px 10px; font-size: var(--t-b); transition: background var(--dur) var(--ease); }
+nav#nav .navpop a { height: auto; display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.menuitem:hover, .menuitem:focus-visible, nav#nav .navpop a:hover { background: color-mix(in srgb, var(--forest-hi) 11%, var(--surface2)); color: var(--ink); }
+nav#nav .navpop a.active { background: color-mix(in srgb, var(--forest-hi) 14%, transparent); box-shadow: none; font-weight: 600; }
+
+/* popovers inside the header cannot blur (nested backdrop-filter), so keep them near-opaque */
+.top .menu-pop, .top .navpop, .top .thememenu, .top .inboxpop { background: var(--overlay); }
+
+/* modals */
+.modal-bg { background: var(--scrim); -webkit-backdrop-filter: blur(6px) saturate(120%); backdrop-filter: blur(6px) saturate(120%); }
+.modal { border-radius: var(--r-l); border-color: var(--line2); box-shadow: var(--pop); background: var(--overlay); }
+.modal header { padding: 18px 22px 10px; }
+@keyframes polish-pop { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* toasts */
+.toasts { gap: 8px; }
+.toast {
+  background: color-mix(in srgb, var(--hd-bg) 96%, transparent); -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid var(--hd-line); border-radius: var(--r-l); box-shadow: var(--soft-shadow); padding: 10px 14px; font-size: var(--t-s); line-height: 1.45;
+}
+.toast.bad { background: var(--toast-bad); color: var(--on-primary); border-left-width: 1px; border-color: color-mix(in srgb, var(--on-primary) 22%, transparent); }
+.toast.urgent { background: var(--peach); border-color: var(--amber); }
+@keyframes polish-toast { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* command palette */
+.cmdk-bg { background: var(--scrim); -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%); padding-top: 12vh; }
+.cmdk { width: min(640px, 100%); border-radius: var(--r-l); background: color-mix(in srgb, var(--overlay) 96%, transparent); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); border-color: var(--line2); box-shadow: var(--pop); }
+.cmdk-in {
+  padding: 16px 18px 16px 48px; font: 400 var(--t-m) var(--sans); letter-spacing: -.005em;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d968a' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") 18px center / 18px no-repeat !important;
+}
+.cmdk-list { padding: 6px; }
+.cmdk-grp { padding: 12px 10px 5px; font-size: var(--t-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.cmdk-it { padding: 8px 10px; border-radius: var(--r-m); font-size: var(--t-b); transition: background var(--dur-fast); }
+.cmdk-it:hover { background: color-mix(in srgb, var(--surface2) 80%, transparent); }
+.cmdk-it[aria-selected="true"] { background: color-mix(in srgb, var(--forest-hi) 12%, var(--raised)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--forest-hi) 28%, transparent); }
+.cmdk-it .hint { font: 500 var(--t-xs) var(--mono); color: var(--faint); flex: none; white-space: nowrap; }
+/* a long task name is clipped with an ellipsis (the full text is in the row's tooltip), never pushing the hint out */
+.cmdk-it > span:not(.hint) { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-foot { background: color-mix(in srgb, var(--surface2) 55%, transparent); gap: 14px; padding: 9px 16px; }
+.cmdk-foot kbd { font-size: var(--t-xs); padding: 0 5px; border-bottom-width: 1px; }
+.kbhelp { border-radius: var(--r-l); background: color-mix(in srgb, var(--overlay) 96%, transparent); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
+
+/* mobile: header packs into one row plus nav */
+@media (max-width: 860px) {
+  .top { height: auto; flex-wrap: wrap; align-items: center; }
+  .brand { order: 1; }
+  .meta { order: 2; flex: 1 1 0; justify-content: flex-end; flex-wrap: wrap; }
+  nav#nav { order: 3; flex: 1 0 100%; height: 40px; margin: 0 -4px; }
+  nav#nav > a, .navmore > summary { height: 40px; }
+  nav#nav > a.active::before, .navmore.active > summary::before { bottom: 1px; }
+  .cmdk-btn { padding: 0; justify-content: center; }
+  .cmdk-btn::before { margin: 0; }
+  .cmdk-btn kbd { display: none; }
+  .banner, .where { padding-left: 14px; padding-right: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live::before, .menu-pop, .navpop, .thememenu, .inboxpop, .modal, .modal-bg, .toast, .cmdk, .cmdk-bg, .kbhelp { animation: none !important; }
+  .btn, .switch, .switch i, .switch .knob, nav#nav > a, .navmore > summary::after { transition: none !important; }
+}
+
+/* A pill that already carries its own .dot must not also draw polish.css's ::before dot. */
+.pill:has(> .dot)::before { display: none; }
+
+/* ---- accessibility ---- */
+/* skip link: off screen until it takes keyboard focus */
+.skip-link {
+  position: fixed; top: 10px; left: 10px; padding: 9px 16px; border-radius: var(--r-m);
+  background: var(--hd-bg); color: var(--hd-ink); font-weight: 600; font-size: var(--t-b);
+  border: 2px solid var(--hd-ink); box-shadow: var(--pop); transform: translateY(-220%);
+}
+.skip-link:focus, .skip-link:focus-visible { transform: none; outline: 2px solid var(--amber); outline-offset: 2px; }
+.visually-hidden { clip-path: inset(50%); margin: -1px; padding: 0; border: 0; }
+/* a landmark or heading that only takes focus from script needs no ring of its own */
+main.view:focus, main.view:focus-visible, [tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+.a11y-h1:focus, [role="heading"][aria-level="1"]:focus-visible, h1:focus-visible, h2:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 4px; border-radius: var(--r-s); }
+/* a page heading that took focus from script (on load or after a route change) shows no ring until the keyboard is in use (a11y.js sets html.kbd) */
+html:not(.kbd) :is(h1, h2)[tabindex="-1"]:focus-visible { outline: none; }
+/* one visible keyboard ring, also where earlier rules removed the outline (3:1 against every surface) */
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 1px; }
+.feed:focus-visible, .jscroll:focus-visible, .gw-canvas:focus-visible, .menuitem:focus-visible, .srow-main:focus-visible, .fcard:focus-visible, nav#nav .navpop a:focus-visible, .cmdk-it:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: -2px; }
+.composer:focus-within, .box:focus-within { border-color: var(--forest-hi); box-shadow: var(--ring); }
+/* a field drawn inside a bordered wrapper shows its keyboard focus as a 2px ring on the wrapper (the field itself has none) */
+.composer:focus-within, .box:focus-within, .describe:focus-within, .hero-composer:focus-within, .composer-card:focus-within { outline: 2px solid var(--forest-hi); outline-offset: 1px; }
+.cmdk-in:focus-visible { outline: none; }
+.cmdk:focus-within { box-shadow: var(--pop), 0 0 0 2px var(--forest-hi); }
+.top .menu-pop :focus-visible, .top .navpop :focus-visible { outline-color: var(--forest-hi); }
+/* things that only show on hover also show when a control inside has focus */
+.msg:focus-within .msg-t, .sx-row:focus-within::before { opacity: 1; }
+
+@media (prefers-contrast: more) {
+  :root, :root[data-theme] { --ct: 1; --glass: var(--overlay); --scrim: color-mix(in srgb, var(--shadow-ink) 78%, transparent); }
+  .top, .menu-pop, .navpop, .thememenu, .inboxpop, .cmdk, .kbhelp, .toast, .modal-bg, .cmdk-bg { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cmdk, .kbhelp { background: var(--overlay); }
+  :focus-visible { outline-width: 3px; outline-offset: 2px; }
+  .btn, .btn.ghost, .chip, .pill, .step, kbd { border: 1px solid currentColor; }
+  .pill, .chip { font-weight: 600; }
+  a:not(.btn):not(.newbtn):not(.brand):not(.item):not(.skip-link) { text-decoration: underline; }
+  nav#nav > a, .navmore > summary { border: 1px solid transparent; }
+  nav#nav > a.active, .navmore.active > summary { border-color: currentColor; }
+  .cmdk-it[aria-selected="true"] { outline: 2px solid var(--ink); outline-offset: -2px; }
+}
+
+/* Windows high contrast (forced colors) replaces every background, so anything drawn only as a coloured box (status dots,
+   meters, the switch, the step strip) would vanish. Those keep their own colours and gain a system-colour edge, and the
+   current page, tab and pressed state get an underline that does not depend on a fill. */
+@media (forced-colors: active) {
+  .dot, .st-dot, .tc-dot, .ts-state, .adot, .cpdot, .gf-node, .gf-seg, .kpi-meter, .kpi-meter i, .lib-card .bar, .lib-card .bar i, .vc-bars i, .bars i, .gbars .gb, .gbars .gb i { forced-color-adjust: none; box-shadow: 0 0 0 1px CanvasText; }
+  .st-dot::after { display: none; }
+  .gf-seg { box-shadow: inset 0 0 0 1px CanvasText; }
+  .switch, .switch .knob, .switch i { forced-color-adjust: none; }
+  .switch { background: Canvas; box-shadow: inset 0 0 0 2px CanvasText; }
+  .switch .knob, .switch i { background: CanvasText; box-shadow: none; }
+  .switch[aria-checked="true"] { background: Highlight; box-shadow: inset 0 0 0 2px CanvasText; }
+  .switch[aria-checked="true"] .knob, .switch[aria-checked="true"] i { background: HighlightText; box-shadow: 0 0 0 1px CanvasText; }
+  [aria-current], [aria-selected="true"], [aria-pressed="true"], nav#nav > a.active, .navmore.active > summary { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .cmdk-it[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  :focus-visible { outline-width: 3px; }
+}
+
+.emptycard .row { justify-content: center; }
+
+/* ================= WCAG 2.2 AA ================= */
+/* 2.4.11 Focus Not Obscured: the sticky blurred header (and sticky bars inside a view) never hides a focused or anchor-jumped item */
+html { scroll-padding-top: calc(var(--header-h) + 18px); }
+:is(h1, h2, h3, h4, [id]) { scroll-margin-top: calc(var(--header-h) + 18px); }
+.boardwrap, .stage, .panelout, #rail, .feed, .cmdk-list, .mbody { scroll-padding-block: 56px 72px; }
+.cmdk-list { scroll-padding-block: 8px; }
+/* 2.5.8 Target Size (Minimum): nothing a pointer can hit is smaller than 24x24 CSS px, whatever the density. :where keeps the specificity at zero, so a component may be larger but never smaller. */
+:where(button, summary, select, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], .iconbtn) { min-height: var(--target); min-width: var(--target); }
+button.linkbtn, a.linkbtn, button.chip, button.step { display: inline-flex; align-items: center; min-height: var(--target); }
+:where(a.rt, summary.tp-h) { min-height: var(--target); display: flex; align-items: center; }
+input[type="checkbox"], input[type="radio"] { width: var(--target); height: var(--target); }
+.iconbtn { align-items: center; justify-content: center; }
+/* resizer handles: a 24px hit area on the content side of the divider, the visible line stays thin */
+.resizer { width: var(--target); }
+.rail-rz { width: var(--target); margin: 0 calc(var(--target) * -1) 0 0; z-index: calc(var(--z-raised) + 1); }
+.rail-rz::after { left: 0; }
+.side-rz { left: calc(var(--target) * -1); }
+.side-rz::after { left: auto; right: 0; }
+.resizer:hover::after, .resizer.on::after, .resizer:focus-visible::after { width: 3px; }
+/* 2.4.7 / 1.4.11 focus: a clipping card or lane must not cut the ring */
+html #board .bcard:focus-visible, html #board .bcard :focus-visible, html #board .cmpbtn:focus-visible, html #sessions a.session-link:focus-visible, html #view-dashboard a.glance-row:focus-visible, html #view-agents .newbtn:focus-visible { outline-offset: -3px; }
+html #view-agents .newbtn:focus-visible { outline-color: var(--on-primary); }
+#board .cols { padding: 4px 4px var(--sp-3); margin: -4px -4px 0; }
+
+/* ================= theme menu: density group, notification history ================= */
+.thememenu > button > svg.i { width: 18px; height: 18px; margin: 0 8px; flex: none; }
+.thememenu .menu-sep { margin-top: 6px; border-top: 1px solid var(--line); padding: 8px 10px 4px; font: 600 var(--t-xs) var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); display: flex; align-items: center; justify-content: space-between; }
+.thememenu .menu-sep .linkbtn { font: 500 var(--t-xs) var(--sans); text-transform: none; letter-spacing: 0; color: var(--link); }
+.notifymenu { width: 320px; }
+.nhist { list-style: none; margin: 0; padding: 0 2px; max-height: 260px; overflow-y: auto; }
+.nhist li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 8px; padding: 5px 6px; border-radius: var(--r-m); font-size: var(--t-s); line-height: 1.4; }
+.nhist li:hover { background: var(--surface2); }
+.nhist li > :first-child { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; color: var(--ink); }
+.nhist li.bad > :first-child { color: var(--bad-text); }
+.nhist li.bad > :first-child::before { content: "Error: "; font-weight: 600; }
+.nhist time { font-size: var(--t-xs); color: var(--faint); white-space: nowrap; }
+.nhist .iconbtn { color: var(--soft); }
+.nhist .iconbtn:hover { background: var(--surface2); }
+
+/* Board: the Move to... menu is a floating layer, so it sits on the overlay step with the popover shadow */
+.movemenu { position: fixed; min-width: 190px; padding: 5px; background: var(--overlay); border: 1px solid var(--line2); border-radius: var(--r-l); box-shadow: var(--pop); animation: shell-menu var(--dur-base) var(--ease-out) both; }
+.movemenu button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--r-m); background: transparent; color: var(--ink); font-size: var(--t-s); text-align: left; }
+.movemenu button small { font-size: var(--t-xs); color: var(--soft); }
+.movemenu button:hover, .movemenu button:focus-visible { background: color-mix(in srgb, var(--forest-hi) 12%, var(--overlay)); }
+.movemenu button:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: -2px; }
+.movemenu button[aria-disabled="true"] { color: var(--faint); cursor: default; }
+.movemenu button.here { font-weight: 600; }
+
+/* ================= loading: skeletons only for waits that last ================= */
+/* nothing shows for the first ~350ms (NN/g: under a second a skeleton or spinner is only flicker); a full view then gets a skeleton, one module an inline spinner */
+@keyframes skel-in { to { opacity: 1; } }
+.skeleton, .inline-busy { opacity: 0; animation: skel-in 1ms linear 350ms forwards; }
+.inline-busy { display: flex; align-items: center; gap: 10px; padding: 14px 4px; color: var(--soft); font-size: var(--t-s); }
+.busydot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line2); border-top-color: var(--forest-hi); animation: spin .8s linear infinite; }
+.skeleton i { animation-duration: 1.8s; } /* a slower shimmer: it is background, not a signal */
+
+/* ================= density: rows, cards, cells and controls follow the tokens ================= */
+html #view-agents #rail .item { padding-block: calc(var(--d-row-y) - 2px); margin-bottom: calc(var(--d-gap) / 2); }
+html table.ptable th, html table.bg-table th, html table.md-table th { padding-block: calc(var(--d-cell-y) - 2px); }
+html table.ptable td, html table.bg-table td, html table.md-table td { padding-block: var(--d-cell-y); }
+html #board .bcard { padding-top: calc(var(--d-card-y) - 2px); }
+html #board .bcol-body, html #board .bcol { gap: calc(var(--d-gap) - 2px); }
+html #sessions .sx-row, html #harness .srow-main { padding-block: var(--d-row-y); }
+html #sessions .lib-card, html #team .lib-card, html #harness .lib-card { padding-block: var(--d-card-y); margin-block: var(--d-gap); }
+html #board .bsearch, html #board .btools select { height: calc(var(--d-ctl) + 2px); }
+html[data-density="compact"] .btn.small { padding-block: 1px; }
+html[data-density="compact"] .nhist li, html[data-density="compact"] .movemenu button { padding-block: 3px; }
+
+/* ================= reduced motion: durations go to zero, the skeleton shows at once, nothing waits on an animation ================= */
+/* Preferences > Reduce motion "always" sets html[data-motion="reduce"]: the same rules as the system setting */
+html[data-motion="reduce"] { --dur-fast: .01ms; --dur-base: .01ms; --dur-slow: .01ms; --dur: .01ms; }
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: .01ms; --dur-base: .01ms; --dur-slow: .01ms; --dur: .01ms; }
+  .skeleton, .inline-busy { opacity: 1; animation: none; }
+  .busydot { animation: none; border-top-color: var(--line2); }
+  .movemenu { animation: none; }
+}
+
+.thememenu .menu-sep .linkbtn, .thememenu .nhist button { width: auto; padding: 2px 6px; }
+
+/* ================= round 3: theme menu, palette, popovers (the header's width rules live in the round 4 block at the end) ================= */
+/* theme and density menu: the chosen row carries a trailing check in both groups */
+.thememenu > button { position: relative; }
+.thememenu > button[aria-checked="true"]::after {
+  content: ""; flex: none; margin-left: auto; width: 16px; height: 16px; background: var(--link);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* command palette: a quiet icon column, the label clips, the hint stays on the right */
+.cmdk-it > svg { width: 16px; height: 16px; flex: none; color: var(--faint); }
+.cmdk-it[aria-selected="true"] > svg { color: var(--link); }
+.cmdk-foot kbd { min-width: 20px; text-align: center; }
+.cmdk-none { padding: 18px 12px; color: var(--soft); font-size: var(--t-s); text-align: center; }
+/* the keyboard help is taller than a short window: it scrolls inside itself, the header and close stay put */
+.kbhelp { max-height: min(86vh, 760px); overflow: auto; }
+.kbhelp .row.end { align-items: center; gap: 12px; }
+.kbhelp .row.end label { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; }
+
+/* ================= round 4: forms and modals ================= */
+/* one footer for every dialog: Cancel on the left, the main action on the right; it stays in view while a long form scrolls */
+.modal > .mfoot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: var(--sp-2, 8px); padding: 12px 22px 14px; background: var(--overlay); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-l) var(--r-l); }
+.modal > .mfoot > .row { display: flex; align-items: center; gap: var(--sp-2, 8px); flex-wrap: nowrap; margin: 0; padding: 0; }
+.modal > .mfoot > .row > .mf-cancel { margin-right: auto; }
+.modal > .mfoot .err { margin: 0; }
+.mbody > .row.mfoot-moved { display: none; }
+/* required marker, per-field error and character count, placed beside the field they belong to */
+.field .req { margin-left: 6px; font-size: var(--t-xs, 11.5px); font-weight: 500; color: var(--soft); }
+.field .fmeta { display: flex; justify-content: space-between; gap: var(--sp-3, 12px); min-height: 0; }
+.field .fcount { margin-left: auto; font-size: var(--t-xs, 11.5px); color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.field .fcount.warn { color: var(--warn-text, var(--soft)); font-weight: 600; }
+.field .ferr { display: flex; gap: 6px; align-items: flex-start; font-size: var(--t-s, 12.5px); font-weight: 500; color: var(--red); }
+.field .ferr[hidden] { display: none; }
+.field .ferr::before { content: ""; flex: none; width: 14px; height: 14px; margin-top: 2px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v6M12 16.5v.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v6M12 16.5v.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--red); }
+input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus { border-color: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 28%, transparent); }
+/* selects in a dialog or a card look like the text fields beside them: same radius, height and arrow room */
+.modal select, .field select, .lib-card select { border-radius: var(--r-m); min-height: var(--d-ctl); padding-right: 30px; }
+.modal textarea, .field textarea { resize: vertical; line-height: 1.5; }
+/* closing a form with edits asks first, inside the dialog, so nothing typed is lost to a stray Esc or backdrop click */
+.modal .discardbar { display: flex; align-items: center; gap: var(--sp-3, 12px); flex-wrap: wrap; padding: 10px 14px; border-radius: var(--r-m); background: var(--warn-bg, var(--surface2)); border: 1px solid color-mix(in srgb, var(--warn-text, var(--faint)) 45%, transparent); }
+.modal .discardbar span { flex: 1 1 200px; font-weight: 600; }
+/* a destructive confirm: the object is named, the dangerous button is on the right and red */
+.modal .btn.danger-solid { background: var(--red); border-color: var(--red); color: var(--overlay); } /* the text-red token on the dialog surface: the same contrast as the error text */
+.modal .btn.danger-solid:hover { background: color-mix(in srgb, var(--red) 88%, var(--ink)); border-color: transparent; }
+.modal .confirm-name { font-weight: 650; overflow-wrap: anywhere; }
+
+/* ================= round 4: the shell =================
+   One z-index scale for everything that floats. Content that sticks inside a view stays at 10 or below (those
+   views make their own stacking contexts), the header is above them, menus above the header, then dialogs,
+   the command palette, toasts and the skip link. Nothing in the shell uses a bare number any more. */
+:root { --z-raised: 5; --z-pop: 20; --z-sticky: 10; --z-header: 30; --z-menu: 50; --z-modal: 70; --z-palette: 80; --z-toast: 90; --z-skip: 100; }
+.top { z-index: var(--z-header); }
+.modal-bg { z-index: var(--z-modal); }
+.cmdk-bg { z-index: var(--z-palette); }
+.toasts { z-index: var(--z-toast); }
+.skip-link { z-index: var(--z-skip); }
+.inboxpop, .movemenu { z-index: var(--z-menu); }
+
+/* ---- header: never overflows. shell.js folds items in priority order when the row runs out of room ---- */
+.top { gap: 14px; padding: 0 16px; }
+.top > * { flex: none; }
+.meta { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.statusbtn, .inboxbtn { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 10px; border: 1px solid var(--hd-line); border-radius: var(--r-pill); background: color-mix(in srgb, var(--hd-ink) 4%, transparent); color: var(--hd-soft); font: 550 var(--t-s) var(--sans); white-space: nowrap; cursor: pointer;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.statusbtn:hover, .statusbtn[aria-expanded="true"] { background: color-mix(in srgb, var(--hd-ink) 10%, transparent); border-color: color-mix(in srgb, var(--hd-ink) 24%, transparent); color: var(--hd-ink); }
+.inboxbtn { margin-right: 0; }
+.inboxbtn .n { font-weight: 700; font-variant-numeric: tabular-nums; }
+.inboxbtn .lbl { margin-left: -3px; }
+.inboxbtn svg { width: 14px; height: 14px; }
+.st-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ok-solid); }
+.st-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok-solid); opacity: 0; animation: shell-live 2.4s ease-out infinite; }
+.statusbtn[data-tone="warn"] { background: var(--amber); border-color: var(--amber); color: var(--warn-on); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 22%, transparent); }
+.statusbtn[data-tone="warn"] .st-dot { background: var(--warn-on); }
+.statusbtn[data-tone="warn"] .st-dot::after, .statusbtn[data-tone="bad"] .st-dot::after { display: none; }
+.statusbtn[data-tone="bad"] { background: color-mix(in srgb, var(--bad-solid) 24%, transparent); border-color: color-mix(in srgb, var(--bad-solid) 75%, transparent); color: var(--hd-ink); }
+.statusbtn[data-tone="bad"] .st-dot { background: var(--bad-solid); }
+.statusbtn[data-tone="warn"]:hover { filter: brightness(1.06); }
+.top :is(.statusbtn, .inboxbtn, .cmdk-btn, .themebtn):focus-visible { outline: 2px solid var(--hd-ink); outline-offset: 2px; }
+
+/* the status popover holds the chips that used to crowd the header */
+.statuswrap { position: relative; display: inline-flex; }
+.statuspop { position: absolute; right: 0; top: calc(100% + 10px); width: 340px; padding: 6px; display: flex; flex-direction: column; background: var(--overlay); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r-l); box-shadow: var(--pop); z-index: var(--z-menu); animation: shell-menu var(--dur-base) var(--ease-out) both; transform-origin: top right; }
+.statuspop[hidden] { display: none; }
+.sp-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px; }
+.sp-row + .sp-row { border-top: 1px solid var(--line); }
+.sp-row:has(> [hidden]), .sp-row:has(> #meta:empty) { display: none; }
+.sp-k { font-size: var(--t-xs); font-weight: 550; color: var(--soft); }
+.statuspop .live { display: inline-flex; align-items: center; justify-self: start; height: auto; padding: 0; border: 0; background: transparent; color: var(--ink); font: 550 var(--t-s) var(--sans); }
+.statuspop .live.down { color: var(--bad-text); background: transparent; }
+.statuspop #meta { opacity: 1; color: var(--soft); font: var(--t-xs) var(--mono); overflow-wrap: anywhere; }
+.statuspop .mcpchip, .statuspop .pausebtn { width: 100%; justify-content: flex-start; height: var(--d-ctl-s); padding: 0 10px; border-radius: var(--r-m); background: var(--surface2); color: var(--ink); border: 1px solid var(--line2); font: 500 var(--t-s) var(--sans); box-shadow: none; }
+.statuspop .mcpchip:hover, .statuspop .pausebtn:hover { background: color-mix(in srgb, var(--forest-hi) 11%, var(--surface2)); border-color: var(--line2); color: var(--ink); }
+.statuspop .mcpchip.warn, .statuspop .pausebtn.on { background: var(--amber); border-color: var(--amber); color: var(--warn-on); box-shadow: none; }
+.statuspop .mcpchip .lbl .sub { display: inline; color: var(--soft); }
+.statuspop :focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 1px; }
+
+/* fold steps (shell.js adds these to .top, in this order, only while the row would overflow) */
+.cmdk-btn { min-width: 150px; }
+.top.c-search .cmdk-btn { min-width: 34px; width: 34px; padding: 0; justify-content: center; }
+.top.c-search .cmdk-btn span, .top.c-search .cmdk-btn kbd { display: none; }
+.top.c-search .cmdk-btn::before { margin: 0; }
+.top.c-inbox .inboxbtn .lbl { display: none; }
+.top.c-inbox .inboxbtn { padding: 0 10px; gap: 6px; }
+nav#nav .navpop a.navdup { display: none; }
+.top.c-sessions nav#nav > a.navprio[data-route="sessions"], .top.c-board nav#nav > a.navprio[data-route="board"] { display: none; }
+.top.c-sessions nav#nav .navpop a.navdup[data-route="sessions"], .top.c-board nav#nav .navpop a.navdup[data-route="board"] { display: flex; }
+.navmore { flex: none; }
+.navmore > summary { white-space: nowrap; }
+.navpop a .badge { margin-left: auto; }
+
+/* ---- banners: one anatomy (icon, words, actions), three tones ---- */
+.banner { flex: none; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 20px; border-bottom: 1px solid; font-size: var(--t-s); line-height: 1.45; background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-line); }
+.banner[hidden] { display: none; }
+.banner .bn-i { flex: none; display: inline-flex; }
+.banner .bn-i svg { width: 16px; height: 16px; }
+.banner .bn-t { flex: 1 1 auto; min-width: 0; }
+.banner .bn-t strong { font-weight: 650; }
+.banner .bn-t code { font: var(--t-xs) var(--mono); padding: 1px 5px; border-radius: var(--r-s); background: color-mix(in srgb, currentColor 12%, transparent); }
+.banner .bn-a { flex: none; display: flex; align-items: center; gap: 8px; }
+.banner.info { background: var(--info-bg); color: var(--info-text); border-color: var(--info-line); }
+.banner.bad { background: var(--bad-bg); color: var(--bad-text); border-color: var(--bad-line); }
+.banner.warn, .banner.expired { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-line); }
+.banner .btn.ghost { color: var(--ink); }
+
+/* ---- toasts: one stack under the header, centred, at most three; it never sits over the rail, the dashboard panels or the composer ---- */
+#toasts.toasts { position: fixed; top: calc(var(--header-h) + 12px); left: 50%; right: auto; bottom: auto; transform: translateX(-50%); width: min(460px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: stretch; gap: 8px; pointer-events: none; }
+#toasts .toast { pointer-events: auto; max-width: none; overflow-wrap: anywhere; display: flex; align-items: center; gap: 12px; justify-content: space-between; cursor: default; animation: shell-toast var(--dur-slow) var(--ease-out) both; }
+#toasts .toast.has-action .btn { flex: none; }
+#toasts .toast:not(.has-action) { cursor: pointer; }
+@keyframes shell-toast { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* ---- boot: a branded skeleton shows from the first paint until a view has drawn ---- */
+.boot { position: fixed; z-index: var(--z-sticky); top: var(--header-h); left: 0; right: 0; bottom: 0; display: flex; background: var(--bg); transition: opacity var(--dur-slow) var(--ease); }
+.boot.leaving { opacity: 0; pointer-events: none; }
+.boot-rail { width: 320px; flex: none; padding: 16px 14px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; }
+.boot-stage { flex: 1; max-width: 800px; margin: 0 auto; padding: 84px 24px 0; display: flex; flex-direction: column; gap: 18px; }
+.boot i { display: block; height: 14px; border-radius: var(--r-s); background: linear-gradient(90deg, var(--surface2) 25%, var(--line) 50%, var(--surface2) 75%); background-size: 300% 100%; animation: shell-shimmer 1.6s linear infinite; }
+.boot-rail i { height: 46px; border-radius: var(--r-m); }
+.boot-rail i:first-child { height: 38px; }
+.boot-h { width: 55%; height: 34px !important; margin: 0 auto; }
+.boot-box { height: 120px !important; border-radius: var(--r-l) !important; }
+@keyframes shell-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .boot i, .st-dot::after, .live::after, #toasts .toast, .statuspop { animation: none !important; } .boot { transition: none; } }
+
+/* ---- the g-then-letter hint ---- */
+.chordhint { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: var(--z-toast); display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--r-l); background: var(--overlay); color: var(--ink); border: 1px solid var(--line2); box-shadow: var(--pop); font-size: var(--t-s); }
+.chordhint[hidden] { display: none; }
+
+/* ---- print: the page's own content only ---- */
+@media print {
+  .top, #where, #banner, .skip-link, #toasts, #modal-root, .boot, .rail, .panels, .composer, .chordhint, .cmdk-bg { display: none !important; }
+  html, body { background: #fff !important; color: #000 !important; height: auto !important; overflow: visible !important; }
+  .view, .stage, .boardwrap, .panelout, .feed, main { display: block !important; position: static !important; height: auto !important; overflow: visible !important; max-height: none !important; }
+  main[hidden] { display: none !important; }
+  .view, .boardwrap, .panelout, .stage { background: #fff !important; }
+  /* paper is white: a dark theme's surfaces and light text never reach it */
+  body *, body *::before, body *::after { background: transparent !important; color: #000 !important; box-shadow: none !important; }
+  .btn, .iconbtn, .menu > summary { display: none !important; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; color: #444; }
+  .msg, .card, .tcard, pre { break-inside: avoid; }
+}
+.modal .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4, 16px); }
+.modal .formgrid > .field { margin: 0; align-content: start; }
+.modal header .mf-cancel { margin-left: auto; }
+.modal .mbody > .flabel { margin: 0 0 calc(var(--sp-2, 8px) * -1); }
+.modal .flabel + :is(textarea, input, select) { margin-top: 0; }
+
+/* ---- command palette and keyboard help, round 4 ---- */
+.cmdk-foot { flex-wrap: wrap; row-gap: 4px; }
+.cmdk-scopes { margin-left: auto; color: var(--faint); }
+.cmdk-it .hint.tag { font: 500 var(--t-xs) var(--sans); color: var(--faint); }
+.cmdk-none b { display: block; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+.kbhelp { width: min(580px, 100%); }
+.kbgroups { display: flex; flex-direction: column; gap: var(--sp-4); }
+.kbgroups h3 { margin: 0 0 var(--sp-2); font: 600 var(--t-s) var(--sans); color: var(--soft); }
+.chordhint kbd { margin: 0 2px; }
+.chordhint { max-width: min(92vw, 760px); flex-wrap: wrap; }
+.modal .row.mrow-end { justify-content: flex-end; }
+.modal .row.mrow-end > :first-child { margin-right: auto; }
+.modal header .iconbtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-m); }
+.themebtn:empty { visibility: hidden; }
+.chordhint { pointer-events: none; }
+
+/* ---- interaction primitives: one cursor, selection and disabled rule for every control (zero specificity, so a component may still refine it) ---- */
+:where(button, summary, select, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], a[href], label.toggle, input[type="checkbox"], input[type="radio"]) { cursor: pointer; }
+:where(button:disabled, select:disabled, input:disabled, textarea:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
+:where(button:disabled, [aria-disabled="true"]) { opacity: .5; }
+/* chrome is not text: dragging across a toolbar, tab, chip or menu never selects its labels; content (messages, code, diffs, fields) always can be selected and copied */
+.top, nav#nav, .navpop, .tabs, .toolbar, .chip, .pill, .badge, .btn, .cmdk-it, .cmdk-foot, .thememenu button, .menuitem, .statusbtn, .statuspop .sp-k { -webkit-user-select: none; user-select: none; }
+.feed, .msg, pre, code, kbd, .md, .sidebody, .dl, input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+.inboxbtn.ask:hover { filter: brightness(1.05); }
+.statusbtn:active, .inboxbtn:active, .cmdk-btn:active, .themebtn:active { transform: translateY(.5px); }
+.inboxpop { top: calc(var(--header-h) + 8px); right: 16px; padding: 8px; gap: 8px; }
+.inboxpop .menu-note { padding: 4px 6px 2px; color: var(--soft); font-size: var(--t-s); }
+
+/* in-page notices share the page banner's anatomy: a 16px icon, the words, the actions at the end; warn for what needs you, a quiet note for tips */
+.mcpbanner { gap: 12px; padding: 10px 14px; border: 1px solid var(--warn-line); border-radius: var(--r-m); background: var(--warn-bg); color: var(--warn-text); font-size: var(--t-s); line-height: 1.45; }
+.mcpbanner > svg { width: 16px; height: 16px; flex: none; }
+.su-banner { gap: 12px; padding: 10px 14px; border-radius: var(--r-m); font-size: var(--t-s); line-height: 1.45; }
+.su-banner svg { width: 16px; height: 16px; }
+/* the page-level error card: the shell stays, the view says plainly that it could not be drawn */
+.boundary { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: var(--z-menu); width: min(520px, calc(100vw - 32px)); box-sizing: border-box; padding: var(--sp-5); text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: 0 8px 28px color-mix(in srgb, var(--shadow-ink) 22%, transparent); }
+.boundary h3 { font: 600 var(--t-m) var(--sans); margin: 0 0 var(--sp-2); }
+.boundary p { color: var(--soft); margin: 0 0 var(--sp-3); }
+.boundary .row { justify-content: center; }

@@ -38,7 +38,7 @@ func uiAwaitBinary(bin string) (string, error) {
 			}
 		}
 		if !time.Now().Before(deadline) {
-			return "", fmt.Errorf("%s was missing, most likely because it was updating itself. Try Continue in a minute. (Cully looked for %s; run `%s --version` in a terminal to check it.)", name, bin, name)
+			return "", fmt.Errorf("%s was missing: not installed, or updating itself. If it is installed, try Continue in a minute; if not, install it or choose another tool next to the task box. (Cully looked for %s; run `%s --version` in a terminal to check it.)", name, bin, name)
 		}
 		time.Sleep(uiBinaryPoll)
 	}

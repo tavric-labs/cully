@@ -89,7 +89,7 @@ func (m *uiManager) proposalsCurateAt(now time.Time) int {
 	n := 0
 	uiSuggestMu.Lock()
 	for _, s := range uiReadAgentSuggestions() {
-		if s.State == "new" && !s.Pinned && !s.Created.IsZero() && s.Created.Before(cutoff) {
+		if s.State == "new" && !s.Pinned && !s.Created.IsZero() && (s.Created.Before(cutoff) || uiEvidenceStale(s.Evidence, now)) {
 			s.State = "archived"
 			uiDB().put("agentsuggest", s.ID, s)
 			n++
@@ -106,6 +106,18 @@ func (m *uiManager) proposalsCurateAt(now time.Time) int {
 	}
 	uiJobSuggestMu.Unlock()
 	return n
+}
+
+// uiEvidenceStale reports whether the newest session a proposal rests on is too old: the habit it saw may be
+// over, so the proposal expires instead of waiting for an answer to a question nobody is asking.
+func uiEvidenceStale(ev []uiEvidence, now time.Time) bool {
+	var newest time.Time
+	for _, e := range ev {
+		if e.At.After(newest) {
+			newest = e.At
+		}
+	}
+	return uiGate.EvidenceStale > 0 && !newest.IsZero() && now.Sub(newest) > time.Duration(uiGate.EvidenceStale)*24*time.Hour
 }
 
 // proposalSetLifecycle pins, archives or restores one agent or job proposal.

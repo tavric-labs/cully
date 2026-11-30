@@ -30,13 +30,20 @@ type uiSuggestion struct {
 	Preview   *uiChangePreview `json:"preview,omitempty"`   // what approving it would change
 	Pinned    bool             `json:"pinned,omitempty"`    // never goes stale
 	Lifecycle string           `json:"lifecycle,omitempty"` // active or archived
+	Gate      *uiGateInfo      `json:"gate,omitempty"`      // agents: close matches, expected value, when to stop it
 }
 
+// suggestions is what the Advisor shows: a coach or digest remark that an agent, job or rules suggestion already
+// makes is folded into that one, so a finding shows once.
 func (m *uiManager) suggestions() []uiSuggestion {
+	return dropRepeatedAcrossProducers(m.suggestionsRaw())
+}
+
+func (m *uiManager) suggestionsRaw() []uiSuggestion {
 	m.proposalsCurate()
 	out := []uiSuggestion{}
 	for _, s := range m.agentSuggestionsList() {
-		out = append(out, uiSuggestion{ID: s.ID, Kind: "agent", Title: "Agent: " + s.Name, Why: s.Why, Detail: s.Role, At: s.Created, Href: "#/dashboard/agents", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.agentPreview(s), Pinned: s.Pinned, Lifecycle: "active"})
+		out = append(out, uiSuggestion{ID: s.ID, Kind: "agent", Title: "Agent: " + s.Name, Why: s.Why, Detail: s.Role, At: s.Created, Href: "#/dashboard/agents", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.agentPreview(s), Pinned: s.Pinned, Lifecycle: "active", Gate: s.Gate})
 	}
 	for _, s := range m.jobSuggestionsList() {
 		out = append(out, uiSuggestion{ID: s.ID, Kind: "job", Title: "Background job: " + s.Name, Why: s.Why, Command: uiShowArgv(s.Command), After: s.After, At: s.Created, Href: "#/dashboard/jobs", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.jobPreview(s), Pinned: s.Pinned, Lifecycle: "active"})

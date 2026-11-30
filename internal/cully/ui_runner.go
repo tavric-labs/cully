@@ -1,7 +1,9 @@
 package cully
 
 import (
+	"bufio"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -191,3 +193,47 @@ func uiVersionOf(f func(string) string, agent string) string {
 
 var _ uiRunner = uiClaudeRunner{}
 var _ uiRunner = (*uiCodexRunner)(nil)
+
+// uiScanLines reads r a line at a time and hands each line to fn. A line longer than max is read to its end
+// and dropped (tooLong is told how long it was) rather than ending the loop: a harness that wrote a huge
+// line and then finds nobody reading would block on a full pipe for ever, and the task would look busy
+// until it was stopped. A real read error ends the loop.
+func uiScanLines(r io.Reader, max int, fn func([]byte), tooLong func(n int)) error {
+	br := bufio.NewReaderSize(r, 64*1024)
+	var buf []byte
+	skipped := 0
+	for {
+		part, isPrefix, err := br.ReadLine()
+		if len(part) > 0 || (err == nil && !isPrefix) {
+			switch {
+			case skipped > 0:
+				skipped += len(part)
+			case len(buf)+len(part) > max:
+				skipped = len(buf) + len(part)
+				buf = nil
+			default:
+				buf = append(buf, part...)
+			}
+		}
+		if err == nil && !isPrefix {
+			if skipped > 0 {
+				if tooLong != nil {
+					tooLong(skipped)
+				}
+			} else {
+				fn(buf)
+			}
+			buf, skipped = buf[:0], 0
+			continue
+		}
+		if err != nil {
+			if err == io.EOF {
+				if skipped == 0 && len(buf) > 0 {
+					fn(buf)
+				}
+				return nil
+			}
+			return err
+		}
+	}
+}

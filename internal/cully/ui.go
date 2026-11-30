@@ -61,8 +61,11 @@ func parseUIFlags(args []string) (uiOptions, error) {
 	fs.Var(&agents, "agent", "an agent you launch Cully with: claude, codex or cursor (repeatable; the UI focuses on these)")
 	fs.BoolVar(&o.NoConflictAlerts, "no-conflict-alerts", false, "do not warn agents when two of them edit the same file")
 	fs.BoolVar(&o.Quiet, "quiet", false, "do not print the sign-in link (another command shows it)")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		return o, errors.New(uiUsage)
+	if err := fs.Parse(args); err != nil {
+		return o, fmt.Errorf("%v\n%s", err, uiUsage)
+	}
+	if fs.NArg() != 0 {
+		return o, fmt.Errorf("unexpected argument %q (to pick a folder use --repo DIR)\n%s", fs.Arg(0), uiUsage)
 	}
 	if (o.TLSCert == "") != (o.TLSKey == "") {
 		return o, errors.New("--tls-cert and --tls-key go together")
@@ -174,12 +177,19 @@ func RunUI(w io.Writer, args []string) error {
 		return fmt.Errorf("create UI token: %w", err)
 	}
 	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
+	m.launchAgents = append([]string(nil), o.Agents...)
 	for _, a := range o.Agents {
 		_ = m.mcp.markInUse(a)
 	}
+	if hung, queued := m.recoverAfterRestart(); hung > 0 || queued > 0 {
+		fmt.Fprintf(w, "restart: %d interrupted tasks can be resumed, %d queued tasks restored\n", hung, queued)
+	}
 	ln, err := net.Listen("tcp", o.Addr)
 	if err != nil {
-		return err
+		if errors.Is(err, syscall.EADDRINUSE) {
+			return fmt.Errorf("port %s is already in use, perhaps by another cully ui. Run `cully ui url` to get the link to the one that is running, or start this one on a free port with --addr 127.0.0.1:0", o.Addr)
+		}
+		return fmt.Errorf("cannot listen on %s: %w", o.Addr, err)
 	}
 	scheme := "http"
 	if o.TLSCert != "" {
@@ -199,7 +209,7 @@ func RunUI(w io.Writer, args []string) error {
 		fmt.Fprintln(w, "folders: none yet; add a git repository folder from the page")
 	}
 	if tokens.count() == 0 {
-		fmt.Fprintf(w, "tokens: none found in %s; agents use the Claude login of this user\n", o.Tokens)
+		fmt.Fprintf(w, "tokens: none found in %s; that is fine: each tool (Claude Code, Codex, Cursor) uses its own login. A tokens file is only for rotating several Claude accounts\n", o.Tokens)
 	} else {
 		fmt.Fprintf(w, "tokens: %d, assigned round-robin\n", tokens.count())
 	}

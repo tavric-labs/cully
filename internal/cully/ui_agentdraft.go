@@ -124,7 +124,7 @@ func (m *uiManager) agentDraft(text string) (uiAgentDraft, error) {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	out, err := m.cfg.Advisor("claude", cwd, false, uiAgentDraftPrompt+m.cfg.Tokens.redact(text)+"\n")
+	out, err := m.cfg.Advisor(m.advisorHarness(false), cwd, false, uiAgentDraftPrompt+m.cfg.Tokens.redact(text)+"\n")
 	if err != nil {
 		return uiAgentDraft{}, errors.New("Cully could not ask the advisor right now; try again in a moment")
 	}

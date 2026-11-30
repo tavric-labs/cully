@@ -45,6 +45,8 @@
   }
   const INLINE = [
     [/^`+([^`]|[^`][\s\S]*?[^`])`+(?!`)/, (m) => code(m[1].trim())],
+    // an image is never loaded from a message (it would call out from this page): show a link that says what it is
+    [/^!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/, (m) => link('Image: ' + (m[1] || m[2]), m[2])],
     [/^\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/, (m) => link(inline(m[1]), m[2])],
     [/^<(https?:\/\/[^>\s]+)>/, (m) => link(m[1], m[1])],
     [/^https?:\/\/[^\s<>)\]]+[^\s<>)\].,;:!?'"]/, (m) => link(m[0], m[0])],
@@ -63,7 +65,7 @@
       const ch = text[i];
       if (ch === '\\' && i + 1 < text.length && /[\\`*_{}[\]()#+\-.!|~>]/.test(text[i + 1])) { buf += text[i + 1]; i += 2; continue; }
       let hit = null;
-      if ('`[<*_~h'.includes(ch) && (i === 0 || !/[A-Za-z0-9]/.test(text[i - 1]) || ch === '`' || ch === '[' || ch === '<')) {
+      if ('`[<*_~h!'.includes(ch) && (i === 0 || !/[A-Za-z0-9]/.test(text[i - 1]) || ch === '`' || ch === '[' || ch === '<')) {
         const rest = text.slice(i);
         for (const [re, make] of INLINE) { const m = re.exec(rest); if (m) { hit = [m, make]; break; } }
       }
