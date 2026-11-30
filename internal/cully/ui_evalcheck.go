@@ -294,23 +294,105 @@ func uiEvalCmdRecorded(dir, command string) bool {
 	return false
 }
 
-// uiCheckRecordedSame guards an npm or make command against the agent having rewritten the file that defines it:
-// the worktree's definition must equal the one in the folder the case came from.
+// uiCheckDefinitionSame guards an npm or make command against the run having changed what the command means.
+// Every file that can change it must equal the one in the folder the case came from, or the check is skipped and
+// a judge covers it instead:
+//   - npm: package.json, a project .npmrc (it can name another script shell or run a script on load), and the
+//     tools npm puts on the path (node_modules/.bin), which may not contain one the folder does not have.
+//   - make: Makefile and every file it includes. GNU make reads GNUmakefile, then makefile, before Makefile, so a
+//     run could plant one; uiCheckRun also passes -f Makefile so those are never read, and a differing one is
+//     refused here as well so the reason is plain.
 func uiCheckDefinitionSame(src, wt string, argv []string) error {
-	var files []string
 	switch argv[0] {
 	case "npm":
-		files = []string{"package.json"}
+		if err := uiCheckSameFile(src, wt, "package.json", true); err != nil {
+			return err
+		}
+		if err := uiCheckSameFile(src, wt, ".npmrc", false); err != nil {
+			return err
+		}
+		return uiCheckBinsFromSource(src, wt)
 	case "make":
-		files = []string{"Makefile"}
-	default:
+		if err := uiCheckSameFile(src, wt, "Makefile", true); err != nil {
+			return err
+		}
+		for _, f := range []string{"GNUmakefile", "makefile"} {
+			if err := uiCheckSameFile(src, wt, f, false); err != nil {
+				return err
+			}
+		}
+		return uiCheckMakeIncludesSame(src, wt, "Makefile", 0, map[string]bool{})
+	}
+	return nil
+}
+
+// uiCheckSameFile says an error when rel differs between the folder and the worktree. A file that is missing from
+// both is the same, unless mustExist.
+func uiCheckSameFile(src, wt, rel string, mustExist bool) error {
+	a, e1 := uiCheckReadSmall(filepath.Join(src, rel))
+	b, e2 := uiCheckReadSmall(filepath.Join(wt, rel))
+	if !mustExist && os.IsNotExist(e1) && os.IsNotExist(e2) {
 		return nil
 	}
-	for _, f := range files {
-		a, e1 := uiCheckReadSmall(filepath.Join(src, f))
-		b, e2 := uiCheckReadSmall(filepath.Join(wt, f))
-		if e1 != nil || e2 != nil || !bytes.Equal(a, b) {
-			return errors.New(f + " was changed by the run, so the approved command no longer means what you approved")
+	if e1 != nil || e2 != nil || !bytes.Equal(a, b) {
+		return errors.New(rel + " was changed by the run, so the approved command no longer means what you approved")
+	}
+	return nil
+}
+
+// uiCheckBinsFromSource refuses a worktree whose node_modules/.bin holds a tool the folder's does not, because
+// npm puts that directory first on the path and a script such as "jest" would run the planted one.
+func uiCheckBinsFromSource(src, wt string) error {
+	ents, err := os.ReadDir(filepath.Join(wt, "node_modules", ".bin"))
+	if err != nil {
+		return nil
+	}
+	for _, e := range ents {
+		if _, err := os.Lstat(filepath.Join(src, "node_modules", ".bin", e.Name())); err != nil {
+			return errors.New("the run put its own tool (" + e.Name() + ") in node_modules/.bin, so the approved command could run something you never approved")
+		}
+	}
+	return nil
+}
+
+// uiCheckMakeIncludesSame follows the include, -include and sinclude lines of a makefile and requires every
+// included file to be the same in the worktree. An include that names a variable or a pattern, an absolute path or
+// a parent directory cannot be checked, so it is refused.
+func uiCheckMakeIncludesSame(src, wt, rel string, depth int, seen map[string]bool) error {
+	if depth > 4 || seen[rel] {
+		return nil
+	}
+	seen[rel] = true
+	text, err := uiCheckReadSmall(filepath.Join(src, rel))
+	if err != nil {
+		return nil
+	}
+	for _, line := range strings.Split(string(text), "\n") {
+		l := strings.TrimSpace(line)
+		var rest string
+		switch {
+		case strings.HasPrefix(l, "include "), strings.HasPrefix(l, "include\t"):
+			rest = l[len("include"):]
+		case strings.HasPrefix(l, "-include "), strings.HasPrefix(l, "-include\t"):
+			rest = l[len("-include"):]
+		case strings.HasPrefix(l, "sinclude "), strings.HasPrefix(l, "sinclude\t"):
+			rest = l[len("sinclude"):]
+		default:
+			continue
+		}
+		if i := strings.Index(rest, "#"); i >= 0 {
+			rest = rest[:i]
+		}
+		for _, name := range strings.Fields(rest) {
+			if strings.ContainsAny(name, "$*?[]~%") || filepath.IsAbs(name) || strings.Contains(name, "..") {
+				return errors.New("Makefile includes " + name + ", which cannot be checked against the approved copy")
+			}
+			if err := uiCheckSameFile(src, wt, filepath.Clean(name), false); err != nil {
+				return err
+			}
+			if err := uiCheckMakeIncludesSame(src, wt, filepath.Clean(name), depth+1, seen); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -399,7 +481,12 @@ func uiCheckRun(c uiExecCheck, src, wt, text string, timeout time.Duration) uiCh
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, bin, c.Argv[1:]...)
+		args := c.Argv[1:]
+		if c.Argv[0] == "make" {
+			// Name the makefile outright: make would otherwise read a GNUmakefile or makefile the run planted.
+			args = append([]string{"-f", "Makefile"}, args...)
+		}
+		cmd := exec.CommandContext(ctx, bin, args...)
 		cmd.Dir = wt
 		cmd.Stdin = nil
 		out := &uiCapWriter{max: uiCheckOutMax}
