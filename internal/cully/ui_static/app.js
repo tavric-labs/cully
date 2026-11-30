@@ -2132,9 +2132,10 @@
     const sum = G.actSummary(n);
     const needs = n.phase === 'needs-you';
     const acts = n.acts || [];
+    const stepTitle = n.phase === 'tool' && n.tool ? n.tool : n.phase === 'earlier' ? (n.summary || 'Earlier steps') : G.nodeLabel(n);
     const head = h('div', { class: 'gf-head' },
       h('span', { class: 'pill ph-' + n.phase }, G.PHASE_LABEL[n.phase] || n.phase),
-      h('b', { class: 'gf-title' }, n.phase === 'tool' && n.tool ? n.tool : n.phase === 'earlier' ? (n.summary || 'Earlier steps') : G.nodeLabel(n)),
+      stepTitle && stepTitle !== (G.PHASE_LABEL[n.phase] || n.phase) ? h('b', { class: 'gf-title' }, stepTitle) : null, // the pill already says the phase: say it once
       n.count > 1 && (n.phase === 'tool' || n.phase === 'working') ? h('span', { class: 'chip' }, n.count + ' times') : null,
       h('span', { class: 'sp' }),
       h('span', { class: 'faint small' }, (n.start ? new Date(n.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '') + ', ' + (open ? G.dur(ms) + ' so far' : G.dur(ms))));
@@ -2200,7 +2201,7 @@
       if (lane !== lastLane) {
         const meta = lanes.get(lane) || { label: lane, agent: '' };
         // the harness chip already says "Claude"; the bold part says which session, never the same word again
-        const rest = String(meta.label || lane); const tail = meta.agent && rest.toLowerCase().startsWith(meta.agent.toLowerCase()) ? rest.slice(meta.agent.length).trim() : rest;
+        const rest = String(meta.label || lane); const tail0 = meta.agent && rest.toLowerCase().startsWith(meta.agent.toLowerCase()) ? rest.slice(meta.agent.length).trim() : rest; const tail = /^code$/i.test(tail0) ? '' : tail0; // "Claude Code" is the product name, not a session name
         flow.append(h('div', { class: 'gf-lane' }, meta.agent ? harnessChip(meta.agent) : null, h('b', {}, meta.agent ? (tail ? 'Session ' + tail : k ? 'New session' : 'This run') : tail || 'This run'), k && tail ? h('span', { class: 'faint small' }, 'a new session') : null));
         lastLane = lane;
       }
@@ -2370,7 +2371,7 @@
       for (const e of L.edges) {
         const q1 = byId.get(e.from); const q2 = byId.get(e.to);
         vp.append(sv('path', { class: 'gw-edge' + (e.cross ? ' cross' : ''), d: e.d, 'marker-end': 'url(#gw-arrow)' }, sv('title', {}, e.reasonLabel || e.reason)));
-        if (q1 && q2 && e.reasonLabel) vp.append(sv('text', { class: 'gw-edgel', x: (q1.x + q1.w + q2.x) / 2, y: (q1.y + q2.y + q1.h) / 2 - 8, 'text-anchor': 'middle' }, uiClipText(e.reasonLabel, 24)));
+        if (q1 && q2 && e.reasonLabel) vp.append(sv('text', { class: 'gw-edgel', x: (q1.x + q1.w + q2.x) / 2, y: Math.min(q1.y, q2.y) - 8, 'text-anchor': 'middle' }, uiClipText(e.reasonLabel, 30))); // above the nodes, where the next node cannot cover it
       }
       for (const b of L.back) vp.append(sv('g', { class: 'gw-back' }, sv('path', { d: b.d, 'marker-end': 'url(#gw-arrow)' }, sv('title', {}, 'The same two steps repeated ' + b.count + ' times')), sv('text', { x: b.lx, y: b.ly, 'text-anchor': 'middle' }, b.label)));
       if (!st.sel || !byId.has(st.sel)) st.sel = L.nodes[L.nodes.length - 1].id;
@@ -2395,7 +2396,7 @@
       stripBox.classList.toggle('dense', L.nodes.length > 60); if (L.nodes.length > 60) for (const b of stripBox.querySelectorAll('.gf-seg')) b.tabIndex = -1; // the arrow keys on the canvas are the keyboard way
       const mini = h('i', { class: 'gw-mini', 'aria-hidden': 'true' }); stripBox.append(mini); st.cum = G.cumulative(G.strip({ nodes: L.nodes.map((q) => q.node) }, now));
       st.onView = () => G.miniSync(mini, st.cum, L.opts, -st.tx / st.scale, (size().w - st.tx) / st.scale);
-      if (!st.fitted) { st.fitted = true; if (L.nodes.length > 6) { st.scale = 1; centerOn(st.sel); } else fit(); } else apply();
+      if (!st.fitted) { st.fitted = true; const r0 = size(); const fs = Math.min((r0.w - 40) / L.width, (r0.h - 40) / L.height); if (L.nodes.length > 6 && fs < 0.55) { st.scale = 1; centerOn(st.sel); const p0 = L.nodes.find((x) => x.id === st.sel); if (p0) { st.tx = r0.w - 40 - (p0.x + p0.w) * st.scale; apply(); } } else fit(); } else apply(); // a trace that stays readable when fitted opens whole; a long one opens on its latest state
       drawPanel();
     }
 

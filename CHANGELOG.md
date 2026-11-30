@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make the task graph easier to read: the large window opens on the whole trace when it stays readable, and otherwise on the latest state with the steps before it in view instead of an empty canvas. Arrow labels sit above the steps so the next step no longer covers them, and the Graph tab cards no longer say the phase twice or label a Claude run "Session Code".
+
 - Move Agents and Dashboard out of the browser UI's More menu into the header. They fold back into More, after search and the inbox label, when the header is too narrow, and More keeps their badge. An open task window no longer lists the tasks a restart interrupted; they stay on the Tasks home and the All tasks page.
 
 - Fix the browser UI on a phone: the Sessions list controls (Group, Sort, Compact) wrap instead of forcing a sideways scroll, a long folder path in Open now wraps instead of being cut off, and the Get started counter stays on one line.
