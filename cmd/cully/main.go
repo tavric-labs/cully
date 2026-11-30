@@ -65,6 +65,7 @@ Usage:
   cully ui [--addr HOST:PORT] [--repo DIR]... [--tokens FILE] [--max-agents N] [--tls-cert F --tls-key F]
                                          Browser UI: give a task, spawn agents, talk to them, plus the Cully dashboard
   cully ui url                           Print this repository's UI link, starting the UI in the background if needed
+  cully ui status                        Print the URLs of running UI servers
   cully apply <n> [--dry-run] [--yes] [--cwd DIR]
   cully mcp add --url URL [--agent claude|codex|cursor] [--oauth]
   cully version

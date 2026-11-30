@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--tokens FILE] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url"
+const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--tokens FILE] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status"
 
 type uiOptions struct {
 	Addr      string
@@ -153,6 +153,12 @@ func loadOrCreateUIToken() (string, error) {
 
 // RunUI implements `cully ui`: the browser UI for spawning and talking to agents.
 func RunUI(w io.Writer, args []string) error {
+	if len(args) > 0 && args[0] == "status" {
+		if len(args) != 1 {
+			return errors.New(uiUsage)
+		}
+		return printUIStatus(w)
+	}
 	if len(args) > 0 && args[0] == "url" {
 		if len(args) != 1 {
 			return errors.New(uiUsage)
@@ -195,13 +201,10 @@ func RunUI(w io.Writer, args []string) error {
 	if o.TLSCert != "" {
 		scheme = "https"
 	}
-	host := ln.Addr().String()
-	if h, port, err := net.SplitHostPort(host); err == nil && (h == "::" || h == "0.0.0.0") {
-		name, _ := os.Hostname()
-		host = net.JoinHostPort(name, port)
-	}
+	endpoint := uiServerAddress{Scheme: scheme, Addr: ln.Addr().String()}
+	defer recordUIServer(endpoint)()
 	if !o.Quiet {
-		fmt.Fprintf(w, "Cully UI  %s://%s/?token=%s\n", scheme, host, token)
+		fmt.Fprintf(w, "Cully UI  %s?token=%s\n", endpoint.link(), token)
 	}
 	if repos := m.repoList(); len(repos) > 0 {
 		fmt.Fprintf(w, "folders: %s\n", strings.Join(repoPaths(repos), ", "))
