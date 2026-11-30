@@ -1383,11 +1383,12 @@
         : h('span', { class: 'step ' + s.status, title: s.detail || '' }, label);
     }));
     const tabLabel = (k, label) => label + (k === 'changes' && a.files && a.files.length ? ' (' + a.files.length + (a.files.length >= 50 ? '+' : '') + ')' : k === 'calls' && S.feed && S.feed.calls.length ? ' (' + S.feed.calls.length + ')' : k === 'queue' && (a.queue || []).length ? ' (' + a.queue.length + ')' : '');
-    $('tabs').replaceChildren(...[['chat', 'Chat'], ['graph', 'Graph'], ['calls', 'Calls'], ['queue', 'Queue'], ['changes', 'Changes'], ['handoff', 'Summary']].map(([k, label]) =>
+    const hasQueue = (a.queue || []).length > 0; // an empty Queue tab is noise: it appears while messages wait
+    $('tabs').replaceChildren(...[['chat', 'Chat'], ['graph', 'Graph'], ['calls', 'Calls'], ['queue', 'Queue'], ['changes', 'Changes'], ['handoff', 'Summary']].filter(([k]) => k !== 'queue' || hasQueue || S.tab === 'queue').map(([k, label]) =>
       h('button', { class: S.tab === k ? 'on' : '', role: 'tab', 'aria-selected': String(S.tab === k), onclick: () => setTab(k) }, tabLabel(k, label))));
     $('tabs').setAttribute('role', 'tablist'); $('tabs').setAttribute('aria-label', 'Task views'); $('tabs-side').setAttribute('role', 'tablist'); $('tabs-side').setAttribute('aria-label', 'Side panel');
     const sideKind = sideKindNow();
-    $('tabs-side').replaceChildren(...[['graph', 'Graph'], ['calls', 'Calls'], ['queue', 'Queue'], ['changes', 'Changes'], ['handoff', 'Summary']].map(([k, label]) =>
+    $('tabs-side').replaceChildren(...[['graph', 'Graph'], ['calls', 'Calls'], ['queue', 'Queue'], ['changes', 'Changes'], ['handoff', 'Summary']].filter(([k]) => k !== 'queue' || hasQueue || sideKind === 'queue').map(([k, label]) =>
       h('button', { class: sideKind === k ? 'on' : '', role: 'tab', 'aria-selected': String(sideKind === k), onclick: () => setTab(k) }, tabLabel(k, label))));
     if (S.feed) {
       S.feed.composer.hidden = finished;
@@ -2120,7 +2121,6 @@
     for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
     return el;
   }
-  const GRAPH_LEGEND = [['working', 'Working'], ['tool', 'Waiting on a tool'], ['needs-you', 'Needs you'], ['helper', 'Waiting on a helper'], ['checking', 'Checking'], ['stuck', 'Stuck'], ['done', 'Done'], ['failed', 'Failed or stopped']];
   const ANSWER_WORDS = { allowed: 'Allowed once', 'allowed-always': 'Allowed for the rest of the task', denied: 'Denied', expired: 'No answer in time, so it was not allowed' };
   const ACT_GLYPH = { tool: '>', said: '"', you: '@', plan: '#', note: '-', error: '!', turn: '|' };
   const ACT_WORD = { tool: 'Tool', said: 'It said', you: 'You said', plan: 'Plan', note: 'Note', error: 'Error', turn: 'Turn' };
@@ -2134,11 +2134,12 @@
     const acts = n.acts || [];
     const stepTitle = n.phase === 'tool' && n.tool ? n.tool : n.phase === 'earlier' ? (n.summary || 'Earlier steps') : G.nodeLabel(n);
     const head = h('div', { class: 'gf-head' },
-      h('span', { class: 'pill ph-' + n.phase }, G.PHASE_LABEL[n.phase] || n.phase),
+      h('span', { class: 'pill ph-' + n.phase }, n.phase === 'tool' && n.tool ? 'Tool' : G.PHASE_LABEL[n.phase] || n.phase), // the tool's own name follows; "Waiting on a tool" squeezed it out
       stepTitle && stepTitle !== (G.PHASE_LABEL[n.phase] || n.phase) ? h('b', { class: 'gf-title' }, stepTitle) : null, // the pill already says the phase: say it once
       n.count > 1 && (n.phase === 'tool' || n.phase === 'working') ? h('span', { class: 'chip' }, n.count + ' times') : null,
       h('span', { class: 'sp' }),
-      h('span', { class: 'faint small' }, (n.start ? new Date(n.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '') + ', ' + (open ? G.dur(ms) + ' so far' : G.dur(ms))));
+      h('span', { class: 'faint small' }, (n.start ? new Date(n.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + ', ' + (open ? G.dur(ms) + ' so far' : G.dur(ms))),
+      h('button', { type: 'button', class: 'iconbtn gf-show', title: 'Show this step on the graph', 'aria-label': 'Show this step on the graph', onclick: () => openGraphWindow(a, n.id) }, icon('branch')));
     const lines = [];
     if (needs) {
       if (!(n.tags || []).includes('permission') && !n.summary && !n.tool && !n.answer) lines.push(h('p', { class: 'gf-line' }, open ? 'The turn ended. It is waiting for your next message.' : 'The turn ended and it waited for your next message, ' + G.dur(ms) + '.')); // no question was asked: this is the end of a turn
@@ -2167,9 +2168,8 @@
     if (n.phase === 'stuck') notes.push(h('p', { class: 'faint small' }, 'Cully thinks the task was going in circles. That is a guess from repeated calls.'));
     if (n.phase === 'failed') notes.push(h('p', { class: 'faint small' }, 'The task failed here. From outside, Cully cannot tell what caused it.'));
     if (n.phase === 'earlier') notes.push(h('p', { class: 'faint small' }, 'Older plain steps were folded into this one to keep the graph short. Questions to you, stuck spells, helpers and failures are kept.'));
-    const show = h('button', { type: 'button', class: 'linkbtn gf-show', title: 'See this state on the graph, with what it did and how', onclick: () => openGraphWindow(a, n.id) }, 'Show on graph');
     return h('article', { class: 'gf-card ph-' + n.phase + (open ? ' open' : '') + (extra && extra.suspected ? ' suspected' : '') + (needs ? ' needs' : '') },
-      head, ...lines, chips.length ? h('div', { class: 'row gf-chips' }, ...chips) : null, more, show, ...notes);
+      head, ...lines, chips.length ? h('div', { class: 'row gf-chips' }, ...chips) : null, more, ...notes);
   }
   function renderGraph(body, a, view) {
     const G = window.CullyGraph;
@@ -2211,12 +2211,9 @@
       const lp = loops.get(n.id);
       if (lp) flow.append(h('div', { class: 'gf-loop' }, h('span', { class: 'gf-loopchip' }, icon('refresh'), 'These two steps repeated ' + lp.count + ' times, shown once')));
     });
-    // the key lists only the states this trace actually has, so it is short; "Suspected" shows only when a step is under suspicion
-    const seenPh = new Set(col.nodes.map((n) => n.phase));
-    const legend = h('div', { class: 'glegend', 'aria-label': 'Legend' }, ...GRAPH_LEGEND.filter(([k]) => seenPh.has(k)).map(([k, t]) => h('span', { class: 'gl' }, h('span', { class: 'gsw ph-' + k }), t)), suspect.size ? h('span', { class: 'gl' }, h('span', { class: 'gsw dashed' }), 'Suspected, only a hint') : null);
     body.replaceChildren(
       h('div', { class: 'ghead' }, h('b', {}, G.headline(view, now)), live ? h('span', { class: 'faint small' }, 'updating live') : null, h('span', { class: 'sp' }), h('button', { type: 'button', class: 'btn small', title: 'Open the graph in a large window', onclick: () => openGraphWindow(a) }, icon('branch'), 'Open the graph')),
-      bar, legend, flow,
+      bar, flow,
       view.mermaid ? h('details', { class: 'gtext' }, h('summary', { class: 'faint small' }, 'Text version of the same trace'), h('pre', { class: 'gpre' }, view.mermaid)) : null,
       h('p', { class: 'faint small' }, view.note || ''));
     // the first draw starts at the top, with the headline and key in view; only a reader already at the end follows a live trace

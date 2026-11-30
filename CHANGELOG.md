@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Simplify the task window's side panel. The Queue tab shows only while messages are waiting, the Graph tab drops its colour key and lists each step as one compact row (the phase, the tool's name, the time, and a small icon that opens the step on the large graph) with the reason for a step as quiet text on the connector.
+
 - Move the browser UI's pop-up messages to the bell. They now appear as small cards at the top right under the bell instead of a wide card in the middle of the page, and the bell shows how many came in since you last opened it. Everything said is still kept in the bell's Recent list.
 
 - Add a `session-advisor` skill (`skills/session-advisor/SKILL.md`): it reads a session's instruments (context, loops, checks, files, errors, cost, time, queue) and replies with one to three lines in one fixed format, `LEVEL|instrument: reading -> control`, using the advisor's existing WARN, CAUT, ADV and HANDOFF levels. It is read only: it never edits a file and never runs, resumes or finishes the task it advises on. It is not installed by setup yet.

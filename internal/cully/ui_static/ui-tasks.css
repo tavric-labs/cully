@@ -1209,3 +1209,17 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
   #view-agents .agent-stage .msg-t, #view-agents .agent-stage .msg-acts { transition: none; }
   .pend-dot { animation: none; }
 }
+
+/* The task window's Graph tab: one compact row per step. The reason for a step is quiet text on the connector, not a pill,
+   and the link to the large graph is a small icon at the end of the row, so each step is a line or two, not a card. */
+#view-agents .gf-head { flex-wrap: nowrap; gap: 6px 8px; }
+#view-agents .gf-head .gf-title { flex: 1 1 auto; min-width: 0; }
+#view-agents .gf-head .gf-t, #view-agents .gf-head > .faint { flex: none; white-space: nowrap; }
+#view-agents .gf-head .gf-show { flex: none; margin: 0; min-width: 28px; min-height: 28px; padding: 0; }
+#view-agents .gf-card { padding: 8px 12px; box-shadow: none; border-radius: var(--r-m); }
+#view-agents .gf-card:hover { box-shadow: none; }
+#view-agents .gf-edge { min-height: 16px; }
+#view-agents .gf-edgel { background: none; border: 0; padding: 0; font-size: var(--t-xs); color: var(--faint); }
+#view-agents .gf-card .gf-line { margin: 4px 0 0; }
+#view-agents .gf-head .pill { flex: none; white-space: nowrap; }
+#view-agents .gf-head .gf-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
