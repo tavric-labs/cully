@@ -21,6 +21,7 @@ const (
 	uiTaskPrompt   = 400
 	uiTaskLast     = 300
 	uiTaskFileList = 20
+	uiTaskSessions = 200 // sessions kept per task; the oldest go first
 )
 
 type uiTaskSession struct {
@@ -150,6 +151,7 @@ func (m *uiManager) saveTask(a *uiAgent) {
 	}
 	if idx < 0 && sid != "" { // a new session: a run, a resume, or a handoff in another harness
 		rec.Sessions = append(rec.Sessions, uiTaskSession{ID: sid, Agent: uiHarnessID(a.req.Harness), At: now, Role: "run"})
+		rec.Sessions = uiCapSessions(rec.Sessions)
 		idx = len(rec.Sessions) - 1
 	}
 	if idx >= 0 {
@@ -226,6 +228,21 @@ func uiRestoreSetup(req *uiStartRequest, rec uiTaskRecord) {
 	if req.MaxTurns == 0 {
 		req.MaxTurns = rec.MaxTurns
 	}
+}
+
+// uiCapSessions keeps a task's newest uiTaskSessions sessions, and the origin it was continued from.
+func uiCapSessions(list []uiTaskSession) []uiTaskSession {
+	over := len(list) - uiTaskSessions
+	if over <= 0 {
+		return list
+	}
+	keepFirst := list[0].Role == "origin"
+	out := make([]uiTaskSession, 0, uiTaskSessions)
+	if keepFirst {
+		out = append(out, list[0])
+		list = list[1:]
+	}
+	return append(out, list[len(list)-(uiTaskSessions-len(out)):]...)
 }
 
 func uiClipList(list []string, n int) []string {

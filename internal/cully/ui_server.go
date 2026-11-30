@@ -258,7 +258,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("GET /api/panel/{name}", s.api(s.panel))
 	mux.Handle("GET /", uiStaticCache(http.FileServerFS(static), uiBuildID))
 
-	apiGzip := uiGzipJSON(mux)
+	// Compression wraps the conditional layer, which hashes and answers 304 on the plain JSON before it is compressed.
+	apiGzip := uiGzipJSON(uiConditionalJSON(mux))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", uiCSP)
@@ -295,6 +296,12 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
+			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+				// Drop the kept answers once the change is made (when the reply starts, so a read that follows
+				// the reply cannot beat it) and again when the handler returns.
+				w = &uiOnReplyWriter{ResponseWriter: w, fn: func() { s.invalidateFor(r) }}
+				defer s.invalidateFor(r)
+			}
 			apiGzip.ServeHTTP(w, r)
 			return
 		}
@@ -432,10 +439,49 @@ func (s *uiServer) agent(w http.ResponseWriter, r *http.Request) (*uiAgent, bool
 	return a, ok
 }
 
+// uiTailDefault is how many events a page gets when it asks for "before" without a count.
+const uiTailDefault = 200
+
+// uiAgentTail is a task with one window of its events: the latest ones, or the ones before a given Seq.
+type uiAgentTail struct {
+	uiAgentView
+	EventList []uiEvent `json:"eventList"` // oldest first
+	Total     int       `json:"total"`     // events the task keeps
+	First     int       `json:"first"`     // Seq of the first event in EventList, 0 when it is empty
+	More      bool      `json:"more"`      // older events remain: ask again with before=first
+}
+
+// getAgent answers with the task. With ?tail=N (and optionally &before=SEQ) it also carries a window of its
+// events, so the page can show the latest N and offer "Show earlier"; without them the answer is as before.
 func (s *uiServer) getAgent(w http.ResponseWriter, r *http.Request) {
-	if a, ok := s.agent(w, r); ok {
-		uiJSON(w, http.StatusOK, a.snapshot())
+	a, ok := s.agent(w, r)
+	if !ok {
+		return
 	}
+	q := r.URL.Query()
+	if !q.Has("tail") && !q.Has("before") {
+		uiJSON(w, http.StatusOK, a.snapshot())
+		return
+	}
+	tail, before := uiTailDefault, 0
+	if q.Has("tail") {
+		n, err := strconv.Atoi(q.Get("tail"))
+		if err != nil || n < 1 {
+			uiError(w, http.StatusBadRequest, "tail must be a whole number of 1 or more")
+			return
+		}
+		tail = min(n, uiEventCap)
+	}
+	if q.Has("before") {
+		n, err := strconv.Atoi(q.Get("before"))
+		if err != nil || n < 1 {
+			uiError(w, http.StatusBadRequest, "before must be an event number of 1 or more")
+			return
+		}
+		before = n
+	}
+	evs, total, first, more := a.eventPage(tail, before)
+	uiJSON(w, http.StatusOK, uiAgentTail{uiAgentView: a.snapshot(), EventList: evs, Total: total, First: first, More: more})
 }
 
 func (s *uiServer) message(w http.ResponseWriter, r *http.Request) {
@@ -486,6 +532,12 @@ func (s *uiServer) events(w http.ResponseWriter, r *http.Request) {
 	since, _ := strconv.Atoi(r.URL.Query().Get("since"))
 	if id, err := strconv.Atoi(r.Header.Get("Last-Event-ID")); err == nil && id > since {
 		since = id
+	}
+	if t, err := strconv.Atoi(r.URL.Query().Get("tail")); err == nil && t > 0 && since == 0 {
+		// Start from the latest t events: the stream then sends only those, then follows new ones.
+		if evs, _, first, _ := a.eventPage(t, 0); len(evs) > 0 {
+			since = first - 1
+		}
 	}
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")
@@ -1056,9 +1108,42 @@ func (s *uiServer) adminToolsPut(w http.ResponseWriter, r *http.Request) {
 	uiJSON(w, http.StatusOK, s.m.toolsView())
 }
 
+// uiLibraryTTL and uiSetupTTL are how old a kept library or setup answer may get before a request starts a
+// background rebuild (it is still served at once).
+const (
+	uiLibraryTTL = 5 * time.Second
+	uiSetupTTL   = 5 * time.Second
+)
+
+// libraryBuild indexes sessions that are new or changed, then encodes the whole library. It runs in the
+// background, never in a request.
+func (m *uiManager) libraryBuild() ([]byte, error) {
+	m.indexSessions(200)
+	return uiEncodeJSON(m.sessionLibrary())
+}
+
 func (s *uiServer) libraryGet(w http.ResponseWriter, r *http.Request) {
-	s.m.indexSessions(200)
-	uiJSON(w, http.StatusOK, s.m.sessionLibrary())
+	uiServeSWR(w, r, &s.m.libCache, s.m.libraryBuild)
+}
+
+// invalidateFor drops the kept answers a change you made would outdate, so the page's next read sees it.
+func (s *uiServer) invalidateFor(r *http.Request) {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+		return
+	}
+	p := r.URL.Path
+	for _, pre := range []string{"/api/sessions", "/api/scout", "/api/history", "/api/evals", "/api/repos", "/api/rules", "/api/identities"} {
+		if strings.HasPrefix(p, pre) {
+			s.m.libCache.Invalidate()
+			break
+		}
+	}
+	for _, pre := range []string{"/api/setup", "/api/mcp", "/api/harness", "/api/rules", "/api/sessions", "/api/repos"} {
+		if strings.HasPrefix(p, pre) {
+			s.m.setupCache.Invalidate()
+			break
+		}
+	}
 }
 
 func (s *uiServer) analysisSet(w http.ResponseWriter, r *http.Request) {

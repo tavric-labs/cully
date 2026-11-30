@@ -99,6 +99,55 @@ var (
 	uiVersionCache = map[string]uiVersionEntry{}
 )
 
+// uiHarnessVersionNow is the version for a request path. A kept answer comes back at once, even an old one,
+// while one background call to uiHarnessVersion refreshes it. With nothing kept the request waits only a
+// moment for that call and, if the program is slower, gets an empty version (the next request has it). So a
+// request never sits behind a CLI start.
+const uiVersionWait = 30 * time.Millisecond
+
+var (
+	uiVersionFlightMu sync.Mutex
+	uiVersionFlight   = map[string]chan string{}
+)
+
+func uiHarnessVersionNow(agent string) string {
+	uiVersionMu.Lock()
+	c, ok := uiVersionCache[agent]
+	uiVersionMu.Unlock()
+	if ok && time.Now().Before(c.until) {
+		return c.v
+	}
+	uiVersionFlightMu.Lock()
+	ch := uiVersionFlight[agent]
+	if ch == nil {
+		ch = make(chan string, 1)
+		uiVersionFlight[agent] = ch
+		probe := uiHarnessVersion // read here, not in the goroutine, so a later replacement cannot race with it
+		go func() {
+			v := probe(agent)
+			uiVersionFlightMu.Lock()
+			delete(uiVersionFlight, agent)
+			uiVersionFlightMu.Unlock()
+			ch <- v
+			close(ch)
+		}()
+	}
+	uiVersionFlightMu.Unlock()
+	if ok {
+		return c.v
+	}
+	select {
+	case v, got := <-ch:
+		if got {
+			return v
+		}
+	case <-time.After(uiVersionWait):
+	}
+	uiVersionMu.Lock()
+	defer uiVersionMu.Unlock()
+	return uiVersionCache[agent].v
+}
+
 func uiHarnessVersionRun(agent string) string {
 	bin := map[string]string{"claude": claudeExecutable(), "codex": "codex", "cursor": "cursor-agent"}[agent]
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

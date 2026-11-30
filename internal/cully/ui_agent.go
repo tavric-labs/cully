@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,6 +23,10 @@ import (
 const (
 	uiMaxPromptRunes = 20000
 	uiEventCap       = 5000
+	uiEventBytesCap  = 4 << 20 // retained event text per task; the oldest events go first
+	uiUsesCap        = 2000    // tool calls waiting for their result, per task
+	uiFilesCap       = 2000    // edited files remembered per task
+	uiAdviceCap      = 50      // advisor notes kept per task
 	uiStderrTail     = 4096
 )
 
@@ -200,6 +205,9 @@ type uiManager struct {
 	}
 	limitMu       sync.Mutex
 	accountLimits map[int]uiLimits
+	libCache      uiSWR // the session library as a ready JSON body, see ui_apicache.go
+	setupCache    uiSWR // the setup state, the same way
+	codexLim      uiCodexLimitsCache
 	identities    []*uiIdentity
 	coachMu       sync.Mutex
 	idxMu         sync.Mutex
@@ -235,6 +243,8 @@ func newUIManager(cfg uiConfig) *uiManager {
 		cfg.Advisor = runAdvisorAgent
 	}
 	m := &uiManager{cfg: cfg, agents: map[string]*uiAgent{}, mcp: newUIMCP(), alerted: map[string]struct{}{}}
+	m.libCache.TTL, m.libCache.MinRefresh = uiLibraryTTL, time.Second
+	m.setupCache.TTL, m.setupCache.MinRefresh = uiSetupTTL, time.Second
 	for _, r := range cfg.Repos {
 		_, _ = m.addRepo(r) // folders that are not git repositories are skipped
 	}
@@ -525,6 +535,7 @@ type uiAgent struct {
 	stages  []uiStage
 	events  []uiEvent
 	nextSeq int
+	evBytes int // text kept in events, for the byte cap
 	notify  chan struct{}
 	cmd     *exec.Cmd
 	stdin   interface {
@@ -613,28 +624,58 @@ func (a *uiAgent) addEvent(ev uiEvent) uiEvent {
 	ev.Seq, ev.Time = a.nextSeq, time.Now().UTC()
 	a.lastEventAt = uiNow()
 	a.events = append(a.events, ev)
+	a.evBytes += uiEventSize(ev)
 	if line := uiLastLine(ev); line != "" {
 		a.last, a.updated = line, ev.Time
 	}
-	if len(a.events) > uiEventCap {
-		a.events = append([]uiEvent(nil), a.events[len(a.events)-uiEventCap:]...)
-	}
+	a.trimEventsLocked()
 	close(a.notify)
 	a.notify = make(chan struct{})
 	return ev
+}
+
+// uiEventSize is what an event costs to keep, for the byte cap.
+func uiEventSize(ev uiEvent) int { return len(ev.Text) + len(ev.Tool) + 64 }
+
+// trimEventsLocked drops the oldest events past the count cap or the byte cap. The slice is copied only when
+// something goes, so the dropped events can be freed.
+func (a *uiAgent) trimEventsLocked() {
+	drop := 0
+	for n := len(a.events); n-drop > 1 && (n-drop > uiEventCap || a.evBytes > uiEventBytesCap); drop++ {
+		a.evBytes -= uiEventSize(a.events[drop])
+	}
+	if drop > 0 {
+		a.events = append([]uiEvent(nil), a.events[drop:]...)
+	}
 }
 
 // eventsSince returns events after seq and a channel closed by the next append.
 func (a *uiAgent) eventsSince(seq int) ([]uiEvent, <-chan struct{}) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	var out []uiEvent
-	for _, e := range a.events {
-		if e.Seq > seq {
-			out = append(out, e)
-		}
+	i := sort.Search(len(a.events), func(i int) bool { return a.events[i].Seq > seq }) // Seq only grows
+	return append([]uiEvent(nil), a.events[i:]...), a.notify
+}
+
+// eventPage returns up to limit events older than seq before (the newest ones when before is 0), oldest first.
+// total is how many events the task keeps, first the Seq of the first one returned (0 when none) and more
+// whether older ones remain.
+func (a *uiAgent) eventPage(limit, before int) (evs []uiEvent, total, first int, more bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	end := len(a.events)
+	if before > 0 {
+		end = sort.Search(len(a.events), func(i int) bool { return a.events[i].Seq >= before })
 	}
-	return out, a.notify
+	start := end - limit
+	if start < 0 || limit <= 0 {
+		start = 0
+	}
+	evs = append([]uiEvent{}, a.events[start:end]...)
+	if len(evs) > 0 {
+		first = evs[0].Seq
+	}
+	return evs, len(a.events), first, start > 0
 }
 
 func (a *uiAgent) allEvents() []uiEvent {
@@ -904,6 +945,12 @@ func (a *uiAgent) handleLine(line []byte) {
 func (a *uiAgent) applyParsed(p uiParsed) {
 	a.mu.Lock()
 	for id, u := range p.Uses {
+		if len(a.uses) >= uiUsesCap {
+			for old := range a.uses { // a call that never came back; any one will do
+				delete(a.uses, old)
+				break
+			}
+		}
 		a.uses[id] = u
 		if a.turnKinds == nil {
 			a.turnKinds = map[string]int{}
@@ -946,6 +993,7 @@ func (a *uiAgent) applyParsed(p uiParsed) {
 	for _, r := range p.Results {
 		a.mu.Lock()
 		use, ok := a.uses[r.ID]
+		delete(a.uses, r.ID) // the call is answered; keeping it would grow without end
 		a.mu.Unlock()
 		if ok {
 			a.journalToolResult(use, r.Failed)
@@ -1063,7 +1111,9 @@ func (a *uiAgent) journalToolResult(use uiToolUse, failed bool) {
 	if class == journalEdit && !failed && rel != "" {
 		a.mu.Lock()
 		_, seen := a.files[rel]
-		a.files[rel] = struct{}{} // board only; held in memory
+		if seen || len(a.files) < uiFilesCap {
+			a.files[rel] = struct{}{} // board only; held in memory
+		}
 		a.mu.Unlock()
 		if !seen && a.mgr != nil && !a.mgr.cfg.NoConflictAlerts {
 			go a.mgr.conflictAlerts(a, rel)
