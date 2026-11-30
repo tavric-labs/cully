@@ -411,8 +411,10 @@ func uiCheckMakeIncludesSame(src, wt, rel string, depth int, seen map[string]boo
 	}
 	// $(eval ...) turns any text, built from anything, into makefile syntax, so whatever else is on the line it
 	// can add an include or a load that no line-by-line reading would see.
-	if low := string(text); strings.Contains(low, "$(eval") || strings.Contains(low, "${eval") {
-		return errors.New("Makefile builds makefile text with eval, which cannot be checked against the approved copy")
+	// Guile can do the same through gmk-eval, so $(guile ...) is refused with it.
+	if low := string(text); strings.Contains(low, "$(eval") || strings.Contains(low, "${eval") ||
+		strings.Contains(low, "$(guile") || strings.Contains(low, "${guile") || strings.Contains(low, "gmk-eval") {
+		return errors.New("Makefile builds makefile text with eval or guile, which cannot be checked against the approved copy")
 	}
 	defining := 0
 	for _, line := range uiMakeLines(string(text)) {
@@ -441,6 +443,10 @@ func uiCheckMakeIncludesSame(src, wt, rel string, depth int, seen map[string]boo
 		case strings.HasPrefix(l, "-load "), strings.HasPrefix(l, "-load\t"):
 			rest, isLoad = l[len("-load"):], true
 		default:
+			// a function call that mentions include or load is not a line the walk above can follow
+			if (strings.Contains(l, "include") || strings.Contains(l, "load")) && (strings.Contains(l, "$(call") || strings.Contains(l, "${call") || strings.Contains(l, "eval")) {
+				return errors.New("Makefile includes a file through a function, which cannot be checked against the approved copy")
+			}
 			continue
 		}
 		if defining > 0 {

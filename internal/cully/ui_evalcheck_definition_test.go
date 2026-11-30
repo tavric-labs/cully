@@ -212,6 +212,23 @@ func TestMakeIncludesFailClosed(t *testing.T) {
 	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil || !strings.Contains(err.Error(), "eval") {
 		t.Fatalf("an eval that builds an include was accepted: %v", err)
 	}
+	// guile can evaluate makefile text too, and a call that mentions include or load cannot be followed
+	for _, body := range []string{
+		"$(guile (gmk-eval \"include x.mk\"))\ntest:\n\t@echo ok\n",
+		"${guile (display 1)}\ntest:\n\t@echo ok\n",
+		"X=1\n$(call run-include,extra.mk)\ntest:\n\t@echo ok\n",
+		"$(call load-it,plugin)\ntest:\n\t@echo ok\n",
+	} {
+		s, w = same(map[string]string{"Makefile": body, "extra.mk": "A=1\n"})
+		if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil {
+			t.Fatalf("an evaluating or calling makefile was accepted: %q", body)
+		}
+	}
+	// a call with no include or load in it is only a function
+	s, w = same(map[string]string{"Makefile": "say = @echo $(1)\ntest:\n\t$(call say,ok)\n"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err != nil {
+		t.Fatalf("an ordinary call was refused: %v", err)
+	}
 	// an include or load inside a define block is expanded wherever the variable is used
 	for _, kw := range []string{"include extra.mk", "load plugin.so", "-include extra.mk"} {
 		s, w = same(map[string]string{"Makefile": "define BLOCK\n" + kw + "\nendef\ntest:\n\t@echo ok\n", "extra.mk": "A=1\n", "plugin.so": "ELF"})
