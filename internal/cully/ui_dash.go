@@ -2,7 +2,6 @@ package cully
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -64,12 +63,9 @@ func uiGroupFiles(files []string) []uiFileGroup {
 
 // uiPorcelainFiles lists every changed and untracked file in a repository.
 func uiPorcelainFiles(repo string) []string {
-	out, err := exec.Command("git", "-C", repo, "status", "--porcelain", "-uall").Output()
-	if err != nil {
-		return nil
-	}
+	out := uiReadGit(repo, "status", "--porcelain", "-uall")
 	var files []string
-	for _, line := range strings.Split(string(out), "\n") {
+	for _, line := range strings.Split(out, "\n") {
 		if len(line) < 4 {
 			continue
 		}
@@ -209,7 +205,13 @@ type uiImpactView struct {
 	Daily           []uiDay `json:"daily"`
 }
 
-func uiImpact(days int) uiImpactView {
+func uiImpact(days int) uiImpactView { return uiImpactIn(days, time.Local) }
+
+// uiImpactIn buckets the daily savings by the days of loc.
+func uiImpactIn(days int, loc *time.Location) uiImpactView {
+	if loc == nil {
+		loc = time.Local
+	}
 	if days <= 0 {
 		days = 14
 	}
@@ -227,11 +229,11 @@ func uiImpact(days int) uiImpactView {
 	byDay := map[string]int64{}
 	for _, e := range events {
 		if e.Kind == impactAnalysisSkipped {
-			byDay[e.At.Local().Format("2006-01-02")] += e.Tokens
+			byDay[e.At.In(loc).Format("2006-01-02")] += e.Tokens
 		}
 	}
 	for i := days - 1; i >= 0; i-- {
-		d := now.AddDate(0, 0, -i).Format("2006-01-02")
+		d := now.In(loc).AddDate(0, 0, -i).Format("2006-01-02")
 		v.Daily = append(v.Daily, uiDay{Date: d, Saved: byDay[d]})
 	}
 	return v

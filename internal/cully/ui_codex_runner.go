@@ -1,7 +1,6 @@
 package cully
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -136,14 +135,12 @@ func (r *uiCodexRunner) Start(spec uiRunSpec) error {
 		a.kill()
 	}
 	go func() {
-		sc := bufio.NewScanner(stdout)
-		sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
-		for sc.Scan() {
+		_ = uiScanLines(stdout, 16*1024*1024, func(line []byte) {
 			var m uiRPC
-			if json.Unmarshal(sc.Bytes(), &m) == nil {
+			if json.Unmarshal(line, &m) == nil {
 				r.dispatch(m)
 			}
-		}
+		}, nil)
 		close(r.exited)
 	}()
 	go func() {
@@ -377,6 +374,7 @@ func (r *uiCodexRunner) notification(method string, p map[string]any) {
 		if e := uiCodexMap(p, "error"); e != nil && msg == "" {
 			msg = uiCodexStr(e, "message")
 		}
+		msg = uiCodexLimitText(p, msg)
 		if willRetry, _ := p["willRetry"].(bool); !willRetry && msg != "" {
 			a.applyParsed(uiParsed{Events: []uiEvent{{Kind: "error", Text: clipUIText(msg)}}})
 		}
@@ -404,7 +402,7 @@ func (r *uiCodexRunner) turnDone(t map[string]any) {
 	failed := status == "failed"
 	text := final
 	if e := uiCodexMap(t, "error"); e != nil {
-		if msg := uiCodexStr(e, "message"); msg != "" {
+		if msg := uiCodexLimitText(t, uiCodexStr(e, "message")); msg != "" {
 			p.Events = append(p.Events, uiEvent{Kind: "error", Text: clipUIText(msg)})
 			text = msg
 		}
@@ -613,6 +611,8 @@ func (a *uiAgent) runCodex(m *uiManager, prompt string) {
 	if a.req.ResumeThread != "" {
 		info.Resume = "Continues an earlier Codex thread"
 	}
+	info.Loop = a.harness != nil
+	a.describeLoop(info)
 	a.mu.Lock()
 	a.runner, a.runInfo = r, info
 	a.mu.Unlock()
@@ -628,4 +628,16 @@ func (a *uiAgent) runCodex(m *uiManager, prompt string) {
 	default:
 		a.fail(err.Error())
 	}
+}
+
+// uiCodexLimitText makes sure a usage-limit error reads as one. Codex names the cause in codexErrorInfo
+// (usageLimitExceeded), whatever words the message uses; the words are kept and the phrase the limit
+// detection looks for is put in front when they lack it.
+func uiCodexLimitText(p map[string]any, msg string) string {
+	b, _ := json.Marshal(p)
+	low := strings.ToLower(string(b))
+	if (strings.Contains(low, "usagelimitexceeded") || strings.Contains(low, "usage_limit_exceeded")) && !strings.Contains(strings.ToLower(msg), "usage limit") {
+		return strings.TrimSpace("Usage limit reached. " + msg)
+	}
+	return msg
 }

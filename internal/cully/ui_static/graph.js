@@ -22,7 +22,7 @@
 
   function dur(ms) {
     const s = Math.round(ms / 1000);
-    if (s < 1) return 'under a second';
+    if (!(s >= 1)) return 'under a second'; // also a missing time (NaN)
     if (s < 60) return s + ' s';
     const m = Math.round(s / 60);
     if (m < 60) return m + ' min';
@@ -125,7 +125,7 @@
       sessions.add(n.session || 'run');
       if (n.phase === 'needs-you') {
         waits++;
-        waited += Math.max(0, (isOpen(n) ? (now || Date.now()) : new Date(n.end).getTime()) - new Date(n.start).getTime());
+        waited += Math.max(0, (isOpen(n) ? (now || Date.now()) : new Date(n.end).getTime()) - new Date(n.start).getTime()) || 0;
       }
     }
     const parts = [steps + (steps === 1 ? ' step' : ' steps'), sessions.size + (sessions.size === 1 ? ' session' : ' sessions')];
@@ -160,12 +160,33 @@
     const t = now || Date.now();
     return ((view && view.nodes) || []).map((n) => {
       const end = isOpen(n) ? t : new Date(n.end).getTime();
-      const ms = Math.max(0, end - new Date(n.start).getTime());
+      const ms = Math.max(0, end - new Date(n.start).getTime()) || 0;
       return { id: n.id, phase: n.phase, ms, grow: Math.max(1, Math.round(Math.sqrt(ms / 1000) * 4)) };
     });
   }
 
-  const api = { isOpen, PHASE_LABEL, reasonLabel, nodeLabel, dur, collapseLoops, layout, headline, actSummary, strip, DEFAULTS };
+  // Running share of the strip, so a stretch of the canvas can be framed on it: cum[i] is where segment i starts, 0 to 1.
+  function cumulative(segs) {
+    const total = segs.reduce((n, s) => n + s.grow, 0) || 1; const cum = [0];
+    for (const s of segs) cum.push(cum[cum.length - 1] + s.grow / total);
+    return cum;
+  }
+  // The part of the strip (two fractions) that canvas x range [x0, x1] covers, given the layout options.
+  function miniFrame(cum, o, x0, x1) {
+    const n = cum.length - 1; const stride = o.nodeW + o.gapX;
+    if (n < 1) return [0, 1];
+    const frac = (x) => { const k = Math.min(n, Math.max(0, (x - o.pad - o.labelW) / stride)); const i = Math.min(n - 1, Math.floor(k)); return cum[i] + (cum[i + 1] - cum[i]) * (k - i); };
+    return [frac(x0), frac(x1)];
+  }
+
+  // Puts the frame element over the stretch [x0, x1] of the strip (the strip has 14 px of padding each side).
+  function miniSync(el, cum, o, x0, x1) {
+    const f = miniFrame(cum, o, x0, x1);
+    el.style.left = 'calc(14px + (100% - 28px) * ' + f[0].toFixed(4) + ')';
+    el.style.width = 'max(8px, calc((100% - 28px) * ' + (f[1] - f[0]).toFixed(4) + '))';
+  }
+
+  const api = { isOpen, PHASE_LABEL, reasonLabel, nodeLabel, dur, collapseLoops, layout, headline, actSummary, strip, cumulative, miniFrame, miniSync, DEFAULTS };
   root.CullyGraph = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

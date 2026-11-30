@@ -305,7 +305,7 @@ func (a *uiAgent) checkpoint(label string, turn int, force bool) (uiCheckpoint, 
 	if _, err := a.gitRun(nil, "", "update-ref", uiCheckpointRefBase+a.taskID()+"/"+strconv.Itoa(n), commit); err != nil {
 		return uiCheckpoint{}, false, err
 	}
-	changed, _ := a.gitRun(nil, "", "diff-tree", "-r", "--name-status", "--no-renames", prev, tree)
+	changed, _ := a.gitRun(nil, "", "-c", "core.quotepath=off", "diff-tree", "-r", "--name-status", "--no-renames", prev, tree)
 	files := uiParseNameStatus(changed)
 	cp := uiCheckpoint{N: n, Time: time.Now().UTC(), Turn: turn, Tree: tree, Prev: prev, Label: label, Total: len(files), Safety: force}
 	if len(files) > uiCheckpointFiles {

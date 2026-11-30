@@ -1,0 +1,58 @@
+/* The Background work page. Colours come from the shared state tokens, so every theme and density follows. */
+.bgw { display: flex; flex-direction: column; gap: 4px; max-width: 1240px; }
+.bgw-top { margin-top: 0; }
+.bgw-lead { margin: 0 0 12px; max-width: 78ch; color: var(--soft); }
+.bgw-budget { display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }
+.bgw-big { font: 600 var(--t-l) var(--serif); }
+.bgw-sel { display: inline-flex; align-items: center; gap: 8px; color: var(--soft); }
+.bgw-pause { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.bgw-banner { border: 1px solid var(--state-waiting); background: var(--state-waiting-bg); color: var(--state-waiting-ink); border-radius: var(--r-m); padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+
+.bgw-meter { height: 8px; border-radius: var(--r-pill); background: var(--surface2); border: 1px solid var(--line2); overflow: hidden; }
+.bgw-meter i { display: block; height: 100%; background: var(--state-working); border-radius: var(--r-pill); min-width: 0; }
+.bgw-meter.warm i { background: var(--state-waiting); }
+.bgw-meter.full i { background: var(--state-failed); }
+
+.bgw-group { margin-top: 10px; }
+.bgw-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 12px; }
+.bgw-card { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--raised); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.bgw-card p { margin: 0; }
+.bgw-s-failed { border-color: var(--state-failed); }
+.bgw-s-budget { border-color: var(--state-waiting); }
+.bgw-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.bgw-name { font-weight: 600; margin-right: auto; }
+.bgw-does { color: var(--ink); }
+.bgw-facts { display: flex; flex-direction: column; gap: 2px; color: var(--soft); }
+.bgw-use { display: flex; flex-direction: column; gap: 4px; }
+.bgw-act { margin-top: 4px; gap: 8px; flex-wrap: wrap; }
+.bgw-blocked { color: var(--state-failed-ink); background: var(--state-failed-bg); border-radius: var(--r-m); padding: 6px 10px; }
+.bgw-note { color: var(--soft); }
+.bgw-prev { border: 1px dashed var(--line2); border-radius: var(--r-m); padding: 8px 12px; background: var(--surface2); }
+.bgw-prev p { margin: 4px 0 0; }
+
+.bgw-st { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r-pill); padding: 1px 10px; font-size: var(--t-s); font-weight: 600; background: var(--state-stopped-bg); color: var(--state-stopped-ink); }
+.bgw-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+.bgw-st-running { background: var(--state-working-bg); color: var(--state-working-ink); }
+.bgw-st-failed { background: var(--state-failed-bg); color: var(--state-failed-ink); }
+.bgw-st-budget { background: var(--state-waiting-bg); color: var(--state-waiting-ink); }
+.bgw-st-paused { background: var(--state-stopped-bg); color: var(--state-stopped-ink); }
+.bgw-st-idle { background: var(--surface2); color: var(--soft); }
+.bgw-cls-free { background: var(--state-done-bg); color: var(--state-done-ink); border-color: transparent; }
+.bgw-cls-paid { background: var(--state-waiting-bg); color: var(--state-waiting-ink); border-color: transparent; }
+
+.bgw-more { margin-top: 4px; }
+.bgw-more summary { cursor: pointer; color: var(--soft); font-size: var(--t-s); }
+.bgw-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; font-size: var(--t-s); }
+.bgw-dl dt { color: var(--soft); font-weight: 600; }
+.bgw-dl dd { margin: 0; }
+.bgw-runs { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.bgw-runs li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.bgw-rt { min-width: 9ch; color: var(--soft); font-size: var(--t-s); }
+.bgw-rw { font-weight: 600; font-size: var(--t-s); }
+.bgw-res-ok { background: var(--state-done-bg); color: var(--state-done-ink); border-color: transparent; }
+.bgw-res-failed, .bgw-res-dead { background: var(--state-failed-bg); color: var(--state-failed-ink); border-color: transparent; }
+.bgw-res-budget, .bgw-res-backoff { background: var(--state-waiting-bg); color: var(--state-waiting-ink); border-color: transparent; }
+.bgw-audit h3 { margin: 0 0 4px; font: 600 var(--t-l) var(--serif); }
+.bgw-list2 { margin: 8px 0; padding-left: 20px; }
+.bgw-log summary { cursor: pointer; }
+.bgw-runlog { max-height: 420px; overflow: auto; }

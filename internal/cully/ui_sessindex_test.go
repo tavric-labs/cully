@@ -203,7 +203,7 @@ func TestPageDropsEmptyArgumentsSoNullIsNeverShown(t *testing.T) {
 func TestAnalysisKeepsHealthVerdictAndToolCounts(t *testing.T) {
 	m, repo, _ := uiIndexManager(t)
 	dir := filepath.Join(ConfigDir(), "projects", "enc")
-	uiWriteRichTranscript(t, dir, uiTestSessA, repo)
+	uiWriteFinishedTranscript(t, dir, uiTestSessA, repo)
 	m.cfg.Advisor = func(string, string, bool, string) (string, error) {
 		return "TITLE: Fix login\nSUMMARY: Fixed.\nDIFFERENTLY: Test first.\nCOMPLETED: Yes.\nON_TASK: drifted\nDRIFT: Also changed logout.\nTASK: Fix the login bug.\nCHECKS: login works ; tests pass ; a ; b", nil
 	}
@@ -222,8 +222,8 @@ func TestAnalysisKeepsHealthVerdictAndToolCounts(t *testing.T) {
 func TestOnlyCompletedSessionsBecomeEvalsAndHoldNoPrompts(t *testing.T) {
 	m, repo, _ := uiIndexManager(t)
 	dir := filepath.Join(ConfigDir(), "projects", "enc")
-	uiWriteRichTranscript(t, dir, uiTestSessA, repo)
-	uiWriteRichTranscript(t, dir, uiTestSessB, repo)
+	uiWriteFinishedTranscript(t, dir, uiTestSessA, repo) // the counted facts say finished
+	uiWriteRichTranscript(t, dir, uiTestSessB, repo)     // ends on a request nobody answered
 	verdict := map[string]string{}
 	calls := 0
 	m.cfg.Advisor = func(_ string, _ string, _ bool, prompt string) (string, error) {
@@ -332,7 +332,8 @@ func TestSessionWithoutAVerdictIsAskedAgainOnce(t *testing.T) {
 	if m.analyzeNext() != 0 || n != 1 {
 		t.Fatalf("asked %d times; a session whose answer lacked a verdict must be marked unclear, not asked forever", n)
 	}
-	if s := m.sessionLibrary().Sessions[0]; s.Completed != "unclear" {
+	// The facts (the last request got no reply) settle this one: partly, whatever the model leaves out.
+	if s := m.sessionLibrary().Sessions[0]; s.Completed != "partly" || s.State != "partly" {
 		t.Fatalf("session = %+v", s)
 	}
 }

@@ -109,3 +109,31 @@ func TestAgentsLaunchWithOutboundCommandsAskingAndBlockedWithoutTheCard(t *testi
 		}
 	}
 }
+
+// A new file with a non-ASCII name must show its content, not just a quoted, escaped name.
+func TestDiffShowsUntrackedFilesWithUnicodeNames(t *testing.T) {
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	a, _ := m.start(uiStartRequest{Repo: repo, Prompt: "go"})
+	uiWaitState(t, a, "waiting")
+	wt := a.snapshot().Worktree
+	os.MkdirAll(filepath.Join(wt, "sp ace"), 0o755)
+	os.WriteFile(filepath.Join(wt, "sp ace", "ü.txt"), []byte("unicode body\n"), 0o644)
+	got := a.diff()
+	if !strings.Contains(got, "sp ace/ü.txt") || !strings.Contains(got, "+unicode body") || strings.Contains(got, `\303`) {
+		t.Fatalf("diff:\n%s", got)
+	}
+}
+
+// Files a command changed (git mv, rm, a generator) count as changes even though no Edit call named them.
+func TestFilesIncludeChangesMadeByCommands(t *testing.T) {
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	a, _ := m.start(uiStartRequest{Repo: repo, Prompt: "go"})
+	uiWaitState(t, a, "waiting")
+	wt := a.snapshot().Worktree
+	os.WriteFile(filepath.Join(wt, "made-by-command.txt"), []byte("x\n"), 0o644)
+	a.mergeGitFiles()
+	got := strings.Join(a.snapshot().Files, ",")
+	if !strings.Contains(got, "made-by-command.txt") {
+		t.Fatalf("files = %q", got)
+	}
+}

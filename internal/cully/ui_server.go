@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/user"
@@ -32,7 +33,8 @@ const (
 		"frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 	// the diagram frame runs Mermaid, which styles itself inline; it is sandboxed, has no network
 	// and no access to the page, and may be framed only by this site
-	uiDiagramCSP  = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+	// sandbox allow-scripts keeps it opaque-origin even if someone opens the frame address as a page
+	uiDiagramCSP  = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts"
 	uiBodyLimit   = 1 << 20
 	uiCookieName  = "cully_ui"
 	uiPanelBudget = 25 * time.Second
@@ -86,16 +88,18 @@ type uiServer struct {
 	m        *uiManager
 	token    string
 	loopback bool
+	apps     *uiAppStore
 }
 
 // newUIServer returns the UI handler. loopback true means the listener is
 // bound to a loopback address, so requests with any other Host are refused
 // (DNS rebinding); the token is required either way.
 func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
-	s := &uiServer{m: m, token: token, loopback: loopback}
+	s := &uiServer{m: m, token: token, loopback: loopback, apps: newUIAppStore()}
 	static, _ := fs.Sub(uiStaticFS, "ui_static")
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/info", s.api(s.info))
+	mux.Handle("GET /api/interrupted", s.api(s.interruptedGet))
 	s.setupRoutes(mux)
 	mux.Handle("GET /api/agents", s.api(s.listAgents))
 	mux.Handle("POST /api/agents", s.api(s.createAgent))
@@ -109,6 +113,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/agents/{id}/queue/{qid}/promote", s.api(s.queuePromote))
 	mux.Handle("POST /api/agents/{id}/stop", s.api(s.stop))
 	mux.Handle("GET /api/agents/{id}/handoff", s.api(s.handoff))
+	mux.Handle("GET /api/agents/{id}/transcript", s.api(s.transcriptGet))
 	mux.Handle("GET /api/agents/{id}/diff", s.api(s.diff))
 	mux.Handle("GET /api/agents/{id}/checkpoints", s.api(s.checkpointList))
 	mux.Handle("GET /api/agents/{id}/checkpoints/{n}/diff", s.api(s.checkpointDiffGet))
@@ -122,7 +127,10 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("DELETE /api/queue/{id}", s.api(s.queueRemove))
 	mux.Handle("POST /api/queue/{id}/start", s.api(s.queueStart))
 	mux.Handle("POST /api/fanout", s.api(s.fanout))
+	mux.Handle("GET /api/recipes", s.api(s.recipesGet))
+	mux.Handle("GET /api/groups/{id}", s.api(s.groupGet))
 	mux.Handle("GET /api/fs", s.api(s.browse))
+	mux.Handle("GET /api/files", s.api(s.filesGet))
 	mux.Handle("POST /api/setup/{agent}/enable", s.api(s.enableAgent))
 	mux.Handle("POST /api/setup/advisor/start", s.api(s.startAdvisor))
 	mux.Handle("POST /api/mcp/{agent}/connect", s.api(s.connectMCP))
@@ -144,6 +152,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("GET /api/sessions/library", s.api(s.libraryGet))
 	mux.Handle("GET /api/sessions/evals", s.api(s.evalList))
 	mux.Handle("GET /api/evals/runs", s.api(s.evalRunsGet))
+	mux.Handle("GET /api/evals/quality", s.api(s.evalQualityGet))
+	mux.Handle("GET /api/evals/plan", s.api(s.evalPlanGet))
 	mux.Handle("GET /api/coach", s.api(s.coachGetH))
 	mux.Handle("GET /api/running", s.api(s.runningGet))
 	mux.Handle("GET /api/limits", s.api(s.limitsGet))
@@ -156,6 +166,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("GET /api/harness/server", s.api(s.harnessServerGet))
 	mux.Handle("POST /api/harness/server/details", s.api(s.harnessServerLoad))
 	mux.Handle("GET /api/usage", s.api(s.usageGet))
+	mux.Handle("GET /api/agents/health", s.api(s.agentHealthH))
+	mux.Handle("POST /api/agents/health/dismiss", s.api(s.agentHealthDismissH))
 	mux.Handle("GET /api/agent-suggestions", s.api(s.agentSuggestListH))
 	mux.Handle("POST /api/agent-suggestions/run", s.api(s.agentSuggestRunH))
 	mux.Handle("POST /api/agent-suggestions/{id}/{state}", s.api(s.agentSuggestSetH))
@@ -180,6 +192,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/harness/probe/refresh", s.api(s.probeRefresh))
 	mux.Handle("GET /api/pause", s.api(s.pauseGet))
 	mux.Handle("POST /api/pause", s.api(s.pauseSet))
+	s.workerRoutes(mux)
 	mux.Handle("GET /api/harness/available", s.api(s.harnessAvailable))
 	mux.Handle("POST /api/tasks/{id}/switch", s.api(s.taskSwitchH))
 	mux.Handle("GET /api/tasks", s.api(s.tasksGet))
@@ -199,6 +212,19 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/job-suggestions/{id}/dismiss", s.api(s.jobSuggestDismissH))
 	mux.Handle("POST /api/coach/run", s.api(s.coachRunH))
 	mux.Handle("POST /api/evals/{id}/run", s.api(s.evalRunStart))
+	mux.Handle("POST /api/evals/suite/run", s.api(s.evalSuiteStart))
+	mux.Handle("POST /api/evals/budget", s.api(s.evalBudgetSet))
+	mux.Handle("GET /api/evals/facts", s.api(s.evalFactsGet))
+	mux.Handle("GET /api/evals/judge", s.api(s.evalJudgeGet))
+	mux.Handle("POST /api/evals/judge", s.api(s.evalJudgeSet))
+	mux.Handle("GET /api/evals/commands", s.api(s.evalCommandsGet))
+	mux.Handle("POST /api/evals/commands/approve", s.api(s.evalCommandSet(true)))
+	mux.Handle("POST /api/evals/commands/revoke", s.api(s.evalCommandSet(false)))
+	mux.Handle("GET /api/evals/schedule", s.api(s.evalScheduleGet))
+	mux.Handle("POST /api/evals/schedule", s.api(s.evalScheduleSet))
+	mux.Handle("POST /api/evals/{id}/check", s.api(s.evalCheckMake))
+	mux.Handle("POST /api/evals/retire", s.api(s.evalRetirePost(false)))
+	mux.Handle("POST /api/evals/restore", s.api(s.evalRetirePost(true)))
 	mux.Handle("GET /api/sessions/{id}", s.api(s.sessionDetailGet))
 	mux.Handle("POST /api/sessions/{id}/summarize", s.api(s.summarize))
 	mux.Handle("GET /api/sessions/{id}/handoff", s.api(s.sessionHandoffGet))
@@ -224,9 +250,15 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("GET /api/mcp/{agent}/login", s.api(s.mcpLoginView))
 	mux.Handle("POST /api/mcp/{agent}/login/paste", s.api(s.mcpPaste))
 	mux.Handle("POST /api/mcp/{agent}/login/cancel", s.api(s.mcpCancel))
+	mux.Handle("GET /api/mcpapp/status", s.api(func(w http.ResponseWriter, r *http.Request) {
+		uiJSON(w, http.StatusOK, map[string]bool{"on": uiMCPAppsOn()})
+	}))
+	mux.Handle("POST /api/mcpapp", s.api(s.mcpAppOpen))
+	mux.HandleFunc("GET /mcpapp/{id}", s.mcpAppFrame)
 	mux.Handle("GET /api/panel/{name}", s.api(s.panel))
-	mux.Handle("GET /", http.FileServerFS(static))
+	mux.Handle("GET /", uiStaticCache(http.FileServerFS(static), uiBuildID))
 
+	apiGzip := uiGzipJSON(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", uiCSP)
@@ -238,8 +270,18 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Cully-Build", uiBuildID)
+		h.Set("X-Frame-Options", "DENY")
+		if strings.HasPrefix(r.URL.Path, "/diagram/") {
+			h.Set("X-Frame-Options", "SAMEORIGIN")
+		}
+		h.Set("Permissions-Policy", uiPermissionsPolicy)
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		if s.loopback && !uiLoopbackHost(r.Host) {
 			http.Error(w, "forbidden host", http.StatusForbidden)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/") && !uiRequestOriginOK(r, s.loopback) {
+			uiError(w, http.StatusForbidden, "cross-site request refused")
 			return
 		}
 		if r.URL.Path == "/" && r.URL.Query().Has("token") {
@@ -252,8 +294,35 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 			http.Redirect(w, r, "/", http.StatusFound)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			apiGzip.ServeHTTP(w, r)
+			return
+		}
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// uiPermissionsPolicy turns off every browser feature the page does not use. The
+// microphone stays on for this origin because the composer can dictate.
+const uiPermissionsPolicy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), payment=(), usb=(), " +
+	"microphone=(self), clipboard-write=(self), clipboard-read=(), display-capture=(), publickey-credentials-get=(), serial=(), hid=()"
+
+// uiRequestOriginOK refuses a browser request that another site started. A
+// browser always sends Sec-Fetch-Site, and it says cross-site for a request a
+// foreign page caused. On a loopback listener the Host header is already pinned,
+// so an Origin header must name that same host too (a page on another local port
+// is a different origin even though cookies treat it as the same site). Requests
+// with neither header, such as curl with the bearer token, pass.
+func uiRequestOriginOK(r *http.Request, loopback bool) bool {
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		return false
+	}
+	o := r.Header.Get("Origin")
+	if o == "" || !loopback {
+		return true
+	}
+	u, err := url.Parse(o)
+	return err == nil && u.Host != "" && strings.EqualFold(u.Host, r.Host)
 }
 
 func uiLoopbackHost(hostport string) bool {
@@ -325,8 +394,14 @@ func (s *uiServer) info(w http.ResponseWriter, r *http.Request) {
 	uiJSON(w, http.StatusOK, map[string]any{
 		"repos": repoPaths(s.m.repoList()), "repoInfo": s.m.repoListNow(), "tokens": accounts, "host": uiHostname(), "user": uiUsername(),
 		"auth":      map[string]any{"mode": mode, "accounts": accounts},
-		"maxAgents": s.m.cfg.MaxAgents, "panels": uiPanels, "memoryOverride": uiMemoryOverride(), "setupDone": SetupDone(),
+		"maxAgents": s.m.cfg.MaxAgents, "panels": uiPanels, "memoryOverride": uiMemoryOverride(), "setupDone": SetupDone(), "build": uiBuildInfo(),
+		"restored": s.m.restoredInfo(),
 	})
+}
+
+// interruptedGet lists the tasks a restart of the server interrupted, for the list on the left.
+func (s *uiServer) interruptedGet(w http.ResponseWriter, r *http.Request) {
+	uiJSON(w, http.StatusOK, s.m.interruptedList())
 }
 
 func (s *uiServer) listAgents(w http.ResponseWriter, r *http.Request) {
@@ -377,7 +452,11 @@ func (s *uiServer) message(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := a.submit(body.Text, body.Mode)
 	if err != nil {
-		uiError(w, http.StatusConflict, err.Error())
+		code := http.StatusConflict // the task cannot take it now
+		if errors.Is(err, errBadMessage) {
+			code = http.StatusBadRequest
+		}
+		uiError(w, code, err.Error())
 		return
 	}
 	if res.Status == "sent" {
@@ -724,7 +803,7 @@ func (s *uiServer) setup(w http.ResponseWriter, r *http.Request) {
 
 func (s *uiServer) impact(w http.ResponseWriter, r *http.Request) {
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
-	uiJSON(w, http.StatusOK, uiImpact(days))
+	uiJSON(w, http.StatusOK, uiImpactIn(days, uiRequestZone(r, time.Local)))
 }
 
 func (s *uiServer) activity(w http.ResponseWriter, r *http.Request) {
@@ -984,12 +1063,18 @@ func (s *uiServer) libraryGet(w http.ResponseWriter, r *http.Request) {
 
 func (s *uiServer) analysisSet(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		On bool `json:"on"`
+		On          *bool `json:"on,omitempty"`
+		DailyTokens *int  `json:"dailyTokens,omitempty"` // the day's cap on estimated analysis tokens; 0 means the default
 	}
 	if !uiDecode(w, r, &body) {
 		return
 	}
-	s.m.setAnalysis(body.On)
+	if body.DailyTokens != nil {
+		s.m.setAnalysisBudget(*body.DailyTokens)
+	}
+	if body.On != nil {
+		s.m.setAnalysis(*body.On)
+	}
 	uiJSON(w, http.StatusOK, s.m.sessionLibrary())
 }
 
@@ -1029,7 +1114,8 @@ func (s *uiServer) evalRunsGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *uiServer) evalRunStart(w http.ResponseWriter, r *http.Request) {
-	run, err := s.m.runEval(r.PathValue("id"))
+	k, _ := strconv.Atoi(r.URL.Query().Get("k"))
+	run, err := s.m.evalRunRepeated(r.PathValue("id"), k)
 	if err != nil {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return
@@ -1158,7 +1244,7 @@ func (s *uiServer) usageGet(w http.ResponseWriter, r *http.Request) {
 		}
 		days = n
 	}
-	uiJSON(w, http.StatusOK, s.m.usageSummary(days))
+	uiJSON(w, http.StatusOK, s.m.usageSummaryIn(days, uiRequestZone(r, time.UTC)))
 }
 
 func (s *uiServer) identityApproveH(w http.ResponseWriter, r *http.Request) {

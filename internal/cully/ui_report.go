@@ -28,6 +28,8 @@ type uiReportData struct {
 	Tools                                                                               []uiToolCount
 	Cost, Tokens, Duration, Cache                                                       string
 	Stopped                                                                             string
+	Turns                                                                               []uiTurn // only with ?transcript=1
+	Redacted                                                                            int
 }
 
 type uiPlanItem struct {
@@ -43,6 +45,7 @@ type uiToolCount struct {
 
 var uiReportTmpl = template.Must(template.New("report").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
 <title>{{.Title}}: task report</title>
 <style>
 :root{--bg:#f6f4ec;--card:#fffdf8;--ink:#17231d;--soft:#55645b;--line:#ddd8c8;--ok:#1c6b3e;--okbg:#e3f2e3;--bad:#a3412b;--badbg:#f8e6de;--warn:#8a5a14;--warnbg:#f6e7c8}
@@ -54,6 +57,7 @@ main{max-width:760px;margin:0 auto;padding:28px 16px 48px}h1{font:600 26px/1.25 
 .sub{color:var(--soft);font-size:14px;margin:4px 0 18px}section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:14px 0}
 h2{font-size:13px;margin:0 0 8px;color:var(--soft);font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:22px}.stat b{display:block;font:600 24px Georgia,serif}.stat span{color:var(--soft);font-size:13px}
 ul{margin:0;padding-left:20px}li{margin:3px 0}.plan{list-style:none;padding:0}.plan li{display:flex;gap:10px}.done{color:var(--soft);text-decoration:line-through}
+.turn{border-top:1px solid var(--line);padding-top:8px;margin-top:10px}.turn:first-of-type{border-top:0}.reply{color:var(--soft);white-space:pre-wrap}.meta{color:var(--soft);font-size:13px}
 code{font:13px ui-monospace,monospace;background:var(--bg);padding:1px 6px;border-radius:5px}p{margin:6px 0;overflow-wrap:anywhere}footer{color:var(--soft);font-size:13px;margin-top:22px}
 </style></head><body><main>
 <h1>{{.Title}}</h1>
@@ -72,7 +76,8 @@ code{font:13px ui-monospace,monospace;background:var(--bg);padding:1px 6px;borde
 {{if .Ended}}<section><h2>Where it ended</h2><p>{{.Ended}}</p></section>{{end}}
 {{if .Files}}<section><h2>Files changed</h2><ul>{{range .Files}}<li><code>{{.}}</code></li>{{end}}</ul>{{if .MoreFiles}}<p>and {{.MoreFiles}} more</p>{{end}}</section>{{end}}
 {{if .Tools}}<section><h2>Tools used</h2><ul>{{range .Tools}}<li>{{.Name}} <span class="chip">{{.Count}}</span></li>{{end}}</ul></section>{{end}}
-<footer>Made with Cully. This report holds no file contents, secrets or folder paths beyond the folder's name.</footer>
+{{if .Turns}}<section><h2>Conversation, {{len .Turns}} turns{{if .Redacted}}, {{.Redacted}} items redacted{{end}}</h2>{{range .Turns}}<div class="turn"><p><b>{{.N}}.</b> {{if .Ask}}{{.Ask}}{{else}}(opening prompt){{end}}</p>{{if .Reply}}<p class="reply">{{.Reply}}</p>{{end}}<p class="meta">{{.ToolN}} tool calls{{if .Failed}}, {{.Failed}} failed{{end}}; {{if .Duration}}{{.Duration}}{{else}}time not recorded{{end}}; {{.Status}}{{range .Files}}; <code>{{.}}</code>{{end}}</p></div>{{end}}</section>{{end}}
+<footer>Made with Cully. {{if .Turns}}The conversation is included with secrets-like strings removed; check it before you share it.{{else}}This report holds no file contents, secrets or folder paths beyond the folder's name.{{end}}</footer>
 </main></body></html>
 `))
 
@@ -208,5 +213,12 @@ func (s *uiServer) reportGet(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`-report.html"`)
 	}
-	_ = uiReportTmpl.Execute(w, a.report())
+	rep := a.report()
+	if r.URL.Query().Get("transcript") == "1" {
+		tr := a.transcript()
+		red := newUIRedactor(a)
+		rep.Goal, rep.Ended = red.clean(rep.Goal), red.clean(rep.Ended)
+		rep.Turns, rep.Redacted = tr.Turns, tr.Redacted+red.total()
+	}
+	_ = uiReportTmpl.Execute(w, rep)
 }

@@ -1,7 +1,6 @@
 package cully
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -172,14 +171,12 @@ func (r *uiCursorRunner) turn(text string) {
 	}
 	r.gotResult, r.lastFinal = false, ""
 	r.delta.Reset()
-	sc := bufio.NewScanner(stdout)
-	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
-	for sc.Scan() {
+	_ = uiScanLines(stdout, 16*1024*1024, func(line []byte) {
 		var m map[string]any
-		if json.Unmarshal(sc.Bytes(), &m) == nil {
+		if json.Unmarshal(line, &m) == nil {
 			a.applyParsed(r.event(m))
 		}
-	}
+	}, nil)
 	werr := cmd.Wait()
 	r.mu.Lock()
 	r.active = false
@@ -534,6 +531,8 @@ func (a *uiAgent) runCursor(m *uiManager, prompt string) {
 	if a.req.ResumeThread != "" {
 		info.Resume = "Continues an earlier Cursor chat"
 	}
+	info.Loop = a.harness != nil
+	a.describeLoop(info)
 	a.mu.Lock()
 	a.runner, a.runInfo = r, info
 	a.mu.Unlock()

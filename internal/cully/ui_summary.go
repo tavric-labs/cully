@@ -1,7 +1,6 @@
 package cully
 
 import (
-	"os/exec"
 	"regexp"
 	"sort"
 	"strconv"
@@ -59,12 +58,9 @@ func (v *uiHandoffView) setFiles(all []string) {
 // uiWorktreeChanges lists what a worktree changed against its starting commit:
 // committed and uncommitted edits plus untracked files.
 func uiWorktreeChanges(worktree, base string) (files []string, added, removed int) {
-	git := func(args ...string) string {
-		out, _ := exec.Command("git", append([]string{"-C", worktree}, args...)...).Output()
-		return string(out)
-	}
+	git := func(args ...string) string { return uiReadGit(worktree, args...) }
 	seen := map[string]bool{}
-	for _, line := range strings.Split(git("diff", "--numstat", base), "\n") {
+	for _, line := range strings.Split(git("diff", "--no-ext-diff", "--no-textconv", "--numstat", "--no-renames", base), "\n") {
 		parts := strings.SplitN(line, "\t", 3)
 		if len(parts) != 3 {
 			continue
@@ -77,7 +73,7 @@ func uiWorktreeChanges(worktree, base string) (files []string, added, removed in
 			files = append(files, parts[2])
 		}
 	}
-	for _, name := range strings.Split(strings.TrimSpace(git("ls-files", "--others", "--exclude-standard")), "\n") {
+	for _, name := range strings.Split(git("ls-files", "-z", "--others", "--exclude-standard"), "\x00") {
 		if name != "" && !seen[name] {
 			seen[name] = true
 			files = append(files, name)

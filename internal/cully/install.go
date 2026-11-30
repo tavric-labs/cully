@@ -491,6 +491,10 @@ func backup(path string) error {
 		return err
 	}
 	dst := fmt.Sprintf("%s.bak.%s", path, time.Now().Format("20060102150405"))
+	// A backup made in the same second already holds the earlier, untouched copy: keep that one.
+	if _, err := os.Stat(dst); err == nil {
+		return nil
+	}
 	if err := os.WriteFile(dst, b, 0o644); err != nil {
 		return err
 	}
@@ -523,10 +527,13 @@ func setGuardHook(m map[string]any, exe, agent, matcher string) {
 	if hooks == nil {
 		hooks = map[string]any{}
 	}
-	list := filterOutCullyCommand(toList(hooks["PreToolUse"]), "", sub)
+	cmd := scopedHookCommand(quote(exe) + " _internal " + sub)
+	// The exact command is matched too: a binary whose path has no "cully" in it is not recognised by its
+	// subcommand alone, and running setup again would add a second guard.
+	list := filterOutCullyCommand(toList(hooks["PreToolUse"]), cmd, sub)
 	list = append(list, map[string]any{
 		"matcher": matcher,
-		"hooks":   []any{map[string]any{"type": "command", "command": scopedHookCommand(quote(exe) + " _internal " + sub), "timeout": 5}},
+		"hooks":   []any{map[string]any{"type": "command", "command": cmd, "timeout": 5}},
 	})
 	hooks["PreToolUse"] = list
 	m["hooks"] = hooks

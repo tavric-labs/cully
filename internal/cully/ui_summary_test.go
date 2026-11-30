@@ -3,6 +3,7 @@ package cully
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -108,5 +109,32 @@ func TestAppNeverShowsAgentFacingHandoffText(t *testing.T) {
 		if !strings.Contains(string(js), want) {
 			t.Fatalf("app.js does not use %s", want)
 		}
+	}
+}
+
+func TestWorktreeChangesListRealNamesForUnicodeRenamesAndUntracked(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.email=a@b", "-c", "user.name=t"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q", "-b", "main")
+	os.WriteFile(filepath.Join(dir, "old.txt"), []byte("one\ntwo\nthree\n"), 0o644)
+	run("add", ".")
+	run("commit", "-q", "-m", "init")
+	base := strings.TrimSpace(func() string { o, _ := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output(); return string(o) }())
+	run("mv", "old.txt", "new name.txt")
+	os.WriteFile(filepath.Join(dir, "ü.txt"), []byte("x\n"), 0o644)
+	files, _, _ := uiWorktreeChanges(dir, base)
+	got := strings.Join(files, "|")
+	for _, want := range []string{"new name.txt", "old.txt", "ü.txt"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("files %q lack %q", got, want)
+		}
+	}
+	if strings.Contains(got, "=>") || strings.Contains(got, `\303`) || strings.Contains(got, `"`) {
+		t.Fatalf("files not plain paths: %q", got)
 	}
 }

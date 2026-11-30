@@ -1,7 +1,6 @@
 package cully
 
 import (
-	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -48,7 +47,7 @@ const uiDeniedTools = "Bash(git push:*),Bash(curl:*),Bash(wget:*),Bash(ssh:*),Ba
 var uiAskableTools = uiSplitTools(uiDeniedTools)
 
 var (
-	uiModelName = regexp.MustCompile(`^[A-Za-z0-9._\[\]-]{1,64}$`)
+	uiModelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._\[\]-]{0,63}$`)
 	uiSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
@@ -94,29 +93,31 @@ type uiStartRequest struct {
 	ResumeThread string `json:"resumeThread"`
 
 	// Set by Cully for review agents; never read from the request body.
-	addDirs      []string
-	rules        string
-	Loop         bool            `json:"loop"`     // keep going until the agent has checked its work
-	DoneWhen     string          `json:"doneWhen"` // checks that say the task is done, one per line
-	Factory      bool            `json:"factory"`  // factory mode: spec, plan, implement, verify against held-back scenarios, then review
-	Holdout      bool            `json:"holdout"`  // keep the checks from the agent: it is told what is missing, never the checks themselves
-	MaxCost      float64         `json:"maxCost"`  // stop the task when its list-price cost reaches this many dollars; 0 means no limit
-	MaxTurns     int             `json:"maxTurns"` // stop it after this many turns; 0 means no limit
-	MaxRounds    int             `json:"maxRounds"`
-	Helpers      []string        `json:"helpers"` // named agents the loop asks to review the finished work
-	identityName string          // the named agent this run is for
-	inPlaceDir   string          // a folder with no git: the task works in it directly
-	helperNames  []string        // named agents the loop asks for a review
-	groups       map[string]bool // tool groups of a named agent; nil means the global switches
-	appendSystem string          // identity text added to the system prompt
-	resumeID     string          // continue this Claude session instead of starting a new one
-	resumeDir    string          // ...in this folder, run in place (no worktree)
-	fork         bool            // start a new session from resumeID; the original stays as it is
-	group        string          // fan-out options share a group
-	option       string          // "A", "B", ...
-	taskRef      string          // this run continues an existing task record, adding a session to it
-	originID     string          // a session of any harness this task was started from
-	originAgent  string
+	addDirs       []string
+	rules         string
+	Loop          bool            `json:"loop"`     // keep going until the agent has checked its work
+	DoneWhen      string          `json:"doneWhen"` // checks that say the task is done, one per line
+	Factory       bool            `json:"factory"`  // factory mode: spec, plan, implement, verify against held-back scenarios, then review
+	Recipe        string          `json:"recipe"`   // a named way of starting: "", factory, tdd, debug, fix or bestofn (see ui_recipes.go)
+	recipeApplied bool            // the recipe's settings and brief are already in this request (a continuation)
+	Holdout       bool            `json:"holdout"`  // keep the checks from the agent: it is told what is missing, never the checks themselves
+	MaxCost       float64         `json:"maxCost"`  // stop the task when its list-price cost reaches this many dollars; 0 means no limit
+	MaxTurns      int             `json:"maxTurns"` // stop it after this many turns; 0 means no limit
+	MaxRounds     int             `json:"maxRounds"`
+	Helpers       []string        `json:"helpers"` // named agents the loop asks to review the finished work
+	identityName  string          // the named agent this run is for
+	inPlaceDir    string          // a folder with no git: the task works in it directly
+	helperNames   []string        // named agents the loop asks for a review
+	groups        map[string]bool // tool groups of a named agent; nil means the global switches
+	appendSystem  string          // identity text added to the system prompt
+	resumeID      string          // continue this Claude session instead of starting a new one
+	resumeDir     string          // ...in this folder, run in place (no worktree)
+	fork          bool            // start a new session from resumeID; the original stays as it is
+	group         string          // fan-out options share a group
+	option        string          // "A", "B", ...
+	taskRef       string          // this run continues an existing task record, adding a session to it
+	originID      string          // a session of any harness this task was started from
+	originAgent   string
 }
 
 type uiStage struct {
@@ -155,22 +156,27 @@ type uiAgentView struct {
 	StopReason  string         `json:"stopReason,omitempty"`  // cost_limit or turn_limit: Cully stopped it at the limit you set
 	MaxCost     float64        `json:"maxCost,omitempty"`
 	MaxTurns    int            `json:"maxTurns,omitempty"`
-	Group       string         `json:"group,omitempty"`  // fan-out: options of one task share it
-	Option      string         `json:"option,omitempty"` // fan-out: "A", "B", ...
-	Phase       string         `json:"phase"`            // what it is doing now, in one word: see ui_phase.go
-	PhaseLabel  string         `json:"phaseLabel"`       // the same in plain words
+	Recipe      string         `json:"recipe,omitempty"`      // how it was started: factory, tdd, debug, fix or bestofn
+	RecipeLabel string         `json:"recipeLabel,omitempty"` // the same in a few words
+	Group       string         `json:"group,omitempty"`       // fan-out: options of one task share it
+	Option      string         `json:"option,omitempty"`      // fan-out: "A", "B", ...
+	Phase       string         `json:"phase"`                 // what it is doing now, in one word: see ui_phase.go
+	PhaseLabel  string         `json:"phaseLabel"`            // the same in plain words
 	Tags        []string       `json:"tags,omitempty"`
 }
 
 type uiManager struct {
-	bg        sync.WaitGroup // background work that writes to the database after a task ends
-	voice     uiVoice        // speech to text for the page's microphone button
-	cfg       uiConfig
-	repos     []string
-	mcp       *uiMCP
-	scout     uiScoutRuns
-	repoMu    sync.RWMutex
-	repoInfos []uiRepoInfo
+	bg    sync.WaitGroup // background work that writes to the database after a task ends
+	voice uiVoice        // speech to text for the page's microphone button
+	cfg   uiConfig
+	repos []string
+	// launchAgents are the harnesses Cully was started with (`cully ui --agent codex`): the ones the owner works
+	// in. When Cully needs a model itself it asks one of these first.
+	launchAgents []string
+	mcp          *uiMCP
+	scout        uiScoutRuns
+	repoMu       sync.RWMutex
+	repoInfos    []uiRepoInfo
 
 	alerted map[string]struct{} // file|idA|idB pairs already warned about
 
@@ -199,6 +205,8 @@ type uiManager struct {
 	idxMu         sync.Mutex
 	index         *uiIndexFile
 	analyzedAt    []time.Time
+	anaPrio       map[string]bool // sessions the owner opened; analysed first (guarded by idxMu)
+	anaBusy       map[string]bool // sessions being analysed now (guarded by idxMu)
 
 	policyMu     sync.Mutex
 	policy       uiPolicy
@@ -206,6 +214,10 @@ type uiManager struct {
 
 	qmu   sync.Mutex
 	queue []*uiQueued
+
+	imu         sync.Mutex      // guards interrupted and restored
+	interrupted map[string]bool // task ids a restart interrupted that nothing has resumed
+	restored    uiRestored      // what the last start brought back
 
 	mu     sync.Mutex
 	agents map[string]*uiAgent
@@ -366,10 +378,9 @@ func (m *uiManager) start(req uiStartRequest) (*uiAgent, error) {
 		return nil, errors.New(`mode must be "edit" or "plan"`)
 	}
 	titlePrompt := req.Prompt
-	if req.Factory {
-		if err := m.applyFactory(&req); err != nil {
-			return nil, err
-		}
+	uiTaskRecipe(&req)
+	if err := m.applyRecipe(&req); err != nil {
+		return nil, err
 	}
 	if req.MaxCost < 0 || req.MaxCost > 10000 || req.MaxTurns < 0 || req.MaxTurns > 10000 {
 		return nil, errors.New("the cost limit must be 0 to 10000 dollars and the turn limit 0 to 10000 turns (0 means no limit)")
@@ -476,6 +487,11 @@ func (m *uiManager) stopAll() {
 	}
 	m.mu.Unlock()
 	for _, a := range all {
+		a.mu.Lock()
+		if uiLive(a.state) && a.stopReason == "" {
+			a.stopReason = "restart" // the server is going down: the task is interrupted, not stopped by you
+		}
+		a.mu.Unlock()
 		a.stop()
 	}
 	for _, a := range all {
@@ -495,6 +511,7 @@ type uiAgent struct {
 	sessionID                         string       // the harness session this run is, once it has said
 	counted                           bool         // this run has been counted in its task record
 	watch                             uiStuckWatch // notices the task going in circles
+	lastEventAt                       time.Time    // when it last produced an event, for the silence check (guarded by mu)
 	stopReason                        string       // why Cully stopped it: cost_limit or turn_limit
 	doneTurns                         int          // turns the harness has finished, for the turn limit
 	perm                              uiPermState  // questions about tools the task is not already allowed to use
@@ -557,12 +574,18 @@ func (a *uiAgent) snapshot() uiAgentView {
 	}
 	stuck := a.watch.current()
 	perms := a.pendingPermissions()
+	if stuck == nil { // a repeated call is the stronger sign; silence is the fallback
+		stuck = a.silenceLocked(hs == "verifying" || hs == "judging" || hs == "reviewing", len(perms) > 0)
+	}
 	phase, label, tags := uiPhase(uiPhaseIn{State: a.state, StopReason: a.stopReason, Permission: len(perms) > 0, Stuck: stuck != nil, Harness: hs, OpenTool: a.openToolLocked()})
+	if stuck != nil && stuck.Kind == "silent" && phase == uiPhStuck {
+		label, tags = stuck.Label, []string{"agent", "silent"}
+	}
 	return uiAgentView{
 		Phase: phase, PhaseLabel: label, Tags: tags,
 		ID: a.id, Title: a.title, Repo: a.repo, Branch: a.branch, Worktree: a.worktree,
 		Token: a.token, State: a.state, Created: a.created,
-		Stages: a.stagesCopyLocked(), Events: len(a.events), Files: a.sortedFilesLocked(), Last: a.last, Updated: a.updated, Group: a.req.group, Option: a.req.option, Harness: a.harnessView(), Agent: uiHarnessID(a.req.Harness), Usage: usageOf(a.usage), Run: a.runInfo, Context: contextOf(a.model, a.ctx, a.window, a.compactions), Cost: a.cost, Limits: a.limitsView(), MCP: append([]uiMCPServer(nil), a.mcp...), Permissions: a.pendingPermissions(), Stuck: a.watch.current(), Queue: a.mq.list(), StopReason: a.stopReason, MaxCost: a.req.MaxCost, MaxTurns: a.req.MaxTurns,
+		Stages: a.stagesCopyLocked(), Events: len(a.events), Files: a.sortedFilesLocked(), Last: a.last, Updated: a.updated, Group: a.req.group, Option: a.req.option, Recipe: a.req.Recipe, RecipeLabel: uiRecipeLabel(a.req.Recipe), Harness: a.harnessView(), Agent: uiHarnessID(a.req.Harness), Usage: usageOf(a.usage), Run: a.runInfo, Context: contextOf(a.model, a.ctx, a.window, a.compactions), Cost: a.cost, Limits: a.limitsView(), MCP: append([]uiMCPServer(nil), a.mcp...), Permissions: a.pendingPermissions(), Stuck: stuck, Queue: a.mq.list(), StopReason: a.stopReason, MaxCost: a.req.MaxCost, MaxTurns: a.req.MaxTurns,
 	}
 }
 
@@ -588,6 +611,7 @@ func (a *uiAgent) addEvent(ev uiEvent) uiEvent {
 	defer a.mu.Unlock()
 	a.nextSeq++
 	ev.Seq, ev.Time = a.nextSeq, time.Now().UTC()
+	a.lastEventAt = uiNow()
 	a.events = append(a.events, ev)
 	if line := uiLastLine(ev); line != "" {
 		a.last, a.updated = line, ev.Time
@@ -771,7 +795,7 @@ func (a *uiAgent) run(m *uiManager) {
 	if uiClaudeHas("--permission-prompt-tool") && uiClaudeHas("--settings") {
 		permCfg = a.startPermServer() // the private socket the permission card talks over; "" if it could not be made
 	} else {
-		a.add(uiEvent{Kind: "note", Text: "This Claude Code does not list --permission-prompt-tool or --settings, so Cully cannot ask you about risky commands: they stay blocked."})
+		a.add(uiEvent{Kind: "note", Text: "This version of Claude Code lacks the options Cully needs (--permission-prompt-tool and --settings), so Cully cannot ask you before a risky command: risky commands stay blocked. Update Claude Code to get approval cards."})
 	}
 	relay := permCfg != ""
 	allowed, denied, asks := m.toolPolicyAsk(a.req.Mode == "plan", a.req.groups, relay)
@@ -848,11 +872,9 @@ func (a *uiAgent) run(m *uiManager) {
 		a.add(uiEvent{Kind: "error", Text: "could not send the task: " + err.Error()})
 	}
 
-	sc := bufio.NewScanner(stdout)
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		a.handleLine(sc.Bytes())
-	}
+	_ = uiScanLines(stdout, 4*1024*1024, a.handleLine, func(n int) {
+		a.add(uiEvent{Kind: "note", Text: "Skipped one line of output from the agent: it was " + uiItoa(n/1024/1024) + " MB, too large to show."})
+	})
 	waitErr := cmd.Wait()
 	a.journal(journalEvent{Agent: "claude", Class: journalEnd})
 
@@ -1002,6 +1024,7 @@ func (a *uiAgent) applyParsed(p uiParsed) {
 		turnNo := a.doneTurns + 1
 		a.mu.Unlock()
 		a.checkpointTurn(turnNo) // before the state leaves working, so a revert cannot race it
+		a.mergeGitFiles()        // files changed by a command (mv, rm, sed, a generator) are not edit calls
 		a.mu.Lock()
 		a.doneTurns++
 		if a.pending > 0 {

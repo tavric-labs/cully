@@ -84,16 +84,25 @@ type uiSubmit struct {
 }
 
 // submit sends a message the way the mode asks. mode is steer, followup or empty (steer when busy).
+// errBadMessage marks a message that is wrong in itself (empty, too long, a bad mode), which is a 400,
+// unlike a message that is fine but cannot be taken now (the task has finished), which is a 409.
+var errBadMessage = errors.New("bad message")
+
+type uiBadMessage struct{ text string }
+
+func (e uiBadMessage) Error() string        { return e.text }
+func (e uiBadMessage) Is(target error) bool { return target == errBadMessage }
+
 func (a *uiAgent) submit(text, mode string) (uiSubmit, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return uiSubmit{}, errors.New("message is empty")
+		return uiSubmit{}, uiBadMessage{"message is empty"}
 	}
 	if len([]rune(text)) > uiMaxPromptRunes {
-		return uiSubmit{}, errors.New("message is too long")
+		return uiSubmit{}, uiBadMessage{"message is too long"}
 	}
 	if mode != "" && mode != uiModeSteer && mode != uiModeFollowup {
-		return uiSubmit{}, errors.New("mode must be steer or followup")
+		return uiSubmit{}, uiBadMessage{"mode must be steer or followup"}
 	}
 	switch a.snapshot().State {
 	case uiDone, uiFailed, uiStopped:

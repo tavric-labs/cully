@@ -17,6 +17,7 @@ const (
 	uiPhFailed    = "failed"
 	uiPhLimit     = "limit"
 	uiPhStopped   = "stopped"
+	uiPhInterrupt = "interrupted" // the server restarted while it was going; it can be resumed
 	uiPhClosed    = "closed"
 )
 
@@ -35,7 +36,7 @@ type uiPhaseIn struct {
 var uiPhaseLabels = map[string]string{
 	uiPhQueued: "Queued", uiPhPreparing: "Getting ready", uiPhWorking: "Working", uiPhTool: "Waiting on a tool",
 	uiPhNeedsYou: "Needs you", uiPhHelper: "Waiting on a helper", uiPhChecking: "Checking", uiPhStuck: "Stuck",
-	uiPhDone: "Done", uiPhFailed: "Failed", uiPhLimit: "Stopped by a limit", uiPhStopped: "Stopped", uiPhClosed: "Closed",
+	uiPhDone: "Done", uiPhFailed: "Failed", uiPhLimit: "Stopped by a limit", uiPhStopped: "Stopped", uiPhInterrupt: "Interrupted by a restart", uiPhClosed: "Closed",
 }
 
 // uiPhase returns the phase, its label and a small set of tags. The first rule that matches wins.
@@ -65,9 +66,9 @@ func uiPhaseOf(in uiPhaseIn, tags *[]string) string {
 		}
 		if in.StopReason == "restart" {
 			*tags = []string{"restart"}
-		} else {
-			*tags = []string{"user"}
+			return uiPhInterrupt
 		}
+		*tags = []string{"user"}
 		return uiPhStopped
 	case in.State == uiPreparing:
 		*tags = []string{"agent"}

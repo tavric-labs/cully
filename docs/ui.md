@@ -5,7 +5,9 @@ description: Give Cully a task, let it spawn agents on your tokens, talk to them
 
 # The browser UI
 
-`cully ui` serves a page where you describe a task. Cully prepares context, starts a Claude agent in its own git worktree, and lets you keep talking to it. The same page shows what Cully already knows: status, timeline, replay, handoff, suggestions, impact and jobs.
+New here? Read [Getting started with the browser page](/getting-started-ui) first: it is a one-page tour from the first task to the dashboard.
+
+`cully ui` serves a page where you describe a task. Cully prepares context, starts a coding agent (Claude Code, Codex or Cursor) in its own git worktree, and lets you keep talking to it. The same page shows what Cully already knows: status, timeline, replay, handoff, suggestions, impact and jobs.
 
 ## Start it
 
@@ -55,7 +57,7 @@ The agent shows as **needs you** when it has finished a turn and is waiting. Pic
 
 ## Sign in to the Cully MCP
 
-The header shows **Cully MCP** with its state. When Claude, Codex or Cursor reports that the Cully MCP needs authentication, the chip turns amber, the home page shows a banner, and an agent that started without access shows a warning. **Authenticate MCP** opens a dialog for the three agents Cully wraps. Status comes from the same probes `cully status` uses.
+The header's **Status** button (Live, Offline, Signed out, Sign in or Paused) opens a small panel with the server connection, the **Cully MCP** state, the pause switch and which account agents use. When Claude, Codex or Cursor reports that the Cully MCP needs authentication, the Status button turns amber, the home page shows a banner, and an agent that started without access shows a warning. **Authenticate MCP** opens a dialog for the three agents Cully wraps. Status comes from the same probes `cully status` uses.
 
 The dialog runs the agent's own login command on the machine running Cully and shows the sign-in link it prints:
 
@@ -74,6 +76,45 @@ The **Sessions** tab lists every Claude, Codex and Cursor session open on this c
 - **One UI per user.** `cully run --ui` from any folder prints the same link; the folder you launched from is added to it.
 - **Hiding folders.** `cully ui --hide-sessions-in /path` (repeatable, or `CULLY_UI_HIDE_SESSIONS_IN` with colon-separated paths) keeps sessions started in those folders out of the list, before any command runs there. Use it to keep work you do not want on a shared page, for example a separate company workspace.
 - Detection works on Linux. On macOS it is best effort and untested.
+
+## Write prompts faster
+
+The new-task box and the message box inside a task share a few helpers. Everything they add ends up as plain text in the prompt, so Claude, Codex and Cursor read it the same way.
+
+- **`@` mentions.** Type `@` and a few letters of a file or folder name. Use the arrow keys, then Enter or Tab. The path is written as `@path/to/file` (quoted when it contains a space) and shown as a chip you can remove. The list comes from `GET /api/files`, which runs `git ls-files` (tracked and untracked files that are not ignored) in an allowed repository only, with the same guards as the diff view.
+- **`/` commands.** At the start of the box: `/plan`, `/edit`, `/tdd`, `/debug`, `/fix`, `/factory`, `/bestofn` set how the task works; `/queue` holds the task (or sends a message after the current turn); `/steer` sends a message now; `/clear-draft` empties the box (with undo); `/help` lists them.
+- **History.** Up and Down in an empty box walk through your last 50 prompts for the project. **Recent** lists them. They live in this browser only.
+- **Templates.** **Templates** holds five built-in prompts and your own. Write `{{name}}` where a value should be asked for. **Save this prompt as a template** keeps what you wrote; templates can be renamed and deleted.
+- **Long pastes.** Text over about 2000 characters or 40 lines becomes a "Pasted text, N lines" chip. It is sent as a fenced block after your message.
+- **Size hint.** Very long prompts show a rough token estimate (about four characters per token).
+- **Undo.** After **Queue for later**, a toast offers **Undo** while the task is still waiting for a slot. Tasks that start at once have no undo: they already own a branch and a worktree.
+
+## Preferences, the checklist and About
+
+**Preferences** (`#/preferences`, from the theme menu or the palette) is one searchable page. Every change applies at once and has a one-line description and a **Reset**; a bar beside a setting marks it as changed, and **Changed only** lists just those.
+
+- **Appearance:** theme (follow system, Harbor, Graphite), density, accent colour (six hues, each checked for contrast in every theme by `scripts/ui-contrast.js`), text size (90 to 125%), reduce motion (follow system or always), chat line height and width, code size, message times, task list width.
+- **Behaviour:** the single-key shortcut switch, confirm before stop, follow new messages, the side panel's starting tab, and the defaults for a new task (recipe, coding tool, folder).
+- **Shortcuts:** every shortcut with its keys. The `g` then letter pages and the one-letter keys (`c`, `j`, `k`, `?`) can be rebound; a key already in use is refused with the name of what uses it. `y` and `n` (permission answers) and `Ctrl+K` are fixed on purpose. The palette, the chord hint and the help dialog read the same table.
+- **Data:** export and import preferences as JSON, what this browser stores and how much, and clearing drafts, prompt history or templates (each asks first).
+
+Preferences live in one versioned value (`cully:prefs:v1`) in the browser. A value that is missing, hand-edited or from a newer version is ignored and the default applies. Theme, density and the shortcut switch keep their older keys so the theme menu and the palette stay in step. `theme.js` applies them before the first paint, so a stored accent or size never flashes the default.
+
+**Get started** is a checklist on Home. Its five items tick themselves from real state (a coding tool is installed, a task exists, a recipe was used, a changes list was opened, the Cully MCP is connected). Collapse it, hide it, or bring it back from the palette. **Show me around** starts a five-step tour, only when you choose it.
+
+**About Cully** (theme menu or palette) shows the version and build from `/api/info`, links the keyboard help, and **Copy diagnostics** puts a redacted text block on the clipboard: versions, coding tools found, system, browser and the settings you changed. It never includes tokens, prompts or your user name, and home folders are shortened to `~`.
+
+## Long conversations
+
+A bar above the chat helps with a task that has run for many turns. It works the same for Claude, Codex and Cursor; what a harness did not record (Cursor keeps no times and no results) shows as "not recorded".
+
+- **Turns** lists every turn (your ask, the agent's reply line, tool calls, files edited, time, status) and jumps to it. A strip under the bar shows the turns as coloured segments, and follows where you are reading.
+- **Find** (Ctrl+F or Cmd+F while focus is in the chat) searches every message, including folded tool groups and long replies, and opens what holds the match. Elsewhere on the page the browser's own find is left alone.
+- **Filter chips** (All, Edits, Commands, Reads, Failed) dim the other tool groups; **Hide others** removes them. **Expand all** and **Collapse all** open or fold every tool group.
+- **Link** on a message copies `#/task/<id>/m/<n>`; opening it scrolls to and marks that message.
+- **Export** builds a Markdown copy of the conversation (turns, tool summaries, files changed, final result) or a self-contained HTML report (`/api/agents/<id>/report?transcript=1`). Before anything leaves the page you see how many items were redacted and by which rule: private key blocks, `Authorization` and similar headers, bearer tokens, tokens and keys by shape (`sk-`, `ghp_`, `AKIA`, JWTs and more), passwords inside web addresses, secret-looking `.env` lines (`NAME_TOKEN=...`), and `password`, `secret`, `token` or `api_key` assignments, plus your own account tokens and project paths. The rules only catch common shapes, so read the preview. **Copy as prompt for another agent** copies the task handoff through the same rules.
+- Past 30 messages, **Summary so far** at the top of the chat shows what was asked, where it stands, files changed, the last check and whether the agent is waiting on a question, all from the task's recorded data.
+- Replies with more than six headings get a sticky **Sections** list and a **Next section** button. Code blocks get Wrap and Collapse, and tables get Copy CSV.
 
 ## Advisor and Scout
 
@@ -107,6 +148,14 @@ These actions change your own agent settings, so they need the same login token 
 
 The bell in the header turns on three kinds of heads-up for when an agent needs you, new advice arrives, or sign-in is needed: a flashing tab title (works everywhere), a short sound, and desktop notifications. Browsers only allow desktop notifications on HTTPS or localhost, so over plain HTTP on a network address the menu says so and the other two still work. Your choices are kept in the browser. Nothing is sent anywhere.
 
+### The Inbox
+
+The **Inbox** button in the header (and `#/inbox`) lists what your agents need and did: approvals and questions (**needs you**, longest wait first), failed or stuck tasks, limits reached, and finished tasks with the files changed and cost. Each item can be answered where it sits: **Allow once** or **Deny** for an approval (the same call as the task page, so a high-risk call shows the whole command and needs a second click, and "Allow for this task" is offered only where the task page offers it), a small **Reply** box, **Open**, **Dismiss** (with Undo) and **Snooze** (1 hour or tomorrow). An approval cannot be dismissed or snoozed: it denies itself ten minutes after it was asked, and its card says **Denies itself in 8:12**. The tab title and icon follow the count.
+
+Keyboard: `j` and `k` move, `e` dismisses, `r` replies, `a` allows once (never a high-risk call), `d` denies, `o` opens, `s` snoozes for an hour. They follow the single-key shortcuts switch in help.
+
+After you have been away from the tab for more than five minutes, or the server was out of reach, a **While you were away** strip says what finished, failed or waits, what it cost and how many files changed. The **Watching** button on a task page mutes that task's sound and desktop alerts (it still shows in the Inbox, and an approval still denies itself). **Do not disturb** (30 minutes, 1 hour, until tomorrow) is in the bell menu. Desktop notifications appear only while the tab is hidden, one per task, and carry a clipped task title and a fixed phrase, never a prompt or command. The sound is a soft two-note chime, off by default. **Notifications** on the Inbox page has the switches and **Send test notification**. Approvals exist for Claude Code and Codex; Cursor runs edits without permission cards, so Cursor tasks never ask.
+
 ## Where it left off
 
 Handoff is a plain summary: what was asked, where the agent stopped, what changed, and whether the last check passed. The text written for another agent stays behind **Copy for another agent**, and **Continue in new agent** starts from a short prompt you can edit.
@@ -136,6 +185,8 @@ Fan-out (one prompt to several agents, compared side by side) is not built yet.
 **Sessions** shows the sessions open now first, then recent ones from the agent's own folders (`~/.claude/projects`, `~/.codex/sessions`), with Resume and Fork for Claude: the agent runs in the session's original folder, and a summary of what the session did is shown before you start. A session open in a terminal can only be forked, so two writers never share one session.
 
 **Session library** keeps one record per Claude session in `~/.claude/cully-logs/session-index.json`: time worked (gaps over ten minutes do not count), requests, tool calls by tool, files changed, test runs and tool errors, counted from the transcript. No prompt or reply is stored. When you turn on naming, Claude reads each finished session in the background (up to 30 an hour, newest first, never one active in the last 15 minutes, never one in a hidden folder) and writes a title, a description, what could go better, whether it finished the job, whether it drifted, the goal in one sentence and how to tell it was met.
+
+**How the analysis worker decides.** The end state of a session is counted from the record, not asked of the model: the last check run (passed or failed), a loop on one call, an interrupt, a usage-limit message, a last request with no reply, and the owner's last short message (thanks or "still broken", English only). Each state carries a confidence (high, medium, low) and a list of the signals that decided it; hover the state chip for them. When the facts leave it open (low confidence) the model's verdict is used and marked as such. Cursor transcripts have no results, timestamps or limits, so its sessions say "not recorded" and are never judged from them. The model writes a title (60 characters at most, checked against a list of generic ones, with the owner's own first request as the fallback), what was asked, what was done and how it ended. A session is analysed again only when its counts or ending change or the analysis version rises; version 2 summaries are kept. Each prompt is scrubbed (keys, .env lines, auth headers, URL passwords, emails) and capped at 24000 bytes; the day's estimated tokens are capped (150000, or `CULLY_ANALYSIS_DAILY_TOKENS`, or `POST /api/sessions/analysis {"dailyTokens": N}`) and shown on the Session library. A failed try is retried after 15 minutes, then 1 hour, then the session is set aside with the reason; **Reanalyse** on the session page skips the delay and the budget. Evidence for the design is mixed and indirect: LLM judges agree with people about 80 percent of the time but show position, verbosity and self-enhancement bias (Zheng et al., arXiv 2306.05685), and Anthropic's context-engineering guidance is to keep to the smallest set of high-signal tokens, which is why the worker sends a bounded digest, not the transcript. Not built: chunked map-reduce for very long sessions (the digest is already capped at about 6000 tokens, and extra calls would multiply the cost).
 
 **Session details** opens when you click a recorded session title. It shows the goal and outcome when analysed, health signals, recorded tool names and their results when available, edited files, and harness usage. **Generate summary** or **Refresh summary** uses your configured Claude to name the work and describe what happened and what remains. **Continue as a task** previews the handoff before starting work in Cully. Tool arguments and outputs stay in the harness transcript. Cursor records tool names but does not provide their results or usage in its transcript.
 
@@ -178,11 +229,11 @@ A task is the unit of work you care about, and it can be more than one session o
 
 ## The task window and the board
 
-The agent window follows what other agent front ends do: the agent's own plan (its todo list) is pinned above the chat and ticked off as it goes, a line always says what it is doing now or that it is your turn, tool calls are typed rows with an icon, a spinner while they run and a tick or cross after, and the Changes column appears when there is something to review. The left panel's sections (Now, Context window, Usage limits, Tokens, Harness, Work so far, Other harnesses) fold, with the first three open by default and your choices remembered; the whole left column scrolls as one instead of in pieces; and **Hide panel** in the task header gives the chat the whole window.
+The agent window follows what other agent front ends do: the agent's own plan (its todo list) is pinned above the chat and ticked off as it goes, a line always says what it is doing now or that it is your turn, tool calls are typed rows with an icon, a spinner while they run and a tick or cross after, and the Changes column appears when there is something to review. The left panel's sections (Now, Context window, Usage limits, Tokens, Harness, Work so far, Other harnesses) fold, with the first three open by default and your choices remembered; the whole left column scrolls as one instead of in pieces; and **Hide task list** and **Hide side panel** in the task header give the chat more of the window.
 
 Scrolling follows the same rule as other chat apps: only the conversation scrolls, never the whole page, and scrolling it does not drag the page along. It stays at the newest message while you are at the bottom; when you scroll up to read, a **Latest** button shows how many messages arrived meanwhile, and your own message always scrolls into view. A very long reply is shortened with Show all, code blocks scroll on their own, and Home and End jump to the start and end of the chat. The stage line (context, recall, scout) shows only while it is running or has failed.
 
-The **Board** is a kanban: Up next, Working, Needs you and Finished side by side, each scrolling on its own. Press + in Up next to add a task, drag one from Up next to Working to start it, and a running one to Finished to stop it.
+The **Board** is a kanban: Up next, Working, Needs you and Finished side by side, each scrolling on its own. Press + in Up next to add a task, drag one from Up next to Working to start it, and a running one to Finished to stop it. Every card also has a **Move to…** menu, so nothing needs dragging.
 
 ## Steer or follow up while a task works
 
@@ -207,6 +258,12 @@ A task runs without a person at a keyboard, so it used to refuse any tool use ou
 ## Any folder, with or without git
 
 A task can start in any folder you can write in. In a git repository it gets its own branch and worktree. In a folder with no git it works in the folder directly, with no branch to review; the task shows "no git" where the branch would be. Cully works out which when the task starts, so you never have to set git up first. Your home folder and `/` are refused as too broad.
+
+## Reviewing what the agent changed
+
+The Changes tab is a review screen, the same for Claude Code, Codex and Cursor because the diff comes from git. It starts with a **Review summary**: files, lines added and removed, new, deleted and renamed counts, whether any test file changed, and the files worth a closer look with the reason in plain words (lockfiles, dependency lists, CI pipelines, names that look like secrets, build and deploy setup, database migrations, binary files, a very large change to one file). A file list or tree (hide it with **Hide file list**) shows a status letter, `+`/`-` counts and a **Check** badge for flagged files; the filter narrows both. Each file has a **Viewed** box: ticking it folds the file away, the count ("3 of 12 viewed") is kept in this browser per task, and a file that changes again is no longer viewed. **Unified** or **Split** is remembered; split widens the panel. Code gets syntax colours from a small built-in tokenizer (Go, JavaScript and TypeScript, Python, shell, Rust, C-like languages, CSS, JSON, YAML, Markdown; one line at a time, so a multi-line string or comment may be coloured wrongly) and the words that changed inside a changed line are marked. Colours are theme tokens (`--tk-*`, `--wd-*`) checked by `node scripts/ui-contrast.js`.
+
+Point at a line's gutter **+** (Shift+click for a range) to ask the agent about it. **Ask the agent** sends the file, line numbers, the quoted code and your comment as one message; while the task is working it goes as a follow-up after the turn, never a steer in the middle of an edit. **Add to my review** collects several comments and sends them together. A sent comment stays under its line as **Pending** until the agent has finished a turn, then shows **Answered**; its reply is in the chat. Keys, while focus is inside the panel (click a file name): `j`/`k` next or previous file, `n`/`p` next or previous change, `]`/`[` next or previous unviewed file, `v` mark viewed and move on, `o` open or close, Up and Down then `c` or Enter to comment on a line, `?` for the list. They follow the single-key shortcuts switch in Help. **Hand off** asks the agent to "Commit your work" (it does not push) and gives pull request text (title, description with the change list, tests and risky files) and the branch name to copy. Each open file also has Copy path, Copy diff and, when the task folder is a plain absolute path, Open in VS Code and Open in Cursor links.
 
 ## Checkpoints
 
@@ -272,11 +329,47 @@ In local mode an agent is a record in the database (its workspace folder stays o
 
 One shared layer (`polish.css`, loaded after `style.css`) gives every page the same spacing, 6/10/14 px corners, pill-shaped chips, one input and button look, a focus ring on every control, and short 150 to 200 ms motion that stops when the system asks for reduced motion. The top bar and left rail mark the current page with a fill and an underline, and the buttons that only show an icon carry a label for screen readers. On narrow screens the navigation, tabs and buttons grow to a 44 px touch size.
 
-Press **Ctrl+K** (**Cmd+K** on a Mac), or use the Search button in the top bar, to open the command palette: type to filter, Up and Down to move, Enter to choose, Esc to close. It lists the pages (Tasks, Board, Sessions, Agents, Harness, Dashboard), New task, Notification settings, the three themes and your recent tasks by title. Press **?** outside a text field for the list of shortcuts: Ctrl or Cmd+Enter starts a task from the new-task box, Enter sends a message in a task window, **y** and **n** answer the first waiting question, Home and End jump in a task feed.
+A final pass at the end of `ui-insight.css` settles the differences between pages: one page frame (1320 px wide, the same side padding), one page header (title, one-line description, actions on the right, a hairline below), one heading scale (24, 20, 15 px, with 11.5 px uppercase section labels), one stat tile (big bold number over a small muted label), one table style (sticky quiet header, numbers right-aligned in tabular figures), no card inside a card, and one sans plus one mono typeface. `--link` is the accent used as text, kept above 4.5:1 on every surface in all three themes.
+
+Press **Ctrl+K** (**Cmd+K** on a Mac), or use the Search button in the top bar, to open the command palette: type to filter (letters in order also match, so `dsh` finds Dashboard), Up and Down to move, Enter to choose, Esc to close. Start with `>` for commands only, `#` for tasks only or `/` for pages only. With nothing typed it lists what you chose last, then the pages, New task, Status, Notification settings, the three themes, the two densities and your recent tasks by title. **g then a letter** goes to a page from anywhere outside a text field: `g t` Tasks, `g n` New task, `g b` Board, `g s` Sessions, `g d` Dashboard, `g a` Agents, `g h` Harness, `g i` Improve Cully, `g c` Setup. The header never overflows: when the window is narrow, Search shrinks to its icon, the Needs you button to its count, and then Sessions and Board move into **More**. Messages that pop up appear in one stack under the header, three at a time; the bell keeps the last twenty. Press **?** outside a text field for the list of shortcuts: Ctrl or Cmd+Enter starts a task from the new-task box, Enter sends a message in a task window, **y** and **n** answer the first waiting question, Home and End jump in a task feed.
+
+**Accessibility.** `a11y.js` adds the keyboard and screen-reader behaviour on top of the views. The first Tab on any page shows **Skip to content**. Every page has one h1 (a hidden one where the page shows none), a labelled main region, and the tab title reads `<Page> · Cully` (with the waiting count in front); on a page change focus moves to that heading. The palette is a combobox with a listbox: Up and Down move the highlighted result without leaving the input, the number of results is announced, Tab stays inside, and Esc closes and returns focus to where you were. Dialogs are labelled and modal, keep Tab inside, close with Esc (or a click on the backdrop) and give focus back to the button that opened them. In a menu, Esc closes it and returns to its button, and Up, Down, Home and End move between items. The conversation is a polite live log that announces new messages without taking focus, errors are announced as alerts, and a status dot carries its state as text. Under `prefers-reduced-motion` all animation stops, scripted smooth scrolling included; under `prefers-contrast: more` borders and secondary text strengthen and blur effects go. Targets are at least 24x24 CSS px at either density (WCAG 2.2 target size), the sticky header never covers a focused or anchor-jumped item (`scroll-padding-top`, `scroll-margin-top`), and every drag has a non-drag way: the resizers take the arrow keys, Home and End, and each Board card has a **Move to...** menu (arrow keys, Enter, Esc) that does what a drop does and says so in the same toast.
+
+**Colour, density and checks.** `ui-shell.css` owns every colour token. A theme is a few inputs (neutral hue and chroma, text hue and chroma, accent hue and chroma, a contrast level `--ct`) plus one lightness table per scheme; OKLCH turns them into a 12-step neutral scale (`--n0` to `--n12`: page, panel, borders, field border, faint, secondary and primary text), an accent scale and four status scales (`--ok-*`, `--warn-*`, `--bad-*`, `--info-*`, each with bg, line, solid and text). The older token names (`--bg`, `--ink`, `--forest-hi`, `--red`) point at steps, so components did not change. Text steps sit far enough from every surface step that contrast holds by construction. Graphite has its own table (a calm slate grey, lighter than Cully dark), not an opacity of dark. In the dark themes a surface is lifted by a lighter step plus a hairline instead of a shadow: page, panel, sunken, raised, then the overlay step for menus, dialogs and the palette, which are the only layers that keep a shadow. The **Theme** menu also sets the **density**, Comfortable or Compact; it is a `data-density` attribute on `<html>` that `theme.js` sets before the first paint and keeps in `localStorage` like the theme, and it drives row height, paddings, control height and one type step through `--d-*` tokens (never below 12 px type or a 24 px target). Motion uses `--dur-fast`, `--dur-base`, `--dur-slow` (100, 160 and 240 ms) and `--ease-out`, `--ease-in`, `--ease-in-out`; `prefers-reduced-motion` zeroes them. A skeleton or spinner appears only after about 350 ms, a skeleton for a whole view and an inline spinner for one module. The bell keeps the last 20 events with their time, each dismissible, in the **Recent** list.
+
+`node scripts/ui-contrast.js` is the contrast check, and it is meant for CI: it evaluates the real stylesheets (cascade, OKLCH, `calc`) for Cully light, Cully dark, Harbor and Graphite, each also under `prefers-contrast: more`, and checks over 240 pairs: text on every surface at 4.5:1, status text on its own background and on the page, status dots, focus rings and field borders at 3:1, and floors on how far surface levels and hairlines must stay apart. It prints only failures (`--all` prints every ratio, `--json` machine-readable output) and exits 1 when any pair fails. Run it after changing a colour token; `scripts/ui-contrast.js` is also run by `go test ./internal/cully/` (`TestUIContrastMatrix`) when `node` is installed.
+
+## Colour language
+
+One colour, one meaning, in every theme. The tokens live in `ui-shell.css` (look for "colour language") and are built from the status scales, so they follow each theme's lightness table. A component never picks a hue; it picks a meaning.
+
+| Meaning | Colour | Tokens | Used for |
+|---|---|---|---|
+| Working, info | Blue | `--state-working`, `-ink`, `-bg`, `-line` | A task that is working (dot, pill, status line), preparing (hollow ring), tool, helper agent and checking phases, a running automation, an info banner, a hunk header, a reading tool call |
+| Needs you, warning | Amber | `--state-waiting*` | A task that waits for you, stuck or stale (dashed ring), the Needs you lane, medium risk (reaches the web), partly passed, mixed evidence, a tool call that changes files |
+| Done, ok, added | Green | `--state-done*` | A finished task, a passing check, an added diff line, low risk (safe), strong evidence, a connected server, money saved, a scheduled automation |
+| Failed, danger, removed | Red | `--state-failed*` | A failed task or run, out of tokens (hollow red ring), a removed diff line, high risk, a deleted file, a failed check |
+| Idle, stopped, queued | Grey | `--state-stopped*` | A stopped or closed task, a queued task (hollow ring), weak evidence (dashed outline), an unchecked server |
+| Primary action, focus, links | The accent (`--ah`, six hues in Preferences) | `--forest-hi`, `--a-*`, `--link`, `--focus` | The main button, the focus ring, links, selected tabs, switches. Never a state. |
+| Harness identity | Orchid, cyan, ink | `--harness-claude`, `--harness-codex`, `--harness-cursor` (each `-ink` and `-bg`) | The harness chip, the usage bar. Diamond, square and triangle marks go with them, because a circle always means a state |
+| Chart series | Six hues on a three-step lightness ladder | `--chart-1` to `--chart-6` (`--cat-*` for the timeline lanes) | Categorical series; series 1 is the default single-series bar |
+| Syntax | Violet, orange, cyan, blue, grey | `--tk-kw`, `--tk-str`, `--tk-num`, `--tk-fn`, `--tk-com` | Code in messages and the diff; 4.5:1 on the code, panel and diff-line backgrounds. A number is never red |
+| Chart scales | Blue ramp, blue to amber | `--seq-1` to `--seq-5`, `--div-neg`, `--div-mid`, `--div-pos` | Sequential and diverging data. Never red to green |
+
+Rules that keep it learnable:
+
+- A state is never the accent, so changing the accent hue in Preferences cannot make "working" look like "done". With a green, blue or amber accent a button may share a hue with a state; shape (button against dot or pill) and the word still tell them apart.
+- A state always carries a second cue: its word, a shape (solid dot working, hollow ring preparing or queued, dashed ring stuck, hollow red ring out of tokens, `○`, `✗` and `✓` in the status line), or both. The helper phase is a ring and the checking phase is striped, in the working blue.
+- Risk reads safe (green), reaches the web (amber), high risk (red). A diff reads added (green), removed (red), hunk (blue).
+- The ink token of a state is for text (4.5:1 on every surface and on its own `-bg`), the plain token is for dots, bars and icons (3:1 on every surface), `-bg` is the subtle fill of a pill or card, and `-line` its border. `scripts/ui-contrast.js` checks all of them in every theme and accent hue.
+
+`node scripts/ui-contrast.js --cvd` simulates protanopia, deuteranopia and tritanopia (Machado 2009) and lists the colour pairs that come within a distance of 6 (OKLab, times 100) of each other. The chart lightness ladder was chosen by trying all 729 ways of giving six hues three lightness steps and keeping the one whose closest pair, under any of the three simulations and in a light and a dark scheme, is farthest apart (about 5.5). The red mark is darker than the green and amber ones (light themes) so deuteranopia keeps failed apart from done and waiting, and the harness hues (orchid, cyan) sit on the ends of that ladder. What remains: working blue and done green under tritanopia, amber and green under deuteranopia in Harbor and under protanopia in Graphite, the Codex cyan against working blue under tritanopia, and chart series 4 and 6 (violet and teal) under deuteranopia in the dark themes (5.5, just under the 6 line). All of them have a word or shape next to the colour.
 
 ## Evals
 
 An eval is a small test: a task, a few checks in plain words and a judge that says pass, partly or fail, run again after something changes to show whether it got better or worse. The Evals page explains this and has two parts. **Your agents**: Cully drafts up to eight cases per agent from its role and rules (some where it should do its job, one where it should refuse, one awkward edge case); you approve the ones to keep, run them, and each answer is judged. A run only plans and answers; it never changes files and uses no notes. The page flags an agent whose instructions or tools changed since its last run. **From your sessions**: cases made from finished sessions, as before.
+
+**Suite health** (top of the page) rates the tests as a measuring tool, not the agent, from 0 to 100: Distinct (near-duplicate goals and checks, found with normalised word and word-pair overlap), Informative (cases that passed every one of at least 4 graded runs carry no signal), Trustworthy (flaky cases, where runs at the same commit disagree, and cases that mostly end in an infrastructure error), Solvable (cases that failed every one of at least 3 runs are usually broken, not hard), Current (subject files gone from the folder, or never run) and Checkable (no check that names a test, command, file or number a program could verify, so a model judge alone decides). An infrastructure problem (no result, judge unreachable, timeout) is shown as **Error, not the agent** and never counted as a failure. A case whose source session changed files but whose run changed none fails on counts alone, and the judge is not asked. Repeats (Run 2, 3 or 5 times) show pass rate and pass^k, the chance that all k runs pass; a case that passed last week and fails now is marked **Regression** with the commit range when both commits are known. **Housekeeping** lists merge, retire and fix suggestions; nothing changes unless you click, Retire only keeps a case out of runs and never deletes or edits it, and Restore undoes it. Suite runs are budgeted: $10 per suite run and $25 per 24 hours by default (list price, `POST /api/evals/budget` changes them), saturated cases are skipped except a 20% daily sample that watches for regressions, retired and stale cases are skipped, and **Preview cost** shows the plan first. Session cases run on the program they came from (Claude, Codex or Cursor) and fall back to Claude if it cannot start; the judge is always Claude, so a Claude run is judged by the same model family, which is a known bias of model judges. Checks are not run as commands yet.
 
 ## Activity
 
@@ -318,9 +411,15 @@ A harness whose tokens are used up is hidden from the new-task picker and the sw
 
 In a task window, More, Switch harness (or the harness chip) lists the available harnesses. After you confirm, `POST /api/tasks/{id}/switch` with `{"harness":"codex","note":"optional"}` waits up to one minute for the current turn to end (it denies a pending permission question first, and stops the run if the turn does not end), builds a redacted handoff (the task's prompt, where it stood, files changed, the journal and live git state), and starts a new run on the chosen harness in the same worktree and branch. The task record gets a new session with the role `handoff`, the previous session ends with the reason "switched to Codex", the graph gets a `resumed-on-other-harness` step, and the memory summary mentions the handoff. The old run stays visible and read only. It refuses the current harness, an unavailable one and an exhausted one.
 
-## MCP Apps (design only)
+## Queue tab
 
-Some MCP tools ship an interactive app (a `ui://` resource shown in a sandboxed frame). Cully does not render these yet. [The design](superpowers/specs/2026-11-27-mcp-apps-design.md) covers what Cully can do while the harness owns the MCP connection, the sandbox and permission model, and a phased plan. It would be off by default behind `CULLY_MCP_APPS=1`.
+While a task works, messages you type wait for the model. The **Queue** tab in the right-hand panel (beside Graph, Calls, Changes and Summary) lists them in the order they will be delivered, with the full text, whether each is a steer or a follow-up, and Send now and Remove. The tab shows how many are waiting, and Stopping the task drops them.
+
+## MCP Apps (read-only viewer)
+
+Some MCP tools ship an interactive app (a `ui://` resource). Start Cully with `CULLY_MCP_APPS=1` and a finished call to an `mcp__server__tool` tool shows **Open app** when you expand it in the Calls tab. Cully connects to that server itself (stdio, or HTTP without sign-in), checks that the tool declares `_meta.ui.resourceUri`, reads the resource and shows it in a sandboxed frame under the call, with the call's input and result pushed to it.
+
+The frame has no access to Cully: it runs with `sandbox="allow-scripts"` and no same-origin rights, so it cannot read the page's cookie or token, and its content policy allows no network, no nested frames and no forms, plus only the `https` resource domains the app declared. In this phase the app cannot call tools or read resources, send messages to the model or open links; those requests get an error. Servers that need sign-in are not supported. A resource over 1 MiB is refused, and a card says when an app changed since you last opened it. [The design](superpowers/specs/2026-11-27-mcp-apps-design.md) covers the later phases (approved calls, declared network domains, Codex and Cursor).
 
 ## Security model
 
@@ -372,9 +471,38 @@ Choose **Factory** beside Edit and Plan only when you start a task. It follows h
 - **The agent** is told to write a short spec first, plan small tasks, build one at a time with a commit each, run the project's own checks after its last edit, and finish by saying what is proven, what is only claimed and what it did not check.
 - **Your scenarios stay hidden.** A reviewer that holds them judges the work after each turn and tells the agent only what is missing, never the scenarios, so it cannot write to a test it never saw. You can untick this under the scenarios.
 - **A second reviewer** is added if you have approved an agent named Independent reviewer (Setup offers one).
-- Factory tasks start now. They cannot be queued, and they cannot be plan only.
+- Factory tasks cannot be plan only. Like the other recipes, they can be queued; the recipe is applied when the task starts.
 
 Hidden checks are a design choice from published factory practice, not a proven result; [the research page](research.md) says what it rests on and where the evidence is thin.
+
+## Recipes
+
+A recipe is a way to run one task, chosen when you start it. Factory is one of them; the others are Test first, Debug, Fix and Best of N. A recipe is a brief for the agent plus, for some, a loop Cully runs around it, so it works the same on Claude, Codex and Cursor. The list comes from `GET /api/recipes`, and a task started from the API names one with the `recipe` field (`factory`, `tdd`, `debug`, `fix` or `bestofn`).
+
+| Recipe | Pick it when | What the agent does |
+| --- | --- | --- |
+| Factory | You can state the goal and how a person could tell it is done, and want a spec, small tasks and a reviewer. | See [Factory mode](#factory-mode). |
+| Test first | The behaviour is clear enough to write as tests before any code. | Writes failing tests for your Done when, then the code, then runs the tests. |
+| Debug | Something is wrong and you do not yet know why. | States hypotheses, tests each before changing code, then patches. |
+| Fix | You know roughly what is broken and want a small, checked repair. | Finds the fault, repairs it, then validates with the project's checks. |
+| Best of N | There is a check that can tell pass from fail and you want choices. | Runs 2 to 4 separate options of the same task and marks which pass your Done when. |
+
+- **Done when.** Factory (acceptance scenarios) and Best of N (a verifier) cannot start without it. For Test first, Debug and Fix it is optional (a test command, a repro or how to tell it is fixed); when you give one it is what the judge checks. Best of N holds the Done when back from the agent, as Factory does.
+- **Loop.** Every recipe turns on the keep-going loop. Fix stops after at most 3 rounds. No recipe can be plan only: each runs with edits allowed.
+- **Best of N never picks a winner for you.** It needs 2 to 4 options and a Done when. When every option has ended, Cully reports which ones passed their checks (their loop ended done) and says to compare them; you look at the diffs and choose. It costs N times one run. A badly written check will pass bad options, so write scenarios a person could observe.
+- **Queue and Options.** Queue holds a task until a slot is free; every recipe can be queued except Best of N, which starts now. A queued task keeps the request as typed and the recipe is applied when it starts. Options runs the same task as several options in parallel: every recipe allows it, and Best of N requires it.
+- **The recipe chip.** A task started with a recipe carries its name, so you can tell afterwards how it was run; a task that continues it keeps the name. Choosing a recipe in the start form also shows its hint, how strong its evidence is, and the notes for the harness you picked.
+- **Harness notes.** The judge that checks Done when runs on Claude, whichever harness runs the task. Cursor runs edit recipes without permission cards: it does not ask per tool call here. Claude runs in accept-edits mode and asks before tool calls outside the allowed groups; Codex runs in its workspace sandbox with Cully's block list.
+
+The evidence for each recipe, and what Cully chose not to build, is on [the research page](research.md#task-recipes-what-the-research-supports).
+
+## Connection, panels and filters
+
+- **Offline banner.** If the server stops answering, a banner says the connection was lost. The page keeps what it has, keeps trying every few seconds, and shows a "Reconnected" message and redraws the page when the server is back.
+- **Session expired.** If Cully stops accepting the page's sign-in, a banner says so and that nothing will update. Open the link that `cully ui` prints (it ends in `?token=...`) in this browser, then use **Sign in again**, or **Try again** to check whether it has recovered.
+- **Resizable panels.** The task list on the left and the Graph, Calls, Changes and Summary panel on the right have drag handles. They also work from the keyboard: arrow keys move 16 px (48 with Shift), Home and End go to the ends, and double-click resets. Widths are remembered in this browser.
+- **Filters.** A choice of five options or fewer is a segmented control (a radio group, arrow keys move the choice). A longer list is a button that opens a listbox with type-ahead.
+- **Queued messages fold.** More than two waiting messages in a task collapse into one "N queued messages" line you can open.
 
 ## Skills and ready-made agents from setup
 

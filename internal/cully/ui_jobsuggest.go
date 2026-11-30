@@ -50,7 +50,8 @@ type uiJobSuggestion struct {
 	Evidence []uiEvidence `json:"evidence,omitempty"` // the sessions this was drawn from
 	Count    int          `json:"count,omitempty"`
 	Days     int          `json:"days,omitempty"`
-	Pinned   bool         `json:"pinned,omitempty"` // never goes stale
+	Pinned   bool         `json:"pinned,omitempty"`  // never goes stale
+	Decided  time.Time    `json:"decided,omitempty"` // when it was dismissed
 }
 
 var uiJobSuggestMu sync.Mutex
@@ -301,6 +302,14 @@ func (m *uiManager) jobSuggestRun() (int, error) {
 		return 0, nil // answer the one waiting first
 	}
 	repeats = repeats[:1] // only the strongest pattern
+	if v := uiGatePattern(repeats[0], m.gateCatalog()); v != nil {
+		// Too little evidence, a cap, or the same sessions as an agent proposal already waiting or dismissed:
+		// a background job for the same pattern would only be a second proposal for it.
+		if v.Code != gateCap {
+			m.gateHold("job: "+repeats[0].Folder+": "+uiClipWords(strings.Join(repeats[0].Examples, " "), 60), *v)
+		}
+		return 0, nil
+	}
 	folders := map[string]string{}
 	var fl, ev []string
 	for _, f := range lib.Folders {
@@ -333,7 +342,7 @@ func (m *uiManager) jobSuggestRun() (int, error) {
 		cwd = repos[0].Path
 	}
 	data := "REPEATED WORK:\n" + strings.Join(ev, "\n") + "\nFOLDERS:\n" + strings.Join(fl, "\n") + "\nEXISTING JOBS (do not repeat these; to change one, reuse its exact name with the new command or time):\n" + strings.Join(have, "\n") + "\n"
-	out, err := m.cfg.Advisor("claude", cwd, false, uiJobSuggestPrompt+m.cfg.Tokens.redact(data))
+	out, err := m.adviseWorker("job-proposals", cwd, false, uiJobSuggestPrompt+m.cfg.Tokens.redact(data))
 	if err != nil {
 		return 0, errors.New("Cully could not ask the advisor right now; try again in a few minutes")
 	}
@@ -393,7 +402,7 @@ func (m *uiManager) jobSuggestionDismiss(id string) error {
 	defer uiJobSuggestMu.Unlock()
 	for _, s := range uiReadJobSuggestions() {
 		if s.ID == id {
-			s.State = "dismissed"
+			s.State, s.Decided = "dismissed", time.Now().UTC()
 			uiDB().put("jobsuggest", s.ID, s)
 			return nil
 		}

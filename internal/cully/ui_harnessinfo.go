@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -65,7 +66,40 @@ type uiHarnessInfo struct {
 }
 
 // uiHarnessVersion runs `<harness> --version`; it is a variable so tests need no real program.
+//
+// Starting a CLI to ask its version takes about a second, and the Setup and new-task pages ask on every
+// visit, so an answer is kept for two minutes (a failed or empty one for ten seconds, so a fresh install
+// shows up quickly).
 var uiHarnessVersion = func(agent string) string {
+	now := time.Now()
+	uiVersionMu.Lock()
+	c, ok := uiVersionCache[agent]
+	uiVersionMu.Unlock()
+	if ok && now.Before(c.until) {
+		return c.v
+	}
+	v := uiHarnessVersionRun(agent)
+	ttl := 2 * time.Minute
+	if v == "" {
+		ttl = 10 * time.Second
+	}
+	uiVersionMu.Lock()
+	uiVersionCache[agent] = uiVersionEntry{v: v, until: now.Add(ttl)}
+	uiVersionMu.Unlock()
+	return v
+}
+
+type uiVersionEntry struct {
+	v     string
+	until time.Time
+}
+
+var (
+	uiVersionMu    sync.Mutex
+	uiVersionCache = map[string]uiVersionEntry{}
+)
+
+func uiHarnessVersionRun(agent string) string {
 	bin := map[string]string{"claude": claudeExecutable(), "codex": "codex", "cursor": "cursor-agent"}[agent]
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()

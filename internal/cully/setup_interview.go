@@ -498,7 +498,7 @@ func (e *setupEngine) Analyse() (setupInterview, error) {
 		fmt.Fprintf(&b, "- %s: %s | %s | %s\n", q.ID, q.Text, strings.Join(q.Choices, " / "), q.Suggested)
 	}
 	cwd, _ := os.Getwd()
-	out, err := e.m.cfg.Advisor("claude", cwd, false, setupAnalysePrompt+e.m.cfg.Tokens.redact(b.String()))
+	out, err := e.m.cfg.Advisor(e.m.advisorHarness(false), cwd, false, setupAnalysePrompt+e.m.cfg.Tokens.redact(b.String()))
 	if err != nil {
 		return setupInterview{}, err
 	}

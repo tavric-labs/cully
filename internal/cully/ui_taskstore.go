@@ -20,6 +20,7 @@ const (
 	uiTaskKeepDays = 60
 	uiTaskPrompt   = 400
 	uiTaskLast     = 300
+	uiTaskFileList = 20
 )
 
 type uiTaskSession struct {
@@ -54,7 +55,25 @@ type uiTaskRecord struct {
 	Created  time.Time `json:"created"`
 	Updated  time.Time `json:"updated"`
 	Prompt   string    `json:"prompt,omitempty"`
-	Last     string    `json:"last,omitempty"`
+	Recipe   string    `json:"recipe,omitempty"` // how it was started: factory, tdd, debug, fix or bestofn
+	// How it was set up, so Continue (and Resume after a restart) runs it the same way. Added later: a record
+	// stored before them loads with these empty and continues as it always did.
+	DoneWhen  string   `json:"doneWhen,omitempty"`
+	Loop      bool     `json:"loop,omitempty"`
+	Holdout   bool     `json:"holdout,omitempty"`
+	Helpers   []string `json:"helpers,omitempty"`
+	MaxRounds int      `json:"maxRounds,omitempty"`
+	Mode      string   `json:"mode,omitempty"`
+	Harness   string   `json:"harness,omitempty"`
+	Context   bool     `json:"context,omitempty"`
+	Model     string   `json:"model,omitempty"`
+	MaxCost   float64  `json:"maxCost,omitempty"`
+	MaxTurns  int      `json:"maxTurns,omitempty"`
+	FileList  []string `json:"fileList,omitempty"` // the files it had changed, as last known (at most uiTaskFileList)
+	// Interrupted is worked out when listed, never stored: the server restarted while it was going.
+	Interrupted bool   `json:"interrupted,omitempty"`
+	RecipeLabel string `json:"recipeLabel,omitempty"` // worked out when listed, never stored
+	Last        string `json:"last,omitempty"`
 	// Summary is what the task did, in a few sentences, written from its analysed sessions by the background
 	// retitler. Empty until a session of the task has been analysed.
 	Summary    string          `json:"summary,omitempty"`
@@ -102,7 +121,7 @@ func (m *uiManager) saveTask(a *uiAgent) {
 	id := a.taskID()
 	var rec uiTaskRecord
 	if !uiDB().get("task", id, &rec) {
-		rec = uiTaskRecord{ID: id, Title: v.Title, Repo: v.Repo, Created: v.Created, Prompt: uiClip(m.cfg.Tokens.redact(a.req.Prompt), uiTaskPrompt), Sessions: []uiTaskSession{}}
+		rec = uiTaskRecord{ID: id, Title: v.Title, Repo: v.Repo, Created: v.Created, Prompt: uiClip(m.cfg.Tokens.redact(a.req.Prompt), uiTaskPrompt), Recipe: a.req.Recipe, Sessions: []uiTaskSession{}}
 		if a.req.originID != "" {
 			rec.Sessions = append(rec.Sessions, uiTaskSession{ID: a.req.originID, Agent: a.req.originAgent, At: v.Created, Role: "origin"})
 		}
@@ -110,11 +129,17 @@ func (m *uiManager) saveTask(a *uiAgent) {
 	if a.req.taskRef != "" && rec.Closed {
 		rec.Closed, rec.ClosedAt = false, time.Time{} // continuing a closed task reopens it
 	}
+	rec.Interrupted = false
 	rec.State, rec.Branch, rec.Worktree, rec.Updated, rec.Files = v.State, v.Branch, v.Worktree, time.Now().UTC(), len(v.Files)
 	if v.Last != "" {
 		rec.Last = uiClip(m.cfg.Tokens.redact(v.Last), uiTaskLast)
 	}
 	rec.Stop = v.StopReason
+	if rec.Recipe == "" && a.req.Recipe != "" {
+		rec.Recipe = a.req.Recipe
+	}
+	m.recordSetup(&rec, a.req)
+	rec.FileList = uiClipList(v.Files, uiTaskFileList)
 	now := time.Now().UTC()
 	idx := -1
 	for i, s := range rec.Sessions {
@@ -149,6 +174,65 @@ func (m *uiManager) saveTask(a *uiAgent) {
 		rec.Graph = &g
 	}
 	uiDB().put("task", id, rec)
+}
+
+// recordSetup keeps how a run was set up with its task. A run that sets nothing leaves what is kept as it
+// was; text is redacted as the rest of the record is.
+func (m *uiManager) recordSetup(rec *uiTaskRecord, req uiStartRequest) {
+	if req.Loop || req.DoneWhen != "" || req.Holdout || len(req.Helpers) > 0 || req.MaxRounds > 0 {
+		rec.Loop, rec.Holdout, rec.MaxRounds = req.Loop, req.Holdout, req.MaxRounds
+		rec.DoneWhen = m.cfg.Tokens.redact(req.DoneWhen)
+		rec.Helpers = append([]string(nil), req.Helpers...)
+	}
+	if req.Mode != "" {
+		rec.Mode = req.Mode
+	}
+	if req.Harness != "" {
+		rec.Harness = uiHarnessID(req.Harness)
+	}
+	if req.Model != "" {
+		rec.Model = req.Model
+	}
+	if req.Context {
+		rec.Context = true
+	}
+	if req.MaxCost > 0 {
+		rec.MaxCost = req.MaxCost
+	}
+	if req.MaxTurns > 0 {
+		rec.MaxTurns = req.MaxTurns
+	}
+}
+
+// restoreSetup is the other direction: a run that continues a task starts with the settings the task
+// had, wherever the request does not say otherwise.
+func uiRestoreSetup(req *uiStartRequest, rec uiTaskRecord) {
+	if !req.Loop && req.DoneWhen == "" && !req.Holdout && len(req.Helpers) == 0 && req.MaxRounds == 0 {
+		req.Loop, req.DoneWhen, req.Holdout, req.MaxRounds = rec.Loop, rec.DoneWhen, rec.Holdout, rec.MaxRounds
+		req.Helpers = append([]string(nil), rec.Helpers...)
+	}
+	if req.Mode == "" {
+		req.Mode = rec.Mode
+	}
+	if req.Model == "" {
+		req.Model = rec.Model
+	}
+	if !req.Context {
+		req.Context = rec.Context
+	}
+	if req.MaxCost == 0 {
+		req.MaxCost = rec.MaxCost
+	}
+	if req.MaxTurns == 0 {
+		req.MaxTurns = rec.MaxTurns
+	}
+}
+
+func uiClipList(list []string, n int) []string {
+	if len(list) > n {
+		list = list[:n]
+	}
+	return append([]string(nil), list...)
 }
 
 // taskList is the tasks of a period, newest first. A task whose run is live shows that run's state.
@@ -192,7 +276,9 @@ func (m *uiManager) taskList(period string) []uiTaskRecord {
 				}
 			}
 		}
+		r.Interrupted = !isLive && !r.Closed && r.State == uiStopped && r.Stop == "restart"
 		r.Status, r.Why = uiTaskStatus(r, v, isLive)
+		r.RecipeLabel = uiRecipeLabel(r.Recipe)
 		if isLive && !r.Closed {
 			r.Phase, r.PhaseLabel, r.Tags = v.Phase, v.PhaseLabel, v.Tags
 		} else {
@@ -213,6 +299,8 @@ func uiTaskStatus(r uiTaskRecord, v uiAgentView, isLive bool) (status, why strin
 		switch {
 		case len(v.Permissions) > 0:
 			return uiLaneAttention, "A tool is waiting for your approval"
+		case v.Stuck != nil && v.Stuck.Kind == "silent":
+			return uiLaneAttention, v.Stuck.Label + ". It may be hung."
 		case v.Stuck != nil:
 			return uiLaneAttention, "It looks stuck, going in circles"
 		case v.State == uiWaiting:
@@ -232,7 +320,7 @@ func uiTaskStatus(r uiTaskRecord, v uiAgentView, isLive bool) (status, why strin
 		case "turn_limit":
 			return uiLaneAttention, "Stopped at the turn limit"
 		case "restart":
-			return uiLaneAttention, "Stopped when the server restarted"
+			return uiLaneAttention, "Interrupted by a restart. Resume it to carry on where it stopped."
 		}
 	}
 	return uiLaneFinished, ""
@@ -258,6 +346,7 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 	for i := len(rec.Sessions) - 1; i >= 0; i-- {
 		if s := rec.Sessions[i]; s.Agent == "claude" && s.Role == "run" {
 			if a, err := m.resumeSessionFor(s.ID, next, false, id); err == nil {
+				m.clearInterrupted(id)
 				return a, nil
 			}
 			break
@@ -283,7 +372,8 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 	if next != "" {
 		b.WriteString("\n\nWhat the user wants next: " + uiClip(next, 2000))
 	}
-	req := uiStartRequest{Title: rec.Title, Prompt: b.String(), Context: true, taskRef: id}
+	req := uiStartRequest{Title: rec.Title, Prompt: b.String(), Context: true, taskRef: id, Harness: rec.Harness}
+	uiRestoreSetup(&req, rec)
 	dir := rec.Worktree
 	if dir == "" {
 		dir = rec.Repo
@@ -291,7 +381,16 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 	if ok, _ := osStatDir(dir); !ok {
 		dir = rec.Repo
 	}
-	if root, err := uiRepoRoot(dir); err == nil {
+	if _, err := uiRepoRoot(dir); err == nil && rec.Worktree != "" && dir == rec.Worktree && rec.Repo != "" {
+		// Carry on in the folder the task worked in, on its branch, as a switch of harness does. A new
+		// worktree would start from the last commit and leave the task's uncommitted work behind, and the
+		// old worktree would be added to the list of project folders.
+		info, err := m.addRepo(rec.Repo)
+		if err != nil {
+			return nil, err
+		}
+		req.Repo, req.resumeDir = info.Path, dir
+	} else if root, err := uiRepoRoot(dir); err == nil {
 		info, err := m.addRepo(root)
 		if err != nil {
 			return nil, err
@@ -302,7 +401,11 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 	} else {
 		return nil, errors.New("the folder this task worked in is gone")
 	}
-	return m.start(req)
+	a, err := m.start(req)
+	if err == nil {
+		m.clearInterrupted(id)
+	}
+	return a, err
 }
 
 func (s *uiServer) tasksGet(w http.ResponseWriter, r *http.Request) {

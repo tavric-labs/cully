@@ -10,7 +10,7 @@ import (
 func uiEvalReady(t *testing.T) (*uiManager, string, string) {
 	t.Helper()
 	m, repo, _ := uiIndexManager(t)
-	uiWriteRichTranscript(t, filepath.Join(ConfigDir(), "projects", "enc"), uiTestSessA, repo)
+	uiWriteFinishedTranscript(t, filepath.Join(ConfigDir(), "projects", "enc"), uiTestSessA, repo)
 	m.cfg.Advisor = func(_ string, _ string, _ bool, prompt string) (string, error) {
 		if strings.Contains(prompt, "You judge whether") {
 			return "VERDICT: pass\nREASON: The login check was met.", nil

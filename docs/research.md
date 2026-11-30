@@ -39,6 +39,36 @@ A software factory is a setup where people state the intent and the checks and a
 
 **What the factory sources do not show.** Almost none of this is independent evidence. StrongDM, Factory and OpenAI describe their own systems; the "no human reads the code" part drew the most scepticism and Cully does not adopt it: you still approve the result. Spec drift (the spec and the code parting ways) and instruction bloat are named failure modes of spec-driven work, which is why the skills are short and say to update the spec with the code.
 
+## Task recipes: what the research supports
+
+A recipe is a way to run one task: a brief for the agent plus, for some recipes, a loop around it. You pick one when you start a task (see [Recipes in the UI](ui.md#recipes)). Each recipe below is tied to the papers that motivate it, and the table says how strong that evidence is, including where it is thin.
+
+How to read this section. I read the abstracts of these papers, not the full papers, so a claim here is what the authors state in their abstract and nothing more. Every recipe is a prompt plus a loop that Cully runs, not a feature of one agent, so Claude, Codex and Cursor all get them. Two limits come from how Cully is built: the judge that checks a recipe's "Done when" runs on Claude, and Cursor runs edit recipes without permission cards.
+
+| Recipe | What Cully does | Verified source(s) | Strength of evidence | Caveat |
+| --- | --- | --- | --- | --- |
+| Test first (`tdd`) | The agent writes failing tests that express the request, confirms they fail, then implements until they pass and quotes the final run. | Mathews and Nagappan, *Test-Driven Development for Code Generation*, arXiv 2402.13521: tests in the prompt consistently raised success on MBPP and HumanEval. Fakhoury et al., *LLM-Based Test-Driven Interactive Code Generation* (TiCoder), arXiv 2404.10100: in a 15-programmer study people judged AI code more correctly with less cognitive load; absolute pass@1 rose 45.97% within 5 interactions. | Strong for tests in the prompt (the UI labels it strong); the user study is small. | Both use function-level benchmarks, not whole repositories. TiCoder's 45.97% used simulated user feedback, so it is not what a real person would see. |
+| Debug (`debug`) | The agent states hypotheses, tests each with a run or a debugger before touching code, then makes the smallest fix and adds a regression test. | Kang et al., AutoSD, arXiv 2304.02195: hypothesise, test with a debugger, then patch; competitive repair results. A 20-person study found accuracy improved on 5 of 6 bugs, but the explanations did not speed up judging. | Mixed (the UI labels it mixed). | Small study, shown on short Python bugs. The explanation may make you more accurate, not faster. AutoSD drives a real debugger; Cully asks for the same discipline in a prompt, which is not the same thing. |
+| Fix (`fix`) | The agent localizes the fault, repairs it with the smallest patch, then validates with the project's checks, in that order, for at most 3 rounds. | Xia et al., Agentless, arXiv 2407.01489: localize, repair, validate with no autonomous agent loop; 32.00% on SWE-bench Lite at $0.70 per issue. | Mixed (the UI labels it mixed), as a cheap baseline. | A 2024 snapshot: models and agent scaffolds have moved since. It shows a simple pipeline is competitive, not that it beats every agent today. |
+| Best of N (`bestofn`) | The same task runs as 2 to 4 separate options, each is checked against your required "Done when", which is held back from the agent, and Cully reports which options passed. It never picks a winner. | Brown et al., *Large Language Monkeys*, arXiv 2407.21787: SWE-bench Lite rose from 15.9% with one sample to 56% with 250; voting and reward models plateau without an automatic verifier. Li et al., AlphaCode, arXiv 2203.07814: sample at large scale, then filter by behaviour. | Strong that coverage grows with samples when a verifier exists (the UI labels it strong). | The gain needs a check that can tell a pass from a fail. With 2 to 4 options you get far fewer samples than 250, so expect a small share of that gain. A badly written check passes bad options. |
+| Factory (`factory`) | See [Software factory](#software-factory-why-factory-mode-exists) above. | The sources listed there. | Mixed; mostly practice and vendor writing. | Hidden scenarios are a design choice, not a proven result. |
+
+### What Cully does not offer, and why
+
+These are popular, and the abstracts I read do not support adding them.
+
+- **Role-based multi-agent teams** (a "product manager", "architect" and "tester" agent). MetaGPT (arXiv 2308.00352) and ChatDev (arXiv 2307.07924) do not report a single-agent comparison in their abstracts. Cemri et al., *Why Do Multi-Agent LLM Systems Fail?* (arXiv 2503.13657) report that gains are often minimal and name 14 failure modes.
+- **Debate** between agents (arXiv 2305.14325). The evidence is for reasoning and factuality tasks; I found no code evidence.
+- **Self-critique with no external check.** Huang et al. (arXiv 2310.01798): large language models cannot self-correct reasoning without external feedback. Olausson et al. (arXiv 2306.09896): self-repair gains are modest once the cost of the extra calls is counted. For contrast, Self-Refine (arXiv 2303.17651) reports about 20% average gain across 7 tasks that are not mostly code. Cully's recipes use tests, runs and a judge holding your checks, which are external.
+- **An architect/editor split** (one model plans, another edits). I found no paper for it.
+- **"Ralph" loops** (restart with fresh context until done). This is practice only; I found no study.
+
+None of this says these ideas never work. It says Cully does not ship them as recipes until there is evidence, or until your own eval results show a gain.
+
+## The proposal gate and agent housekeeping
+
+Before an agent is proposed it must rest on at least three distinct sessions on two days, must not overlap an existing agent, job, rule, skill, waiting proposal or recently dismissed idea, must not be work a job, rule or skill would serve, and must carry an expected-value line. Sources: Anthropic, *Building effective agents* (vendor: use the simplest solution, add complexity only when needed); Cemri et al., arXiv 2503.13657 (more agents is often not better). Overlap is exact Jaccard similarity over normalised words, word pairs and character 4-grams, the quantity MinHash (Broder, 1997) and SimHash (Charikar, 2002) approximate at scale; those two papers were not re-read for this change. **Evidence strength:** weak to moderate. The check was tuned on a hand-labelled set and, on 4 held-out near-duplicate pairs, found 2 (no false matches on 4 held-out different pairs). It is lexical and misses rewordings with no shared words. Every threshold (3 sessions, 2 days, 30 days, cap of 3, the cost cut-offs, the health limits) is Cully's own choice, not a finding.
+
 ## What ships with setup
 
 - **Skills** installed for Claude, Codex and Cursor: `cully` (memory), `cully-setup`, `cully-sessions` (how to read each harness's sessions and what to capture), `cully-spec`, `cully-verify`, `cully-handoff`, `cully-repo-map`. A copy you edit is never overwritten or removed.

@@ -39,6 +39,11 @@ type uiAgentEvalResult struct {
 	Reason string    `json:"reason,omitempty"`
 	TaskID string    `json:"taskId,omitempty"`
 	At     time.Time `json:"at"`
+	// Who judged it, with the same field names a session eval run uses so one chip shows both.
+	JudgeHarness string `json:"judgeHarness,omitempty"`
+	JudgeModel   string `json:"judgeModel,omitempty"`
+	JudgeSame    bool   `json:"judgeSame,omitempty"`
+	JudgeNote    string `json:"judgeNote,omitempty"`
 }
 
 type uiAgentEvalRun struct {
@@ -187,7 +192,7 @@ func (m *uiManager) agentEvalSuggest(id string) (int, error) {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	out, err := m.cfg.Advisor("claude", cwd, false, uiAgentEvalPrompt+m.cfg.Tokens.redact(data))
+	out, err := m.cfg.Advisor(uiEvalAdvisorHarness(), cwd, false, uiAgentEvalPrompt+m.cfg.Tokens.redact(data))
 	if err != nil {
 		return 0, errors.New("Cully could not ask the advisor right now; try again in a few minutes")
 	}
@@ -250,8 +255,9 @@ func (m *uiManager) agentEvalRun(id string) (string, error) {
 		return "", err
 	}
 	var cases []uiAgentEvalCase
+	retired := uiEvalRetiredSet() // a retired case stays saved but is not run
 	for _, c := range view.Cases {
-		if c.Approved {
+		if c.Approved && !retired[c.ID] {
 			cases = append(cases, c)
 		}
 	}
@@ -329,7 +335,12 @@ func (m *uiManager) runAgentEvalCase(identID string, c uiAgentEvalCase) uiAgentE
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	out, err := m.cfg.Advisor("claude", cwd, false, uiAgentJudgePrompt+m.cfg.Tokens.redact(data))
+	// The agent's own run starts without a harness choice, so it ran on the default one. The judge is picked the
+	// same way as for session evals: another installed harness when there is one, the same family with a plain
+	// warning when there is not, and always named in the result.
+	pick := uiEvalJudgePick(uiHarnessID(""), uiEvalJudgeGet().Harness, uiJudgeInstalled)
+	res.JudgeHarness, res.JudgeModel, res.JudgeSame, res.JudgeNote = pick.Harness, pick.Model, pick.SameFamily, pick.Note
+	out, err := m.cfg.Advisor(pick.Harness, cwd, false, uiAgentJudgePrompt+m.cfg.Tokens.redact(data))
 	if err != nil {
 		res.Reason = "The judge could not answer. Read the agent's reply yourself."
 		return res

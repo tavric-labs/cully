@@ -77,8 +77,8 @@ func (m *uiManager) coachRun() (uiCoach, error) {
 			continue
 		}
 		var tools []string
-		for n, c := range uiTopTools(s.ToolNames, 3) {
-			tools = append(tools, n+" "+uiItoa(c))
+		for _, n := range workerSortedCounts(uiTopTools(s.ToolNames, 3)) { // sorted: the same sessions give the same text, so the answer can be reused
+			tools = append(tools, n)
 		}
 		lines = append(lines, s.Name+" | "+uiClipWords(s.Title, 70)+" | finished: "+s.Completed+" | on task: "+s.OnTask+" | "+uiItoa(s.ActiveSec/60)+" min | tools: "+strings.Join(tools, ", ")+" | problems: "+strings.Join(s.Signals, "; "))
 	}
@@ -100,7 +100,7 @@ func (m *uiManager) coachRun() (uiCoach, error) {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	out, err := m.cfg.Advisor("claude", cwd, false, uiCoachPrompt+m.cfg.Tokens.redact(data))
+	out, err := m.adviseWorker("coach", cwd, false, uiCoachPrompt+m.cfg.Tokens.redact(data))
 	if err != nil {
 		return uiCoach{}, errors.New("the coach could not answer right now; try again in a few minutes")
 	}

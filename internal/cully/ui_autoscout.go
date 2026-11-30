@@ -160,10 +160,7 @@ func (m *uiManager) scoutIfDue() int {
 		if s.Source != "ai" || time.Since(s.Updated) > uiAutoScoutWindow || len(lines) >= 25 {
 			continue
 		}
-		var tools []string
-		for n := range uiTopTools(s.ToolNames, 3) {
-			tools = append(tools, n)
-		}
+		tools := workerSortedNames(uiTopTools(s.ToolNames, 3)) // sorted so identical sessions give identical text
 		lines = append(lines, uiClipWords(s.Title, 80)+" | goal: "+uiClipWords(s.Task, 120)+" | problems: "+strings.Join(s.Signals, "; ")+" | tools: "+strings.Join(tools, ", "))
 	}
 	if len(lines) < uiCoachMin {
@@ -178,7 +175,9 @@ func (m *uiManager) scoutIfDue() int {
 		}
 	}
 	if !active {
-		return m.digestIfDue(lib)
+		n := 0
+		m.workers().Do("scout-digest", workerOpt{}, func(rc *workerRun) { n = m.digestIfDue(lib) })
+		return n
 	}
 	var names []string
 	for n := range private {
@@ -196,7 +195,7 @@ func (m *uiManager) scoutIfDue() int {
 	m.index.LastScout = time.Now().UTC()
 	m.saveIndexLocked()
 	m.idxMu.Unlock()
-	out, err := m.cfg.Advisor("claude", cwd, false, uiAutoScoutPrompt+m.cfg.Tokens.redact(strings.Join(lines, "\n")+"\n"))
+	out, err := m.adviseWorker("scout", cwd, false, uiAutoScoutPrompt+m.cfg.Tokens.redact(strings.Join(lines, "\n")+"\n"))
 	if err != nil {
 		return 0
 	}
@@ -272,7 +271,7 @@ func (m *uiManager) digestIfDue(_ uiLibrary) int {
 	if repo != "" {
 		cwd = repo
 	}
-	out, err := m.cfg.Advisor("claude", cwd, false, uiDigestPrompt+m.cfg.Tokens.redact(strings.Join(parts, "\n\n")+"\n"))
+	out, err := m.adviseWorker("scout-digest", cwd, false, uiDigestPrompt+m.cfg.Tokens.redact(strings.Join(parts, "\n\n")+"\n"))
 	if err != nil {
 		return 0
 	}

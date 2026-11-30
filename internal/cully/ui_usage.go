@@ -173,7 +173,14 @@ type uiUsageSummary struct {
 	MCPSaved int `json:"mcpSaved"`
 }
 
-func (m *uiManager) usageSummary(days int) uiUsageSummary {
+func (m *uiManager) usageSummary(days int) uiUsageSummary { return m.usageSummaryIn(days, time.UTC) }
+
+// usageSummaryIn buckets the daily figures by the days of loc (the browser's own time zone), so evening
+// usage in a far-west zone does not land in tomorrow. Without a zone the days are UTC days.
+func (m *uiManager) usageSummaryIn(days int, loc *time.Location) uiUsageSummary {
+	if loc == nil {
+		loc = time.UTC
+	}
 	if days <= 0 || days > 365 {
 		days = 14
 	}
@@ -181,7 +188,7 @@ func (m *uiManager) usageSummary(days int) uiUsageSummary {
 	cut := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
 	byDay := map[string]*uiUsageDay{}
 	for i := days - 1; i >= 0; i-- {
-		d := time.Now().AddDate(0, 0, -i).UTC().Format("2006-01-02")
+		d := time.Now().In(loc).AddDate(0, 0, -i).Format("2006-01-02")
 		byDay[d] = &uiUsageDay{Date: d}
 		s.Daily = append(s.Daily, uiUsageDay{Date: d})
 	}
@@ -200,7 +207,7 @@ func (m *uiManager) usageSummary(days int) uiUsageSummary {
 		s.Fresh += r.Fresh
 		s.Cached += r.Cached
 		s.Output += r.Output
-		if d := byDay[r.Time.Format("2006-01-02")]; d != nil {
+		if d := byDay[r.Time.In(loc).Format("2006-01-02")]; d != nil {
 			d.Tokens += total
 			d.Saved += r.Cached * 9 / 10
 			d.Tasks++

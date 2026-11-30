@@ -106,6 +106,7 @@ func parseRunFlags(args []string) (sidebar, ui bool, rest []string) {
 }
 
 func run(args []string) error {
+	cully.UIVersion = version
 	// Only foreground entry points may ask first-run questions; utility calls,
 	// workers, redirected streams and native agent commands keep their IO.
 	onboard := len(args) == 0

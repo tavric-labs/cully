@@ -33,6 +33,12 @@ type uiCodexRec struct {
 		Content   json.RawMessage `json:"content"`
 		CallID    string          `json:"call_id"`
 		Output    json.RawMessage `json:"output"`
+		// event_msg records: an error carries its message; token_count carries the account's windows.
+		Message string `json:"message"`
+		Limits  *struct {
+			Primary   *uiCodexLimitWin `json:"primary"`
+			Secondary *uiCodexLimitWin `json:"secondary"`
+		} `json:"rate_limits"`
 	} `json:"payload"`
 }
 
@@ -79,6 +85,9 @@ func scanCodex(path string, withDigest bool, capture ...*uiSessionActivity) (uiS
 					}
 					prev = t
 				}
+				if rec.Type == "event_msg" {
+					uiCodexLimitRecord(&dg, rec, prev)
+				}
 				if rec.Type == "response_item" {
 					p := rec.Payload
 					switch p.Type {
@@ -96,6 +105,7 @@ func scanCodex(path string, withDigest bool, capture ...*uiSessionActivity) (uiS
 					case "function_call_output", "custom_tool_call_output":
 						m := uiCodexExit.FindStringSubmatch(uiCodexText(p.Output))
 						failed := m != nil && m[1] != "0"
+						dg.noteResult(p.CallID, failed, m != nil)
 						activity.result(p.CallID, failed)
 						if failed {
 							facts.Errors++
@@ -113,6 +123,7 @@ func scanCodex(path string, withDigest bool, capture ...*uiSessionActivity) (uiS
 						}
 						facts.ToolNames[p.Name]++
 						activity.call(p.CallID, p.Name, rec.Timestamp, uiCodexParams(p.Input, p.Arguments))
+						dg.noteCall(p.CallID, uiCallKindCodex(p.Input+p.Arguments))
 						body := p.Input + p.Arguments
 						hash := p.Name + "|" + body
 						if p.CallID != "" {
@@ -208,4 +219,60 @@ func uiCodexParams(input, arguments string) string {
 		return uiPrettyParams(v)
 	}
 	return uiRedactParamsText(raw)
+}
+
+// uiCodexLimitWin is one rate-limit window of a token_count record, as snapshot.go reads it, plus the
+// seconds-until-reset spelling some versions use.
+type uiCodexLimitWin struct {
+	UsedPercent     float64 `json:"used_percent"`
+	ResetsAt        int64   `json:"resets_at"`
+	ResetsInSeconds int64   `json:"resets_in_seconds"`
+}
+
+// uiCodexLimitRecord notices a usage limit in the event records of a Codex rollout: an error event whose
+// message reads as a limit, or a token_count whose window is used up. The shapes are Codex's own (an
+// event_msg of type error with a message, and rate_limits.primary/secondary with used_percent); the
+// message is judged by the same patterns that judge a live task's errors. A token_count with room left
+// in every window lifts a limit noted earlier by a window, since the account is usable again.
+func uiCodexLimitRecord(dg *uiDigest, rec uiCodexRec, at time.Time) {
+	p := rec.Payload
+	switch p.Type {
+	case "error":
+		if hit, until := uiClassifyLimit(p.Message, uiFirstTime(at, time.Now())); hit {
+			dg.noteLimit(p.Message, until)
+		}
+	case "token_count":
+		if p.Limits == nil {
+			return
+		}
+		var until time.Time
+		full := false
+		for _, w := range []*uiCodexLimitWin{p.Limits.Primary, p.Limits.Secondary} {
+			if w == nil || w.UsedPercent < 100 {
+				continue
+			}
+			full = true
+			t := time.Unix(w.ResetsAt, 0)
+			if w.ResetsAt == 0 && w.ResetsInSeconds > 0 {
+				t = uiFirstTime(at, time.Now()).Add(time.Duration(w.ResetsInSeconds) * time.Second)
+			} else if w.ResetsAt == 0 {
+				t = time.Time{}
+			}
+			if until.IsZero() || t.After(until) {
+				until = t
+			}
+		}
+		if full {
+			dg.noteLimit("A usage window is at 100 percent", until)
+		} else if dg.Tail.Limit && dg.Tail.LimitNote == "A usage window is at 100 percent" {
+			dg.Tail.Limit, dg.Tail.LimitNote, dg.Tail.LimitUntil = false, "", 0
+		}
+	}
+}
+
+func uiFirstTime(a, b time.Time) time.Time {
+	if !a.IsZero() {
+		return a
+	}
+	return b
 }

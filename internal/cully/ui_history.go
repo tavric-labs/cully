@@ -63,6 +63,11 @@ type uiLibSummary struct {
 	ToolNames map[string]int  `json:"toolNames,omitempty"`
 	Named     bool            `json:"named"`
 	Steps     []uiSessionStep `json:"steps,omitempty"`
+	// How it ended and why: counted from the record.
+	State      string   `json:"state,omitempty"`
+	Confidence string   `json:"confidence,omitempty"`
+	Evidence   []string `json:"evidence,omitempty"`
+	Source     string   `json:"source,omitempty"`
 }
 
 type uiHistory struct {
@@ -334,7 +339,8 @@ func (m *uiManager) history(agent string, days int) uiHistory {
 			if s.Origin == "" {
 				s.Origin = e.Origin
 			}
-			s.Library = &uiLibSummary{Task: e.Task, Completed: e.Completed, OnTask: e.OnTask, Drift: e.Drift, Turns: e.Turns, Tools: e.Tools, Files: e.Files, Checks: e.Checks, Errors: e.Errors, ToolNames: e.ToolNames, Named: e.Source == "ai", Steps: e.Steps}
+			s.Library = &uiLibSummary{Task: e.Task, Completed: e.Completed, OnTask: e.OnTask, Drift: e.Drift, Turns: e.Turns, Tools: e.Tools, Files: e.Files, Checks: e.Checks, Errors: e.Errors, ToolNames: e.ToolNames, Named: e.Source == "ai", Steps: e.Steps, Source: e.Source}
+			s.Library.State, s.Library.Confidence, s.Library.Evidence = uiViewState(*e)
 		}
 		m.idxMu.Unlock()
 		h.Sessions = append(h.Sessions, s)

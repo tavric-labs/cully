@@ -28,6 +28,12 @@ var researchSources = map[string]researchSource{
 	"strongdm":                 {"strongdm", "StrongDM Software Factory: holdout scenarios", "https://factory.strongdm.ai/", "practice"},
 	"openai-harness":           {"openai-harness", "Harness engineering: Codex in an agent-first world (OpenAI)", "https://openai.com/index/harness-engineering/", "vendor"},
 	"spec-driven":              {"spec-driven", "Spec-Driven Development (arXiv 2602.00180)", "https://arxiv.org/abs/2602.00180", "paper"},
+	"tdd-codegen":              {"tdd-codegen", "Test-Driven Development for Code Generation (arXiv 2402.13521)", "https://arxiv.org/abs/2402.13521", "paper"},
+	"ticoder":                  {"ticoder", "LLM-Based Test-Driven Interactive Code Generation: User Study and Empirical Evaluation (arXiv 2404.10100)", "https://arxiv.org/abs/2404.10100", "paper"},
+	"autosd":                   {"autosd", "Explainable Automated Debugging via LLM-driven Scientific Debugging (arXiv 2304.02195)", "https://arxiv.org/abs/2304.02195", "paper"},
+	"agentless":                {"agentless", "Agentless: Demystifying LLM-based Software Engineering Agents (arXiv 2407.01489)", "https://arxiv.org/abs/2407.01489", "paper"},
+	"monkeys":                  {"monkeys", "Large Language Monkeys: Scaling Inference Compute with Repeated Sampling (arXiv 2407.21787)", "https://arxiv.org/abs/2407.21787", "paper"},
+	"alphacode":                {"alphacode", "Competition-Level Code Generation with AlphaCode (arXiv 2203.07814)", "https://arxiv.org/abs/2203.07814", "paper"},
 	"tokens":                   {"tokens", "How Do AI Agents Spend Your Money? (arXiv 2604.22750)", "https://arxiv.org/abs/2604.22750", "paper"},
 }
 

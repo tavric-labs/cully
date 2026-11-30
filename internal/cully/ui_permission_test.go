@@ -200,3 +200,20 @@ func TestARequestTooLongToShowOrHoldingASecretIsRefusedNotClipped(t *testing.T) 
 		t.Fatalf("a request holding a token was not refused: %v", v)
 	}
 }
+
+// The page shows "Denies itself in 8:12" from this field, so it must be exactly when the wait ends.
+func TestAWaitingQuestionSaysWhenItDeniesItself(t *testing.T) {
+	a, sock := uiPermAgent(t)
+	old := uiPermWait
+	uiPermWait = 7 * time.Minute
+	defer func() { uiPermWait = old }()
+	_ = uiAskSocket(t, sock, "Bash", `{"command":"ls"}`)
+	p := uiWaitPending(t, a, 1)[0]
+	if got := p.Expires.Sub(p.At); got < 7*time.Minute-time.Second || got > 7*time.Minute+time.Second {
+		t.Fatalf("expires is %v after the question, want 7m", got)
+	}
+	raw, _ := json.Marshal(p)
+	if !strings.Contains(string(raw), `"expires":"`) {
+		t.Fatalf("the view does not carry expires: %s", raw)
+	}
+}

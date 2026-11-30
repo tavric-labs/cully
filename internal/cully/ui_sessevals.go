@@ -35,6 +35,7 @@ type uiEvalCase struct {
 	Task     string         `json:"task"`
 	Criteria []string       `json:"criteria"`
 	Notes    string         `json:"notes,omitempty"`
+	Harness  string         `json:"harness,omitempty"` // the program the session ran on
 	Observed uiEvalObserved `json:"observed"`
 }
 
@@ -57,7 +58,7 @@ func (m *uiManager) createEval(id string) (uiEvalCase, error) {
 		return uiEvalCase{}, errors.New("only a session judged complete, and named, can become an eval")
 	}
 	c := uiEvalCase{Schema: uiEvalSchema, ID: id, Created: time.Now().UTC(), Folder: cp.Name, Cwd: cp.Cwd, Branch: cp.Branch, Task: cp.Task,
-		Criteria: append([]string{}, cp.Criteria...), Notes: cp.Description,
+		Criteria: append([]string{}, cp.Criteria...), Notes: cp.Description, Harness: cp.Agent,
 		Observed: uiEvalObserved{Completed: cp.Completed, Edits: cp.Edits, Checks: cp.Checks, Errors: cp.Errors, Tools: cp.Tools, ActiveSec: cp.ActiveSec}}
 	if cp.File != "" {
 		if _, dg, ok := uiScanAgent(cp.Agent, cp.File, true); ok {
