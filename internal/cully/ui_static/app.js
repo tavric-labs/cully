@@ -5442,7 +5442,7 @@
     return null;
   }
   function sessionSearchBar() {
-    const input = h('input', { type: 'search', class: 'session-search', id: 'session-search', placeholder: 'Search title, summary, folder or branch', 'aria-label': 'Search sessions', autocomplete: 'off', spellcheck: 'false' });
+    const input = h('input', { type: 'search', class: 'session-search', id: 'session-search', placeholder: 'Search sessions', 'aria-label': 'Search sessions', autocomplete: 'off', spellcheck: 'false' });
     input.value = S.sessionQuery || '';
     const clear = h('button', { type: 'button', class: 'ssclear', 'aria-label': 'Clear the search', title: 'Clear (Esc)', hidden: !input.value, onclick: () => { input.value = ''; S.sessionQuery = ''; clear.hidden = true; drawHistory(); input.focus(); } }, '×');
     let timer = 0;

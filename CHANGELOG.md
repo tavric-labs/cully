@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Opening a long task in the browser UI no longer replays its whole history. The page draws the latest 200 messages, streams from there, resumes after a reconnect without repeating anything, and offers "Show earlier messages" to page back. The conversation and tool records the page keeps are bounded however long the task runs.
+- Opening a long task in the browser UI no longer replays its whole history. The page draws the latest 200 messages, streams from there, resumes after a reconnect without repeating anything, and offers "Show earlier messages" to page back. The conversation and tool records the page keeps are bounded however long the task runs. The Sessions search box now has a short prompt that fits on a phone, and the "Summary so far" card no longer pushes the message you are reading when it appears.
 
 - Declare HTTPS egress to the Cully data API in MCP Runtime server metadata so memory calls can reach the remote service after administrator approval; update deployment CLI pins to preserve the egress metadata.
 
