@@ -3408,13 +3408,13 @@
     const avgTools = lib.sessions.length ? Math.round(lib.sessions.reduce((n, x) => n + (x.tools || 0), 0) / lib.sessions.length) : 0;
     const evalIDs = new Set(evals.map((e) => e.id));
     const risk = (x) => (x.completed === 'no' ? 3 : 0) + (x.onTask === 'drifted' ? 2 : 0) + (x.completed === 'partly' ? 1 : 0) + (x.errors > 5 ? 1 : 0);
-    const rows = [...judged].sort((a, b) => risk(b) - risk(a) || new Date(b.updated) - new Date(a.updated)).slice(0, S.healthShown || 25);
+    const rows = [...judged].sort((a, b) => risk(b) - risk(a) || new Date(b.updated) - new Date(a.updated)).slice(0, S.healthShown || 5);
     const makeEval = async (x) => {
       try { await api('/api/sessions/' + x.id + '/eval', { method: 'POST' }); toast('Eval case saved for "' + x.title + '"'); again(); } catch (e) { toast(e.message, true); }
     };
     const copyEval = async (x) => { try { await writeClip(JSON.stringify(await api('/api/sessions/' + x.id + '/eval'), null, 2)); toast('Eval case copied'); } catch (e) { toast(e.message, true); } };
     const bar = (parts) => { const total = parts.reduce((n, p) => n + p[1], 0) || 1; const b = h('div', { class: 'stackbar', role: 'img', 'aria-label': parts.map((p) => p[0] + ' ' + p[1]).join(', ') }); for (const [label, n, cls] of parts) { if (!n) continue; const i = h('i', { class: cls, title: label + ': ' + n }); i.style.width = (n / total * 100) + '%'; b.append(i); } return b; };
-    return [
+    const parts = [
       optimalCard(lib),
       judged.length ? h('section', { class: 'lib-card' }, h('b', {}, 'How sessions ended'), bar([['Completed', done, 'good'], ['Partly done', partly, 'mid'], ['Not completed', notDone, 'bad'], ['Unclear', judged.length - done - partly - notDone, 'dim']]),
         h('div', { class: 'row legend' }, ...[['Completed', done, 'good'], ['Partly done', partly, 'mid'], ['Not completed', notDone, 'bad'], ['Unclear', judged.length - done - partly - notDone, 'dim']].map(([l, n, cls]) => h('span', { class: 'chip lgk-chip' }, h('i', { class: 'lgk ' + cls, 'aria-hidden': 'true' }), l + ' ' + n)))) : null,
@@ -3431,8 +3431,10 @@
             evalIDs.has(x.id) ? h('button', { class: 'btn ghost small', onclick: () => copyEval(x) }, icon('copy'), 'Copy eval case')
               : h('button', { class: 'btn small', disabled: x.completed !== 'yes' || !x.task, title: x.completed === 'yes' ? 'Save this session as a test case for future agents' : 'Only completed sessions can become an eval', onclick: () => makeEval(x) }, icon('check'), 'Make an eval')));
       })) : null,
-      judged.length > rows.length ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { S.healthShown = (S.healthShown || 25) + 25; again(); } }, 'Show more')) : null,
+      judged.length > rows.length ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { S.healthShown = (S.healthShown || 5) + 10; again(); } }, 'Show more')) : null,
       h('section', { class: 'lib-card' }, h('b', {}, 'About evals'), h('p', { class: 'faint small' }, 'An eval case turns a session that finished its job into a test: the goal in one sentence, how to tell it was met, and what the session actually did. It holds no prompts or replies. Cases are kept in the local database.'))];
+    // what you act on goes first on the library; what you only read waits on its Insights tab
+    return { insights: [parts[0], parts[1], parts[5]], look: [parts[2], parts[3], parts[4]] };
   }
 
   // ---------- session library ----------
@@ -3502,14 +3504,20 @@
           x.errors ? h('span', { class: 'chip warn' }, x.errors + (x.errors === 1 ? ' tool error' : ' tool errors')) : null),
         x.different && x.different !== 'Nothing notable.' ? h('p', { class: 'hdiff' }, h('b', {}, 'Could go better: '), x.different) : null)));
     const insights = libraryInsights(lib);
-    out.replaceChildren(head(refreshBtn(again)),
-      !lib.sessions.length ? null : h('div', { class: 'kpis' }, statTile(String(t.sessions), 'Sessions', 'a day over the last 14 days', { series: insights.perDay.n }), statTile(dur(t.activeSec), 'Time worked', dur(insights.week) + ' this week', { delta: insights.trend, series: insights.perDay.sec }), statTile(t.analyzed + ' of ' + total, 'Analysed', null, { meter: total ? pct : null }),
+    // The list and what needs a look come first. The charts, habits and where the time went wait on Insights, so the page is not one long scroll.
+    const tab = lib.sessions.length && S.libTab === 'insights' ? 'insights' : 'sessions';
+    const needsSetup = !lib.analysis.on || t.pending > 0; // analysis that is not running or not finished is worth saying up front
+    const health = lib.sessions.length ? await healthSections(lib, again) : { insights: [], look: [] };
+    const libSeg = lib.sessions.length ? h('div', { class: 'seg', role: 'group', 'aria-label': 'Library view' }, ...[['sessions', 'Sessions'], ['insights', 'Insights']].map(([k, l]) => h('button', { type: 'button', class: k === tab ? 'on' : '', 'aria-pressed': String(k === tab), onclick: () => { S.libTab = k; again(); } }, l))) : null;
+    out.replaceChildren(head(libSeg, refreshBtn(again)),
+      !lib.sessions.length || tab !== 'insights' ? null : h('div', { class: 'kpis' }, statTile(String(t.sessions), 'Sessions', 'a day over the last 14 days', { series: insights.perDay.n }), statTile(dur(t.activeSec), 'Time worked', dur(insights.week) + ' this week', { delta: insights.trend, series: insights.perDay.sec }), statTile(t.analyzed + ' of ' + total, 'Analysed', null, { meter: total ? pct : null }),
         ...insights.kpis.map(([k, v, sub]) => statTile(v, k, sub || null))),
-      lib.sessions.length ? analysis : null, lib.sessions.length ? insights.card : null, await coachCard(again, true), folders,
-      ...(lib.sessions.length ? await healthSections(lib, again) : []),
-      lib.sessions.length ? h('h3', { class: 'section-h' }, 'All sessions') : null,
-      rows.length ? h('ul', { class: 'hrows' }, ...rows) : emptyCard('No sessions yet', 'Sessions you run appear here, with how long you worked and what you did.', 'Start a task', '#/'),
-      lib.sessions.length > shown ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { S.libShown = shown + 30; again(); } }, 'Show more')) : null);
+      ...(!lib.sessions.length ? [] : tab === 'insights'
+        ? [analysis, insights.card, await coachCard(again, true), folders, ...health.insights]
+        : [needsSetup ? analysis : null, ...health.look]),
+      lib.sessions.length && tab !== 'insights' ? h('h3', { class: 'section-h' }, 'All sessions') : null,
+      tab === 'insights' && lib.sessions.length ? null : rows.length ? h('ul', { class: 'hrows' }, ...rows) : emptyCard('No sessions yet', 'Sessions you run appear here, with how long you worked and what you did.', 'Start a task', '#/'),
+      tab !== 'insights' && lib.sessions.length > shown ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { S.libShown = shown + 30; again(); } }, 'Show more')) : null);
     if (lib.analysis.on) setTimeout(() => { if (live()) again(); }, 30000);
   }
 

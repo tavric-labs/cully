@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make the Session library less crowded. It opens on "Sessions to look at first" (5 at first, Show more for the rest) and the full list. The totals, the two-week chart, where the time went, the good-session habits and how sessions ended moved to an Insights tab. The analysis card shows on the first tab only when analysis is off or unfinished.
+
 - Simplify the browser UI's Board. The "Open in your terminals" table is gone because Sessions already shows those sessions, with a link there when any are open. The "Background work" list shows only while something is actually running, under "Cully is also working on", and links to the Background work page. The search box is wider, the syntax hint and scope note show only while you use the search or the filters, and the task count is no longer repeated beside the "All tasks" pill.
 
 - Fold two Dashboard pages into pages that already show the same thing. Session health now lives on the Session library (how sessions ended, which to look at first, Make an eval, and the good-session habits), and the duplicate copies of those on the library's insights card are gone. Background jobs now sit under the workers on Background work as a Scheduled jobs section. The old `#/dashboard/health` and `#/dashboard/jobs` addresses still open the right page, and the sidebar goes from 11 pages to 9.
