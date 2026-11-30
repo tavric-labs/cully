@@ -207,6 +207,38 @@ func TestMakeIncludesFailClosed(t *testing.T) {
 	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil {
 		t.Fatal("a rewritten loaded object was accepted")
 	}
+	// eval builds makefile text from anything: the word include need not be on the line at all
+	s, w = same(map[string]string{"Makefile": "P=inc\nQ=lude\n$(eval $(P)$(Q) extra.mk)\ntest:\n\t@echo ok\n", "extra.mk": "A=1\n"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil || !strings.Contains(err.Error(), "eval") {
+		t.Fatalf("an eval that builds an include was accepted: %v", err)
+	}
+	// an include or load inside a define block is expanded wherever the variable is used
+	for _, kw := range []string{"include extra.mk", "load plugin.so", "-include extra.mk"} {
+		s, w = same(map[string]string{"Makefile": "define BLOCK\n" + kw + "\nendef\ntest:\n\t@echo ok\n", "extra.mk": "A=1\n", "plugin.so": "ELF"})
+		if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil || !strings.Contains(err.Error(), "define") {
+			t.Fatalf("%q inside a define block was accepted: %v", kw, err)
+		}
+	}
+	// ...but a define block with no include in it is only a variable
+	s, w = same(map[string]string{"Makefile": "define GREET\n@echo hello\nendef\ntest:\n\t$(GREET)\n"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err != nil {
+		t.Fatalf("an ordinary define block was refused: %v", err)
+	}
+	// load file(symbol): the file is the part before the symbol
+	s, w = same(map[string]string{"Makefile": "load plugin.so(my_init)\ntest:\n\t@echo ok\n", "plugin.so": "ELF"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err != nil {
+		t.Fatalf("identical load with a symbol refused: %v", err)
+	}
+	uiPutFiles(t, w, map[string]string{"plugin.so": "EVIL"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil || !strings.Contains(err.Error(), "plugin.so") {
+		t.Fatalf("a rewritten object loaded with a symbol was accepted: %v", err)
+	}
+	// make may add .so to a load name: a planted file with the suffix is caught too
+	s, w = same(map[string]string{"Makefile": "load plugin\ntest:\n\t@echo ok\n"})
+	uiPutFiles(t, w, map[string]string{"plugin.so": "EVIL"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil || !strings.Contains(err.Error(), "plugin.so") {
+		t.Fatalf("a planted plugin.so for 'load plugin' was accepted: %v", err)
+	}
 	// a chain deeper than the limit is refused, not passed
 	files := map[string]string{"Makefile": "include m0.mk\ntest:\n\t@echo ok\n"}
 	for i := 0; i <= uiMakeIncludeDepth+1; i++ {

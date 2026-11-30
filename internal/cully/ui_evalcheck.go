@@ -409,9 +409,26 @@ func uiCheckMakeIncludesSame(src, wt, rel string, depth int, seen map[string]boo
 	if len(text) >= uiCheckReadMax {
 		return errors.New(rel + " is too large to compare with the approved copy")
 	}
+	// $(eval ...) turns any text, built from anything, into makefile syntax, so whatever else is on the line it
+	// can add an include or a load that no line-by-line reading would see.
+	if low := string(text); strings.Contains(low, "$(eval") || strings.Contains(low, "${eval") {
+		return errors.New("Makefile builds makefile text with eval, which cannot be checked against the approved copy")
+	}
+	defining := 0
 	for _, line := range uiMakeLines(string(text)) {
 		l := strings.TrimSpace(line)
+		if l == "define" || strings.HasPrefix(l, "define ") || strings.HasPrefix(l, "define\t") {
+			defining++
+			continue
+		}
+		if l == "endef" || strings.HasPrefix(l, "endef ") || strings.HasPrefix(l, "endef\t") {
+			if defining > 0 {
+				defining--
+			}
+			continue
+		}
 		var rest string
+		isLoad := false
 		switch {
 		case strings.HasPrefix(l, "include "), strings.HasPrefix(l, "include\t"):
 			rest = l[len("include"):]
@@ -420,26 +437,42 @@ func uiCheckMakeIncludesSame(src, wt, rel string, depth int, seen map[string]boo
 		case strings.HasPrefix(l, "sinclude "), strings.HasPrefix(l, "sinclude\t"):
 			rest = l[len("sinclude"):]
 		case strings.HasPrefix(l, "load "), strings.HasPrefix(l, "load\t"):
-			rest = l[len("load"):] // a shared object make loads and runs
+			rest, isLoad = l[len("load"):], true // a shared object make loads and runs
 		case strings.HasPrefix(l, "-load "), strings.HasPrefix(l, "-load\t"):
-			rest = l[len("-load"):]
+			rest, isLoad = l[len("-load"):], true
 		default:
-			if strings.Contains(l, "include") && (strings.Contains(l, "eval") || strings.Contains(l, "$(call") || strings.Contains(l, "${call")) {
-				return errors.New("Makefile includes a file through a function, which cannot be checked against the approved copy")
-			}
 			continue
+		}
+		if defining > 0 {
+			// text in a define block is expanded wherever the variable is used, so it is not one fixed line
+			return errors.New("Makefile holds an include or load inside a define block, which cannot be checked against the approved copy")
 		}
 		if i := strings.Index(rest, "#"); i >= 0 {
 			rest = rest[:i]
 		}
 		for _, name := range strings.Fields(rest) {
-			if strings.ContainsAny(name, "$*?[]~%") || filepath.IsAbs(name) || strings.Contains(name, "..") {
+			if isLoad {
+				if i := strings.Index(name, "("); i >= 0 {
+					name = name[:i] // load file(symbol): the file is the part before the symbol
+				}
+			}
+			if name == "" || strings.ContainsAny(name, "$*?[]~%()") || filepath.IsAbs(name) || strings.Contains(name, "..") {
 				return errors.New("Makefile includes " + name + ", which cannot be checked against the approved copy")
 			}
-			if err := uiCheckSameFile(src, wt, filepath.Clean(name), false); err != nil {
+			clean := filepath.Clean(name)
+			if err := uiCheckSameFile(src, wt, clean, false); err != nil {
 				return err
 			}
-			if err := uiCheckMakeIncludesSame(src, wt, filepath.Clean(name), depth+1, seen); err != nil {
+			if isLoad {
+				// make may add the platform's suffix to a load name, so the file with it is held to the same rule
+				if err := uiCheckSameFile(src, wt, clean+".so", false); err != nil {
+					return err
+				}
+			}
+			if isLoad {
+				continue // a shared object is compared, not read as a makefile
+			}
+			if err := uiCheckMakeIncludesSame(src, wt, clean, depth+1, seen); err != nil {
 				return err
 			}
 		}
