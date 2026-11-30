@@ -676,8 +676,8 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 .top.c-inbox .inboxbtn .lbl { display: none; }
 .top.c-inbox .inboxbtn { padding: 0 10px; gap: 6px; }
 nav#nav .navpop a.navdup { display: none; }
-.top.c-sessions nav#nav > a.navprio[data-route="sessions"], .top.c-board nav#nav > a.navprio[data-route="board"] { display: none; }
-.top.c-sessions nav#nav .navpop a.navdup[data-route="sessions"], .top.c-board nav#nav .navpop a.navdup[data-route="board"] { display: flex; }
+.top.c-sessions nav#nav > a.navprio[data-route="sessions"], .top.c-board nav#nav > a.navprio[data-route="board"], .top.c-team nav#nav > a.navprio[data-route="team"], .top.c-dashboard nav#nav > a.navprio[data-route="dashboard"] { display: none; }
+.top.c-sessions nav#nav .navpop a.navdup[data-route="sessions"], .top.c-board nav#nav .navpop a.navdup[data-route="board"], .top.c-team nav#nav .navpop a.navdup[data-route="team"], .top.c-dashboard nav#nav .navpop a.navdup[data-route="dashboard"] { display: flex; }
 .navmore { flex: none; }
 .navmore > summary { white-space: nowrap; }
 .navpop a .badge { margin-left: auto; }

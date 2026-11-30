@@ -392,9 +392,9 @@
     if (S.route.name === 'dashboard' && REDIRECT[S.route.panel]) { location.replace('#/dashboard/' + REDIRECT[S.route.panel]); return; }
     const section = S.route.name === 'harness' ? 'harness' : S.route.name === 'team' ? 'team' : S.route.name === 'board' ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
     for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('active', a.dataset.route === section);
-    { // Agents, Harness and Dashboard live under More: it lights up when you are on one of them, and shows their badge
+    { // Harness, Improve and Setup live under More and it lights up on them; Agents and Dashboard are in the bar and shell.js folds them in when it is full
       const more = $('navmore');
-      if (more) { more.classList.toggle('active', ['team', 'harness', 'dashboard', 'setup', 'improve'].includes(section)); more.open = false; const db = $('dbadge'); const mb = $('morebadge'); if (db && mb) { mb.hidden = db.hidden; mb.textContent = db.textContent; } }
+      if (more) { more.classList.toggle('active', ['harness', 'setup', 'improve'].includes(section)); more.open = false; }
     }
     for (const s of ['agents', 'board', 'dashboard', 'sessions', 'team', 'harness', 'setup', 'improve', 'inbox', 'prefs']) $('view-' + s).hidden = s !== (section === 'notfound' ? 'board' : section); // the not-found page borrows the Board's frame
     if (S.es) { S.es.close(); S.es = null; }
@@ -479,7 +479,8 @@
       }
     }
     // Tasks a restart of the server interrupted: nothing runs them now, but each can be resumed where it stopped.
-    const cut = (S.interrupted || []).filter((t) => hit(t) && !S.agents.some((a) => a.id === t.live));
+    // An open task window has no room for them: they stay on the Tasks home and the All tasks page.
+    const cut = S.route && S.route.name === 'agent' ? [] : (S.interrupted || []).filter((t) => hit(t) && !S.agents.some((a) => a.id === t.live));
     if (cut.length) {
       const shutI = !q && !!(S.railShut && S.railShut.interrupted);
       kids.push(h('button', { type: 'button', class: 'grp intr-grp' + (shutI ? ' shut' : ''), 'data-gkey': 'interrupted', 'aria-expanded': String(!shutI), title: shutI ? 'Show these tasks' : 'Hide these tasks', onclick: () => { S.railShut = { ...(S.railShut || {}), interrupted: !shutI }; renderRail(); } }, h('span', {}, 'Interrupted by a restart'), h('span', { class: 'n' }, String(cut.length))));
@@ -6520,7 +6521,6 @@
     if (S.route.name === 'sessions') renderSessions();
     const unread = (S.advice || []).reduce((n, g) => n + (g && g.advice || []).filter((x) => !x.applied && !x.dismissed).length, 0) + (S.rules && S.rules.proposal ? 1 : 0);
     setCount($('dbadge'), unread);
-    setCount($('morebadge'), unread);
     renderRail();
     checkAttention();
     if (S.route.name === 'dashboard' && (S.route.panel === 'advisor' || S.route.panel === 'scout')) drawPanel(S.route.panel, false);

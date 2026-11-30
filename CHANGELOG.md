@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move Agents and Dashboard out of the browser UI's More menu into the header. They fold back into More, after search and the inbox label, when the header is too narrow, and More keeps their badge. An open task window no longer lists the tasks a restart interrupted; they stay on the Tasks home and the All tasks page.
+
 - Fix the browser UI on a phone: the Sessions list controls (Group, Sort, Compact) wrap instead of forcing a sideways scroll, a long folder path in Open now wraps instead of being cut off, and the Get started counter stays on one line.
 
 - Make the browser UI's API faster on a large library: heavy answers (library, setup, harness versions) are built ahead and served from a kept copy that refreshes in the background, JSON answers carry an ETag and answer 304 to a client that revalidates, and JSON is compressed after it is hashed. A task keeps at most 5000 events and a capped number of sessions, tool calls are forgotten once answered, and `GET /api/agents/{id}?tail=N&before=SEQ` and `/events?tail=N` serve a window of a task's events. API answers stay `no-store`.

@@ -75,8 +75,8 @@
   if (titleEl) new MutationObserver(() => { const s = sbtn && sbtn.dataset.tone === 'bad'; setFavicon(s ? 'off' : null); }).observe(titleEl, { childList: true, characterData: true, subtree: true });
 
   // ---------- header fit: when the row would overflow, lower-priority items fold away, in order ----------
-  // 1 search shows its icon only, 2 the inbox shows its count only, 3 the Sessions and then 4 the Board link move into More.
-  const STEPS = ['c-search', 'c-inbox', 'c-sessions', 'c-board'];
+  // 1 search shows its icon only, 2 the inbox shows its count only, then the Dashboard, Agents, Sessions and Board links move into More, in that order.
+  const STEPS = ['c-search', 'c-inbox', 'c-dashboard', 'c-team', 'c-sessions', 'c-board'];
   let fitting = false, again = false;
   function fit() {
     if (fitting) { again = true; return; }
@@ -96,16 +96,16 @@
   function syncNav() {
     const more = $('navmore'); if (!more) return;
     const d = top.querySelector('.navdup.active');
-    const folded = !!d && top.classList.contains(d.dataset.route === 'sessions' ? 'c-sessions' : 'c-board');
+    const folded = !!d && top.classList.contains('c-' + d.dataset.route);
     // the folded link's page is open: More lights up the way it does for Agents or Setup
     if (folded) { if (!more.classList.contains('active')) { more.classList.add('active'); more.dataset.fold = '1'; } }
     else if (more.dataset.fold && !more.querySelector('.navpop a.active:not(.navdup)')) { more.classList.remove('active'); delete more.dataset.fold; }
     // the folded Sessions link keeps its count: it shows in the popover and rides on More's badge
-    const b = $('sbadge'), b2 = $('sbadge2'), db = $('dbadge'), mb = $('morebadge');
-    if (b && b2) { if (b2.hidden !== b.hidden) b2.hidden = b.hidden; if (b2.textContent !== b.textContent) b2.textContent = b.textContent; }
+    const b = $('sbadge'), b2 = $('sbadge2'), db = $('dbadge'), db2 = $('dbadge2'), mb = $('morebadge');
+    for (const [from, to] of [[b, b2], [db, db2]]) if (from && to) { if (to.hidden !== from.hidden) to.hidden = from.hidden; if (to.textContent !== from.textContent) to.textContent = from.textContent; }
     if (mb && b && db) {
       const num = (x) => (x.hidden ? 0 : parseInt(x.textContent, 10) || 0);
-      const total = num(db) + (top.classList.contains('c-sessions') ? num(b) : 0);
+      const total = (top.classList.contains('c-dashboard') ? num(db) : 0) + (top.classList.contains('c-sessions') ? num(b) : 0);
       if (mb.hidden !== (total === 0)) mb.hidden = total === 0;
       if (total && mb.textContent !== String(total)) mb.textContent = String(total);
     }
