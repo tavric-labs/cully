@@ -1068,24 +1068,6 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 #view-agents .sidebody .quote .md-h::before { content: none; }
 #view-agents .sidebody .quote pre, #view-agents .sidebody .quote table { max-width: 100%; overflow: auto; }
 #view-agents .sidebody .pre, #view-agents .sidebody .tp-lastfull { border-radius: var(--r-m); background: var(--code-bg); }
-/* queue tab */
-#view-agents .qhead { padding: 4px 2px 10px; align-items: center; }
-#view-agents .qhead b, #view-agents .qhead h3 { font-weight: 650; letter-spacing: -.01em; }
-#view-agents .qlist { padding: 4px 0 20px; gap: 8px; }
-#view-agents .qcard {
-  border: 1px solid var(--line); border-left: 3px solid var(--line2); border-radius: var(--r-m); padding: 10px 12px; background: var(--raised);
-  box-shadow: var(--tk-shadow); gap: 6px; transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
-}
-#view-agents .qcard:hover { border-color: var(--line2); box-shadow: var(--tk-shadow-up); }
-#view-agents .qcard.steer { border-left-color: var(--forest-hi); }
-#view-agents .qcard.sent { opacity: .65; box-shadow: none; }
-#view-agents .qnum { background: var(--surface2); color: var(--soft); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-#view-agents .qtext { font-size: var(--t-b); line-height: 1.5; color: var(--ink); }
-#view-agents .qact { padding-top: 4px; }
-#view-agents .qact .btn { height: 28px; min-height: 0; font-size: var(--t-xs); }
-#view-agents .qempty { margin-top: 8px; padding: 44px 28px; gap: 8px; border: 1px dashed var(--line2); border-radius: var(--r-l); background: var(--raised); color: var(--soft); }
-#view-agents .qempty svg { width: 30px; height: 30px; padding: 8px; box-sizing: content-box; border-radius: var(--r-l); background: var(--surface2); color: var(--forest-hi); opacity: 1; }
-#view-agents .qempty p { font-size: var(--t-s); line-height: 1.5; }
 /* empty states */
 #view-agents .empty-state, #view-agents .emptycard { background: var(--raised); border: 1px dashed var(--line2); border-radius: var(--r-l); padding: 36px 28px; }
 #view-agents .empty-state h2, #view-agents .emptycard h3 { font: 650 var(--t-m) var(--sans); letter-spacing: -.015em; }

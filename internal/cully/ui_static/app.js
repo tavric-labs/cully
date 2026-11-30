@@ -990,7 +990,7 @@
   function mountAgent(id) {
     const a = S.agents.find((x) => x.id === id);
     if (!a) { $('stage').replaceChildren(h('div', { class: 'empty gone' }, S.agentsLoaded ? h('div', {}, h('p', {}, 'This task is not running any more. It may have ended when Cully restarted, or been removed.'), h('p', {}, h('a', { class: 'btn small', href: '#/tasks' }, 'See earlier tasks'), ' ', h('a', { class: 'btn ghost small', href: '#/' }, 'New task'))) : 'Loading task…')); return; }
-    S.tab = ['chat', 'changes', 'handoff', 'calls', 'graph', 'queue'].includes(S.tab) ? S.tab : 'chat';
+    S.tab = ['chat', 'changes', 'handoff', 'calls', 'graph'].includes(S.tab) ? S.tab : 'chat';
     const ahead = h('div', { class: 'ahead', id: 'ahead' });
     const sub = h('div', { class: 'sub2', id: 'sub2' });
     const ctxnote = h('div', { id: 'ctxnote' });
@@ -1382,13 +1382,12 @@
         ? h('button', { class: 'step ' + s.status, title: 'See what the ' + s.name + ' searched and found', onclick: () => { location.hash = '#/dashboard/scout'; } }, label)
         : h('span', { class: 'step ' + s.status, title: s.detail || '' }, label);
     }));
-    const tabLabel = (k, label) => label + (k === 'changes' && a.files && a.files.length ? ' (' + a.files.length + (a.files.length >= 50 ? '+' : '') + ')' : k === 'calls' && S.feed && S.feed.calls.length ? ' (' + S.feed.calls.length + ')' : k === 'queue' && (a.queue || []).length ? ' (' + a.queue.length + ')' : '');
-    const hasQueue = (a.queue || []).length > 0; // an empty Queue tab is noise: it appears while messages wait
-    $('tabs').replaceChildren(...[['chat', 'Chat'], ['graph', 'Graph'], ['calls', 'Calls'], ['queue', 'Queue'], ['changes', 'Changes'], ['handoff', 'Summary']].filter(([k]) => k !== 'queue' || hasQueue || S.tab === 'queue').map(([k, label]) =>
+    const tabLabel = (k, label) => label + (k === 'changes' && a.files && a.files.length ? ' (' + a.files.length + (a.files.length >= 50 ? '+' : '') + ')' : k === 'calls' && S.feed && S.feed.calls.length ? ' (' + S.feed.calls.length + ')' : '');
+    $('tabs').replaceChildren(...[['chat', 'Chat'], ['graph', 'Graph'], ['calls', 'Calls'], ['changes', 'Changes'], ['handoff', 'Summary']].map(([k, label]) =>
       h('button', { class: S.tab === k ? 'on' : '', role: 'tab', 'aria-selected': String(S.tab === k), onclick: () => setTab(k) }, tabLabel(k, label))));
     $('tabs').setAttribute('role', 'tablist'); $('tabs').setAttribute('aria-label', 'Task views'); $('tabs-side').setAttribute('role', 'tablist'); $('tabs-side').setAttribute('aria-label', 'Side panel');
     const sideKind = sideKindNow();
-    $('tabs-side').replaceChildren(...[['graph', 'Graph'], ['calls', 'Calls'], ['queue', 'Queue'], ['changes', 'Changes'], ['handoff', 'Summary']].filter(([k]) => k !== 'queue' || hasQueue || sideKind === 'queue').map(([k, label]) =>
+    $('tabs-side').replaceChildren(...[['graph', 'Graph'], ['calls', 'Calls'], ['changes', 'Changes'], ['handoff', 'Summary']].map(([k, label]) =>
       h('button', { class: sideKind === k ? 'on' : '', role: 'tab', 'aria-selected': String(sideKind === k), onclick: () => setTab(k) }, tabLabel(k, label))));
     if (S.feed) {
       S.feed.composer.hidden = finished;
@@ -1414,7 +1413,7 @@
     if (sideKind === 'calls' || sideKindNow() === 'calls') loadSide(a, true);
   }
   const sideKindNow = () => {
-    if (['calls', 'changes', 'handoff', 'graph', 'queue'].includes(S.tab)) return S.tab;
+    if (['calls', 'changes', 'handoff', 'graph'].includes(S.tab)) return S.tab;
     const id = S.route && S.route.id;
     if (id && !(S.sideChosen && S.sideChosen[id]) && S.sideDefault && S.sideDefault[id]) return S.sideDefault[id]; // your own choice always wins over the default
     return S.sideTab || 'changes';
@@ -1574,30 +1573,6 @@
       h('div', { class: 'app-head' }, icon('plug'), h('b', {}, info.server), h('span', { class: 'chip' }, icon('lock'), 'Sandboxed'), state, close),
       h('div', { class: 'app-sub faint small' }, 'Content from this server, running sandboxed. It cannot reach Cully, the network or the model.' + (dark ? ' It draws its own page, so it may stay light on a dark theme.' : '')),
       note ? h('div', { class: 'app-warn small' }, note) : null, frame));
-  }
-  // The right-hand Queue tab: every message waiting for the model, in the order it will be delivered,
-  // with what each one will do and the controls the chips under the composer have.
-  function drawQueue(a) {
-    const body = $('sidebody'); if (!body || sideKindNow() !== 'queue') return;
-    const items = a.queue || [];
-    const call = (path, opts) => api('/api/agents/' + a.id + path, opts).catch((x) => toast(x.message, true));
-    if (!items.length) {
-      body.replaceChildren(h('div', { class: 'qempty' }, icon('clock'), h('b', {}, 'No messages waiting'),
-        h('p', { class: 'faint' }, 'While the task works, a message you type is held here until it can be delivered. Enter steers now, Alt+Enter sends after this turn.')));
-      return;
-    }
-    const pending = items.filter((m) => !m.sent).length;
-    const card = (m, i) => {
-      const state = m.sent ? 'Delivered, applies at the next step' : m.mode === 'steer' ? 'Steer: delivered as soon as it is safe' : 'After this turn: sent when the current turn ends';
-      return h('li', { class: 'qcard ' + m.mode + (m.sent ? ' sent' : '') },
-        h('div', { class: 'qtop' }, h('span', { class: 'qnum' }, String(i + 1)), h('span', { class: 'chip ' + (m.sent ? 'ok' : '') }, m.sent ? 'Sent' : m.mode === 'steer' ? 'Steer' : 'Follow-up'), h('span', { class: 'faint small qwhen' }, m.at ? ago(m.at * 1000) : '')),
-        h('p', { class: 'qtext' }, m.text),
-        h('div', { class: 'faint small' }, state + (m.note ? '. ' + m.note : '')),
-        m.sent ? null : h('div', { class: 'qact' },
-          m.mode === 'followup' ? h('button', { type: 'button', class: 'btn small', onclick: () => call('/queue/' + m.id + '/promote', { method: 'POST' }) }, icon('send'), 'Send now') : null,
-          h('button', { type: 'button', class: 'btn ghost small', onclick: () => call('/queue/' + m.id, { method: 'DELETE' }) }, icon('x'), 'Remove')));
-    };
-    body.replaceChildren(h('div', { class: 'qhead' }, h('b', {}, pending + (pending === 1 ? ' message' : ' messages') + ' waiting'), h('span', { class: 'faint small' }, 'for ' + (a.title || 'this task'))), h('ol', { class: 'qlist' }, ...items.map(card)));
   }
   async function sendMessage(id, text, mode) {
     text = (text || '').trim();
@@ -1857,7 +1832,7 @@
     if (ev.kind === 'queue_update') {
       if (f.hist) return; // an old queue state must not replace the current one
       const ag = S.agents.find((x) => x.id === S.route.id);
-      if (ag) { try { ag.queue = JSON.parse(ev.text); } catch (_) { return; } drawSteerUI(ag); if (sideKindNow() === 'queue') drawQueue(ag); else if ($('tabs-side')) drawAgentChrome(ag); if (S.route.name === 'board') renderBoard(); renderRail(); }
+      if (ag) { try { ag.queue = JSON.parse(ev.text); } catch (_) { return; } drawSteerUI(ag); if ($('tabs-side')) drawAgentChrome(ag); if (S.route.name === 'board') renderBoard(); renderRail(); }
       return;
     }
     if (ev.text == null) ev.text = ''; // an empty message arrives without a text field
@@ -2460,12 +2435,6 @@
       S.diffKey = '';
       head.replaceChildren(h('span', {}, 'What the task did, step by step'));
       drawGraph(a);
-      return;
-    }
-    if (kind === 'queue') {
-      S.diffKey = '';
-      head.replaceChildren(h('span', {}, 'Messages waiting, sent in order'));
-      drawQueue(a);
       return;
     }
     if (kind === 'calls') {

@@ -191,7 +191,8 @@
       if (!root.isConnected && !force && memo.at) return;
       try {
         const next = await api('/api/workers');
-        try { audit = await api('/api/workers/audit'); } catch (_) { /* optional */ }
+        try { audit = await api('/api/workers/audit'); if (audit) { audit.overlaps = audit.overlaps || []; audit.rules = audit.rules || []; } } catch (_) { /* optional */ }
+        next.runs = next.runs || []; next.workers = next.workers || []; // an empty list arrives as null
         const sig = JSON.stringify(next);
         if (sig !== memo.sig || Date.now() - memo.at > 60000) { data = next; memo.sig = sig; memo.at = Date.now(); draw(); }
       } catch (e) {

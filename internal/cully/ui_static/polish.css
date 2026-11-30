@@ -182,21 +182,6 @@ tbody tr:hover td { background: var(--surface2); }
   .skeleton i { background: var(--line); }
 }
 
-/* Queue tab: the messages waiting for the model */
-.qhead { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px 6px; }
-.qlist { list-style: none; margin: 0; padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 10px; counter-reset: none; }
-.qcard { border: 1px solid var(--line2); border-left: 3px solid var(--line2); border-radius: var(--r-m); padding: 10px 12px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
-.qcard.steer { border-left-color: var(--forest-hi); }
-.qcard.sent { opacity: .7; }
-.qtop { display: flex; align-items: center; gap: 8px; }
-.qnum { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--t-xs); font-weight: 600; background: var(--line2); }
-.qwhen { margin-left: auto; }
-.qtext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--t-b); line-height: 1.45; }
-.qact { display: flex; gap: 8px; padding-top: 2px; }
-.qempty { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 48px 28px; }
-.qempty svg { width: 28px; height: 28px; opacity: .5; }
-.qempty p { margin: 0; max-width: 34ch; font-size: var(--t-s); }
-
 /* MCP Apps viewer */
 .appbox { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; }
 .appbox:not(:has(.app-frame)) { flex-direction: row; align-items: center; flex-wrap: wrap; }

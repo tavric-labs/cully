@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove the task window's Queue tab: a message waiting for the task already shows in the chat with Send now and Remove. Fix Background work showing "Could not load the background work list" on an install with no runs or workers yet.
+
 - Maintenance: two event-paging tests no longer wait 90 seconds for a task that was already finished, and the Background jobs page wording left in worker descriptions and the suggestion button now points to Background work.
 
 - Simplify the task window's side panel. The Queue tab shows only while messages are waiting, the Graph tab drops its colour key and lists each step as one compact row (the phase, the tool's name, the time, and a small icon that opens the step on the large graph) with the reason for a step as quiet text on the connector.
