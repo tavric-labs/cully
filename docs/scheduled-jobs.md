@@ -82,7 +82,7 @@ Pause and resume are kept in `~/.cully/jobs/state.json`, not in `jobs.json`. A p
 | `cully jobs` or `cully jobs list` | Shows each job, its last result and when it is next due. |
 | `cully jobs run NAME` | Runs a job now, in the foreground, and prints its output; Ctrl-C stops the job too. It counts as a success for spacing but not against the attempt limit. |
 
-## The Background jobs page
+## The Scheduled jobs section (Background work page)
 
 The browser page shows each job as a card: its state, schedule, the last runs as bars, the last result, and Run now, Pause or Resume, Edit and Remove.
 

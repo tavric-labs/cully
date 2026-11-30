@@ -357,7 +357,7 @@
     if (p[0] === '') return { name: 'home' };
     return { name: 'notfound', path: p.join('/') };
   }
-  const REDIRECT = { status: 'savings', timeline: 'activity', replay: 'activity', handoff: 'activity', suggestions: 'advisor', impact: 'savings', rescue: 'overview' };
+  const REDIRECT = { health: 'library', jobs: 'background', status: 'savings', timeline: 'activity', replay: 'activity', handoff: 'activity', suggestions: 'advisor', impact: 'savings', rescue: 'overview' };
   // The last line of defence: a view that throws while it draws (an odd answer, a bug) must not blank the page.
   // The shell stays, and a card at the top of the visible view says so, with one button to draw it again.
   function clearBoundary() { const c = document.getElementById('boundary'); if (c) c.remove(); }
@@ -693,7 +693,7 @@
       h('div', { class: 'row' }, h('b', {}, 'Cully found your sessions'), h('span', { class: 'sp' }), h('button', { class: 'linkbtn', onclick: () => { try { localStorage.setItem('cully-welcome-off', '1'); } catch (_) { /* optional */ } box.replaceChildren(); } }, 'Hide')),
       h('div', { class: 'row' }, ...['claude', 'codex', 'cursor'].filter((a) => by[a]).map((a) => h('span', { class: 'chip harness h-' + a }, AGENT_LABEL[a] + ' ' + by[a]))),
       h('p', { class: 'faint small' }, cnt(lib.sessions.length, 'session') + ' on this machine, ' + dur(t.activeSec) + ' of work' + (total ? '. ' + t.analyzed + ' of ' + total + ' analysed' + (lib.analysis.on ? ', a few more every hour.' : '. Analysis is off.') : '.') + (bad ? ' ' + bad + ' of the analysed ones need a second look.' : '')),
-      h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/sessions' }, icon('eye'), 'See them'), S.info && S.info.setupDone === false ? h('a', { class: 'btn small', href: '#/setup' }, icon('spark'), 'Set up Cully') : null, h('a', { class: 'btn ghost small', href: '#/dashboard/health' }, 'Session health'), h('a', { class: 'btn ghost small', href: '#/dashboard/library' }, 'Library'))));
+      h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/sessions' }, icon('eye'), 'See them'), S.info && S.info.setupDone === false ? h('a', { class: 'btn small', href: '#/setup' }, icon('spark'), 'Set up Cully') : null, h('a', { class: 'btn ghost small', href: '#/dashboard/library' }, 'Session library'))));
   }
 
   // ---------- tasks that outlast the page ----------
@@ -2723,16 +2723,12 @@
       const total = r.naming.done + r.naming.pending; const bar = h('span', { class: 'fbar' }, fill(Math.round(r.naming.done * 100 / total)));
       work.push(line('pencil', 'Analysing your past sessions', r.naming.done + ' of ' + total + ' done, a few every hour', bar, '#/dashboard/library', 'Session library'));
     }
-    const live = r.sessions.filter((x) => !x.detached); const idle = r.sessions.filter((x) => x.detached);
-    const sessRow = (x) => h('tr', {}, h('td', {}, harnessChip(x.agent)), h('td', {}, h('b', {}, x.name)), h('td', { class: 'mono-s faint' }, x.branch || ''), h('td', { class: 'faint' }, x.via === 'cully' ? 'Cully terminal' : 'Terminal'),
-      h('td', { class: 'faint' }, x.started && !x.started.startsWith('0001') ? ago(x.started).replace(' ago', '') : ''), h('td', {}, x.snapshot && x.snapshot.context ? h('span', { class: 'chip ctx ' + (x.snapshot.context.near ? 'warn' : '') }, x.snapshot.context.percent + '%') : h('span', { class: 'faint small' }, x.agent === 'cursor' ? 'not recorded' : '')));
-    const table = (rows) => h('table', { class: 'bg-table' }, h('thead', {}, h('tr', {}, ...['Harness', 'Folder', 'Branch', 'Where', 'Open for', 'Context'].map((c) => h('th', {}, c)))), h('tbody', {}, ...rows.map(sessRow)));
+    // Sessions open in terminals live on the Sessions page (Open now); the board only points there.
+    const live = r.sessions.filter((x) => !x.detached);
     box.replaceChildren(
-      h('section', { class: 'bsec' }, h('div', { class: 'bsec-h' }, h('h3', {}, 'Background work'), h('span', { class: 'faint small' }, 'Things Cully is doing for you that are not tasks')),
-        work.length ? h('ul', { class: 'bg-list' }, ...work) : h('p', { class: 'faint small' }, 'Nothing in the background right now.')),
-      h('section', { class: 'bsec' }, h('div', { class: 'bsec-h' }, h('h3', {}, 'Open in your terminals'), h('span', { class: 'faint small' }, 'Sessions of Claude, Codex and Cursor running on this computer')),
-        live.length ? table(live) : h('p', { class: 'faint small' }, 'No session is open in a terminal right now.'),
-        idle.length ? h('details', { class: 'bg-idle' }, h('summary', {}, idle.length + (idle.length === 1 ? ' idle process' : ' idle processes') + ' whose terminal window was closed'), h('p', { class: 'faint small' }, 'These are still running in the background, but nobody can type into them any more. They are not shown above.'), table(idle)) : null));
+      work.length ? h('section', { class: 'bsec' }, h('div', { class: 'bsec-h' }, h('h3', {}, 'Cully is also working on'), h('a', { class: 'linkbtn', href: '#/dashboard/background' }, 'Background work')),
+        h('ul', { class: 'bg-list' }, ...work)) : null,
+      live.length ? h('p', { class: 'faint small bsec-link' }, live.length + (live.length === 1 ? ' session is' : ' sessions are') + ' open in your terminals. ', h('a', { class: 'linkbtn', href: '#/sessions' }, 'See them on Sessions')) : null);
   }
   let runningBusy = false; // one request at a time, so a slow server is not asked again before it answers
   async function refreshRunning() { if (runningBusy) return; runningBusy = true; try { drawRunning(await api('/api/running')); } catch (_) { /* optional */ } finally { runningBusy = false; } }
@@ -2759,10 +2755,10 @@
     const COLS = [['queued', 'Up next', 'Waits for a free slot'], ['working', 'Working', 'Busy right now'], ['waiting', 'Needs you', 'Waiting for your reply'], ['finished', 'Finished', 'Review it, then carry on']];
     const listOf = (k) => (k === 'queued' ? queue.filter((x) => !q || ((x.title || '') + ' ' + (x.prompt || '')).toLowerCase().includes(q)) : shown.filter((a) => bucket(a) === k));
     const tiles = h('div', { class: 'btiles' }, ...COLS.map(([k, l]) => h('div', { class: 'btile ' + k }, h('b', {}, String(listOf(k).length)), h('span', {}, l))));
-    const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Search tasks, branches or files', 'aria-label': 'Search the board', value: prefs.q, autocomplete: 'off' });
+    const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Search tasks, branches, files', title: 'Search words, or filter with state:failed harness:codex folder:web is:needs-you; put - in front to exclude', 'aria-label': 'Search the board', value: prefs.q, autocomplete: 'off' });
     search.addEventListener('input', () => { saveBoardPrefs({ ...boardPrefs(), q: search.value }); renderBoard().then(() => { const el = document.querySelector('.bsearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); });
     const sel = repos.length > 1 ? pickControl({ label: 'Folder', value: repoNow, options: [['', 'All folders', null], ...repos.map((r) => [r, repoName(r), r])].map(([v, t, hint]) => [v, t, hint && hint !== t ? hint : null]), onChange: (v) => { saveBoardPrefs({ ...boardPrefs(), repo: v }); renderBoard(); } }) : null;
-    const head = h('div', { class: 'bhead2' }, h('div', {}, h('h2', {}, 'Board'), h('p', { class: 'faint' }, 'Drag a card to Working to start it, or to Finished to stop it. Move on each card does the same without dragging.')),
+    const head = h('div', { class: 'bhead2' }, h('div', {}, h('h2', {}, 'Board'), h('p', { class: 'faint' }, 'Drag a card between columns to start or stop it, or use Move on the card.')),
       h('div', { class: 'row btools' }, h('a', { class: 'btn', href: '#/' }, icon('plus'), 'New task')));
     const filterBar = h('div', { class: 'bfilters' }, search, sel);
     const filtering = !!(q || repoNow);
@@ -3093,7 +3089,7 @@
           c.criteria.length ? h('ul', { class: 'files' }, ...c.criteria.map((x) => h('li', {}, x))) : null,
           suggestRows(c, again),
           h('div', { class: 'row' }, h('span', { class: 'chip' }, icon('folder'), c.folder), h('span', { class: 'chip' }, 'made ' + ago(c.created)))), h('div', { class: 'row hact' }, btn)); }))
-        : emptyCard('No eval cases yet', 'Open Session health, pick a session that finished its job and choose Make an eval.', 'Open Session health', '#/dashboard/health'));
+        : emptyCard('No eval cases yet', 'Open the Session library, pick a session that finished its job and choose Make an eval.', 'Open Session library', '#/dashboard/library'));
     if (active || agentBusy) setTimeout(() => { if (live()) again(); }, 4000);
   }
 
@@ -3400,9 +3396,10 @@
     const why = 'Why: ' + ev + ' Confidence: ' + (x.confidence || 'not recorded') + (x.source === 'ai' ? '.' : '. Counted from the record, not yet read by the model.');
     return h('span', { class: 'chip ' + (STATE_CLS[x.state] || ''), title: why, tabindex: '0', 'aria-label': label + '. ' + why }, label);
   }
-  async function renderHealth(out, head) {
-    const [lib, evals] = await Promise.all([api('/api/sessions/library'), api('/api/sessions/evals').catch(() => [])]);
-    const again = () => renderHealth(out, head);
+  // How the sessions ended and which ones to look at first. It is a section of the Session library, not a page of its own,
+  // because it reads the same list. It returns nodes for the library to place.
+  async function healthSections(lib, again) {
+    const evals = await api('/api/sessions/evals').catch(() => []);
     const judged = lib.sessions.filter((x) => x.source === 'ai' && x.completed);
     const count = (f) => judged.filter(f).length;
     const done = count((x) => x.completed === 'yes'); const partly = count((x) => x.completed === 'partly'); const notDone = count((x) => x.completed === 'no');
@@ -3417,15 +3414,11 @@
     };
     const copyEval = async (x) => { try { await writeClip(JSON.stringify(await api('/api/sessions/' + x.id + '/eval'), null, 2)); toast('Eval case copied'); } catch (e) { toast(e.message, true); } };
     const bar = (parts) => { const total = parts.reduce((n, p) => n + p[1], 0) || 1; const b = h('div', { class: 'stackbar', role: 'img', 'aria-label': parts.map((p) => p[0] + ' ' + p[1]).join(', ') }); for (const [label, n, cls] of parts) { if (!n) continue; const i = h('i', { class: cls, title: label + ': ' + n }); i.style.width = (n / total * 100) + '%'; b.append(i); } return b; };
-    const evalFacts = await evalFactsCard();
-    out.replaceChildren(head(refreshBtn(again)),
-      evalFacts,
+    return [
       optimalCard(lib),
-      judged.length ? null : h('section', { class: 'lib-card' }, h('b', {}, 'No sessions have been checked yet'), h('p', { class: 'faint small' }, 'When Cully names your sessions it also judges whether each one finished its job and stayed on task. Start that on the Session library page.'), h('a', { class: 'btn', href: '#/dashboard/library' }, icon('spark'), 'Open the session library')),
-      !judged.length ? null : h('div', { class: 'kpis' }, ...[['Completed', done + ' of ' + judged.length], ['Drifted from the task', String(drifted)], ['Had tool errors', String(withErrors)], ['Tools per session', String(avgTools)], ['Eval cases', String(evals.length)]].map(([k, v]) => statTile(v, k, null))),
       judged.length ? h('section', { class: 'lib-card' }, h('b', {}, 'How sessions ended'), bar([['Completed', done, 'good'], ['Partly done', partly, 'mid'], ['Not completed', notDone, 'bad'], ['Unclear', judged.length - done - partly - notDone, 'dim']]),
         h('div', { class: 'row legend' }, ...[['Completed', done, 'good'], ['Partly done', partly, 'mid'], ['Not completed', notDone, 'bad'], ['Unclear', judged.length - done - partly - notDone, 'dim']].map(([l, n, cls]) => h('span', { class: 'chip lgk-chip' }, h('i', { class: 'lgk ' + cls, 'aria-hidden': 'true' }), l + ' ' + n)))) : null,
-      judged.length ? h('h3', { class: 'section-h' }, 'Sessions that need a look first') : null,
+      judged.length ? h('h3', { class: 'section-h' }, 'Sessions to look at first') : null,
       rows.length ? h('ul', { class: 'hrows' }, ...rows.map((x) => {
         return h('li', { class: 'hrow' },
           ring(x.health, 46),
@@ -3439,7 +3432,7 @@
               : h('button', { class: 'btn small', disabled: x.completed !== 'yes' || !x.task, title: x.completed === 'yes' ? 'Save this session as a test case for future agents' : 'Only completed sessions can become an eval', onclick: () => makeEval(x) }, icon('check'), 'Make an eval')));
       })) : null,
       judged.length > rows.length ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { S.healthShown = (S.healthShown || 25) + 25; again(); } }, 'Show more')) : null,
-      h('section', { class: 'lib-card' }, h('b', {}, 'About evals'), h('p', { class: 'faint small' }, 'An eval case turns a session that finished its job into a test: the goal in one sentence, how to tell it was met, and what the session actually did. It holds no prompts or replies. Cases are kept in the local database.')));
+      h('section', { class: 'lib-card' }, h('b', {}, 'About evals'), h('p', { class: 'faint small' }, 'An eval case turns a session that finished its job into a test: the goal in one sentence, how to tell it was met, and what the session actually did. It holds no prompts or replies. Cases are kept in the local database.'))];
   }
 
   // ---------- session library ----------
@@ -3465,7 +3458,6 @@
     const tools = {}; for (const x of all) for (const [k, v] of Object.entries(x.toolNames || {})) tools[k] = (tools[k] || 0) + v;
     const topTools = Object.entries(tools).sort((a, b) => b[1] - a[1]).slice(0, 6); const maxTool = Math.max(1, ...topTools.map((x) => x[1]));
     const origins = {}; for (const x of all) { const k = x.origin || 'Unknown'; origins[k] = (origins[k] || 0) + 1; }
-    const attention = judged.filter((x) => x.health < 70).sort((a, b) => a.health - b.health).slice(0, 4);
     const toolCalls = all.reduce((n, x) => n + (x.tools || 0), 0); const errors = all.reduce((n, x) => n + (x.errors || 0), 0);
     const unverified = all.filter((x) => x.unverified).length; const loops = all.filter((x) => (x.maxRepeat || 0) >= 3).length;
     const trend = prior ? Math.round(((week - prior) / prior) * 100) : null;
@@ -3476,10 +3468,7 @@
     const card = h('section', { class: 'lib-card' }, h('b', {}, 'Your last two weeks'), chart,
       h('div', { class: 'insight-grid' },
         topTools.length ? h('div', {}, h('span', { class: 'opt-label' }, 'Most used tools'), h('ul', { class: 'fbars' }, ...topTools.map(([k, v]) => h('li', {}, h('span', { class: 'fname mono' }, k), h('span', { class: 'fbar' }, fill(Math.round(v / maxTool * 100))), h('span', { class: 'faint small' }, fmtTokens(v)))))) : null,
-        all.length && Object.keys(origins).length ? h('div', {}, h('span', { class: 'opt-label' }, 'Where sessions start'), h('ul', { class: 'fbars' }, ...Object.entries(origins).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => h('li', {}, h('span', { class: 'fname' }, k), h('span', { class: 'fbar' }, fill(Math.round(v / all.length * 100))), h('span', { class: 'faint small' }, String(v)))))) : null,
-        judged.length ? h('div', {}, h('span', { class: 'opt-label' }, 'How sessions ended'), h('div', { class: 'stackbar' }, ...[['Completed', done, 'good'], ['Partly', partly, 'mid'], ['Not completed', notDone, 'bad'], ['Unclear', judged.length - done - partly - notDone, 'dim']].filter((p) => p[1]).map(([l, n, c]) => { const i = h('i', { class: c, title: l + ': ' + n }); i.style.width = (n / judged.length * 100) + '%'; return i; })),
-          h('div', { class: 'row legend' }, h('span', { class: 'chip ok' }, 'Completed ' + done), h('span', { class: 'chip' }, 'Partly ' + partly), h('span', { class: 'chip warn' }, 'Not completed ' + notDone))) : null),
-      attention.length ? h('div', {}, h('span', { class: 'opt-label' }, 'Look at these first'), h('ul', { class: 'attn-list' }, ...attention.map((x) => h('li', {}, ring(x.health, 34), h('div', {}, sessionLink(x), harnessChip(x.agent), h('div', { class: 'faint small' }, (x.signals || []).join('. ') || 'Low health'))))), h('a', { class: 'linkbtn', href: '#/dashboard/health' }, 'See all in Session health')) : null);
+        all.length && Object.keys(origins).length ? h('div', {}, h('span', { class: 'opt-label' }, 'Where sessions start'), h('ul', { class: 'fbars' }, ...Object.entries(origins).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => h('li', {}, h('span', { class: 'fname' }, k), h('span', { class: 'fbar' }, fill(Math.round(v / all.length * 100))), h('span', { class: 'faint small' }, String(v)))))) : null));
     return { kpis, card, week, trend, perDay: { sec: days.map((d) => d.sec), n: days.map((d) => d.n) } };
   }
   async function renderLibrary(out, head) {
@@ -3517,7 +3506,8 @@
       !lib.sessions.length ? null : h('div', { class: 'kpis' }, statTile(String(t.sessions), 'Sessions', 'a day over the last 14 days', { series: insights.perDay.n }), statTile(dur(t.activeSec), 'Time worked', dur(insights.week) + ' this week', { delta: insights.trend, series: insights.perDay.sec }), statTile(t.analyzed + ' of ' + total, 'Analysed', null, { meter: total ? pct : null }),
         ...insights.kpis.map(([k, v, sub]) => statTile(v, k, sub || null))),
       lib.sessions.length ? analysis : null, lib.sessions.length ? insights.card : null, await coachCard(again, true), folders,
-      lib.sessions.length ? h('h3', { class: 'section-h' }, 'Sessions') : null,
+      ...(lib.sessions.length ? await healthSections(lib, again) : []),
+      lib.sessions.length ? h('h3', { class: 'section-h' }, 'All sessions') : null,
       rows.length ? h('ul', { class: 'hrows' }, ...rows) : emptyCard('No sessions yet', 'Sessions you run appear here, with how long you worked and what you did.', 'Start a task', '#/'),
       lib.sessions.length > shown ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { S.libShown = shown + 30; again(); } }, 'Show more')) : null);
     if (lib.analysis.on) setTimeout(() => { if (live()) again(); }, 30000);
@@ -4444,9 +4434,8 @@
   // ----- structure -----
   const DASH = [
     [null, [['overview', 'Overview', 'What needs you']]],
-    ['Work', [['advisor', 'Advisor', 'Advice for your tasks'], ['library', 'Session library', 'Every past session, analysed'], ['health', 'Session health', 'Did sessions finish the job?'], ['evals', 'Evals', 'Test cases and their runs'], ['scout', 'Scout', 'Live searches and findings'], ['history', 'History of changes', 'Every change, with undo'], ['activity', 'Activity', 'What was done, step by step']]],
-    ['Health', [['savings', 'Savings', 'What Cully saved and cost']]],
-    ['More', [['background', 'Background work', 'What runs by itself, and what it costs'], ['jobs', 'Background jobs', 'Runs on a schedule']]],
+    ['Work', [['advisor', 'Advisor', 'Advice for your tasks'], ['library', 'Session library', 'Every past session, how it ended'], ['evals', 'Evals', 'Test cases and their runs'], ['scout', 'Scout', 'Live searches and findings'], ['history', 'History of changes', 'Every change, with undo'], ['activity', 'Activity', 'What was done, step by step']]],
+    ['Cost and background', [['savings', 'Savings', 'What Cully saved and cost'], ['background', 'Background work', 'What runs by itself, on a schedule, and what it costs']]],
   ];
   const DASH_TITLES = Object.fromEntries(DASH.flatMap(([, items]) => items.map(([k, t, d]) => [k, [t, d]])));
   const fmtTokens = (n) => {
@@ -4589,7 +4578,7 @@
       !live.length && !open.length && !(running && running.agents.length) ? h('p', { class: 'faint small' }, (waitingN ? waitingN + (waitingN === 1 ? ' task is' : ' tasks are') + ' waiting for you, listed above. Nothing else is running.' : 'Nothing is running. Start a task, or open Claude, Codex or Cursor in a terminal and it shows here.')) : null);
     const attention = judged.filter((x) => x.health < 70).sort((x, y) => x.health - y.health).slice(0, 3);
     const failedTasks = S.agents.filter((x) => x.state === 'failed').slice(0, 3); // tasks that ended in an error, before any analysis
-    const lookCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Worth a look'), h('a', { class: 'linkbtn sp', href: '#/dashboard/health' }, 'Session health')),
+    const lookCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Worth a look'), h('a', { class: 'linkbtn sp', href: '#/dashboard/library' }, 'Session library')),
       attention.length || failedTasks.length ? h('ul', { class: 'attn-list' }, ...failedTasks.map((x) => h('li', {}, dot(x), h('div', {}, h('a', { class: 'rt', href: '#/task/' + x.id }, x.title), h('div', { class: 'faint small' }, 'Failed' + (x.last ? ': ' + uiClipText(x.last, 90) : ''))))), ...attention.map((x) => h('li', {}, ring(x.health, 34), h('div', {}, sessionLink(x), harnessChip(x.agent), h('div', { class: 'faint small' }, (x.signals || []).join('. ') || 'Low health')))))
         : h('p', { class: 'faint small' }, judged.length ? 'Every session this week looks healthy.' : 'Once your sessions are analysed, the ones that went wrong show here.'),
       evalFacts && evalFacts.lines.length ? h('ul', { class: 'attn-list' }, ...evalFacts.lines.map((l) => h('li', {}, icon(evalFacts.regressed ? 'alert' : 'check'), h('div', {}, h('a', { class: 'rt', href: '#/dashboard/evals' }, 'Evals'), h('div', { class: 'faint small' }, l))))) : null,
@@ -4873,7 +4862,7 @@
         line(linked.length > 0, linked.length ? 'Linked to ' + linked.join(', ') : 'Not linked to a coding tool yet'),
         line(SU.added.length > 0, SU.added.length ? SU.added.length + ' suggested ' + (SU.added.length === 1 ? 'item' : 'items') + ' added' : 'No agents or jobs added from suggestions')),
       rules.path ? h('p', { class: 'faint small su-path' }, 'Rules file: ' + rules.path) : null,
-      h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/agents' }, 'Agents'), h('a', { class: 'btn ghost', href: '#/dashboard/jobs' }, 'Background jobs'), h('a', { class: 'btn ghost', href: '#/improve/rules' }, 'Rules'), h('span', { class: 'sp' }),
+      h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/agents' }, 'Agents'), h('a', { class: 'btn ghost', href: '#/dashboard/background' }, 'Background work'), h('a', { class: 'btn ghost', href: '#/improve/rules' }, 'Rules'), h('span', { class: 'sp' }),
         h('button', { class: 'btn', onclick: async () => { if (!st.done) await suFinish().catch(() => {}); location.hash = '#/'; } }, 'Start a task')));
   }
 
@@ -5120,13 +5109,19 @@
       out.replaceChildren(head(), loadingCard());
       if (name === 'overview') { await renderOverview(out, head); return; }
       if (name === 'evals') { if (live()) await renderEvals(out, head); return; }
-      if (name === 'health') { if (live()) await renderHealth(out, head); return; }
       if (name === 'library') { if (live()) await renderLibrary(out, head); return; }
       if (name === 'permissions') { if (live()) await renderPermissions(out, head); return; }
       if (name === 'savings') { const d = arg || S.savingsDays || 14; S.savingsDays = d; if (live()) await renderSavings(out, head, d); return; }
       if (name === 'activity') { await renderActivity(out, head, S.activityFilter || 'all'); return; }
-      if (name === 'jobs') { await renderJobs(out, head, again, live); return; }
-      if (name === 'background') { if (live() && window.CullyBackground) out.replaceChildren(head(), window.CullyBackground.page(live)); return; }
+      if (name === 'background') {
+        if (!live() || !window.CullyBackground) return;
+        // the scheduled jobs are one more thing that runs by itself, so they sit under the workers instead of on a page of their own
+        const jobsBox = h('section', { class: 'bg-jobs', 'aria-label': 'Scheduled jobs' });
+        out.replaceChildren(head(), window.CullyBackground.page(live), jobsBox);
+        const jobsHead = (...acts) => h('div', { class: 'row bg-jobs-h' }, h('h3', { class: 'section-h' }, 'Scheduled jobs'), h('span', { class: 'faint small' }, 'One fixed command at a time you choose. No model, no tokens.'), h('span', { class: 'sp' }), ...acts.filter((x) => !(x && x.getAttribute && x.getAttribute('href') === '#/dashboard/background')));
+        await renderJobs(jobsBox, jobsHead, again, live);
+        return;
+      }
       const text = await api('/api/panel/' + name + '?repo=' + encodeURIComponent(S.opts.repo || ''));
       if (live()) out.replaceChildren(head(refreshBtn(again), copyBtn('Copy', () => text)), renderText(name, text));
     } catch (e) {

@@ -132,7 +132,7 @@ Everything below can be done here as well as in the terminal. Each button calls 
 | `cully setup --agent claude` (without an MCP) | Dashboard, Setup: **Set up Claude**. A dialog says what changes: Cully adds its session-tracking entries and skill to the agent's user settings and leaves your other settings as they are. |
 | `cully mcp add --agent claude --url URL` | Setup or the header: **Connect the Cully MCP**, then **Authenticate MCP** to sign in |
 | Start the advisor | Setup: **Start the advisor** |
-| `cully jobs run NAME` | Dashboard, Background jobs: **Run now** (only the program name is shown, never its arguments) |
+| `cully jobs run NAME` | Dashboard, Background work (Scheduled jobs): **Run now** (only the program name is shown, never its arguments) |
 | Run a scout | Dashboard, Scout: **Start a scout**, with live searches and findings; **Use in a new task** carries them into a new task |
 | `cully suggestions` | Advisor, From terminal sessions (read only) |
 | `cully handoff` | **Copy for another agent** on Activity and on an agent's Summary tab |
@@ -452,7 +452,7 @@ Every create, update, delete, approve, pause or resume of an agent, a background
 
 - `GET /api/ledger?kind=agent|job|rule|policy` lists entries with a plain field diff.
 - `POST /api/ledger/{id}/rollback` puts the before snapshot back (a created item is removed, a deleted one is re-created). It answers 409 when the subject changed since the entry, unless the body is `{"force": true}`. Restored agents pass `validateIdentity` and restored jobs pass the command allowlist. A rollback is itself recorded and is not rolled back again.
-- The page is `#/dashboard/history`, linked from the Agents page, the Background jobs page and the advisor inbox.
+- The page is `#/dashboard/history`, linked from the Agents page, the Background work page and the advisor inbox.
 
 Proposals carry a `preview` ("What will change": fields, old to new) worked out from the same snapshots before you approve.
 

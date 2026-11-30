@@ -661,3 +661,10 @@ body.lpeek-open main.view:not([hidden]) { padding-right: 392px; }
 #team .agentbar .agent-q { padding: 4px 12px; font-size: var(--t-s); }
 #harness .hnav-note { margin: var(--sp-3) var(--sp-3) 0; line-height: 1.5; }
 #harness .bsearch, #harness .rule-add input { height: var(--d-ctl); }
+
+/* Board and Sessions: one quiet row of controls. The search syntax and the scope note appear while you are using the
+   search or the filters, and the task count is not repeated beside the "All tasks" pill. */
+.lbar > .lhint, .lbar > .lnote { display: none; }
+.lbar:focus-within > .lhint, .lbar:focus-within > .lnote, .bfilters:focus-within + .lbar > .lhint, .bfilters:focus-within + .lbar > .lnote { display: block; flex: 0 0 100%; }
+#board .lcount { display: none; }
+#board .bfilters .bsearch { flex: 0 1 420px; }

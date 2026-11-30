@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Simplify the browser UI's Board. The "Open in your terminals" table is gone because Sessions already shows those sessions, with a link there when any are open. The "Background work" list shows only while something is actually running, under "Cully is also working on", and links to the Background work page. The search box is wider, the syntax hint and scope note show only while you use the search or the filters, and the task count is no longer repeated beside the "All tasks" pill.
+
+- Fold two Dashboard pages into pages that already show the same thing. Session health now lives on the Session library (how sessions ended, which to look at first, Make an eval, and the good-session habits), and the duplicate copies of those on the library's insights card are gone. Background jobs now sit under the workers on Background work as a Scheduled jobs section. The old `#/dashboard/health` and `#/dashboard/jobs` addresses still open the right page, and the sidebar goes from 11 pages to 9.
+
 - Make the task graph easier to read: the large window opens on the whole trace when it stays readable, and otherwise on the latest state with the steps before it in view instead of an empty canvas. Arrow labels sit above the steps so the next step no longer covers them, and the Graph tab cards no longer say the phase twice or label a Claude run "Session Code".
 
 - Move Agents and Dashboard out of the browser UI's More menu into the header. They fold back into More, after search and the inbox label, when the header is too narrow, and More keeps their badge. An open task window no longer lists the tasks a restart interrupted; they stay on the Tasks home and the All tasks page.
