@@ -222,6 +222,8 @@ func (m *uiManager) loadIndexLocked() {
 
 // saveIndexLocked writes the settings and only the sessions that changed since they were last written.
 func (m *uiManager) saveIndexLocked() {
+	m.libCache.Stale() // the library and the setup tally are built from the index
+	m.setupCache.Stale()
 	db := uiDB()
 	meta := *m.index
 	meta.Sessions = nil

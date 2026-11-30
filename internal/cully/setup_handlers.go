@@ -20,7 +20,7 @@ func (s *uiServer) setupRoutes(mux *http.ServeMux) {
 }
 
 func (s *uiServer) setupStateH(w http.ResponseWriter, r *http.Request) {
-	uiJSON(w, http.StatusOK, newSetupEngine(s.m).State())
+	uiServeSWR(w, r, &s.m.setupCache, func() ([]byte, error) { return uiEncodeJSON(newSetupEngine(s.m).State()) })
 }
 
 func (s *uiServer) setupModeH(w http.ResponseWriter, r *http.Request) {

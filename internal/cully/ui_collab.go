@@ -23,6 +23,9 @@ const uiReviewRules = `Rules for this run:
 - Be specific and brief: name the file and say what is wrong.
 - End with a numbered list of the fixes to ask the author for, most important first.`
 
+// uiAlertedCap bounds the conflicts remembered as already told.
+const uiAlertedCap = 5000
+
 func uiClip(s string, n int) string {
 	if r := []rune(s); len(r) > n {
 		return string(r[:n]) + "…"
@@ -83,6 +86,9 @@ func (m *uiManager) conflictAlerts(a *uiAgent, file string) {
 		key := file + "|" + ids[0] + "|" + ids[1]
 		m.mu.Lock()
 		_, done := m.alerted[key]
+		if len(m.alerted) >= uiAlertedCap { // forget the old ones: at worst a conflict is told again
+			m.alerted = map[string]struct{}{}
+		}
 		m.alerted[key] = struct{}{}
 		m.mu.Unlock()
 		if done {

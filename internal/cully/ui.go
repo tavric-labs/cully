@@ -233,6 +233,7 @@ func RunUI(w io.Writer, args []string) error {
 		fmt.Fprintln(w, "A Cully curator is keeping the library up to date; this page shows its work.")
 		go m.followIndexer(ctx)
 	}
+	go m.prewarmAPI() // the first page load finds the heavy answers built
 	go func() {
 		<-ctx.Done()
 		m.stopAll()

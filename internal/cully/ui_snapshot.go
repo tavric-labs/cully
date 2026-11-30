@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -171,6 +172,8 @@ func latestSessionFile(agent, cwd string) (string, bool) {
 	return best.path, best.path != ""
 }
 
+const uiSnapCacheCap = 200
+
 // snapshotFor describes the session of a harness open in a folder.
 func (m *uiManager) snapshotFor(agent, cwd string) *uiSnapshot {
 	if uiHidden(cwd, m.cfg.HideSessionsIn) {
@@ -192,6 +195,19 @@ func (m *uiManager) snapshotFor(agent, cwd string) *uiSnapshot {
 			at   time.Time
 			snap uiSnapshot
 		}{}
+	}
+	if len(m.snapCache) >= uiSnapCacheCap { // drop the answers past their time first, then any
+		for k, c := range m.snapCache {
+			if time.Since(c.at) >= 15*time.Second {
+				delete(m.snapCache, k)
+			}
+		}
+		for k := range m.snapCache {
+			if len(m.snapCache) < uiSnapCacheCap {
+				break
+			}
+			delete(m.snapCache, k)
+		}
 	}
 	m.snapCache[key] = struct {
 		at   time.Time
@@ -245,17 +261,77 @@ func (m *uiManager) limitsAll() uiLimitsView {
 		v.Claude = append(v.Claude, uiAccountLimit{Account: name, Limits: &l})
 	}
 	m.limitMu.Unlock()
-	// Codex: the newest rollout that has any limits in it.
+	v.Codex = m.codexLim.get(uiCodexLimitsScan)
+	return v
+}
+
+// uiCodexLimitsScan finds the newest Codex rollout that has any limits in it.
+func uiCodexLimitsScan() *uiSnapshot {
 	for i, f := range uiHistoryFiles("codex") {
 		if i >= 5 {
 			break
 		}
 		if s := uiHarnessSnapshot("codex", f.path); s.Limits != nil {
-			v.Codex = &s
-			break
+			return &s
 		}
 	}
-	return v
+	return nil
+}
+
+const (
+	uiCodexLimitsTTL  = 15 * time.Second
+	uiCodexLimitsWait = 30 * time.Millisecond // how long a request waits for the first scan before answering without it
+)
+
+// uiCodexLimitsCache keeps the last Codex limits so the usage-limits call never reads rollout files in the
+// request path. A request past the time to live starts one background scan and gets the kept answer; the
+// very first one waits a moment for the scan and, if it is slower, answers without Codex.
+type uiCodexLimitsCache struct {
+	mu       sync.Mutex
+	snap     *uiSnapshot
+	at       time.Time
+	have     bool
+	inflight chan struct{}
+	Now      func() time.Time
+}
+
+func (c *uiCodexLimitsCache) get(scan func() *uiSnapshot) *uiSnapshot {
+	now := time.Now
+	if c.Now != nil {
+		now = c.Now
+	}
+	c.mu.Lock()
+	if c.have && now().Sub(c.at) < uiCodexLimitsTTL {
+		s := c.snap
+		c.mu.Unlock()
+		return s
+	}
+	ch := c.inflight
+	if ch == nil {
+		ch = make(chan struct{})
+		c.inflight = ch
+		go func() {
+			s := scan()
+			c.mu.Lock()
+			c.snap, c.at, c.have, c.inflight = s, now(), true, nil
+			c.mu.Unlock()
+			close(ch)
+		}()
+	}
+	have, s := c.have, c.snap
+	c.mu.Unlock()
+	if have {
+		return s
+	}
+	select {
+	case <-ch:
+		c.mu.Lock()
+		s = c.snap
+		c.mu.Unlock()
+		return s
+	case <-time.After(uiCodexLimitsWait):
+		return nil
+	}
 }
 
 // uiEndLines is the end of a session file: the last chunk of a large one, or

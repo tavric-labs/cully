@@ -181,6 +181,9 @@ func (m *uiManager) advise(id string) error {
 				Text: "Another session is already open in this folder (" + overlap + "). Copy this session's handoff and continue the work there."})
 		}
 		a.advice = append(a.advice, fresh...)
+		if len(a.advice) > uiAdviceCap {
+			a.advice = append([]uiAdvice(nil), a.advice[len(a.advice)-uiAdviceCap:]...)
+		}
 		for _, f := range fresh {
 			m.recordResearch(uiResearchRec{Kind: "advice", Source: a.title, Repo: a.repo, Query: a.req.Prompt, Text: f.Text, Level: f.Level, Action: f.Action})
 		}

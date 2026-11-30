@@ -189,7 +189,7 @@ func setupHarnesses() []setupHarness {
 	for _, h := range setupHarnessHomes() {
 		sh := setupHarness{ID: h.ID, Name: h.Name, Installed: codingAgentInstalled(h.ID)}
 		if sh.Installed {
-			sh.Version = uiHarnessVersion(h.ID)
+			sh.Version = uiHarnessVersionNow(h.ID)
 		}
 		sh.Linked, sh.SkillPath = setupLinkState(h)
 		out = append(out, sh)
