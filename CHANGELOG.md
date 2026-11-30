@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Opening a long task in the browser UI no longer replays its whole history. The page draws the latest 200 messages, streams from there, resumes after a reconnect without repeating anything, and offers "Show earlier messages" to page back. The conversation and tool records the page keeps are bounded however long the task runs.
+
 - Declare HTTPS egress to the Cully data API in MCP Runtime server metadata so memory calls can reach the remote service after administrator approval; update deployment CLI pins to preserve the egress metadata.
 
 - Session analysis counts first and asks the model second. How a session ended (Finished, Partly done, Failed, Stuck, Limit reached, Abandoned, Running, Nothing asked, Unclear) is now worked out from the record at no cost (last check result, loops, interrupts, a limit message, unanswered last request) with a confidence and the evidence behind it, shown as a chip with a "why" tooltip; the model writes the title and story and judges only what the facts leave open. Cursor outcomes say "not recorded" instead of guessing. Titles are checked (60 characters, not generic, no secrets) and fall back to the owner's own request. Prompts are scrubbed of keys, .env lines, auth headers, URL passwords and emails and capped at 24000 bytes; analysis follows a daily token budget (150000 estimated, `CULLY_ANALYSIS_DAILY_TOKENS`) shown on the Session library, retries back off and end in a dead-letter state with the reason, an unchanged session is never sent again (including after a touch), identical resumed copies share one analysis, and Reanalyse on the session page forces a new read. Version 2 analyses migrate without a model call. See [the browser UI](docs/ui.md).
