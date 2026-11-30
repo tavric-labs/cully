@@ -543,13 +543,6 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 #view-agents .agent-stage .pend:empty { display: none; }
 #view-agents .agent-stage .msg.you.pending { margin: 0 auto; width: 100%; max-width: 100%; padding: 8px 12px; background: transparent; border: 1px dashed var(--line2); border-radius: var(--r-l); box-shadow: none; color: var(--soft); }
 #view-agents .agent-stage .msg.you.pending.sent { border-style: solid; border-color: var(--line2); }
-#view-agents .agent-stage .pend-bar { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: var(--t-xs); font-family: var(--sans); color: var(--soft); white-space: normal; }
-#view-agents .agent-stage .pend-l { display: inline-flex; align-items: center; gap: 6px; }
-#view-agents .agent-stage .pend-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); animation: pulse 1.6s ease-in-out infinite; }
-#view-agents .agent-stage .pend-acts { margin-left: auto; display: inline-flex; gap: 2px; }
-#view-agents .agent-stage .pend .mbtn { color: var(--soft); }
-#view-agents .agent-stage .pend .mbtn:hover { color: var(--ink); background: var(--surface2); }
-#view-agents .agent-stage .pend-note { text-align: left; padding: 0 2px; }
 
 /* ---------- 6b long-conversation tools (thread.js): turn outline, timeline, tool filter, find, summary, reading aids ---------- */
 #view-agents .thread-bar { position: relative; flex: none; padding: 3px var(--tk-pad); border-bottom: 1px solid var(--line); background: var(--bg); container-type: inline-size; }
@@ -1189,7 +1182,6 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
   #view-agents .agent-stage .typing i { opacity: .8; }
   #view-agents .agent-stage #composer.busy .composer .box::after { background-position: 50% 0; }
   #view-agents .agent-stage .msg-t, #view-agents .agent-stage .msg-acts { transition: none; }
-  .pend-dot { animation: none; }
 }
 
 /* The task window's Graph tab: one compact row per step. The reason for a step is quiet text on the connector, not a pill,

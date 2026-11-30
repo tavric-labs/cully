@@ -1496,22 +1496,8 @@
     f.pend.dataset.key = key;
     const b = f.body; const stick = b.scrollTop + b.clientHeight >= b.scrollHeight - 60;
     const call = (path, opts) => api('/api/agents/' + a.id + path, opts).catch((x) => toast(x.message, true));
-    const follow = items.filter((m) => !m.sent && m.mode !== 'steer');
-    const edit = async (m) => {
-      try { await api('/api/agents/' + a.id + '/queue/' + m.id, { method: 'DELETE' }); } catch (x) { toast(x.message, true); return; }
-      const t = f.ta; t.value = t.value.trim() ? m.text + '\n' + t.value : m.text; t.dispatchEvent(new Event('input')); t.focus();
-    };
-    const down = items.find((m) => m.downgraded);
-    f.pend.replaceChildren(...items.map((m) => {
-      const label = m.sent ? 'Steering: sent, applies at the next tool call' : m.mode === 'steer' ? 'Steering: sends at the next tool call' : 'Queued: sends after this turn' + (follow.length > 1 ? ' (#' + (follow.indexOf(m) + 1) + ')' : '');
-      return h('div', { class: 'msg you pending' + (m.sent ? ' sent' : ''), title: m.note || '' },
-        h('span', { class: 'you-t' }, m.text),
-        h('div', { class: 'pend-bar' }, h('span', { class: 'pend-l' }, h('i', { class: 'pend-dot' }), label),
-          !m.sent ? h('span', { class: 'pend-acts' },
-            m.mode !== 'steer' ? h('button', { type: 'button', class: 'mbtn', title: 'Send it now instead of after this turn', onclick: () => call('/queue/' + m.id + '/promote', { method: 'POST' }) }, 'Send now') : null,
-            h('button', { type: 'button', class: 'mbtn', title: 'Take it back into the message box to change it', onclick: () => edit(m) }, 'Edit'),
-            h('button', { type: 'button', class: 'mbtn', title: 'Cancel this message', 'aria-label': 'Cancel this message', onclick: () => call('/queue/' + m.id, { method: 'DELETE' }) }, 'Cancel')) : null));
-    }), items.length ? h('div', { class: 'pend-note faint small' }, (down ? down.note + ' ' : '') + 'Stopping the task drops these messages.') : null);
+    // a message still waiting shows as a plain, dimmed bubble: no queue labels, buttons or notes in the chat
+    f.pend.replaceChildren(...items.map((m) => h('div', { class: 'msg you pending' + (m.sent ? ' sent' : ''), title: m.note || '' }, h('span', { class: 'you-t' }, m.text))));
     keepPend();
     if (stick) b.scrollTop = b.scrollHeight;
   }
