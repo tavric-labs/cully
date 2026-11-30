@@ -1692,7 +1692,9 @@
       const btn = h('button', { type: 'button', class: 'btn ghost small', onclick: () => loadEarlier(f) }, 'Show earlier messages');
       f.earlier = h('div', { class: 'feed-earlier' }, btn);
     }
-    if (f.body.firstElementChild !== f.earlier) f.body.prepend(f.earlier);
+    // at the top, under the Summary so far card when there is one
+    const top = [...f.body.children].find((n) => !n.classList.contains('thread-sum'));
+    if (top !== f.earlier) { if (top) top.before(f.earlier); else f.body.append(f.earlier); }
     const btn = f.earlier.firstChild; btn.disabled = !!f.loadingEarlier;
     btn.textContent = f.loadingEarlier ? 'Loading…' : 'Show earlier messages';
   }
@@ -1727,8 +1729,8 @@
     const h0 = b.scrollHeight; const t0 = b.scrollTop; let drop = b.childElementCount - FEED_KEEP_NODES;
     for (let n = b.firstElementChild; n && drop > 0;) {
       const next = n.nextElementSibling;
-      if (n === f.earlier) { n = next; continue; }
-      if (!n.dataset.seq || (f.group && n === f.group.el)) break; // only tagged nodes, never the group still filling
+      if (n === f.earlier || n.classList.contains('thread-sum')) { n = next; continue; } // fixed at the top
+      if (f.group && n === f.group.el) break; // never the group still filling
       n.remove(); drop--; n = next;
     }
     const first = [...b.children].find((n) => n.dataset && n.dataset.seq);
@@ -1754,7 +1756,8 @@
         }
       } finally { f.batch = false; }
       if (stick || f.forceStick) { b.scrollTop = b.scrollHeight; f.forceStick = false; f.unseen = 0; } else f.unseen = (f.unseen || 0) + f.batchSeen;
-      trimFeed(f); paintEarlier(f);
+      if (stick || f.forceStick) trimFeed(f); // never while you read older messages above
+      paintEarlier(f);
       paintJump(); updateActivity();
       const ag = S.agents.find((x) => x.id === S.route.id); if (ag && evs.length > 1 && sideKindNow() === 'calls') drawCalls(ag);
     };
