@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"github.com/mcp-runtime/cully/internal/cully"
+	"golang.org/x/term"
 )
 
 var version = "dev"
@@ -19,6 +20,10 @@ var version = "dev"
 const help = `Cully — the harness runtime for coding agents and software projects.
 
 Usage:
+  cully setup                            Guided setup in a terminal: agents, mode, workflow rules, suggestions
+  cully setup --local [--agent AGENT]    One machine: install integrations, no servers, no MCP registration
+  cully setup ... [--no-interview] [--answers FILE] [--yes]
+                                         Skip or script the workflow rules questions
   cully setup --all [--agent claude|codex|cursor|all] [--oauth]
                                          Start the full local stack, integrations and advisor
   cully setup [--agent AGENT] --mcp-url URL [--oauth]
@@ -32,6 +37,7 @@ Usage:
   cully update [--check] [--version TAG]   Update this machine's CLI and running advisor
   cully workflow [--skip]                Install starter dev-workflow-rules skill
   cully harness [--cwd DIR]               Audit instructions, guardrails, memory, skills and hooks
+  cully curator [--once]                  Keep sessions named and tasks titled in the background, with no browser open
   cully status [directory]                Show session and agent status
   cully rescue [--cwd DIR] [--agent claude|codex|cursor] [--no-ai]
                                           Diagnose a stuck session from recorded evidence
@@ -46,14 +52,19 @@ Usage:
   cully task [NAME]                       Show or set the session task (--clear removes it)
   cully workspace --mcp-url URL --input FILE
                                          Team tasks, handoffs, review and shared lessons (OAuth)
-  cully run [--sidebar] AGENT [ARGS...]  Run any coding agent in the Cully terminal
-  cully claude|codex|cursor [ARGS...]     Shortcuts for cully run claude, codex and cursor-agent
+  cully run [--sidebar] [--ui] AGENT [ARGS...]
+                                         Run any coding agent in the Cully terminal; --ui also prints a browser UI link
+  cully claude|codex|cursor [--ui] [ARGS...]
+                                         Shortcuts for cully run claude, codex and cursor-agent
   cully timeline [--all] [--session ID] [--cwd DIR]
                                          Show what happened in a coding session
   cully replay [--session ID] [--cwd DIR] [--files] [--speed N|--instant] [--json] [--html [FILE]]
                                          Replay what the agent did: steps, files, commands, checks
   cully handoff [AGENT] [--print] [--cwd DIR]
                                          Hand the session to another coding agent
+  cully ui [--addr HOST:PORT] [--repo DIR]... [--tokens FILE] [--max-agents N] [--tls-cert F --tls-key F]
+                                         Browser UI: give a task, spawn agents, talk to them, plus the Cully dashboard
+  cully ui url                           Print this repository's UI link, starting the UI in the background if needed
   cully apply <n> [--dry-run] [--yes] [--cwd DIR]
   cully mcp add --url URL [--agent claude|codex|cursor] [--oauth]
   cully version
@@ -76,18 +87,25 @@ func main() {
 }
 
 // parseRunFlags consumes Cully's own leading flags so they never reach the
-// agent binary. Only --sidebar is Cully's; everything from the agent name on
-// passes through untouched.
-func parseRunFlags(args []string) (bool, []string) {
-	sidebar := false
-	for len(args) > 0 && args[0] == "--sidebar" {
-		sidebar = true
+// agent binary. Only --sidebar and --ui are Cully's; everything from the agent
+// name on passes through untouched.
+func parseRunFlags(args []string) (sidebar, ui bool, rest []string) {
+	for len(args) > 0 {
+		switch args[0] {
+		case "--sidebar":
+			sidebar = true
+		case "--ui":
+			ui = true
+		default:
+			return sidebar, ui, args
+		}
 		args = args[1:]
 	}
-	return sidebar, args
+	return sidebar, ui, args
 }
 
 func run(args []string) error {
+	cully.UIVersion = version
 	// Only foreground entry points may ask first-run questions; utility calls,
 	// workers, redirected streams and native agent commands keep their IO.
 	onboard := len(args) == 0
@@ -157,14 +175,20 @@ func run(args []string) error {
 	case "savings":
 		return cully.RunSavings(os.Stdout, args[1:])
 	case "run":
-		sidebar, rest := parseRunFlags(args[1:])
+		sidebar, ui, rest := parseRunFlags(args[1:])
 		if len(rest) < 1 {
-			return fmt.Errorf("usage: cully run [--sidebar] AGENT [ARGS...]")
+			return fmt.Errorf("usage: cully run [--sidebar] [--ui] AGENT [ARGS...]")
 		}
+		cully.MaybeAnnounceUI(ui, rest[0], rest[1:], os.Stdin, os.Stdout)
 		return cully.RunAgentOptions(rest[0], rest[1:], os.Stdin, os.Stdout, os.Stderr, sidebar)
 	case "claude", "codex", "cursor":
-		sidebar, rest := parseRunFlags(args[1:])
+		sidebar, ui, rest := parseRunFlags(args[1:])
+		cully.MaybeAnnounceUI(ui, args[0], rest, os.Stdin, os.Stdout)
 		return cully.RunAgentOptions(args[0], rest, os.Stdin, os.Stdout, os.Stderr, sidebar)
+	case "ui":
+		return cully.RunUI(os.Stdout, args[1:])
+	case "curator":
+		return cully.RunCurator(os.Stdout, args[1:])
 	case "timeline":
 		return cully.RunTimeline(os.Stdout, args[1:])
 	case "replay":
@@ -210,12 +234,74 @@ func runSetup(args []string) error {
 		return fmt.Errorf("Cully setup supports macOS and Linux only")
 	}
 	options, err := parseSetup(args)
+	if errors.Is(err, errSetupNeedsAction) && isTerminal(os.Stdin) && isTerminal(os.Stdout) {
+		return runSetupWizard(args)
+	}
 	if err != nil {
 		return err
 	}
 	fmt.Printf("Cully %s setup\n", version)
+	if err := runSetupFlow(options); err != nil {
+		return err
+	}
+	return setupRulesAfterFlags(options)
+}
+
+func isTerminal(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
+
+// runSetupWizard is the friendly interactive setup, used when no setup option
+// was given and both ends are a terminal.
+func runSetupWizard(args []string) error {
+	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
+	var o cully.SetupWizardOptions
+	fs.BoolVar(&o.NoInterview, "no-interview", false, "")
+	fs.BoolVar(&o.Yes, "yes", false, "")
+	fs.StringVar(&o.AnswersFile, "answers", "", "")
+	fs.String("agent", "", "")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	o.In, o.Out, o.Index = os.Stdin, os.Stdout, true
+	if cwd, err := os.Getwd(); err == nil {
+		o.Repos = []string{cwd}
+	}
+	fmt.Printf("Cully %s setup\n", version)
+	return cully.RunSetupWizard(o)
+}
+
+// setupRulesAfterFlags records the mode a flag chose and, in a terminal or when
+// answers were supplied, runs the rules and suggestions steps.
+func setupRulesAfterFlags(options setupOptions) error {
+	if options.terminalOnly {
+		return nil
+	}
+	mode, url := "local", ""
+	if options.endpoint != "" {
+		mode, url = "mcp", options.endpoint
+	} else if options.all {
+		mode = "mcp"
+	}
+	cully.RecordSetupMode(mode, url)
+	interactive := isTerminal(os.Stdin) && isTerminal(os.Stdout)
+	if !interactive && options.answers == "" {
+		return nil
+	}
+	cwd, _ := os.Getwd()
+	return cully.RunSetupWizard(cully.SetupWizardOptions{In: os.Stdin, Out: os.Stdout, Mode: mode, MCPURL: url, NoInterview: options.noInterview,
+		AnswersFile: options.answers, Yes: options.yes, Index: true, Repos: []string{cwd}})
+}
+
+func runSetupFlow(options setupOptions) error {
 	if options.terminalOnly {
 		return cully.SetupTerminal(os.Stdin, os.Stdout, options.skipTerminalTest, options.terminal)
+	}
+	if options.local {
+		var targets []string
+		if options.target != "" {
+			targets = append(targets, options.target)
+		}
+		fmt.Println("Local setup: installing the agent integrations; no servers are started and no MCP is registered")
+		return cully.InstallAgentsOnly("", targets...)
 	}
 	if options.endpoint != "" {
 		fmt.Println("Setting up Cully with an existing MCP server")
@@ -259,7 +345,13 @@ type setupOptions struct {
 	terminalOnly, skipTerminalTest bool
 	terminal                       string
 	auth                           mcpAuthOptions
+	all, local, yes, noInterview   bool
+	answers                        string
 }
+
+// errSetupNeedsAction is what parseSetup returns when no way to set up was
+// chosen; in a terminal the friendly wizard runs instead of failing.
+var errSetupNeedsAction = errors.New("setup requires --all to start Cully on this machine, --mcp-url URL to connect to a deployed Cully stack, or --local for one machine without servers")
 
 func parseSetup(args []string) (setupOptions, error) {
 	var options setupOptions
@@ -269,6 +361,10 @@ func parseSetup(args []string) (setupOptions, error) {
 	fs.StringVar(&options.endpoint, "mcp-url", "", "connect to an already deployed Cully MCP server")
 	fs.BoolVar(&options.oauth, "oauth", false, "server uses OAuth; print sign-in instructions")
 	fs.BoolVar(&options.terminalOnly, "terminal-only", false, "install the required zsh/Oh My Zsh and font setup without services or agents")
+	fs.BoolVar(&options.local, "local", false, "one machine: install the agent integrations and keep everything local, with no servers or MCP registration")
+	fs.BoolVar(&options.yes, "yes", false, "approve the proposed dev-workflow rules without asking")
+	fs.BoolVar(&options.noInterview, "no-interview", false, "skip the dev-workflow rules questions")
+	fs.StringVar(&options.answers, "answers", "", "answer the rules questions from a JSON file (question id to answer, null to skip) instead of asking")
 	fs.StringVar(&options.terminal, "terminal", "", "native terminal program; default: detect")
 	fs.BoolVar(&options.skipTerminalTest, "skip-terminal-test", false, "configure terminal settings without the interactive wheel/divider/advisor exercise")
 	fs.StringVar(&options.auth.Image, "mcp-auth-image", "", "testing only: override the automatically selected latest mcp-auth release image")
@@ -280,14 +376,17 @@ func parseSetup(args []string) (setupOptions, error) {
 	if len(fs.Args()) != 0 {
 		return setupOptions{}, fmt.Errorf("setup does not accept positional agents; use cully setup --agent codex --all or cully setup --agent codex --mcp-url URL")
 	}
-	if *all && options.endpoint != "" {
-		return setupOptions{}, fmt.Errorf("choose either --all for a local stack or --mcp-url for a deployed stack")
+	if (*all && options.endpoint != "") || (options.local && (*all || options.endpoint != "")) {
+		return setupOptions{}, fmt.Errorf("choose one of --all for a local stack, --mcp-url for a deployed stack, or --local for one machine")
 	}
-	if options.terminalOnly && (*all || options.endpoint != "" || options.target != "" || options.oauth || options.auth.specified()) {
+	if options.terminalOnly && (*all || options.local || options.endpoint != "" || options.target != "" || options.oauth || options.auth.specified()) {
 		return setupOptions{}, fmt.Errorf("--terminal-only cannot be combined with stack or agent setup options")
 	}
-	if !*all && options.endpoint == "" && !options.terminalOnly {
-		return setupOptions{}, fmt.Errorf("setup requires --all to start Cully on this machine, or --mcp-url URL to connect to a deployed Cully stack")
+	if !*all && options.endpoint == "" && !options.terminalOnly && !options.local {
+		return setupOptions{}, errSetupNeedsAction
+	}
+	if *all {
+		options.all = true
 	}
 	if options.auth.specified() {
 		if !*all || !options.oauth {
@@ -373,6 +472,11 @@ func runInternal(args []string) error {
 			return fmt.Errorf("internal pane-signal requires an agent")
 		}
 		cully.RunPaneSignalHook(args[1], os.Stdin)
+	case "perm-mcp":
+		if len(args) != 2 {
+			return fmt.Errorf("internal perm-mcp requires a socket")
+		}
+		return cully.RunPermissionMCP(args[1])
 	case "daemon":
 		cully.RunDaemon()
 	case "stop-daemon":

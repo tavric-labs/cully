@@ -88,6 +88,7 @@ func runWorkerContext(parent context.Context, sigPath, session, cwd string) {
 		workerContext = withCodexMCPScope(workerContext, session, "advisor")
 	}
 	out1, err := runAdvisorAgentContext(workerContext, agent, cwd, false, prompt)
+	workerChargeDaemon("daemon-advisor", len(prompt)+len(out1)) // an estimate for the Background work page and the daily budget
 	if err != nil {
 		failureReason = advisorFailureReason(err)
 		logf(session, "worker: phase1 %s failed: %v — reversionary mode", agent, err)

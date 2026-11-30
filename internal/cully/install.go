@@ -10,6 +10,9 @@ import (
 	"time"
 
 	cullyskill "github.com/mcp-runtime/cully/skills/cully"
+	cullysessionsskill "github.com/mcp-runtime/cully/skills/cully-sessions"
+	cullysetupskill "github.com/mcp-runtime/cully/skills/cully-setup"
+	starterskills "github.com/mcp-runtime/cully/skills/starter"
 )
 
 // Install registers cully for one or more coding agents. With no target it
@@ -96,7 +99,9 @@ func installMemorySkill(target string) error {
 	if err := removeOwnedFile(legacy, "<!-- cully:skill:managed -->"); err != nil {
 		return err
 	}
-	removeWorkflowLink(filepath.Join(dir, "skills", "dev-workflow-rules"))
+	if !setupRulesLinked() { // rules the user approved in setup stay linked
+		removeWorkflowLink(filepath.Join(dir, "skills", "dev-workflow-rules"))
+	}
 	path := runtimeSkillPath(target)
 	wrote, err := writeOwnedFile(path, "<!-- cully:skill:managed -->", cullyskill.Content)
 	if err != nil {
@@ -104,6 +109,30 @@ func installMemorySkill(target string) error {
 	}
 	if !wrote {
 		fmt.Printf("Preserved user-owned Cully skill -> %s\n", path)
+	}
+	// The setup skill: how an agent installs, checks or repairs Cully's memory stack.
+	setupPath := setupSkillPath(target)
+	if wroteSetup, err := writeOwnedFile(setupPath, "<!-- cully:skill:managed -->", cullysetupskill.Content); err != nil {
+		return err
+	} else if !wroteSetup {
+		fmt.Printf("Preserved user-owned Cully setup skill -> %s\n", setupPath)
+	}
+	// The sessions skill: how an agent reads Claude, Codex and Cursor sessions and what to capture from them.
+	sessionsPath := sessionsSkillPath(target)
+	if wroteSessions, err := writeOwnedFile(sessionsPath, "<!-- cully:skill:managed -->", cullysessionsskill.Content); err != nil {
+		return err
+	} else if !wroteSessions {
+		fmt.Printf("Preserved user-owned Cully sessions skill -> %s\n", sessionsPath)
+	}
+	// Starter skills: spec, verify, handoff and repo map. Each is short, and a copy you edited is left alone.
+	for _, name := range starterskills.Names {
+		body, _ := starterskills.Content(name)
+		p := starterSkillPath(target, name)
+		if wrote, err := writeOwnedFile(p, "<!-- cully:skill:managed -->", body); err != nil {
+			return err
+		} else if !wrote {
+			fmt.Printf("Preserved user-owned skill -> %s\n", p)
+		}
 	}
 	linkWorkflowSkill(os.Stdout, dir)
 	return nil
@@ -274,7 +303,48 @@ func removeManagedMemorySkill(target string) error {
 	if err := removeCullySkillIfUnchanged(filepath.Join(configDir, "skills", "cully", "SKILL.md")); err != nil {
 		return err
 	}
+	if err := removeFileIfUnchanged(setupSkillPath(target), cullysetupskill.Content); err != nil {
+		return err
+	}
+	if err := removeFileIfUnchanged(sessionsSkillPath(target), cullysessionsskill.Content); err != nil {
+		return err
+	}
+	for _, name := range starterskills.Names {
+		body, _ := starterskills.Content(name)
+		if err := removeFileIfUnchanged(starterSkillPath(target, name), body); err != nil {
+			return err
+		}
+	}
 	return removeCullySkillIfUnchanged(runtimeSkillPath(target))
+}
+
+// setupSkillPath is where the setup skill lives, beside the main Cully skill.
+func setupSkillPath(agent string) string {
+	return filepath.Join(runtimeAgentDir(agent), "skills", "cully-setup", "SKILL.md")
+}
+
+// starterSkillPath is where one starter skill lives for a harness.
+func starterSkillPath(agent, name string) string {
+	return filepath.Join(runtimeAgentDir(agent), "skills", name, "SKILL.md")
+}
+
+// sessionsSkillPath is where the sessions skill lives, beside the main Cully skill.
+func sessionsSkillPath(agent string) string {
+	return filepath.Join(runtimeAgentDir(agent), "skills", "cully-sessions", "SKILL.md")
+}
+
+func removeFileIfUnchanged(path, want string) error {
+	content, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(content)) != strings.TrimSpace(want) {
+		return nil
+	}
+	return os.Remove(path)
 }
 
 // uninstallClaude removes cully's entries from settings.json and deletes
@@ -421,6 +491,10 @@ func backup(path string) error {
 		return err
 	}
 	dst := fmt.Sprintf("%s.bak.%s", path, time.Now().Format("20060102150405"))
+	// A backup made in the same second already holds the earlier, untouched copy: keep that one.
+	if _, err := os.Stat(dst); err == nil {
+		return nil
+	}
 	if err := os.WriteFile(dst, b, 0o644); err != nil {
 		return err
 	}
@@ -453,10 +527,13 @@ func setGuardHook(m map[string]any, exe, agent, matcher string) {
 	if hooks == nil {
 		hooks = map[string]any{}
 	}
-	list := filterOutCullyCommand(toList(hooks["PreToolUse"]), "", sub)
+	cmd := scopedHookCommand(quote(exe) + " _internal " + sub)
+	// The exact command is matched too: a binary whose path has no "cully" in it is not recognised by its
+	// subcommand alone, and running setup again would add a second guard.
+	list := filterOutCullyCommand(toList(hooks["PreToolUse"]), cmd, sub)
 	list = append(list, map[string]any{
 		"matcher": matcher,
-		"hooks":   []any{map[string]any{"type": "command", "command": scopedHookCommand(quote(exe) + " _internal " + sub), "timeout": 5}},
+		"hooks":   []any{map[string]any{"type": "command", "command": cmd, "timeout": 5}},
 	})
 	hooks["PreToolUse"] = list
 	m["hooks"] = hooks

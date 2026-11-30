@@ -45,6 +45,9 @@ export default withMermaid(defineConfig({
     ],
     sidebar: [
       { text: 'Quickstart', link: '/quickstart' },
+      { text: 'One machine or many?', link: '/choose-a-mode' },
+      { text: 'Set up Cully', link: '/setup' },
+      { text: 'The browser page: a tour', link: '/getting-started-ui' },
       { text: 'Solo mode', link: '/solo' },
       { text: 'Team mode', link: '/team-workflows' },
       {

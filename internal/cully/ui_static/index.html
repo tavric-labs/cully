@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cully</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/polish.css">
+  <link rel="stylesheet" href="/ui-shell.css">
+  <link rel="stylesheet" href="/ui-tasks.css">
+  <link rel="stylesheet" href="/ui-boards.css">
+  <link rel="stylesheet" href="/ui-insight.css">
+  <link rel="stylesheet" href="/ui-background.css">
+  <link rel="stylesheet" href="/inbox.css">
+  <link rel="stylesheet" href="/ui-prefs.css">
+</head>
+<body>
+  <a class="skip-link" id="skiplink" href="#main-content">Skip to content</a>
+  <header class="top" aria-label="Cully">
+    <a class="brand" href="#/"><img src="/favicon.svg" alt="" width="26" height="26"><span>cully</span></a>
+    <nav id="nav" aria-label="Sections">
+      <a data-route="agents" href="#/">Tasks <span id="badge" class="badge" hidden></span></a>
+      <a data-route="board" class="navprio" href="#/board">Board</a>
+      <a data-route="sessions" class="navprio" href="#/sessions">Sessions <span id="sbadge" class="badge" hidden></span></a>
+      <details id="navmore" class="menu navmore">
+        <summary aria-label="More sections">More <span id="morebadge" class="badge" hidden></span></summary>
+        <div class="menu-pop navpop">
+          <a data-route="board" class="navdup" href="#/board">Board</a>
+          <a data-route="sessions" class="navdup" href="#/sessions">Sessions <span id="sbadge2" class="badge" hidden></span></a>
+          <a data-route="team" href="#/agents">Agents</a>
+          <a data-route="harness" href="#/harness">Harness</a>
+          <a data-route="improve" href="#/improve">Improve Cully</a>
+          <a data-route="setup" href="#/setup">Setup</a>
+          <a data-route="dashboard" href="#/dashboard">Dashboard <span id="dbadge" class="badge" hidden></span></a>
+          <a href="#/background">Background work</a>
+        </div>
+      </details>
+    </nav>
+    <div class="meta">
+      <button id="inboxbtn" class="inboxbtn" hidden aria-haspopup="true" aria-expanded="false"></button>
+      <span id="statuswrap" class="statuswrap">
+        <button id="statusbtn" class="statusbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="statuspop" data-tone="ok"><span class="st-dot" aria-hidden="true"></span><span class="slbl">Live</span></button>
+        <div id="statuspop" class="statuspop" role="group" aria-label="Status" hidden>
+          <div class="sp-row"><span class="sp-k">Server</span><span id="live" class="live" role="status" title="Connection to the Cully server">live</span></div>
+          <div class="sp-row"><span class="sp-k">Memory</span><button id="mcpchip" class="mcpchip" hidden></button></div>
+          <div class="sp-row"><span class="sp-k">New work</span><button id="pausebtn" class="pausebtn" hidden aria-pressed="false"></button></div>
+          <div class="sp-row"><span class="sp-k">Account</span><span id="meta"></span></div>
+        </div>
+      </span>
+      <span id="notifywrap" class="themewrap"><button id="notifybtn" class="themebtn" aria-label="Notifications" title="Notifications"></button></span>
+      <span id="themewrap" class="themewrap"><button id="themebtn" class="themebtn" aria-label="Change theme" title="Change theme"></button></span>
+    </div>
+  </header>
+  <div id="where" class="where"></div>
+  <div id="banner" class="banner" role="alert" hidden></div>
+
+  <div id="boot" class="boot" aria-hidden="true"><div class="boot-rail"><i></i><i></i><i></i><i></i><i></i></div><div class="boot-stage"><i class="boot-h"></i><i class="boot-box"></i><i></i><i></i></div></div>
+
+  <main id="view-agents" aria-label="Tasks" tabindex="-1" class="view agents-view">
+    <aside class="rail" aria-label="Tasks">
+      <a class="newbtn" href="#/"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New task</a>
+      <div id="taskpanel"></div>
+      <div id="rail"></div>
+    </aside>
+    <section id="stage" class="stage"></section>
+  </main>
+
+  <main id="view-harness" aria-label="Harness" tabindex="-1" class="view" hidden><div id="harness" class="boardwrap"></div></main>
+
+  <main id="view-team" aria-label="Agents" tabindex="-1" class="view" hidden><div id="team" class="boardwrap"></div></main>
+
+  <main id="view-sessions" aria-label="Sessions" tabindex="-1" class="view" hidden><div id="sessions" class="boardwrap"></div></main>
+
+  <main id="view-improve" aria-label="Improve Cully" tabindex="-1" class="view" hidden><div id="improve" class="boardwrap"></div></main>
+
+  <main id="view-setup" aria-label="Setup" tabindex="-1" class="view" hidden><div id="setup" class="boardwrap"></div></main>
+
+  <main id="view-board" aria-label="Board" tabindex="-1" class="view" hidden><div id="board" class="boardwrap"></div></main>
+
+  <main id="view-inbox" aria-label="Inbox" tabindex="-1" class="view" hidden><div id="inbox" class="boardwrap inbox-wrap"></div></main>
+
+  <main id="view-prefs" aria-label="Preferences" tabindex="-1" class="view" hidden><div id="prefs" class="boardwrap"></div></main>
+
+  <main id="view-dashboard" aria-label="Dashboard" tabindex="-1" class="view dash-view" hidden>
+    <nav id="panels" class="panels" aria-label="Dashboard panels"></nav>
+    <section id="panel" class="panelout"></section>
+  </main>
+
+  <div id="modal-root"></div>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+  <script src="/md.js"></script>
+  <script src="/ledger.js"></script>
+  <script src="/background.js"></script>
+  <script src="/graph.js"></script>
+  <script src="/reviewcore.js"></script>
+  <script src="/diffview.js"></script>
+  <script src="/setup.js"></script>
+  <script src="/composer.js"></script>
+  <script src="/illustrations.js"></script>
+  <script src="/prefs.js"></script>
+  <script src="/lists.js"></script>
+  <script src="/app.js"></script>
+  <script src="/thread.js"></script>
+  <script src="/inbox.js" defer></script>
+  <script src="/motion.js" defer></script>
+  <script src="/onboarding.js" defer></script>
+  <script src="/palette.js" defer></script>
+  <script src="/shell.js" defer></script>
+  <script src="/a11y.js" defer></script>
+  <script src="/forms.js" defer></script>
+</body>
+</html>

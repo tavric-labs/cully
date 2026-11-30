@@ -337,7 +337,7 @@ func selfImproveLoop(ctx context.Context) {
 		return
 	}
 	check := func() {
-		if !selfEvalDue(time.Now(), interval) {
+		if workerBlocked("daemon-self-eval") != "" || !selfEvalDue(time.Now(), interval) {
 			return
 		}
 		run, err := runSelfEval(ctx, time.Now())
