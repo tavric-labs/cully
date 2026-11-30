@@ -120,7 +120,7 @@
     const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: bad ? 'alert' : null, title: 'Click to dismiss' }, msg == null || msg === '' ? 'Done' : String(msg));
     pushToast(t, bad ? 6000 : 2800);
   }
-  // At most three toasts show at once, under the header, centred; more wait their turn and start their clock when they appear.
+  // At most three toasts show at once, under the bell at the top right; more wait their turn and start their clock when they appear.
   // The same message twice in a row is shown once. Everything said here is also kept in the bell's Recent list.
   const TOAST_MAX = 3; const TOAST_Q = [];
   function showToast(t, life) {
@@ -6265,8 +6265,12 @@
   }
   function mountNotifyMenu() {
     const btn = $('notifybtn');
-    btn.replaceChildren(icon('bell'));
-    let menu = null;
+    // A toast is also kept under the bell, and the bell counts what came in since you last opened it.
+    const dot = h('span', { class: 'badge bell-badge', hidden: true, 'aria-hidden': 'true' });
+    btn.replaceChildren(icon('bell'), dot);
+    let menu = null; let unread = 0;
+    const paintBell = () => { dot.hidden = !unread; dot.textContent = unread > 9 ? '9+' : String(unread); btn.setAttribute('aria-label', unread ? 'Notifications, ' + unread + ' new' : 'Notifications'); };
+    document.addEventListener('cully-notes', () => { if (!menu) { unread += 1; paintBell(); } });
     const outside = (e) => { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) close(); };
     function close() { if (menu) { menu.remove(); menu = null; document.removeEventListener('click', outside, true); } }
     function draw() {
@@ -6299,7 +6303,7 @@
       menu = el;
       if (!el.isConnected) $('notifywrap').append(el);
     }
-    btn.addEventListener('click', () => { if (menu) { close(); return; } draw(); document.addEventListener('click', outside, true); });
+    btn.addEventListener('click', () => { if (menu) { close(); return; } unread = 0; paintBell(); draw(); document.addEventListener('click', outside, true); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     document.addEventListener('cully-notes', () => { if (menu && !menu.contains(document.activeElement)) draw(); }); // a new event while the list is open and not being used
   }

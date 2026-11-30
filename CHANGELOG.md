@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move the browser UI's pop-up messages to the bell. They now appear as small cards at the top right under the bell instead of a wide card in the middle of the page, and the bell shows how many came in since you last opened it. Everything said is still kept in the bell's Recent list.
+
 - Add a `session-advisor` skill (`skills/session-advisor/SKILL.md`): it reads a session's instruments (context, loops, checks, files, errors, cost, time, queue) and replies with one to three lines in one fixed format, `LEVEL|instrument: reading -> control`, using the advisor's existing WARN, CAUT, ADV and HANDOFF levels. It is read only: it never edits a file and never runs, resumes or finishes the task it advises on. It is not installed by setup yet.
 
 - Make the Session library less crowded. It opens on "Sessions to look at first" (5 at first, Show more for the rest) and the full list. The totals, the two-week chart, where the time went, the good-session habits and how sessions ended moved to an Insights tab. The analysis card shows on the first tab only when analysis is off or unfinished.
