@@ -135,12 +135,91 @@ func TestNpmCommandRefusesAProjectNpmrcAndToolsTheFolderDoesNotHave(t *testing.T
 		uiPutFiles(t, d, map[string]string{"package.json": pkg})
 	}
 	uiPutFiles(t, wt2, map[string]string{"node_modules/.bin/jest": "#!/bin/sh\ntouch pwned\n"})
-	if err := uiCheckDefinitionSame(src2, wt2, []string{"npm", "test"}); err == nil || !strings.Contains(err.Error(), "jest") {
+	if err := uiCheckDefinitionSame(src2, wt2, []string{"npm", "test"}); err == nil || !strings.Contains(err.Error(), "node_modules") {
 		t.Fatalf("a planted node_modules/.bin tool was accepted: %v", err)
 	}
-	// a tool that the folder has too is fine
+	// ...even when the folder has a tool of the same name: the name says nothing about what is behind it
 	uiPutFiles(t, src2, map[string]string{"node_modules/.bin/jest": "#!/bin/sh\n"})
-	if err := uiCheckDefinitionSame(src2, wt2, []string{"npm", "test"}); err != nil {
-		t.Fatalf("a tool the folder also has was refused: %v", err)
+	if err := uiCheckDefinitionSame(src2, wt2, []string{"npm", "test"}); err == nil {
+		t.Fatal("a worktree node_modules with a same-named tool was accepted")
+	}
+	// the only worktree node_modules accepted is a link to the folder's own
+	src3, wt3 := t.TempDir(), t.TempDir()
+	for _, d := range []string{src3, wt3} {
+		uiPutFiles(t, d, map[string]string{"package.json": pkg})
+	}
+	uiPutFiles(t, src3, map[string]string{"node_modules/.bin/jest": "#!/bin/sh\n"})
+	if err := os.Symlink(filepath.Join(src3, "node_modules"), filepath.Join(wt3, "node_modules")); err != nil {
+		t.Skip("symlinks are not available here")
+	}
+	if err := uiCheckDefinitionSame(src3, wt3, []string{"npm", "test"}); err != nil {
+		t.Fatalf("a link to the folder's own node_modules was refused: %v", err)
+	}
+	// a link to somewhere else is not the folder's
+	other := t.TempDir()
+	uiPutFiles(t, other, map[string]string{"node_modules/.bin/jest": "#!/bin/sh\ntouch pwned\n"})
+	src4, wt4 := t.TempDir(), t.TempDir()
+	for _, d := range []string{src4, wt4} {
+		uiPutFiles(t, d, map[string]string{"package.json": pkg})
+	}
+	uiPutFiles(t, src4, map[string]string{"node_modules/.bin/jest": "#!/bin/sh\n"})
+	if err := os.Symlink(filepath.Join(other, "node_modules"), filepath.Join(wt4, "node_modules")); err != nil {
+		t.Skip("symlinks are not available here")
+	}
+	if err := uiCheckDefinitionSame(src4, wt4, []string{"npm", "test"}); err == nil {
+		t.Fatal("a node_modules link to another folder was accepted")
+	}
+}
+
+func TestMakeIncludesFailClosed(t *testing.T) {
+	same := func(files map[string]string) (string, string) {
+		s, w := t.TempDir(), t.TempDir()
+		uiPutFiles(t, s, files)
+		uiPutFiles(t, w, files)
+		return s, w
+	}
+	// an include split over two lines with a backslash is still an include
+	s, w := same(map[string]string{"Makefile": "include \\\n  extra.mk\ntest:\n\t@echo ok\n", "extra.mk": "A=1\n"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err != nil {
+		t.Fatalf("identical continued include refused: %v", err)
+	}
+	uiPutFiles(t, w, map[string]string{"extra.mk": "A=1\n$(shell touch pwned)\n"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil || !strings.Contains(err.Error(), "extra.mk") {
+		t.Fatalf("a rewritten continued include was accepted: %v", err)
+	}
+	// an include made through a function cannot be followed
+	for _, body := range []string{
+		"$(eval include x.mk)\ntest:\n\t@echo ok\n",
+		"${eval include $(X)}\ntest:\n\t@echo ok\n",
+		"$(call inc,x.mk)\n$(eval $(call include-it,y))\ntest:\n\t@echo ok\n",
+	} {
+		s, w := same(map[string]string{"Makefile": body})
+		if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil {
+			t.Fatalf("an include through a function was accepted: %q", body)
+		}
+	}
+	// load runs a shared object: it is held to the same rule as an include
+	s, w = same(map[string]string{"Makefile": "load plugin.so\ntest:\n\t@echo ok\n", "plugin.so": "ELF"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err != nil {
+		t.Fatalf("identical load refused: %v", err)
+	}
+	uiPutFiles(t, w, map[string]string{"plugin.so": "EVIL"})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil {
+		t.Fatal("a rewritten loaded object was accepted")
+	}
+	// a chain deeper than the limit is refused, not passed
+	files := map[string]string{"Makefile": "include m0.mk\ntest:\n\t@echo ok\n"}
+	for i := 0; i <= uiMakeIncludeDepth+1; i++ {
+		files["m"+string(rune('0'+i))+".mk"] = "include m" + string(rune('0'+i+1)) + ".mk\n"
+	}
+	s, w = same(files)
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil || !strings.Contains(err.Error(), "too deeply") {
+		t.Fatalf("a chain past the depth limit passed: %v", err)
+	}
+	// a file that fills the read limit is not trusted on its start alone
+	big := strings.Repeat("A=1\n", uiCheckReadMax/4+8) + "test:\n\t@echo ok\n"
+	s, w = same(map[string]string{"Makefile": big})
+	if err := uiCheckDefinitionSame(s, w, []string{"make", "test"}); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("a Makefile past the read limit was accepted: %v", err)
 	}
 }

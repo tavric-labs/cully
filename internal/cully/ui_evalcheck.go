@@ -327,7 +327,8 @@ func uiCheckDefinitionSame(src, wt string, argv []string) error {
 }
 
 // uiCheckSameFile says an error when rel differs between the folder and the worktree. A file that is missing from
-// both is the same, unless mustExist.
+// both is the same, unless mustExist. A file that fills the whole read limit is refused: only its start was
+// compared, so a change after that point would go unseen.
 func uiCheckSameFile(src, wt, rel string, mustExist bool) error {
 	a, e1 := uiCheckReadSmall(filepath.Join(src, rel))
 	b, e2 := uiCheckReadSmall(filepath.Join(wt, rel))
@@ -337,37 +338,78 @@ func uiCheckSameFile(src, wt, rel string, mustExist bool) error {
 	if e1 != nil || e2 != nil || !bytes.Equal(a, b) {
 		return errors.New(rel + " was changed by the run, so the approved command no longer means what you approved")
 	}
+	if len(a) >= uiCheckReadMax {
+		return errors.New(rel + " is too large to compare with the approved copy")
+	}
 	return nil
 }
 
-// uiCheckBinsFromSource refuses a worktree whose node_modules/.bin holds a tool the folder's does not, because
-// npm puts that directory first on the path and a script such as "jest" would run the planted one.
+// uiCheckBinsFromSource refuses a worktree that has a node_modules of its own. npm puts node_modules/.bin first on
+// the path, so a script such as "jest" would run whatever the run left there, and the packages those tools load
+// live in the same folder. The only worktree node_modules it accepts is a link to the folder's own, which the run
+// cannot have changed without changing the folder.
 func uiCheckBinsFromSource(src, wt string) error {
-	ents, err := os.ReadDir(filepath.Join(wt, "node_modules", ".bin"))
+	nm := filepath.Join(wt, "node_modules")
+	fi, err := os.Lstat(nm)
 	if err != nil {
-		return nil
+		return nil // none: npm uses the tools on the system path
 	}
-	for _, e := range ents {
-		if _, err := os.Lstat(filepath.Join(src, "node_modules", ".bin", e.Name())); err != nil {
-			return errors.New("the run put its own tool (" + e.Name() + ") in node_modules/.bin, so the approved command could run something you never approved")
+	if fi.Mode()&os.ModeSymlink != 0 {
+		a, e1 := filepath.EvalSymlinks(nm)
+		b, e2 := filepath.EvalSymlinks(filepath.Join(src, "node_modules"))
+		if e1 == nil && e2 == nil && a == b {
+			return nil
 		}
 	}
-	return nil
+	return errors.New("the run has its own node_modules, so the approved command could run tools you never approved")
 }
 
-// uiCheckMakeIncludesSame follows the include, -include and sinclude lines of a makefile and requires every
-// included file to be the same in the worktree. An include that names a variable or a pattern, an absolute path or
-// a parent directory cannot be checked, so it is refused.
+// uiMakeLines is a makefile's logical lines: a line that ends in a backslash continues on the next one, as make
+// reads it, so an include split across lines is seen whole.
+func uiMakeLines(text string) []string {
+	var out []string
+	var cur strings.Builder
+	for _, raw := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if strings.HasSuffix(raw, "\\") {
+			cur.WriteString(strings.TrimSuffix(raw, "\\"))
+			cur.WriteByte(' ')
+			continue
+		}
+		cur.WriteString(raw)
+		out = append(out, cur.String())
+		cur.Reset()
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return out
+}
+
+// uiMakeIncludeDepth is how many levels of included makefiles are followed. Reaching it refuses the check: a
+// chain that deep is not one that was looked at all the way down.
+const uiMakeIncludeDepth = 6
+
+// uiCheckMakeIncludesSame follows the include, -include, sinclude, load and -load lines of a makefile and
+// requires every file they name to be the same in the worktree, all the way down. It fails closed: a name that
+// holds a variable, a pattern, an absolute path or a parent directory, an include made through $(eval ...), a
+// chain past the depth limit and a file too large to compare cannot be checked, so each is refused and a judge
+// covers the check instead.
 func uiCheckMakeIncludesSame(src, wt, rel string, depth int, seen map[string]bool) error {
-	if depth > 4 || seen[rel] {
+	if seen[rel] {
 		return nil
+	}
+	if depth > uiMakeIncludeDepth {
+		return errors.New("Makefile includes are nested too deeply to check against the approved copy")
 	}
 	seen[rel] = true
 	text, err := uiCheckReadSmall(filepath.Join(src, rel))
 	if err != nil {
-		return nil
+		return nil // not in the folder; uiCheckSameFile already refused one the run added
 	}
-	for _, line := range strings.Split(string(text), "\n") {
+	if len(text) >= uiCheckReadMax {
+		return errors.New(rel + " is too large to compare with the approved copy")
+	}
+	for _, line := range uiMakeLines(string(text)) {
 		l := strings.TrimSpace(line)
 		var rest string
 		switch {
@@ -377,7 +419,14 @@ func uiCheckMakeIncludesSame(src, wt, rel string, depth int, seen map[string]boo
 			rest = l[len("-include"):]
 		case strings.HasPrefix(l, "sinclude "), strings.HasPrefix(l, "sinclude\t"):
 			rest = l[len("sinclude"):]
+		case strings.HasPrefix(l, "load "), strings.HasPrefix(l, "load\t"):
+			rest = l[len("load"):] // a shared object make loads and runs
+		case strings.HasPrefix(l, "-load "), strings.HasPrefix(l, "-load\t"):
+			rest = l[len("-load"):]
 		default:
+			if strings.Contains(l, "include") && (strings.Contains(l, "eval") || strings.Contains(l, "$(call") || strings.Contains(l, "${call")) {
+				return errors.New("Makefile includes a file through a function, which cannot be checked against the approved copy")
+			}
 			continue
 		}
 		if i := strings.Index(rest, "#"); i >= 0 {
@@ -397,6 +446,11 @@ func uiCheckMakeIncludesSame(src, wt, rel string, depth int, seen map[string]boo
 	}
 	return nil
 }
+
+// A note on what this does not cover. A check such as "make test" or "npm test" runs the folder's own recipe, and
+// the recipe runs the code the agent wrote (go test compiles it, a test script imports it). That is what an eval
+// is for, and it is the same code the agent's own loop runs; this guard keeps the approved command's meaning fixed,
+// it does not sandbox the code under test.
 
 type uiCapWriter struct {
 	buf  bytes.Buffer
