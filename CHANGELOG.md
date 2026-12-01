@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document Docker task SSH access, live rollout checks, and host-side Git handoffs for agent worktrees.
+
 - Give prebuilt Docker task servers a local account entry for their configured UID and support forwarding an SSH agent to tasks.
 
 - Restore Continue for saved tasks and let users choose an available workspace when the original folder is missing.
