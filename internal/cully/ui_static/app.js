@@ -3988,7 +3988,7 @@
     };
     return h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Proposed by the Advisor'), h('span', { class: 'faint small' }, list.length ? list.length + ' waiting for you' : 'Nothing waiting'),
       h('button', { class: 'btn ghost small sp', onclick: (e) => ask(e.target) }, icon('spark'), 'Look for jobs')),
-      h('p', { class: 'faint small' }, 'A background job is one fixed command that runs by itself at a time you choose, with no model and no tokens. The Advisor proposes one for a chore you repeat that a single command can do. Nothing is added until you approve it.'),
+      h('p', { class: 'faint small' }, 'Chores you repeat that one command can do. Nothing is added until you approve it.'),
       list.length ? h('ul', { class: 'hrows' }, ...list.map(card)) : null);
   }
   // The Background jobs page: cards in the look of the agents page, a box that turns a sentence into
@@ -4102,7 +4102,7 @@
       draftBtn.disabled = false;
     } }, icon('spark'), 'Draft a job');
     const describe = h('section', { class: 'lib-card' }, h('b', {}, 'Describe a job'),
-      h('p', { class: 'faint small' }, 'Say what should run and when, in a sentence. Cully turns it into one fixed command in a folder it knows, such as running the tests or fetching git remotes, and shows it here for you to review. Schedules can be daily, weekdays, hourly, every 15 minutes to 168 hours, or once from now, and a job can stop after a number of runs.'),
+      h('p', { class: 'faint small' }, 'Say what should run and when. Cully turns it into one fixed command for you to review.'),
       text, h('div', { class: 'row' }, draftBtn), draftBox);
     const count = (st) => jobs.filter((j) => j.state === st).length;
     const stat = (n, label, tone) => h('div', { class: 'astat' + (tone ? ' ' + tone : '') }, h('b', {}, String(n)), h('span', {}, label));
