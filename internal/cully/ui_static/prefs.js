@@ -136,8 +136,7 @@
   const SHORTCUTS = [
     { id: 'palette', name: 'Command palette', group: 'Go anywhere', kind: 'fixed', show: 'Ctrl+K or Cmd+K', label: 'Open the command palette. Type > for commands only, # for tasks, / for pages' },
     { id: 'go-tasks', group: 'Go anywhere', kind: 'chord', key: 't', hash: '#/tasks', label: 'Tasks' },
-    { id: 'go-new', group: 'Go anywhere', kind: 'chord', key: 'n', hash: '#/', label: 'New task' },
-    { id: 'go-board', group: 'Go anywhere', kind: 'chord', key: 'b', hash: '#/board', label: 'Board' },
+    { id: 'go-new', group: 'Go anywhere', kind: 'chord', key: 'n', hash: '#/new', label: 'New task' },
     { id: 'go-sessions', group: 'Go anywhere', kind: 'chord', key: 's', hash: '#/sessions', label: 'Sessions' },
     { id: 'go-dashboard', group: 'Go anywhere', kind: 'chord', key: 'd', hash: '#/dashboard', label: 'Dashboard' },
     { id: 'go-agents', group: 'Go anywhere', kind: 'chord', key: 'a', hash: '#/agents', label: 'Agents' },

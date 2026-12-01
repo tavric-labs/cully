@@ -67,8 +67,7 @@
   function staticItems() {
     return [
       goTo('Tasks', '#/tasks', 'overview list'),
-      goTo('New task', '#/', 'start create compose'),
-      goTo('Tasks board', '#/board', 'board kanban lanes'),
+      goTo('New task', '#/new', 'start create compose'),
       goTo('Sessions', '#/sessions', 'terminals live'),
       goTo('Agents', '#/agents', 'scheduled'),
       goTo('Dashboard', '#/dashboard', 'insight'),

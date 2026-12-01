@@ -826,7 +826,7 @@ details.sgroup > summary { cursor: pointer; } details.sgroup > summary::-webkit-
 .bcol.over { background: var(--surface); }
 
 /* tasks that outlast the page */
-.taskhist { margin-top: 22px; } .tgrid { display: grid; }
+.tgrid { display: grid; }
 .tcard { border: 1px solid var(--line); border-radius: var(--r-l); padding: 12px 14px; background: var(--raised); display: flex; flex-direction: column; gap: 8px; }
 .tcard .row { gap: 8px; align-items: center; flex-wrap: wrap; } .ttitle { font: 600 var(--t-m) var(--serif); } .tcard .fprev { margin: 0; }
 
@@ -1046,8 +1046,6 @@ details.sgroup > summary { cursor: pointer; } details.sgroup > summary::-webkit-
 
 .composer-card .row.actions { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .home .section-h { margin: 0 0 12px; }
-.home #fleet, .home .welcomebox, .home .taskhist { margin-top: 32px; }
-.home .taskhist .row:first-child { align-items: baseline; margin-bottom: 4px; }
 
 .home .cards, .home .tgrid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .home .card, .home .tcard, .home .welcome, .home .lib-card { border: 1px solid var(--line); border-radius: var(--r-l); padding: 13px 15px; background: var(--raised); margin: 0; }
@@ -1496,9 +1494,6 @@ mark { background: color-mix(in srgb, var(--warn-solid) 38%, transparent); color
 .hero-composer .cbar .micmeter { display: none; }
 .hero-composer .cbar .mic.rec + .micmeter { display: inline-block; }
 .mcpchip, .pausebtn { white-space: nowrap; }
-.how.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.how.compact li { font-size: var(--t-s); color: var(--soft); }
-.how.compact li b { display: block; color: var(--ink); font-size: var(--t-b); margin-bottom: 2px; }
 
 /* Task panel: one-line hints on every section, full detail on open */
 .tp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; }
