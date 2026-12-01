@@ -261,22 +261,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	// Compression wraps the conditional layer, which hashes and answers 304 on the plain JSON before it is compressed.
 	apiGzip := uiGzipJSON(uiConditionalJSON(mux))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("Content-Security-Policy", uiCSP)
-		if strings.HasPrefix(r.URL.Path, "/diagram/") {
-			h.Set("Content-Security-Policy", uiDiagramCSP)
-			h.Set("Cache-Control", "public, max-age=3600")
-		}
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Cache-Control", "no-store")
-		h.Set("X-Cully-Build", uiBuildID)
-		h.Set("X-Frame-Options", "DENY")
-		if strings.HasPrefix(r.URL.Path, "/diagram/") {
-			h.Set("X-Frame-Options", "SAMEORIGIN")
-		}
-		h.Set("Permissions-Policy", uiPermissionsPolicy)
-		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		uiPageHeaders(w.Header(), r.URL.Path)
+		w.Header().Set("X-Cully-Build", uiBuildID)
 		if s.loopback && !uiLoopbackHost(r.Host) {
 			http.Error(w, "forbidden host", http.StatusForbidden)
 			return
@@ -307,6 +293,23 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 		}
 		mux.ServeHTTP(w, r)
 	})
+}
+
+func uiPageHeaders(h http.Header, path string) {
+	h.Set("Content-Security-Policy", uiCSP)
+	if strings.HasPrefix(path, "/diagram/") {
+		h.Set("Content-Security-Policy", uiDiagramCSP)
+		h.Set("Cache-Control", "public, max-age=3600")
+	}
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Frame-Options", "DENY")
+	if strings.HasPrefix(path, "/diagram/") {
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+	}
+	h.Set("Permissions-Policy", uiPermissionsPolicy)
+	h.Set("Cross-Origin-Opener-Policy", "same-origin")
 }
 
 // uiPermissionsPolicy turns off every browser feature the page does not use. The

@@ -153,6 +153,9 @@ func loadOrCreateUIToken() (string, error) {
 
 // RunUI implements `cully ui`: the browser UI for spawning and talking to agents.
 func RunUI(w io.Writer, args []string) error {
+	if len(args) > 0 && args[0] == "frontend" {
+		return runUIFrontend(w, args[1:])
+	}
 	if len(args) > 0 && args[0] == "status" {
 		if len(args) != 1 {
 			return errors.New(uiUsage)
