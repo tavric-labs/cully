@@ -434,8 +434,13 @@ func uiDecode(w http.ResponseWriter, r *http.Request, v any) bool {
 func (s *uiServer) info(w http.ResponseWriter, r *http.Request) {
 	accounts := s.m.cfg.Tokens.count()
 	mode := "login" // the agents use this machine's own Claude login
-	if accounts > 0 {
-		mode = "subscription" // Claude subscription tokens from `claude setup-token`
+	switch {
+	case accounts > 0:
+		mode = "subscription"
+	case os.Getenv("ANTHROPIC_API_KEY") != "" || os.Getenv("ANTHROPIC_AUTH_TOKEN") != "":
+		mode = "api-key"
+	case os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") != "":
+		mode, accounts = "subscription", 1
 	}
 	uiJSON(w, http.StatusOK, map[string]any{
 		"repos": repoPaths(s.m.repoList()), "repoInfo": s.m.repoListNow(), "tokens": accounts, "host": uiHostname(), "user": uiUsername(),

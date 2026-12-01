@@ -58,6 +58,7 @@ type uiParsed struct {
 	Context      int       // tokens in the context after this call, when it reported them
 	Window       int       // the model's context window, as reported with a result
 	Cost         float64   // what the session has cost so far at list price, as reported
+	AuthError    bool      // Claude rejected the credentials or requires login
 	QuotaError   bool      // a Claude assistant message with the provider rate-limit error code
 	Limits       *uiLimits // the account's usage limits, when the agent reported them
 	Compacted    bool      // the harness compacted the history on this line
@@ -204,7 +205,8 @@ func parseStreamLine(line []byte) uiParsed {
 		}
 	case "result":
 		out.TurnDone = true
-		out.QuotaError = uiNum(raw["api_error_status"]) == 429
+		status := uiNum(raw["api_error_status"])
+		out.QuotaError, out.AuthError = status == 429, status == 401
 		if mu, ok := raw["modelUsage"].(map[string]any); ok {
 			for _, v := range mu {
 				if m, ok := v.(map[string]any); ok {
@@ -238,6 +240,7 @@ func parseStreamLine(line []byte) uiParsed {
 	case "assistant", "user":
 		code, _ := raw["error"].(string)
 		out.QuotaError = kind == "assistant" && code == "rate_limit"
+		out.AuthError = kind == "assistant" && code == "authentication_failed"
 		msg, _ := raw["message"].(map[string]any)
 		if u, ok := msg["usage"].(map[string]any); ok && kind == "assistant" {
 			out.Context = uiNum(u["input_tokens"]) + uiNum(u["cache_read_input_tokens"]) + uiNum(u["cache_creation_input_tokens"])

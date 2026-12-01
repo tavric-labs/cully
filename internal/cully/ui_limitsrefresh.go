@@ -31,7 +31,8 @@ func (m *uiManager) refreshLimits() (int, error) {
 	for _, acct := range accounts {
 		ctx, cancel := context.WithTimeout(context.Background(), uiLimitsRefreshTimeout)
 		cmd := exec.CommandContext(ctx, bin, "-p", "Reply with OK.", "--max-turns", "1", "--model", "haiku", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan", "--no-session-persistence", "--tools", "")
-		cmd.Env = uiAgentEnv(m.cfg.Tokens.at(acct))
+		env, secrets := uiClaudeEnv(m.cfg.Tokens.at(acct))
+		cmd.Env = env
 		cmd.Dir = ConfigDir()
 		out, err := cmd.StdoutPipe()
 		if err == nil {
@@ -44,7 +45,7 @@ func (m *uiManager) refreshLimits() (int, error) {
 		sc := bufio.NewScanner(out)
 		sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 		for sc.Scan() {
-			if p := parseStreamLine(sc.Bytes()); p.Limits != nil {
+			if p := parseStreamLine(secrets.redactLine(sc.Bytes())); p.Limits != nil {
 				p.Limits.Seen = time.Now().Unix()
 				m.setLimits(acct, *p.Limits)
 				heard++

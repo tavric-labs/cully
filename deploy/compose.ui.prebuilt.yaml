@@ -1,0 +1,35 @@
+# Run host-built Cully binaries on a Docker host that uses prebuilt runtime images.
+services:
+  cully-server:
+    image: ${CULLY_UI_SERVER_RUNTIME:-golang:1.27.4}
+    user: "${CULLY_UI_UID:-1000}:${CULLY_UI_GID:-1000}"
+    entrypoint: ["/cully-release/cully-server", "ui"]
+    working_dir: /workspaces
+    environment:
+      HOME: /state/claude
+      CLAUDE_CONFIG_DIR: /state/claude
+      DISABLE_UPDATES: "1"
+    volumes:
+      - type: bind
+        source: ${CULLY_UI_RELEASE_DIR:?set CULLY_UI_RELEASE_DIR}
+        target: /cully-release
+        read_only: true
+      - type: bind
+        source: ${CULLY_UI_STATE_DIR:?set CULLY_UI_STATE_DIR}
+        target: /state/claude
+      - type: bind
+        source: ${CULLY_UI_CLAUDE_BIN:?set CULLY_UI_CLAUDE_BIN}
+        target: /usr/local/bin/claude
+        read_only: true
+    healthcheck:
+      test: [CMD, /cully-release/cully-server, ui, status]
+
+  cully-ui:
+    image: ${CULLY_UI_FRONTEND_RUNTIME:-gcr.io/distroless/static-debian12:latest}
+    user: "${CULLY_UI_UID:-1000}:${CULLY_UI_GID:-1000}"
+    entrypoint: ["/cully-release/cully-frontend", "ui", "frontend"]
+    volumes:
+      - type: bind
+        source: ${CULLY_UI_RELEASE_DIR:?set CULLY_UI_RELEASE_DIR}
+        target: /cully-release
+        read_only: true

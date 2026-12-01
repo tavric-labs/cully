@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Let Claude tasks use configured API credentials or subscription tokens directly. Ask for Claude Code login only when the CLI reports missing authentication.
+
 - Give task chat more room by removing the conversation toolbar and streamline the job and ledger test fixtures.
 
 - Add opt-in cross-machine sync for reduced session records, agent drafts and workflow rules through the configured Cully MCP.

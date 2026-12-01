@@ -13,13 +13,17 @@ services:
     init: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_AUTH_TOKEN: ${ANTHROPIC_AUTH_TOKEN:-}
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
     volumes:
       - ui-state:/state
       - type: bind
         source: ${CULLY_UI_WORKSPACES:?set CULLY_UI_WORKSPACES}
         target: /workspaces
       - type: bind
-        source: ${CULLY_UI_TOKENS_FILE:?set CULLY_UI_TOKENS_FILE}
+        source: ${CULLY_UI_TOKENS_FILE:-./ui-no-tokens.env}
         target: /run/cully/tokens.env
         read_only: true
     healthcheck:

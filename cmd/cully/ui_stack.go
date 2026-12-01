@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 )
 
 func runUIStack(args []string) error {
@@ -13,8 +14,9 @@ func runUIStack(args []string) error {
 	file := flags.String("file", "deploy/compose.ui.yaml", "path to the UI Compose file")
 	envFile := flags.String("env-file", "", "path to the UI stack environment file")
 	project := flags.String("project", "cully-ui", "Compose project name")
+	prebuilt := flags.Bool("prebuilt", false, "run prebuilt Cully binaries from the Compose overlay")
 	flags.Usage = func() {
-		fmt.Fprintln(flags.Output(), "usage: cully ui stack [--file FILE] [--env-file FILE] [--project NAME] up|status|reload-ui|reload-server|logs|code|stop")
+		fmt.Fprintln(flags.Output(), "usage: cully ui stack [--file FILE] [--env-file FILE] [--project NAME] [--prebuilt] up|status|reload-ui|reload-server|logs|code|stop")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -26,20 +28,28 @@ func runUIStack(args []string) error {
 	if flags.NArg() != 1 {
 		return errors.New("choose one UI stack action; see cully ui stack --help")
 	}
+	buildFlag := "--build"
+	if *prebuilt {
+		buildFlag = "--no-build"
+	}
 	var action []string
 	switch flags.Arg(0) {
 	case "up":
-		action = []string{"up", "-d", "--build"}
+		action = []string{"up", "-d", buildFlag}
 	case "status":
 		action = []string{"ps"}
 	case "reload-ui":
-		action = []string{"up", "-d", "--no-deps", "--build", "cully-ui"}
+		action = []string{"up", "-d", "--no-deps", "--force-recreate", buildFlag, "cully-ui"}
 	case "reload-server":
-		action = []string{"up", "-d", "--no-deps", "--build", "cully-server"}
+		action = []string{"up", "-d", "--no-deps", "--force-recreate", buildFlag, "cully-server"}
 	case "logs":
 		action = []string{"logs", "--tail", "100"}
 	case "code":
-		action = []string{"exec", "-T", "cully-server", "cully", "ui", "code"}
+		executable := "cully"
+		if *prebuilt {
+			executable = "/cully-release/cully-server"
+		}
+		action = []string{"exec", "-T", "cully-server", executable, "ui", "code"}
 	case "stop":
 		action = []string{"stop"}
 	default:
@@ -51,6 +61,9 @@ func runUIStack(args []string) error {
 		bin, command = "docker", []string{"compose"}
 	}
 	command = append(command, "--project-name", *project, "--file", *file)
+	if *prebuilt {
+		command = append(command, "--file", filepath.Join(filepath.Dir(*file), "compose.ui.prebuilt.yaml"))
+	}
 	if *envFile != "" {
 		command = append(command, "--env-file", *envFile)
 	}

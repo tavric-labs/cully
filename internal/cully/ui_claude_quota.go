@@ -130,7 +130,8 @@ func (a *uiAgent) runClaude(m *uiManager, bin string, args []string, prompt stri
 func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prompt string, index int, token string) (retry, hasHistory bool) {
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = a.worktree
-	cmd.Env = uiAgentEnv(token)
+	env, secrets := uiClaudeEnv(token)
+	cmd.Env = env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -174,14 +175,32 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 	var rejected bool
 	var retryAt time.Time
 	var retire *time.Timer
-	var failedResult bool
+	var failedResult, authReported, authFailed bool
+	retireAttempt := func() {
+		a.mu.Lock()
+		a.stdin = nil
+		a.mu.Unlock()
+		_ = stdin.Close()
+		retire = time.AfterFunc(2*time.Second, func() {
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		})
+	}
 	_ = uiScanLines(stdout, 4*1024*1024, func(line []byte) {
-		if !retryAt.IsZero() {
+		if !retryAt.IsZero() || authFailed {
 			return
 		}
-		p := parseStreamLine(a.tokens.redactLine(line))
+		p := parseStreamLine(secrets.redactLine(a.tokens.redactLine(line)))
+		authReported = authReported || p.AuthError
 		if p.TurnDone {
-			failedResult = p.Events[0].Failed || p.QuotaError
+			failedResult = p.Events[0].Failed || p.QuotaError || p.AuthError
+			if p.AuthError || failedResult && (authReported || uiClaudeLoginError.MatchString(p.Final)) {
+				authFailed = true
+				p.TurnDone = false
+				retireAttempt()
+				a.applyParsed(p)
+				return
+			}
+			authReported = false
 		}
 		if len(p.Uses) > 0 || p.Cost > 0 {
 			hasHistory = true
@@ -198,14 +217,8 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 						retryAt = m.claudeRetryTime(index, reset)
 						m.markClaudeQuotaRejected(index, retryAt)
 						p.TurnDone = false // keep the outstanding input and follow-ups for resumption
-						a.mu.Lock()
-						a.stdin = nil
-						a.mu.Unlock()
 						a.setState(uiPreparing)
-						_ = stdin.Close()
-						retire = time.AfterFunc(2*time.Second, func() {
-							_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-						})
+						retireAttempt()
 					}
 				} else {
 					hasHistory = true
@@ -231,7 +244,11 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 		a.setState(uiStopped)
 		return false, false
 	}
-	tail := stderr.String()
+	tail := secrets.redact(stderr.String())
+	if authFailed || authReported || (waitErr != nil && uiClaudeLoginError.MatchString(tail)) {
+		a.fail(uiClaudeAuthHelp(index, env))
+		return false, false
+	}
 	if index > 0 && retryAt.IsZero() && (waitErr != nil || rejected) {
 		reset := uiClaudeQuotaReset(tail, time.Now())
 		if !reset.IsZero() || rejected {
@@ -255,6 +272,21 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 		a.setState(uiDone)
 	}
 	return false, false
+}
+
+var uiClaudeLoginError = regexp.MustCompile(`(?im)^(?:not logged in\b|please (?:run /login|log in|sign in)\b|(?:API Error:\s*)?(?:401\b|invalid api key\b|invalid bearer token\b))`)
+
+func uiClaudeAuthHelp(index int, env []string) string {
+	if index > 0 {
+		return "Claude rejected the subscription token. Update the token file, restart Cully, and retry the task."
+	}
+	for _, pair := range env {
+		name, value, _ := strings.Cut(pair, "=")
+		if value != "" && uiClaudeCredential(name) {
+			return "Claude rejected its configured credentials. Check the API key or subscription token on the Cully host, then retry the task."
+		}
+	}
+	return "Claude Code needs sign-in. Run claude auth login where Cully runs Claude, then retry the task."
 }
 
 // Match CLI and provider quota errors without treating an unrelated error such

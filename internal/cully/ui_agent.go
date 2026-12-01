@@ -751,21 +751,41 @@ func uiCurrentBranch(dir string) string {
 }
 
 func uiAgentEnv(token string) []string {
+	env, _ := uiHarnessEnv(token, false)
+	return env
+}
+
+func uiClaudeEnv(token string) ([]string, *uiTokenPool) {
+	return uiHarnessEnv(token, true)
+}
+
+func uiClaudeCredential(name string) bool {
+	return name == "ANTHROPIC_API_KEY" || name == "ANTHROPIC_AUTH_TOKEN" || name == "CLAUDE_CODE_OAUTH_TOKEN"
+}
+
+func uiHarnessEnv(token string, inheritClaudeAuth bool) ([]string, *uiTokenPool) {
 	var env []string
+	secrets := &uiTokenPool{}
 	for _, kv := range os.Environ() {
-		k, _, _ := strings.Cut(kv, "=")
+		k, v, _ := strings.Cut(kv, "=")
 		switch {
-		case k == "ANTHROPIC_API_KEY", k == "ANTHROPIC_AUTH_TOKEN", k == "CLAUDE_CODE_OAUTH_TOKEN",
-			uiTokenKey.MatchString(k),
-			strings.HasPrefix(k, "CULLY_PANE"), k == "CULLY_SESSION", k == "CULLY_AGENT", k == "MODEL_HINT_GUARD":
+		case uiTokenKey.MatchString(k), strings.HasPrefix(k, "CULLY_PANE"), k == "CULLY_SESSION", k == "CULLY_AGENT", k == "MODEL_HINT_GUARD":
 			continue
+		case uiClaudeCredential(k):
+			if !inheritClaudeAuth || token != "" {
+				continue
+			}
+			if v != "" {
+				secrets.vals = append(secrets.vals, v)
+			}
 		}
 		env = append(env, kv)
 	}
 	if token != "" {
 		env = append(env, "CLAUDE_CODE_OAUTH_TOKEN="+token)
+		secrets.vals = append(secrets.vals, token)
 	}
-	return env
+	return env, secrets
 }
 
 type uiTail struct {
