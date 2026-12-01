@@ -58,6 +58,7 @@ type uiParsed struct {
 	Context      int       // tokens in the context after this call, when it reported them
 	Window       int       // the model's context window, as reported with a result
 	Cost         float64   // what the session has cost so far at list price, as reported
+	QuotaError   bool      // a Claude assistant message with the provider rate-limit error code
 	Limits       *uiLimits // the account's usage limits, when the agent reported them
 	Compacted    bool      // the harness compacted the history on this line
 	SessionID    string    // the harness's own session id, from its start line
@@ -79,6 +80,7 @@ type uiLimits struct {
 	SevenDay uiWindow `json:"sevenDay"`
 	Status   string   `json:"status"`
 	Seen     int64    `json:"seen"` // when the page last heard it, unix seconds
+	reset    int64    // reset reported by the rate-limit event itself
 }
 
 // uiTokens is what one turn used, as the agent reported it. Cache reads cost a
@@ -191,6 +193,9 @@ func parseStreamLine(line []byte) uiParsed {
 		if info, ok := raw["rate_limit_info"].(map[string]any); ok {
 			lim := &uiLimits{}
 			lim.Status, _ = info["status"].(string)
+			if t, ok := info["resetsAt"].(float64); ok {
+				lim.reset = int64(t)
+			}
 			if w, ok := info["unifiedWindows"].(map[string]any); ok {
 				lim.FiveHour = uiWindowOf(w["five_hour"])
 				lim.SevenDay = uiWindowOf(w["seven_day"])
@@ -199,6 +204,7 @@ func parseStreamLine(line []byte) uiParsed {
 		}
 	case "result":
 		out.TurnDone = true
+		out.QuotaError = uiNum(raw["api_error_status"]) == 429
 		if mu, ok := raw["modelUsage"].(map[string]any); ok {
 			for _, v := range mu {
 				if m, ok := v.(map[string]any); ok {
@@ -213,12 +219,25 @@ func parseStreamLine(line []byte) uiParsed {
 		}
 		failed, _ := raw["is_error"].(bool)
 		text, _ := raw["result"].(string)
+		if failed && text == "" {
+			if list, ok := raw["errors"].([]any); ok {
+				var messages []string
+				for _, item := range list {
+					if message, ok := item.(string); ok {
+						messages = append(messages, message)
+					}
+				}
+				text = strings.Join(messages, "\n")
+			}
+		}
 		out.Final = text
 		if u, ok := raw["usage"].(map[string]any); ok {
 			out.Usage = &uiTokens{Input: uiNum(u["input_tokens"]), CacheRead: uiNum(u["cache_read_input_tokens"]), CacheWrite: uiNum(u["cache_creation_input_tokens"]), Output: uiNum(u["output_tokens"])}
 		}
 		out.Events = append(out.Events, uiEvent{Kind: "result", Text: clipUIText(text), Failed: failed})
 	case "assistant", "user":
+		code, _ := raw["error"].(string)
+		out.QuotaError = kind == "assistant" && code == "rate_limit"
 		msg, _ := raw["message"].(map[string]any)
 		if u, ok := msg["usage"].(map[string]any); ok && kind == "assistant" {
 			out.Context = uiNum(u["input_tokens"]) + uiNum(u["cache_read_input_tokens"]) + uiNum(u["cache_creation_input_tokens"])

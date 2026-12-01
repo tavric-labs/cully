@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Make browser UI unit tests independent of the calendar and speed them up by limiting large transcript fixtures to prompt-size coverage and marking completed task fakes as finished.
+
+- In the browser UI, Claude subscription tasks skip accounts with exhausted quota and resume in the same worktree on an available account when a turn hits a limit. Tasks wait for quota when every configured account is exhausted.
+
 - Make the browser UI's API faster on a large library: heavy answers (library, setup, harness versions) are built ahead and served from a kept copy that refreshes in the background, JSON answers carry an ETag and answer 304 to a client that revalidates, and JSON is compressed after it is hashed. A task keeps at most 5000 events and a capped number of sessions, tool calls are forgotten once answered, and `GET /api/agents/{id}?tail=N&before=SEQ` and `/events?tail=N` serve a window of a task's events. API answers stay `no-store`.
 
 - Opening a long task in the browser UI no longer replays its whole history. The page draws the latest 200 messages, streams from there, resumes after a reconnect without repeating anything, and offers "Show earlier messages" to page back. The conversation and tool records the page keeps are bounded however long the task runs. The Sessions search box now has a short prompt that fits on a phone, and the "Summary so far" card no longer pushes the message you are reading when it appears.

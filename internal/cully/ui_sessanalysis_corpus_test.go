@@ -74,9 +74,9 @@ func uiWriteFinishedTranscript(t *testing.T, dir, id, cwd string) {
 	w.write(dir, 2*time.Hour)
 }
 
-// uiWriteAnalysisCorpus writes every case. claude is the Claude projects folder, codexHome and cursorHome
-// the other harnesses' homes.
-func uiWriteAnalysisCorpus(t *testing.T, claude, codexHome, cursorHome, repo string) []uiCorpusCase {
+// uiWriteAnalysisCorpus writes fake sessions into the harnesses' respective homes.
+// Only prompt-size tests and manual runs need the large transcript.
+func uiWriteAnalysisCorpus(t *testing.T, claude, codexHome, cursorHome, repo string, includeLarge bool) []uiCorpusCase {
 	t.Helper()
 	var cases []uiCorpusCase
 	n := 0
@@ -212,13 +212,17 @@ func uiWriteAnalysisCorpus(t *testing.T, claude, codexHome, cursorHome, repo str
 
 	// 14. Huge: 300 requests with long text.
 	w, c = next("huge", "claude", "unclear", "low")
-	w.base = time.Now().Add(-13 * time.Hour).UTC()
-	long := strings.Repeat("please reconsider the retry policy for the worker queue and explain the tradeoffs in detail ", 40)
-	for i := 0; i < 300; i++ {
-		w.user(i*2, fmt.Sprintf("Step %d: %s", i, long))
-		w.say(i*2+1, fmt.Sprintf("Reply %d: %s", i, long))
+	if includeLarge {
+		w.base = time.Now().Add(-13 * time.Hour).UTC()
+		long := strings.Repeat("please reconsider the retry policy for the worker queue and explain the tradeoffs in detail ", 40)
+		for i := 0; i < 300; i++ {
+			w.user(i*2, fmt.Sprintf("Step %d: %s", i, long))
+			w.say(i*2+1, fmt.Sprintf("Reply %d: %s", i, long))
+		}
+		done(w, c, 2*time.Hour)
+	} else {
+		cases = cases[:len(cases)-1] // keep subsequent fixture IDs stable
 	}
-	done(w, c, 2*time.Hour)
 
 	// 15. User says it is still broken after the last reply.
 	w, c = next("user-says-broken", "claude", "failed", "medium")
@@ -302,10 +306,15 @@ func uiWriteAnalysisCorpus(t *testing.T, claude, codexHome, cursorHome, repo str
 // uiCorpusManager builds a manager over a fresh corpus.
 func uiCorpusManager(t *testing.T) (*uiManager, []uiCorpusCase) {
 	t.Helper()
+	return uiCorpusManagerWithLarge(t, false)
+}
+
+func uiCorpusManagerWithLarge(t *testing.T, includeLarge bool) (*uiManager, []uiCorpusCase) {
+	t.Helper()
 	m, repo, _ := uiIndexManager(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("CURSOR_HOME", t.TempDir())
-	cases := uiWriteAnalysisCorpus(t, filepath.Join(ConfigDir(), "projects", "enc"), os.Getenv("CODEX_HOME"), os.Getenv("CURSOR_HOME"), repo)
+	cases := uiWriteAnalysisCorpus(t, filepath.Join(ConfigDir(), "projects", "enc"), os.Getenv("CODEX_HOME"), os.Getenv("CURSOR_HOME"), repo, includeLarge)
 	m.indexSessions(1000)
 	return m, cases
 }
@@ -318,7 +327,7 @@ func TestWriteAnalysisCorpusForManualRun(t *testing.T) {
 	}
 	repo := filepath.Join(out, "work", "shop")
 	_ = os.MkdirAll(repo, 0o755)
-	cases := uiWriteAnalysisCorpus(t, filepath.Join(out, ".claude", "projects", "enc"), filepath.Join(out, ".codex"), filepath.Join(out, ".cursor"), repo)
+	cases := uiWriteAnalysisCorpus(t, filepath.Join(out, ".claude", "projects", "enc"), filepath.Join(out, ".codex"), filepath.Join(out, ".cursor"), repo, true)
 	t.Logf("wrote %d sessions", len(cases))
 }
 
