@@ -689,6 +689,9 @@ func TestLibraryWarmTimingWith1000Sessions(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds 1000 transcripts")
 	}
+	if raceEnabled {
+		t.Skip("timing budget is meaningless under the race detector")
+	}
 	srv, m, repo := uiTestServer(t, true)
 	saved := uiListProcs
 	uiListProcs = func() []uiProc { return nil }

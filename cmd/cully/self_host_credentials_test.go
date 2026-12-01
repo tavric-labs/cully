@@ -91,6 +91,9 @@ func TestSelfHostCredentialsPreserveConfigAndRejectUnsafePaths(t *testing.T) {
 	if err := os.Mkdir(shared, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(shared, 0o755); err != nil { // Mkdir honours the umask
+		t.Fatal(err)
+	}
 	if _, err := ensureSelfHostCredentials(filepath.Join(shared, "config.json"), filepath.Join(root, "missing.env")); err == nil {
 		t.Fatal("accepted a shared credential directory")
 	}

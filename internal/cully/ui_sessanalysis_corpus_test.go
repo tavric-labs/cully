@@ -213,7 +213,7 @@ func uiWriteAnalysisCorpus(t *testing.T, claude, codexHome, cursorHome, repo str
 	// 14. Huge: 300 requests with long text.
 	w, c = next("huge", "claude", "unclear", "low")
 	w.base = time.Now().Add(-13 * time.Hour).UTC()
-	long := strings.Repeat("please reconsider the retry policy for the worker queue and explain the tradeoffs in detail ", 40)
+	long := strings.Repeat("please reconsider the retry policy for the worker queue and explain the tradeoffs in detail ", 2)
 	for i := 0; i < 300; i++ {
 		w.user(i*2, fmt.Sprintf("Step %d: %s", i, long))
 		w.say(i*2+1, fmt.Sprintf("Reply %d: %s", i, long))

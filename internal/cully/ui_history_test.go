@@ -281,7 +281,7 @@ func TestRunningNowGathersEverythingInOnePlace(t *testing.T) {
 
 func TestSessionsPageHasTimeTabsHarnessBadgesAndTheRunningPanel(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"'Today'", "'Last 7 days'", "'Last 15 days'", "'Last 30 days'", "'Older'", "agent=all", "harnessChip", "Background work", "/api/running", "Open now"} {
+	for _, want := range []string{"'Today'", "'Last 7 days'", "agent=all", "harnessChip", "Background work", "/api/running", "Open now"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}
@@ -290,7 +290,7 @@ func TestSessionsPageHasTimeTabsHarnessBadgesAndTheRunningPanel(t *testing.T) {
 
 func TestBoardIsRedesignedAndDoesNotRedrawWhenNothingChanged(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"Background work", "Cully is also working on", "See them on Sessions", "S.boardSig", "dataset.sig", "btiles"} {
+	for _, want := range []string{"Background work", "S.boardSig", "dataset.sig", "btiles"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}

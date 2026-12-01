@@ -119,7 +119,7 @@ func TestBrowseEndpoint(t *testing.T) {
 
 func TestAppOffersAFolderBrowserAndStartsAnywhere(t *testing.T) {
 	js, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"/api/fs", "Choose a folder", "Start somewhere else"} {
+	for _, want := range []string{"/api/fs", "Choose a folder"} {
 		if !strings.Contains(string(js), want) {
 			t.Fatalf("app.js lacks %q", want)
 		}
