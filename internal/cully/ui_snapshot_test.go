@@ -76,13 +76,15 @@ func TestOpenSessionsCarryTheirSnapshotAndLimitsAreGatheredAcrossHarnesses(t *te
 
 func TestTaskPanelShowsContextLimitsTokensAndEveryHarness(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"function drawTaskPanel", "Context window", "Usage limits", "Last 5 hours", "Last 7 days", "Tasks today", "Tasks this week", "Other harnesses", "Cursor does not record usage limits", "function snapChip", "'#/task/'", "#/agent/", "/api/limits"} {
+	for _, want := range []string{"function drawTaskPanel", "Context window", "Usage limits", "Last 5 hours", "Last 7 days", "Tasks today", "Tasks this week", "Other harnesses", "Cursor does not record usage limits", "function snapChip", "'#/task/'", "/details/", "/api/limits"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}
 	}
 	idx, _ := uiStaticFS.ReadFile("ui_static/index.html")
-	if !strings.Contains(string(idx), `id="taskpanel"`) {
-		t.Error("index.html has no task panel")
+	for _, id := range []string{`id="taskpanel"`, `id="taskgraph"`} {
+		if !strings.Contains(string(idx), id) {
+			t.Errorf("index.html lacks %s in the task sidebar", id)
+		}
 	}
 }
