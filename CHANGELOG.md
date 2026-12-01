@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make buttons the same height across the board, team, task cards and composer, including compact density, by using the shared control sizes.
+
 - Give prebuilt Docker task servers a local account entry for their configured UID and support forwarding an SSH agent to tasks.
 
 - Restore Continue for saved tasks and let users choose an available workspace when the original folder is missing.

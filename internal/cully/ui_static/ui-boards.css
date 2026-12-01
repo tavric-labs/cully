@@ -136,7 +136,7 @@ html #board .bcol { gap: 0; }
 #board .bcard .row .chip.warn { white-space: normal; align-items: flex-start; line-height: 1.45; padding: 2px 8px; border-radius: var(--r-m); background: color-mix(in srgb, var(--amber) 22%, var(--raised)); color: var(--ink); border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent); font-weight: 500; }
 #board .bcard .row .chip.warn svg { flex: none; margin-top: 2px; }
 #board .bcard .bactions { margin: 0 0 0 10px; padding: var(--sp-2) 0 0; gap: 2px; border-top: 1px solid var(--line); flex-wrap: wrap; row-gap: 2px; align-items: center; }
-#board .bcard .bactions .btn { box-shadow: none; min-height: 28px; padding: 2px 8px; border-color: transparent; color: var(--soft); background: transparent; font-weight: 500; font-size: var(--t-xs); gap: 5px; }
+#board .bcard .bactions .btn { box-shadow: none; min-height: var(--d-ctl-s); padding: 2px 8px; border-color: transparent; color: var(--soft); background: transparent; font-weight: 500; font-size: var(--t-xs); gap: 5px; }
 #board .bcard .bactions .btn:hover { background: var(--surface2); color: var(--ink); border-color: transparent; }
 #board .bcard .bactions .btn:not(.ghost) { font-weight: 600; }
 #board .bcard.queued .bactions .btn:first-child { background: var(--forest); color: var(--on-primary); padding: 2px 10px; }
@@ -277,7 +277,7 @@ html #team .astat.hot b { color: var(--link); }
 /* the footer: run, open, then the quiet actions, then a menu for the rare ones */
 #team .ac-foot { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; padding-top: var(--sp-3); border-top: 1px solid var(--line); margin-top: auto; }
 #team .ac-foot .sp { flex: 1 1 4px; min-width: 4px; }
-#team .ac-foot .btn.small { min-height: 28px; font-size: var(--t-xs); padding-left: 7px; padding-right: 7px; }
+#team .ac-foot .btn.small { min-height: var(--d-ctl-s); font-size: var(--t-xs); padding-left: 7px; padding-right: 7px; }
 #team .ac-foot .btn.ghost { background: transparent; box-shadow: none; border-color: transparent; color: var(--soft); }
 #team .ac-foot .btn.ghost:hover { background: var(--surface2); color: var(--ink); border-color: transparent; }
 #team .ac-foot .btn:not(.ghost) { padding: 3px 12px; }
@@ -438,7 +438,7 @@ html #team .astat.hot b { color: var(--link); }
 .tasks-page .tsess { gap: 6px; font-size: var(--t-xs); min-width: 0; }
 .tasks-page .tsess code { font-size: var(--t-xs); }
 .tasks-page .tcard > .row:last-child { margin-top: auto; padding-top: var(--sp-2); border-top: 1px solid var(--line); gap: var(--sp-1); }
-.tasks-page .tcard > .row:last-child .btn.small { min-height: 28px; font-size: var(--t-xs); }
+.tasks-page .tcard > .row:last-child .btn.small { min-height: var(--d-ctl-s); font-size: var(--t-xs); }
 
 /* ============================ LIST TOOLS (lists.js): views, filters, grouping, peek, bulk bar ============================ */
 .lbar { display: flex; flex-flow: row wrap; align-items: center; gap: var(--sp-2) var(--sp-3); max-width: var(--page-max); margin: 0 auto var(--sp-4); }
