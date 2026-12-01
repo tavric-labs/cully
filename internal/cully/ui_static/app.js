@@ -386,12 +386,13 @@
     if (location.hash === '#/dashboard/setup' || location.hash === '#/dashboard/status') { location.replace('#/setup'); return; }
     if (location.hash === '#/dashboard/rules') { location.replace('#/improve/rules'); return; }
     if (location.hash === '#/dashboard/permissions') { location.replace('#/harness/permissions'); return; }
+    if (location.hash === '#/improve/skills') { location.replace('#/harness/skills'); return; }
     if (location.hash === '#/background') { location.replace('#/dashboard/background'); return; }
     if (/^#\/agent\//.test(location.hash)) { location.replace(location.hash.replace('#/agent/', '#/task/')); return; }
     S.route = parseHash();
     if (S.route.name === 'dashboard' && REDIRECT[S.route.panel]) { location.replace('#/dashboard/' + REDIRECT[S.route.panel] + (S.route.panel === 'history' && S.route.kind ? '/' + S.route.kind : '')); return; }
-    const section = S.route.name === 'harness' ? 'harness' : S.route.name === 'team' ? 'team' : S.route.name === 'board' ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
-    const navKey = { agents: 'tasks', board: 'tasks', harness: 'setup', improve: 'setup' }[section] || section; // Board is a Tasks view; Harness and Improve Cully live in Setup
+    const section = S.route.name === 'harness' || S.route.name === 'improve' ? 'setup' : S.route.name === 'team' ? 'team' : S.route.name === 'board' ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
+    const navKey = { agents: 'tasks', board: 'tasks' }[section] || section; // Board is a Tasks view; Harness and Improve Cully already map to the Setup page
     for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('active', a.dataset.route === navKey);
     { const more = $('navmore'); if (more) { more.classList.toggle('active', !!more.querySelector('.navpop a.active')); more.open = false; } }
     for (const s of ['agents', 'board', 'dashboard', 'sessions', 'team', 'harness', 'setup', 'improve', 'inbox', 'prefs']) $('view-' + s).hidden = s !== (section === 'notfound' ? 'board' : section); // the not-found page borrows the Board's frame
@@ -3142,9 +3143,6 @@
       return card;
     };
     const counts = { running: 0, scheduled: 0, draft: 0, idle: 0 }; for (const a of list) counts[stateOf(a)]++;
-    const weekAgo = Date.now() - 7 * 864e5; const weekRuns = list.flatMap((a) => a.runs).filter((r) => new Date(r.started).getTime() > weekAgo);
-    const weekOk = weekRuns.filter((r) => r.status === 'done').length;
-    const stat = (n, label, tone) => h('div', { class: 'astat' + (tone ? ' ' + tone : '') }, h('b', {}, String(n)), h('span', {}, label));
     const filters = [['all', 'All', list.length], ['running', 'Running', counts.running], ['scheduled', 'Scheduled', counts.scheduled], ['idle', 'On demand', counts.idle], ['draft', 'Drafts', counts.draft]];
     const grid = h('div', { class: 'agentgrid' }, ...list.map(card));
     let want = 'all';
@@ -3157,26 +3155,8 @@
     q.addEventListener('keydown', (e) => { if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = ''; S.agentQuery = ''; applyFilter(want); } });
     for (const [f, label, n] of filters) { if (f !== 'all' && !n) continue; pills.append(h('button', { class: 'pill', role: 'tab', 'data-f': f, onclick: () => applyFilter(f) }, label, h('span', { class: 'pn' }, String(n)))); }
     if (![...pills.children].some((b) => b.dataset.f === want)) want = 'all';
-    const descIn = h('input', { type: 'text', class: 'desc-in', autocomplete: 'off', 'aria-label': 'Describe an agent', placeholder: 'Describe an agent, for example: each weekday, check my open pull requests' });
-    const descBtn = h('button', { type: 'button', class: 'btn', disabled: true, title: 'Type what the agent should do first' }, icon('spark'), 'Draft it');
-    const syncDesc = () => { descBtn.disabled = !!S.drafting || !descIn.value.trim(); descBtn.title = descIn.value.trim() ? 'Let Cully draft the agent from this description' : 'Type what the agent should do first'; };
-    descIn.addEventListener('input', syncDesc);
-    const draftIt = async () => {
-      const text = descIn.value.trim(); if (!text || S.drafting) return;
-      S.drafting = true; descBtn.disabled = true; descBtn.textContent = 'Drafting…'; descIn.readOnly = true;
-      try { const d = await api('/api/identities/draft', { method: 'POST', body: JSON.stringify({ text }) }); descIn.value = ''; openAgentForm({ ...d, id: null, scope: 'project', enabled: !!d.schedule, folder: S.opts.repo || (S.info && S.info.repos[0]) || '' }, tools, again); }
-      catch (e) { descErr.textContent = e.message.charAt(0).toUpperCase() + e.message.slice(1) + '. Your text is still here.'; descErr.hidden = false; descIn.setAttribute('aria-invalid', 'true'); descIn.setAttribute('aria-describedby', 'desc-err'); }
-      S.drafting = false; descIn.readOnly = false; descBtn.replaceChildren(icon('spark'), 'Draft it'); syncDesc();
-    };
-    descBtn.addEventListener('click', draftIt);
-    descIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); draftIt(); } });
-    if (S.drafting) { descBtn.disabled = true; descBtn.textContent = 'Drafting…'; }
-    descIn.id = 'desc-in';
-    const descErr = h('p', { class: 'err', id: 'desc-err', hidden: true });
-    descIn.addEventListener('input', () => { descErr.hidden = true; descIn.removeAttribute('aria-invalid'); descIn.removeAttribute('aria-describedby'); });
-    const describeBar = h('div', { class: 'describe-wrap' }, h('label', { class: 'opt-label', for: 'desc-in' }, 'Describe an agent in a sentence and Cully drafts it for you to review'), h('div', { class: 'describe' }, descIn, descBtn), descErr);
     const askNow = async (btn) => { const back = busy(btn, 'Looking for agents…'); try { const r = await api('/api/agent-suggestions/run', { method: 'POST' }); toast(r.added ? r.added + ' new ' + (r.added === 1 ? 'proposal' : 'proposals') : 'Nothing new to propose right now'); again(); } catch (e) { toast(e.message, true); back(); } };
-    const askBtn = h('button', { class: 'btn ghost small sp' }, icon('spark'), proposals.length ? 'Look again' : 'Ask Cully for ideas');
+    const askBtn = h('button', { class: 'btn ghost' }, icon('spark'), proposals.length ? 'Look again' : 'Ask Cully for ideas');
     askBtn.addEventListener('click', () => askNow(askBtn));
     const proposalCard = (p) => { const cur = p.replaces ? list.find((x) => x.id === p.replaces) : null; return h('li', { class: 'hrow' },
       h('div', { class: 'hmain' }, h('div', { class: 'ht' }, p.name, cur ? h('span', { class: 'chip run-partial' }, 'Updates an agent you have') : h('span', { class: 'chip' }, 'New'), p.schedule ? h('span', { class: 'chip' }, 'Runs ' + p.schedule) : h('span', { class: 'chip' }, 'On demand'), h('span', { class: 'chip' }, icon('folder'), p.folder.split('/').pop())),
@@ -3187,28 +3167,16 @@
         h('button', { class: 'btn ghost small', onclick: async () => { try { await api('/api/agent-suggestions/' + p.id + '/dismissed', { method: 'POST' }); again(); } catch (e) { toast(e.message, true); } } }, 'Dismiss'),
         ...window.CullyLedger.proposalButtons(p, again, false))); };
     keepView(box, () => { box.replaceChildren(
-      toolbar('Agents', 'Named workers with a role of their own. Each keeps notes between runs and can run on a schedule.', window.CullyLedger.link('agent'), h('button', { class: 'btn', onclick: () => openAgentForm(null, tools, again) }, icon('plus'), 'New agent')),
-      h('details', { class: 'lib-card', ...(list.length ? {} : { open: true }) }, h('summary', {}, h('b', {}, 'What an agent is and how it works')),
-        h('ol', { class: 'how' },
-          h('li', {}, h('b', {}, 'Identity'), 'A name, a one-line role and instructions on how it works. Cully adds them to the start of every run, so they stay the same and the prompt cache can reuse them.'),
-          h('li', {}, h('b', {}, 'Tools'), 'Only the tool groups you pick. The always-blocked list from Harness permissions still applies.'),
-          h('li', {}, h('b', {}, 'A folder'), 'It runs as a task in its own worktree of that folder, so your checkout is untouched. Runs show on the Tasks tab.'),
-          h('li', {}, h('b', {}, 'Notes'), 'At the end of a run it saves up to three short facts. The next run starts by reading them. The notes are capped at 2,200 characters and the newest win.'),
-          h('li', {}, h('b', {}, 'Schedule'), 'Run it now, every hour, or every day while the Cully page server is running. Each run keeps a short summary.'))),
-      h('section', { class: 'lib-card' + (proposals.length ? '' : ' suggest-empty') }, h('div', { class: 'row' }, h('b', {}, 'Suggested for you'), askBtn),
-        proposals.length ? h('ul', { class: 'hrows' }, ...proposals.map(proposalCard))
-          : h('p', { class: 'faint small' }, 'Cully reads your analysed sessions and proposes agents for work you repeat or skip. You review each one before it exists.')),
-      describeBar,
-      list.length ? h('div', { class: 'astats' }, stat(list.length, list.length === 1 ? 'agent' : 'agents'), stat(counts.running, 'running now', counts.running ? 'hot' : ''), stat(counts.scheduled, 'on a schedule'), stat(weekRuns.length, 'runs this week'), stat(weekRuns.length ? Math.round((100 * weekOk) / weekRuns.length) + '%' : 'none', 'finished well')) : null,
+      toolbar('Agents', 'Named workers with their own role, notes and optional schedule.', askBtn, window.CullyLedger.link('agent'), h('button', { class: 'btn', onclick: () => openAgentForm(null, tools, again) }, icon('plus'), 'New agent')),
+      proposals.length ? h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Suggested for you')), h('ul', { class: 'hrows' }, ...proposals.map(proposalCard))) : null,
       list.length ? h('div', { class: 'agentbar' }, pills, list.length > 6 ? q : null) : null,
       list.length ? nomatch : null,
-      list.length ? grid : (() => { const c = emptyCard('No agents yet', 'Create one for work you repeat: watching pull requests, guarding the tests, checking dependencies.', null, null); c.append(h('button', { type: 'button', class: 'btn small', onclick: () => openAgentForm(null, tools, again) }, icon('plus'), 'New agent')); return c; })(),
+      list.length ? grid : (() => { const c = emptyCard('No agents yet', 'Create one for work you repeat: watching pull requests, guarding the tests, checking dependencies.', null, null); return c; })(),
       window.CullyLedger.housekeeping(health, list, again, (a) => openAgentForm(a, tools, again)),
       archived);
     if (list.length) applyFilter(want); });
-    { const di = box.querySelector('.desc-in'); if (di && di.value) di.dispatchEvent(new Event('input')); } // a restored description enables Draft it again
     clearTimeout(S.teamTimer); // one poll chain only, however many times the page was redrawn
-    const poll = () => { if (S.route.name !== 'team') return; if (S.drafting || document.querySelector('#modal-root .modal')) { S.teamTimer = setTimeout(poll, 4000); return; } again(); };
+    const poll = () => { if (S.route.name !== 'team') return; if (document.querySelector('#modal-root .modal')) { S.teamTimer = setTimeout(poll, 4000); return; } again(); };
     if (live) S.teamTimer = setTimeout(poll, 4000);
   }
   const uiShort = (t, n) => (t.length > n ? t.slice(0, n) + '…' : t);
@@ -3600,14 +3568,14 @@
 
   const HARNESS_SECTIONS = [['overview', 'Overview'], ['permissions', 'Permissions'], ['servers', 'Connected servers'], ['tools', 'Tools'], ['skills', 'Skills'], ['hooks', 'Hooks'], ['more', 'Plugins and commands']];
   async function renderHarness() {
-    const box = $('harness');
+    const box = setupFrame('harness');
     const tasksAgent = (mcpUsed()[0] || { agent: 'claude' }).agent;
     const agent = S.harnessAgent || tasksAgent;
     const section = S.route.tab && HARNESS_SECTIONS.some((t) => t[0] === S.route.tab) ? S.route.tab : 'overview';
     const go = (a, t) => { S.harnessAgent = a; if (location.hash === '#/harness/' + t) renderHarness(); else location.hash = '#/harness/' + t; };
     const infos = {};
     // Reading the three programs can take a few seconds on a cold start: show the page's own title at once, then a skeleton in the shape of the page
-    if (!box.querySelector('.hlayout')) box.replaceChildren(h('div', { class: 'bhead2' }, h('div', {}, h('h2', {}, 'Harness'), h('p', { class: 'faint' }, 'The program that runs the model: its servers, tools, skills and permissions.'))),
+    if (!box.querySelector('.hlayout')) box.replaceChildren(
       h('div', { class: 'skeleton hskel', 'aria-busy': 'true', role: 'status', 'aria-label': 'Reading Claude, Codex and Cursor from this machine' },
         h('div', { class: 'hsk-cards' }, h('i'), h('i'), h('i')),
         h('div', { class: 'hsk-main' }, h('div', { class: 'hsk-nav' }, h('i'), h('i'), h('i'), h('i'), h('i')), h('div', { class: 'hsk-body' }, h('i'), h('i'))),
@@ -3837,7 +3805,8 @@
     }
     const freshness = info.tasksUseIt ? h('div', { class: 'row fresh' }, h('span', { class: 'faint small' }, age == null ? (S.probeEmpty ? 'No server data yet: the last check found no servers' : 'Servers not checked yet') : 'Servers checked ' + (age < 60 ? 'just now' : Math.floor(age / 60) + ' min ago')),
       (() => { const b = h('button', { class: 'btn ghost small', title: 'See which servers connect. Uses a few tokens.' }, icon('refresh'), 'Check now'); b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Checking…'; try { await api('/api/harness/probe', { method: 'POST' }); } catch (e) { probeFailed(e); } renderHarness(); }); return b; })()) : null;
-    keepView(box, () => box.replaceChildren(h('div', { class: 'bhead2' }, h('div', {}, h('h2', {}, 'Harness'), h('p', { class: 'faint' }, 'The coding tool that runs the model (Claude Code, Codex or Cursor): its servers, tools, skills and permissions.')), freshness), picker, h('div', { class: 'hlayout' }, nav, body)));
+    if (S.route.name !== 'harness') return;
+    keepView(box, () => box.replaceChildren(...[freshness ? h('div', { class: 'bhead2' }, h('span', { class: 'sp' }), freshness) : null, picker].filter(Boolean), h('div', { class: 'hlayout' }, nav, body)));
     if (!sameView) box.scrollTop = 0;
   }
 
@@ -4557,9 +4526,8 @@
   // ----- setup page (#/setup) -----
   // A guided, never blocking stepper. Every step can be skipped and revisited; Finish always works.
   const SETUP_DOCS = 'https://docs.cully.net/choose-a-mode';
-  const SETUP_STEPS = [['check', 'Welcome and check'], ['mode', 'Choose a mode'], ['rules', 'Rules interview'], ['review', 'Review and approve'], ['plan', 'What Cully could do for you'], ['done', 'Done']];
-  const SETUP_HARNESS = ['claude', 'codex', 'cursor'];
-  const SU = { step: 'check', state: null, interview: null, ans: {}, qi: 0, proposal: null, approved: null, sugg: null, mcpUrl: '', busy: '', err: '', added: [] };
+    const SETUP_HARNESS = ['claude', 'codex', 'cursor'];
+  const SU = { step: '', state: null, interview: null, ans: {}, qi: 0, proposal: null, approved: null, sugg: null, mcpUrl: '', busy: '', err: '', added: [] };
   const suPost = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
 
   function copyBox(text) {
@@ -4568,9 +4536,8 @@
     } }, icon('copy'), 'Copy'));
   }
   async function renderSetupPage() {
-    const box = $('setup');
-    if (!SU.state) box.replaceChildren(h('p', { class: 'faint' }, 'Loading…'));
-    try { SU.state = await api('/api/setup/state'); } catch (e) { if (!SU.state) { box.replaceChildren(toolbar('Setup', 'A guided check of your agents, rules and background work.'), failCard(e, renderSetupPage)); return; } }
+    if (!SU.state) setupFrame('setup').replaceChildren(h('p', { class: 'faint' }, 'Loading…'));
+    try { SU.state = await api('/api/setup/state'); } catch (e) { if (!SU.state) { setupFrame('setup').replaceChildren(failCard(e, renderSetupPage)); return; } }
     if (SU.state.mode && !SU.mcpUrl) SU.mcpUrl = SU.state.mcpUrl || '';
     drawSetupPage();
     if (!SU.interview) loadInterview();
@@ -4585,45 +4552,50 @@
     if (S.route.name === 'setup') drawSetupPage();
   }
   function drawSetupPage() {
-    const box = $('setup');
+    const box = setupFrame('setup');
     if (!box || S.route.name !== 'setup') return;
     const st = SU.state || {};
-    const idx = SETUP_STEPS.findIndex((x) => x[0] === SU.step);
-    const doneIds = { check: SETUP_HARNESS.length && (st.harnesses || []).some((x) => x.linked), mode: !!st.mode, rules: !!(st.rules && st.rules.exists) || !!SU.approved, review: !!SU.approved || !!(st.rules && st.rules.exists), plan: SU.added.length > 0, done: !!st.done };
-    const rail = h('ol', { class: 'su-rail', 'aria-label': 'Setup steps' }, ...SETUP_STEPS.map(([id, title], i) => {
-      const done = !!(doneIds[id] || window.CullySetup.stepDone(id, st));
-      return h('li', {}, h('button', { class: 'su-step' + (id === SU.step ? ' on' : '') + (done ? ' done' : ''), 'aria-current': id === SU.step ? 'step' : null, onclick: () => goStep(id) },
-        h('span', { class: 'su-num' }, done ? icon('check') : String(i + 1)), h('span', { class: 'su-st' }, title)));
-    }));
-    const body = { check: suCheck, mode: suMode, rules: suRules, review: suReview, plan: suPlan, done: suDone }[SU.step]();
-    const nav = h('div', { class: 'su-nav' },
-      idx > 0 ? h('button', { class: 'btn ghost', onclick: () => goStep(SETUP_STEPS[idx - 1][0]) }, 'Back') : null, h('span', { class: 'sp' }),
-      // once a step is done the way on is a primary Continue; Skip is only for a step left undone
-      SU.step !== 'done' ? (doneIds[SU.step] || SU.step === 'check' ? h('button', { class: 'btn', onclick: () => goStep(SETUP_STEPS[idx + 1][0]) }, 'Continue') : h('button', { class: 'btn ghost', onclick: () => goStep(SETUP_STEPS[idx + 1][0]) }, 'Skip this step')) : null,
-      SU.step !== 'done' ? h('button', { class: 'btn ghost', title: 'Mark setup as finished and skip the remaining steps', onclick: suFinish }, 'Finish setup') : null);
+    if (SU.step) { // one step open: the checklist is a click away
+      const body = { mode: suMode, rules: suRules, review: suReview, plan: suPlan }[SU.step]();
+      box.replaceChildren(h('div', { class: 'su' }, h('button', { class: 'btn ghost small', onclick: () => goStep('') }, 'Back to checklist'), SU.err ? h('div', { class: 'err' }, SU.err) : null, body));
+      return;
+    }
+    const rules = st.rules || {}; const hs = SETUP_HARNESS.map((id) => ({ id, name: AGENT_LABEL[id] || id, ...((st.harnesses || []).find((x) => x.id === id) || { installed: false }) }));
+    const unlinked = hs.filter((x) => x.installed && !x.linked); const linked = hs.filter((x) => x.linked);
+    const pending = SU.proposal && !SU.approved;
+    const row = (ok, title, sub, ...act) => h('li', { class: 'sx-row' + (ok ? ' ok' : '') }, h('span', { class: 'sx-tick' }, ok ? icon('check') : null), h('div', { class: 'sx-main' }, h('b', {}, title), sub ? h('span', { class: 'faint small' }, sub) : null), h('div', { class: 'row' }, ...act));
+    const go = (label, step, primary) => h('button', { class: primary ? 'btn small' : 'btn ghost small', onclick: () => goStep(step) }, label);
+    const todo = [];
+    if (!st.mode) todo.push(row(false, 'Choose where memory lives', 'This computer, or a shared Cully server.', go('Choose', 'mode', true)));
+    if (pending) todo.push(row(false, 'Review your drafted rules', 'Nothing is saved until you approve.', go('Review', 'review', true)));
+    else if (!rules.exists) todo.push(row(false, 'Write your workflow rules', 'A short interview; you approve the result.', go('Start', 'rules', true)));
+    if (unlinked.length) todo.push(row(false, 'Link rules to ' + unlinked.map((x) => x.name).join(', '), 'Linking happens when you approve your rules.', go('Open rules', pending ? 'review' : 'rules', !todo.length)));
+    if (!hs.some((x) => x.installed)) todo.push(row(false, 'Install a coding agent', 'Claude Code, Codex or Cursor was not found on this machine.'));
+    const done = [];
+    if (st.mode) done.push(row(true, (st.mode === 'mcp' ? 'MCP mode' : 'Local mode'), st.mode === 'mcp' && SU.mcpUrl ? SU.mcpUrl : 'Memory stays on this computer.', go('Change', 'mode')));
+    if (rules.exists) done.push(row(true, 'Workflow rules saved', rules.lines ? rules.lines + ' lines' : '', h('a', { class: 'btn ghost small', href: '#/improve/rules' }, 'Edit')));
+    for (const x of linked) done.push(row(true, x.name, 'Linked' + (x.version ? ', version ' + x.version : '')));
     box.replaceChildren(h('div', { class: 'su' },
-      h('header', { class: 'su-head' }, h('h1', {}, 'Set up Cully'), h('p', { class: 'faint' }, 'Optional. You can start a task right now without any of this. Take the steps in any order, skip any of them, and come back later.'), st.done ? h('span', { class: 'pill done' }, 'Setup finished') : h('span', { class: 'pill waiting' }, 'Not finished')),
-      h('div', { class: 'su-grid' }, rail, h('section', { class: 'su-body' }, SU.err ? h('div', { class: 'err' }, SU.err) : null, body, nav))));
+      SU.err ? h('div', { class: 'err' }, SU.err) : null,
+      h('section', { class: 'sx-sec' }, h('h2', {}, 'To do'), todo.length ? h('ul', { class: 'sx-list' }, ...todo) : h('p', { class: 'faint' }, 'Nothing left. Cully is set up.')),
+      done.length ? h('section', { class: 'sx-sec' }, h('h2', {}, 'Connected'), h('ul', { class: 'sx-list' }, ...done)) : null,
+      h('section', { class: 'sx-sec' }, h('h2', {}, 'More'), h('ul', { class: 'sx-list' },
+        row(SU.added.length > 0, 'Agents and jobs Cully could add', 'Suggested from your sessions.', go('See ideas', 'plan')),
+        row(false, 'Prefer the terminal?', null, copyBox('cully setup')))),
+      st.done ? null : h('div', { class: 'row' }, h('button', { class: 'btn ghost', title: 'Mark setup as finished; the banner on Tasks goes away', onclick: suFinish }, 'Finish setup'))));
   }
   async function suFinish() {
-    try { SU.state = await suPost('/api/setup/complete'); S.info = await api('/api/info').catch(() => S.info); goStep('done'); } catch (e) { SU.err = e.message; drawSetupPage(); }
+    try { SU.state = await suPost('/api/setup/complete'); S.info = await api('/api/info').catch(() => S.info); drawSetupPage(); toast('Setup finished'); } catch (e) { SU.err = e.message; drawSetupPage(); }
   }
-
-  // 1. Welcome and check
-  function suCheck() {
-    const st = SU.state || {};
-    const byId = Object.fromEntries((st.harnesses || []).map((x) => [x.id, x]));
-    const cards = SETUP_HARNESS.map((id) => {
-      const x = byId[id] || { id, name: AGENT_LABEL[id] || id, installed: false };
-      return h('div', { class: 'su-card' }, h('div', { class: 'row' }, h('b', {}, x.name || AGENT_LABEL[id]), h('span', { class: 'sp' }), h('span', { class: 'pill ' + (x.installed ? 'done' : '') }, x.installed ? 'Installed' : 'Not installed')),
-        h('p', { class: 'faint small' }, x.installed ? (x.version ? 'Version ' + x.version : 'Version not reported') : 'Not found on this machine.'),
-        x.installed ? h('div', { class: 'row su-linkrow' }, h('span', { class: 'pill ' + (x.linked ? 'done' : 'waiting') }, x.linked ? 'Linked to the shared skill' : 'Not linked yet'),
-          x.linked ? null : h('button', { type: 'button', class: 'btn small', title: 'Linking happens when you approve your rules in step 4', onclick: () => goStep('rules') }, 'Link in steps 3 and 4')) : null,
-        x.linked && x.skillPath ? h('p', { class: 'faint small su-path' }, x.skillPath) : null);
-    });
-    return h('div', {}, h('h2', {}, 'Welcome'), h('p', { class: 'su-lead' }, 'Cully keeps your rules (how you like agents to work) and skills in one folder, ~/.cully, and links that folder into each coding tool you use, so Claude Code, Codex and Cursor all follow the same rules.'),
-      h('div', { class: 'su-cards' }, ...cards),
-      h('div', { class: 'su-card su-term' }, h('b', {}, 'Prefer the terminal?'), h('p', { class: 'faint small' }, 'This command does the same as these steps, in the terminal.'), copyBox('cully setup')));
+  // The Setup page holds three tabs: the checklist, Harness and Improve. Each draws into the same body.
+  function setupFrame(tab) {
+    const root = $('setup'); if (!root) return null;
+    let body = root.querySelector('.sfbody');
+    if (!body) body = h('div', { class: 'sfbody' });
+    if (body.dataset.tab !== tab) { body.replaceChildren(); body.dataset.tab = tab; }
+    const tabs = [['setup', 'Checklist', '#/setup'], ['harness', 'Harness', '#/harness'], ['improve', 'Improve', '#/improve']];
+    root.replaceChildren(h('header', { class: 'sfhead' }, h('h1', {}, 'Setup'), h('nav', { class: 'seg', 'aria-label': 'Setup sections' }, ...tabs.map(([k, l, href]) => h('a', { href, class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null }, l)))), body);
+    return body;
   }
 
   // 2. Mode
@@ -4707,7 +4679,7 @@
       return h('div', {}, h('h2', {}, 'Rules approved'), h('div', { class: 'su-card' }, h('p', {}, 'Your dev-workflow rules were saved' + ((a.linked || []).length ? ' and linked to ' + a.linked.join(', ') + '.' : '.')),
         a.path ? h('p', { class: 'faint small su-path' }, 'Source file: ' + a.path) : null,
         (a.linked || []).length ? h('div', { class: 'row' }, ...a.linked.map((x) => h('span', { class: 'pill done' }, icon('check'), x))) : h('p', { class: 'faint small' }, 'No coding tool was linked because none is installed. Install Claude Code, Codex or Cursor, then run cully setup again.')),
-        h('p', { class: 'faint small' }, 'Use Continue below to see what else Cully could set up.'));
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => goStep('') }, 'Back to checklist')));
     }
     const p = SU.proposal;
     if (!p) return h('div', {}, h('h2', {}, 'Review and approve'), h('p', { class: 'su-lead' }, 'There is no proposal yet. Answer or skip the interview questions, then build your rules from them.'),
@@ -4786,22 +4758,6 @@
     $('modal-root').replaceChildren(bg);
     S.modal = { agent: 'confirm' };
     document.removeEventListener('keydown', escClose); document.addEventListener('keydown', escClose);
-  }
-
-  // 6. Done
-  function suDone() {
-    const st = SU.state || {}; const rules = st.rules || {};
-    const linked = (st.harnesses || []).filter((x) => x.linked).map((x) => x.name);
-    const line = (ok, text) => h('li', { class: ok ? 'ok' : 'bad' }, icon(ok ? 'check' : 'x'), h('span', { class: 'sl' }, text));
-    return h('div', {}, h('h2', {}, st.done ? 'You are set up' : 'Almost there'),
-      h('p', { class: 'su-lead' }, 'Here is where things stand. You can reopen this page from More, then Setup, at any time.'),
-      h('ul', { class: 'checks' }, line(!!st.mode, st.mode ? (st.mode === 'mcp' ? 'MCP mode' : 'Local mode') + ' chosen' : 'No mode chosen yet'),
-        line(!!rules.exists, rules.exists ? 'Dev-workflow rules saved' + (rules.lines ? ' (' + rules.lines + ' lines)' : '') : 'No dev-workflow rules yet'),
-        line(linked.length > 0, linked.length ? 'Linked to ' + linked.join(', ') : 'Not linked to a coding tool yet'),
-        line(SU.added.length > 0, SU.added.length ? SU.added.length + ' suggested ' + (SU.added.length === 1 ? 'item' : 'items') + ' added' : 'No agents or jobs added from suggestions')),
-      rules.path ? h('p', { class: 'faint small su-path' }, 'Rules file: ' + rules.path) : null,
-      h('div', { class: 'row' }, h('a', { class: 'btn ghost', href: '#/agents' }, 'Agents'), h('a', { class: 'btn ghost', href: '#/dashboard/background' }, 'Background work'), h('a', { class: 'btn ghost', href: '#/improve/rules' }, 'Rules'), h('span', { class: 'sp' }),
-        h('button', { class: 'btn', onclick: async () => { if (!st.done) await suFinish().catch(() => {}); location.hash = '#/'; } }, 'Start a task')));
   }
 
   // A calm banner on the new-task page until setup is finished.
@@ -6312,7 +6268,7 @@
 
   // ---- Improve Cully: where Cully itself gets better. Ideas it has, the rules it keeps for every harness,
   // the skills your harnesses load, and the MCP servers worth adding. ----
-  const IMPROVE_TABS = [['ideas', 'Ideas', 'What Cully suggests from your sessions'], ['rules', 'Rules', 'How you work, for every harness'], ['skills', 'Skills', 'What each harness can already do'], ['mcp', 'MCP servers', 'Tools worth adding']];
+  const IMPROVE_TABS = [['ideas', 'Ideas', 'What Cully suggests from your sessions'], ['rules', 'Rules', 'How you work, for every harness'], ['mcp', 'Suggested servers', 'Tools worth adding']];
   // Servers many developers add. Cully shows the command; you run it, so nothing is installed without you.
   const MCP_CATALOG = [
     { name: 'Context7', why: 'Current library documentation in the prompt, so the agent stops guessing at APIs.', claude: 'claude mcp add --transport http context7 https://mcp.context7.com/mcp', codex: 'codex mcp add context7 --url https://mcp.context7.com/mcp' },
@@ -6320,31 +6276,18 @@
     { name: 'GitHub', why: 'Read issues and pull requests and comment on them without leaving the task (needs a token).', claude: 'claude mcp add --transport http github https://api.githubcopilot.com/mcp/', codex: '' },
   ];
   async function renderImprove() {
-    const box = $('improve');
+    const box = setupFrame('improve');
     const tab = IMPROVE_TABS.some((t) => t[0] === S.route.tab) ? S.route.tab : 'ideas';
     const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Improve Cully' }, ...IMPROVE_TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', class: k === tab ? 'on' : '', 'aria-selected': String(k === tab), onclick: () => { location.hash = '#/improve/' + k; } }, l)));
     const sub = IMPROVE_TABS.find((t) => t[0] === tab)[2];
     const body = h('div', { class: 'improvebody' }, loadingCard());
-    box.replaceChildren(toolbar('Improve Cully', 'Make Cully, and the way you work with your agents, better over time.'), seg, h('p', { class: 'faint small' }, sub), body);
+    box.replaceChildren(seg, h('p', { class: 'faint small' }, sub), body);
     const live = () => S.route.name === 'improve' && (S.route.tab || 'ideas') === tab;
     const again = () => renderImprove();
     try {
       if (tab === 'ideas') { const a = await adviceBoard(again); if (live()) body.replaceChildren(...[a].filter(Boolean)); }
       else if (tab === 'rules') { await renderRules(body, (...x) => h('div', { class: 'row' }, ...x)); }
-      else if (tab === 'skills') {
-        const infos = await Promise.all(['claude', 'codex', 'cursor'].map((a) => api('/api/harness?agent=' + a).catch(() => null)));
-        if (!live()) return;
-        const rows = ['claude', 'codex', 'cursor'].map((a, i) => ({ a, info: infos[i], skills: (infos[i] && infos[i].skills) || [] })).filter((x) => x.info && x.info.installed);
-        const withSkills = rows.filter((x) => x.skills.length);
-        // Harnesses with skills get a card each; the ones with none share one line, so "No skills installed yet" is said once.
-        const cards = withSkills.map(({ a, skills }) => h('div', { class: 'card' }, h('div', { class: 'row' }, harnessChip(a), h('b', {}, skills.length + (skills.length === 1 ? ' skill' : ' skills')), h('span', { class: 'sp' }), h('a', { class: 'linkbtn', href: '#/harness/skills' }, 'Open in Harness')),
-          h('ul', { class: 'files' }, ...skills.slice(0, 12).map((k) => h('li', {}, h('b', {}, k.name), k.description ? h('span', { class: 'faint small' }, ' ' + uiClipText(k.description, 120)) : null))),
-          skills.length > 12 ? h('p', { class: 'faint small' }, 'and ' + (skills.length - 12) + ' more in Harness') : null));
-        const bare = rows.filter((x) => !x.skills.length);
-        const none = !rows.length ? h('div', { class: 'emptycard' }, h('h3', {}, 'No agent is installed here'), h('p', {}, 'Install Claude Code, Codex or Cursor and its skills show here.'))
-          : bare.length ? h('div', { class: 'card skill-none' }, h('div', { class: 'row' }, ...bare.map((x) => harnessChip(x.a)), h('b', {}, withSkills.length ? 'have no skills installed yet' : 'No skills installed yet'), h('span', { class: 'sp' }), h('a', { class: 'linkbtn', href: '#/harness/skills' }, 'Open in Harness'))) : null;
-        body.replaceChildren(...cards, none, h('p', { class: 'faint small' }, 'Drafting a new skill from your repeated work is not built yet; today Cully drafts agents, jobs and workflow rules (see Ideas).'));
-      } else if (tab === 'mcp') {
+      else if (tab === 'mcp') {
         const infos = await Promise.all(['claude', 'codex'].map((a) => api('/api/harness?agent=' + a).catch(() => null)));
         if (!live()) return;
         const have = new Set(infos.flatMap((i) => ((i && i.mcp) || []).map((m) => String(m.name || '').toLowerCase())));

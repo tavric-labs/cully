@@ -430,7 +430,7 @@
     });
     const nav = h('nav', { class: 'pf-nav', 'aria-label': 'Preferences sections' }, ...GROUPS.map(([g]) => h('a', { href: '#/preferences/' + SLUG[g], onclick: (e) => { e.preventDefault(); jump(SLUG[g]); } }, g)),
       h('a', { href: '#/preferences', class: 'pf-about', onclick: (e) => { e.preventDefault(); showAbout(); } }, icon('spark'), 'About Cully'));
-    box.replaceChildren(T('Preferences', 'Every change applies at once and is saved in this browser. Reset puts one setting back.', h('button', { type: 'button', class: 'btn ghost small', onclick: showAbout }, icon('spark'), 'About Cully')),
+    box.replaceChildren(T('Preferences', 'Saved in this browser as you change them.', h('button', { type: 'button', class: 'btn ghost small', onclick: showAbout }, icon('spark'), 'About Cully')),
       h('div', { class: 'pf-wrap' }, nav, h('div', { class: 'pf-main' },
         h('div', { class: 'pf-bar' }, h('label', { class: 'visually-hidden', for: 'pf-search' }, 'Search settings'), search, h('label', { class: 'pf-chk', for: 'pf-changed' }, changedCb, ' Changed only'), h('span', { class: 'visually-hidden pf-count', role: 'status', 'aria-live': 'polite' })),
         ...secs,
