@@ -1328,7 +1328,7 @@
     const showSide = S.sidePref[a.id] ? S.sidePref[a.id] === 'open' : true;
     const grid = $('agrid');
     if (grid) grid.classList.toggle('no-side', !showSide);
-    const sideBtn = h('button', { class: 'btn ghost small sidetoggle', title: showSide ? 'Hide the side panel on the right (graph, calls, queue, changes, summary)' : 'Show the side panel on the right (graph, calls, queue, changes, summary)', 'aria-expanded': String(showSide), onclick: () => { S.sidePref[a.id] = showSide ? 'closed' : 'open'; S.diffKey = ''; drawAgentChrome(a); loadSide(a, true); } }, icon('panelR'), showSide ? 'Hide side panel' : (nChanges ? 'Show side panel (' + nChanges + ' changed)' : 'Show side panel'));
+    const sideBtn = h('button', { class: 'btn ghost small sidetoggle', title: (showSide ? 'Hide' : 'Show') + ' the side panel (graph, calls, changes, summary)' + (!showSide && nChanges ? ', ' + nChanges + ' changed' : ''), 'aria-label': showSide ? 'Hide side panel' : 'Show side panel', 'aria-expanded': String(showSide), onclick: () => { S.sidePref[a.id] = showSide ? 'closed' : 'open'; S.diffKey = ''; drawAgentChrome(a); loadSide(a, true); } }, icon('panelR'), !showSide && nChanges ? h('span', { class: 'sidecnt' }, String(nChanges)) : null);
     const item = (ic, label, title, fn) => h('button', { type: 'button', class: 'menuitem', title, onclick: (e) => { const d = e.currentTarget.closest('details'); if (d) d.open = false; fn(); } }, icon(ic), label);
     // the header is redrawn whenever the task changes, so an open menu and the focused control are carried across
     const moreOpen = !!S.moreOpen;
@@ -1340,7 +1340,7 @@
         item('copy', 'Open a shareable report', 'A one-page summary: goal, plan, files, checks, cost. No file contents or secrets.', () => window.open('/api/agents/' + a.id + '/report', '_blank', 'noopener')),
         item('down', 'Download the report', 'Save the report as a single HTML file to attach to a pull request or send to a teammate', () => { location.href = '/api/agents/' + a.id + '/report?download=1'; }),
         item('branch', 'Switch harness', 'Continue this task in another harness, in the same worktree', () => switchHarnessDialog(a)),
-        item('plus', 'Continue in a new task', 'Start a new task from where this one is', () => continueFrom(a))));
+        finished ? null : item('plus', 'Continue in a new task', 'Start a new task from where this one is', () => continueFrom(a))));
     const railHidden = (() => { try { return localStorage.getItem('cully-rail-hidden') === '1'; } catch (_) { return false; } })();
     $('view-agents').classList.toggle('rail-hidden', railHidden);
     const railBtn = h('button', { class: 'btn ghost small', title: railHidden ? 'Show the task list and usage panel on the left' : 'Hide the task list and usage panel on the left so the chat has the whole window', 'aria-label': railHidden ? 'Show task list' : 'Hide task list', 'aria-expanded': String(!railHidden), onclick: () => { try { localStorage.setItem('cully-rail-hidden', railHidden ? '0' : '1'); } catch (_) { /* optional */ } drawAgentChrome(a); } }, icon('panelL'), h('span', { class: 'btnlbl' }, railHidden ? 'Show task list' : 'Hide task list'));
@@ -1398,8 +1398,7 @@
         endbar.classList.toggle('stopped', stopped);
         endbar.replaceChildren(...(finished ? [h('span', { class: 'end-msg' }, a.state === 'failed' ? 'This task failed. Read what happened above, then carry on from here.' : stopped ? 'Carry on where it stopped.' : 'This task is done.'),
           stopped ? resumeBtn : null,
-          stopped ? h('button', { type: 'button', class: 'linkbtn', onclick: () => continueFrom(a) }, 'or start a new task from it') : h('button', { type: 'button', class: 'btn small', onclick: () => continueFrom(a) }, icon('plus'), 'Continue in a new task'),
-          h('button', { type: 'button', class: 'btn ghost small', onclick: () => switchHarnessDialog(a) }, icon('branch'), 'Switch harness')] : []));
+          stopped ? h('button', { type: 'button', class: 'linkbtn', onclick: () => continueFrom(a) }, 'or start a new task from it') : h('button', { type: 'button', class: 'btn small', onclick: () => continueFrom(a) }, icon('plus'), 'Continue in a new task')] : []));
       }
       S.feed.quick.hidden = finished;
       updateQuick(a);
@@ -2110,7 +2109,7 @@
     else if (n.summary && n.phase !== 'earlier' && n.phase !== 'tool') lines.push(h('p', { class: 'gf-line' }, n.summary));
     if (n.changed) lines.push(h('p', { class: 'gf-line' }, h('b', {}, 'Files: '), n.changed + ' ', h('button', { type: 'button', class: 'linkbtn', onclick: () => setTab('changes') }, 'Open the Changes tab')));
     const chips = [];
-    for (const t of n.tags || []) if (!t.startsWith('tool:')) chips.push(h('span', { class: 'chip' }, t));
+    for (const t of n.tags || []) if (!t.startsWith('tool:') && t !== 'permission') chips.push(h('span', { class: 'chip' }, t));
     if (n.cost) chips.push(h('span', { class: 'chip' }, '$' + n.cost.toFixed(2)));
     if (n.tokens) chips.push(h('span', { class: 'chip' }, fmtTokens(n.tokens) + ' tokens'));
     if (n.ended === 'restart') chips.push(h('span', { class: 'chip warn' }, 'The server restarted here'));
@@ -2150,14 +2149,14 @@
     const bar = h('div', { class: 'gf-strip', role: 'img', 'aria-label': 'The whole trace: one segment per state, as wide as it lasted' },
       ...G.strip(view, now).map((sg) => { const el = h('i', { class: 'gf-seg ph-' + sg.phase, title: (G.PHASE_LABEL[sg.phase] || sg.phase) + ', ' + G.dur(sg.ms) }); el.style.flexGrow = String(sg.grow); return el; }));
     const flow = h('div', { class: 'gf-flow' });
-    let lastLane = null;
+    let lastLane = null; const multiLane = new Set(col.nodes.map((n) => n.session || 'run')).size > 1; // one session needs no lane heading
     // A long trace shows its latest 60 steps; the rest is one click away (the large window has all of it).
     const hiddenN = ui.all ? 0 : Math.max(0, col.nodes.length - 60);
     if (hiddenN) flow.append(h('button', { type: 'button', class: 'btn ghost small gf-earlier', onclick: () => { ui.all = true; renderGraph(body, a, view); } }, 'Show ' + hiddenN + ' earlier steps'));
     col.nodes.forEach((n, k) => {
       if (k < hiddenN) return;
       const lane = n.session || 'run';
-      if (lane !== lastLane) {
+      if (lane !== lastLane && multiLane) {
         const meta = lanes.get(lane) || { label: lane, agent: '' };
         // the harness chip already says "Claude"; the bold part says which session, never the same word again
         const rest = String(meta.label || lane); const tail0 = meta.agent && rest.toLowerCase().startsWith(meta.agent.toLowerCase()) ? rest.slice(meta.agent.length).trim() : rest; const tail = /^code$/i.test(tail0) ? '' : tail0; // "Claude Code" is the product name, not a session name
@@ -2171,7 +2170,7 @@
       if (lp) flow.append(h('div', { class: 'gf-loop' }, h('span', { class: 'gf-loopchip' }, icon('refresh'), 'These two steps repeated ' + lp.count + ' times, shown once')));
     });
     body.replaceChildren(
-      h('div', { class: 'ghead' }, h('b', {}, G.headline(view, now)), live ? h('span', { class: 'faint small' }, 'updating live') : null, h('span', { class: 'sp' }), h('button', { type: 'button', class: 'btn small', title: 'Open the graph in a large window', onclick: () => openGraphWindow(a) }, icon('branch'), 'Open the graph')),
+      h('div', { class: 'ghead' }, h('b', {}, G.headline(view, now)), live ? h('span', { class: 'faint small' }, 'updating live') : null, h('span', { class: 'sp' }), h('button', { type: 'button', class: 'btn ghost small', title: 'Open the graph in a large window', onclick: () => openGraphWindow(a) }, icon('branch'), 'Large view')),
       bar, flow,
       view.mermaid ? h('details', { class: 'gtext' }, h('summary', { class: 'faint small' }, 'Text version of the same trace'), h('pre', { class: 'gpre' }, view.mermaid)) : null,
       h('p', { class: 'faint small' }, view.note || ''));
@@ -2417,13 +2416,13 @@
     if (S.sideLast !== a.id + kind) { S.sideLast = a.id + kind; body.scrollTop = 0; }
     if (kind === 'graph') {
       S.diffKey = '';
-      head.replaceChildren(h('span', {}, 'What the task did, step by step'));
+      head.replaceChildren();
       drawGraph(a);
       return;
     }
     if (kind === 'calls') {
       S.diffKey = '';
-      head.replaceChildren(h('span', {}, 'Every tool call, newest last'));
+      head.replaceChildren();
       drawCalls(a);
       return;
     }
@@ -2431,7 +2430,7 @@
     if (!force && (key === S.diffKey || (kind === 'changes' && body.querySelector('.rcomposer')))) return; // a comment being written is not redrawn away
     S.diffKey = key;
     const refreshBtn = h('button', { class: 'btn ghost small sp', onclick: () => loadSide(a, true) }, icon('refresh'), 'Refresh');
-    head.replaceChildren(h('span', {}, kind === 'changes' ? 'Everything changed since the task started' : 'Where this task left off'), refreshBtn);
+    head.replaceChildren(h('span', {}, kind === 'changes' ? 'Changed since the task started' : 'Where this task left off'), refreshBtn);
     try {
       if (kind === 'handoff') {
         const sum = await api('/api/agents/' + a.id + '/summary');
@@ -2455,7 +2454,7 @@
           h('button', { class: 'btn ghost small', onclick: () => { notes.length = 0; drawBar(); } }, 'Clear'));
       };
       drawBar();
-      if (d.head && !d.files.length) nodes.push(/^\s*no changes/i.test(d.head) ? h('div', { class: 'empty' }, 'No file changes yet. Edits appear here once the task changes files.') : h('pre', { class: 'stat' }, d.head));
+      if (d.head && !d.files.length) nodes.push(/^\s*no (changes|worktree)/i.test(d.head) ? h('div', { class: 'empty' }, 'No file changes yet. Edits appear here once the task changes files.') : h('pre', { class: 'stat' }, d.head));
       nodes.push(...window.CullyDiff.nodes(d, notes, drawBar, { agent: a, busy: () => { const c = S.agents.find((x) => x.id === a.id); return !!c && (c.state === 'working' || c.state === 'preparing'); } })); // the review lives in diffview.js
       body.replaceChildren(...nodes, cpNode); // the review first, the checkpoints (a different job) after it
     } catch (e) { body.replaceChildren(h('div', { class: 'err' }, e.message)); }
@@ -2467,9 +2466,9 @@
     let v;
     try { v = await api('/api/agents/' + a.id + '/checkpoints'); } catch (e) { return h('section', { class: 'cpsec' }, h('div', { class: 'err' }, e.message)); }
     const sec = h('section', { class: 'cpsec' }, h('h3', {}, 'Checkpoints'));
-    if (!v.available) { sec.append(h('p', { class: 'faint small' }, v.reason || 'Checkpoints are not available for this task.')); return sec; }
+    if (!v.available) { sec.hidden = true; return sec; } // nothing to show, so no heading either
     if (v.shadow) sec.append(h('p', { class: 'faint small' }, 'This folder has no git, so Cully keeps its snapshots in a private repository inside its own folder. Nothing is added to your folder.'));
-    if (!v.checkpoints.length) { sec.append(h('p', { class: 'faint small' }, 'No checkpoints yet. One is taken before the first turn and after every turn that changes files.')); return sec; }
+    if (!v.checkpoints.length) { sec.hidden = true; return sec; }
     const when = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const list = h('div', { class: 'cptl' });
     v.checkpoints.slice().reverse().forEach((c) => {
@@ -4030,7 +4029,6 @@
     if (sum.activity || o.agent) kids.push(h('section', {}, h('h3', {}, 'Checks'), h('p', {}, checksSentence(sum.checks, sum.editsSinceCheck))));
     if (sum.loops > 0) kids.push(h('div', { class: 'callout' }, h('b', {}, 'Heads up. '), 'The same command failed several times in a row. Look at it before continuing.'));
     if (!o.agent && !sum.activity) kids.push(h('div', { class: 'callout' }, 'Cully has no session recorded for this project yet. Start a task from the Tasks tab and what it does shows up here.'));
-    if (o.agent) kids.push(h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => continueFrom(o.agent) }, icon('plus'), 'Continue in a new task')));
     return h('div', { class: 'summary' }, ...kids);
   }
 
