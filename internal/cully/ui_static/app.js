@@ -59,7 +59,7 @@
 
   const S = {
     agents: [], agentsLoaded: false, overlaps: [], info: null, route: { name: 'home' },
-    es: null, feed: null, tab: 'chat', draft: '', notes: {}, opts: { context: true, recall: false, scout: false, mode: 'edit', repo: '' },
+    es: null, feed: null, draft: '', notes: {}, opts: { context: true, recall: false, scout: false, mode: 'edit', repo: '' },
     diffKey: '', panelCache: {},
   };
   const PANELS = {
@@ -351,9 +351,14 @@
   function markdown(text) { return window.CullyMD.render(text); }
 
   // ---------- routing ----------
+  const TASK_DETAIL_VIEWS = [['graph', 'Graph'], ['handoff', 'Summary'], ['checkpoints', 'Checkpoints'], ['changes', 'Changes']];
+  const taskHref = (id, tab = 'chat') => '#/task/' + id + (tab === 'chat' ? '' : '/details/' + tab);
   function parseHash() {
     const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/'); // "#/board?q=..." is the same page with its saved filters
-    if (p[0] === 'task' && p[1]) return { name: 'agent', id: p[1], m: p[2] === 'm' && /^\d+$/.test(p[3] || '') ? +p[3] : 0 }; // #/agent/ is the old address; #/task/<id>/m/<n> opens at message n (thread.js)
+    if (p[0] === 'task' && p[1]) {
+      const detail = p[2] === 'details' ? TASK_DETAIL_VIEWS.find(([key]) => key === p[3]) : null;
+      return { name: 'agent', id: p[1], tab: p[2] === 'details' ? (detail ? detail[0] : 'graph') : 'chat', m: p[2] === 'm' && /^\d+$/.test(p[3] || '') ? +p[3] : 0 };
+    }
     if (p[0] === 'mcp') return { name: 'home', mcp: p[1] || 'claude' };
     if (p[0] === 'tasks') return { name: 'tasks' }; // old address: routeNow sends it to #/ in List view
     if (p[0] === 'sessions') {
@@ -398,7 +403,12 @@
   window.addEventListener('error', (e) => { try { if (e.error) stray(e.error); } catch (_) { /* never loop */ } });
   function route() { clearBoundary(); try { routeNow(); } catch (e) { boundary(e); } }
   function routeNow() {
+    const prev = S.route;
     S.route = parseHash();
+    if (prev.name === 'agent' && S.route.name === 'agent' && prev.id === S.route.id && prev.tab !== S.route.tab && !S.route.m && S.feed && $('agrid')) {
+      const a = S.agents.find((task) => task.id === S.route.id);
+      if (a) { showTaskView(a); return; }
+    }
     { const nb = document.querySelector('.newbtn'); if (nb && nb.getAttribute('href') !== '#/new') nb.setAttribute('href', '#/new'); } // the rail's New task opens the composer; #/ is the tasks page
     const section = ['harness', 'improve', 'prefs'].includes(S.route.name) ? 'setup' : S.route.name === 'team' ? 'team' : ['board', 'tasks'].includes(S.route.name) ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
     const navKey = { agents: 'tasks', board: 'tasks' }[section] || section; // Board is a Tasks view; Harness and Improve Cully already map to the Setup page
@@ -408,7 +418,7 @@
     S.feed = null;
     $('stage').className = 'stage';
     renderRail();
-    if (S.route.name !== 'agent') { drawTaskPanel(null); $('view-agents').classList.remove('rail-hidden'); } // hiding the panel applies to the task window only
+    if (S.route.name !== 'agent') { $('taskgraph').hidden = true; drawTaskPanel(null); $('view-agents').classList.remove('rail-hidden'); } // hiding the panel applies to the task window only
     if (S.route.name === 'agent') mountAgent(S.route.id);
     else if (S.route.name === 'home') mountHome();
     else if (S.route.name === 'inbox') { if (window.CullyInbox) window.CullyInbox.page($('inbox'), S.route.tab); }
@@ -891,13 +901,12 @@
   // ---------- agent view ----------
   function mountAgent(id) {
     const a = S.agents.find((x) => x.id === id);
-    if (!a) { $('stage').replaceChildren(h('div', { class: 'empty gone' }, S.agentsLoaded ? h('div', {}, h('p', {}, 'This task is not running any more. It may have ended when Cully restarted, or been removed.'), h('p', {}, h('a', { class: 'btn small', href: '#/' }, 'See earlier tasks'), ' ', h('a', { class: 'btn ghost small', href: '#/' }, 'New task'))) : 'Loading task…')); return; }
-    S.tab = ['chat', 'changes', 'handoff', 'calls', 'graph'].includes(S.tab) ? S.tab : 'chat';
+    if (!a) { $('taskgraph').hidden = true; drawTaskPanel(null); $('stage').replaceChildren(h('div', { class: 'empty gone' }, S.agentsLoaded ? h('div', {}, h('p', {}, 'This task is not running any more. It may have ended when Cully restarted, or been removed.'), h('p', {}, h('a', { class: 'btn small', href: '#/' }, 'See earlier tasks'), ' ', h('a', { class: 'btn ghost small', href: '#/' }, 'New task'))) : 'Loading task…')); return; }
     const ahead = h('div', { class: 'ahead', id: 'ahead' });
     const sub = h('div', { class: 'sub2', id: 'sub2' });
     const ctxnote = h('div', { id: 'ctxnote' });
     const stepper = h('div', { class: 'stepper', id: 'stepper' });
-    const tabs = h('div', { class: 'tabs narrow', id: 'tabs' });
+    const tabs = h('nav', { class: 'tabs task-detail-nav', id: 'tabs', 'aria-label': 'Task details', hidden: true });
     const body = h('div', { class: 'feed', id: 'feed', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions', 'aria-label': 'Conversation' });
     const jump = h('button', { class: 'btn small jump', hidden: true, onclick: () => { S.feed.unseen = 0; body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' }); } }, icon('down'), 'Latest');
     const quick = h('div', { class: 'quick', 'aria-label': 'Suggested replies' });
@@ -922,13 +931,14 @@
     const composer = h('div', { id: 'composer' }, h('div', { class: 'composer' }, h('div', { class: 'box' }, ta, cbar)));
     if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'task', repo: () => (S.agents.find((x) => x.id === a.id) || {}).repo, sendBtn, busy: taskBusy });
     const statusline = h('div', { id: 'statusline', class: 'statusline', role: 'status' });
-    const side = h('div', { class: 'col sidecol' }, h('div', { class: 'tabs side', id: 'tabs-side' }), h('div', { class: 'sidehead', id: 'sidehead' }), h('div', { class: 'sidebody', id: 'sidebody' }));
+    const details = h('section', { class: 'col task-detail', id: 'task-detail', 'aria-label': 'Task details', hidden: true }, h('div', { class: 'sidehead', id: 'sidehead' }), h('div', { class: 'sidebody', id: 'sidebody' }));
     const activity = h('div', { id: 'activity', class: 'activity off', role: 'status', 'aria-live': 'polite' });
     const permBox = h('div', { id: 'permbox' });
-    const grid = h('div', { class: 'agrid', id: 'agrid', 'data-show': S.tab }, h('div', { class: 'col chatcol' }, body, activity, permBox, quick, composer, h('div', { id: 'endbar', class: 'endbar', hidden: true }), statusline), side);
+    const chat = h('div', { class: 'col chatcol', id: 'task-chat' }, body, activity, permBox, quick, composer, h('div', { id: 'endbar', class: 'endbar', hidden: true }), statusline);
+    const grid = h('div', { class: 'agrid', id: 'agrid' }, chat, details);
     $('stage').className = 'stage agent-stage';
     $('stage').replaceChildren(ahead, sub, ctxnote, stepper, tabs, grid);
-    installRailResizer(); installSideResizer(grid, side); applyPanelWidths();
+    installRailResizer(); applyPanelWidths();
     body.after(jump);
     body.addEventListener('scroll', () => { const atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 60; if (atEnd && S.feed) S.feed.unseen = 0; paintJump(); });
     body.addEventListener('keydown', (e) => { if (e.key === 'End') { e.preventDefault(); body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' }); } else if (e.key === 'Home') { e.preventDefault(); body.scrollTo({ top: 0, behavior: 'smooth' }); } });
@@ -940,19 +950,53 @@
       body.addEventListener('scroll', () => { atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 80; }, { passive: true });
       new ResizeObserver(() => { const hh = body.clientHeight; if (lastH && hh < lastH && atEnd) body.scrollTop = body.scrollHeight; lastH = hh; }).observe(body);
     }
-    S.feed = { body, jump, group: null, tools: 0, typing: null, lastRole: '', quick, composer, ta, sendBtn, afterBtn, hint, loaded: false, calls: [], callLast: null, permKeys: [] };
+    S.feed = { body, jump, group: null, tools: 0, typing: null, lastRole: '', quick, composer, ta, sendBtn, afterBtn, hint, loaded: false, callLast: null, permKeys: [], queueRevision: 0 };
     installPermKeys();
     setTimeout(() => { if (S.feed) { S.feed.loaded = true; S.feed.body.classList.add('smooth'); } }, 900);
-    drawAgentChrome(a);
+    showTaskView(a);
     openFeed(a.id);
-    loadSide(a, true);
   }
   function setTab(t) {
-    S.tab = t;
-    if (t !== 'chat') { S.sideTab = t; S.sideChosen = S.sideChosen || {}; S.sideChosen[S.route.id] = true; }
-    const a = S.agents.find((x) => x.id === S.route.id);
-    $('agrid').dataset.show = t;
-    if (a) { drawAgentChrome(a); loadSide(a, true); }
+    location.hash = taskHref(S.route.id, t);
+  }
+  function showTaskView(a) {
+    const details = S.route.tab !== 'chat';
+    $('task-chat').hidden = details;
+    $('task-detail').hidden = !details;
+    $('tabs').hidden = !details;
+    $('taskgraph').hidden = details;
+    drawAgentChrome(a);
+    if (details) loadTaskDetails(a, true);
+    else {
+      const body = $('sidebody');
+      body.replaceChildren();
+      delete body.dataset.tab;
+      drawTaskGraphPreview(a);
+    }
+  }
+  async function drawTaskGraphPreview(a) {
+    const box = $('taskgraph');
+    const key = [a.id, a.state, a.events, a.updated].join('|');
+    if (box.hidden || box.dataset.key === key) return;
+    box.dataset.key = key;
+    if (box.dataset.task !== a.id) {
+      box.dataset.task = a.id;
+      box.replaceChildren(h('a', { class: 'taskgraph-link', href: taskHref(a.id, 'graph') }, icon('branch'), 'Open task graph'));
+    }
+    let view;
+    try { view = await api('/api/agents/' + a.id + '/graph'); }
+    catch (_) { if (box.dataset.key === key) delete box.dataset.key; return; }
+    if (box.hidden || box.dataset.key !== key || S.route.id !== a.id) {
+      if (box.dataset.key === key) delete box.dataset.key;
+      return;
+    }
+    const G = window.CullyGraph;
+    const steps = (view.nodes || []).slice(-5);
+    const old = box.querySelector('ol');
+    if (old) old.remove();
+    if (steps.length) box.append(h('ol', { class: 'taskgraph-steps', 'aria-label': 'Recent graph steps' },
+      ...steps.map((n) => h('li', {}, h('span', { class: 'gf-node ph-' + n.phase, 'aria-hidden': 'true' }),
+        h('span', { title: G.nodeLabel(n) }, G.nodeLabel(n)), G.isOpen(n) ? h('span', { class: 'visually-hidden' }, 'Current step') : null))));
   }
   // ---- the task panel: everything about the running task in one place, down the left side ----
   const gauge = (pct, size, label) => {
@@ -1011,7 +1055,6 @@
       sec('Now', nowHint, h('div', { class: 'row' }, h('span', { class: 'pill ' + phaseCls(a) }, dot(a), stateLabel(a)), h('span', { class: 'faint small' }, quiet ? 'Last activity ' + quiet + ' ago' : 'Active just now')),
         h('p', { class: 'faint small' }, 'Task started ' + dur(elapsedS) + ' ago'),
         a.last ? h('pre', { class: 'tp-lastfull' }, a.last) : h('p', { class: 'tp-last' }, a.state === 'preparing' ? 'Gathering context…' : 'No activity yet'),
-        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setTab('graph') }, icon('eye'), 'Open graph'), h('button', { class: 'btn ghost small', onclick: () => setTab('calls') }, 'Every tool call')),
         a.harness ? h('div', { class: 'chip ' + (a.harness.status === 'done' ? 'ok' : a.harness.status === 'stopped' ? 'warn' : '') }, icon('check'), 'Checking: round ' + a.harness.round + ' of ' + a.harness.max + ', ' + a.harness.status) : null),
       sec('Context window', c ? c.percent + '% used' : 'not yet', c ? h('div', { class: 'tp-gauge' }, gauge(c.percent, 68, 'Context'), h('div', {}, kv('Used', fmtTokens(c.used)), kv('Left', fmtTokens(c.left)), kv('Window', fmtTokens(c.window)))) : h('p', { class: 'faint small' }, 'Shows after its first reply.'),
         c && c.model ? h('div', { class: 'faint small' }, c.model) : null,
@@ -1022,7 +1065,6 @@
         d.day ? kv('Tasks today', fmtTokens(d.day.tokens)) : null, d.week ? kv('Tasks this week', fmtTokens(d.week.tokens)) : null, a.cost ? kv('List price so far', '$' + a.cost.toFixed(a.cost < 1 ? 3 : 2)) : null),
       sec('Harness', (AGENT_LABEL[a.agent || 'claude'] || 'Claude') + (run ? (run.permission === 'plan' ? ', read only' : ', can edit') : ''), h('div', { class: 'row' }, harnessChip(a.agent || 'claude'), run ? h('button', { class: 'linkbtn', onclick: () => openRunInfo(a) }, 'How it is set up') : null),
         run ? h('div', { class: 'faint small' }, (run.permission === 'plan' ? 'Read only' : 'Can edit') + ', ' + (run.mcpMode === 'chosen' ? cnt(run.mcpChosen.length, 'server') : 'all servers') + ', ' + (run.isolation === 'worktree' ? 'own worktree' : 'in place')) : null),
-      // Files changed and tool calls are the side panel's Changes and Calls tabs, so they are not repeated here.
       ...(a.run && a.run.loop ? [sec('Tool budget', String(a.run.toolBudget) + ' calls', kv('Tool budget', String(a.run.toolBudget)), kv('Used so far', String(a.events || 0)))] : []),
     ];
     // Other harnesses: Codex limits when its plan reports them, and what Cursor cannot record.
@@ -1216,22 +1258,6 @@
       setTimeout(() => { if (S.stopArmed && Date.now() - S.stopArmed.at >= 3900) { S.stopArmed = null; const cur = S.agents.find((x) => x.id === a.id); if (cur && S.route && S.route.id === a.id) drawAgentChrome(cur); } }, 4000);
     } }, icon('stop'), stopArmed ? 'Stop now' : 'Stop');
     const stopNote = stopArmed ? h('span', { class: 'stopnote', role: 'status' }, 'Work stays on its branch' + (nQueued ? ', drops ' + nQueued + ' queued' : '') + (nAsks ? ', denies the open request' : '')) : null;
-    // The side column (changes and summary) shows only when there is something to show, or when you
-    // open it. With nothing in it, the chat takes the whole window.
-    const nChanges = a.files ? a.files.length : 0;
-    S.sidePref = S.sidePref || {};
-    // When the task waits on you, open the right column on the calls once per question, so you see which
-    // call is waiting. After that your own choice of tab and of open or closed stands.
-    S.askOpened = S.askOpened || new Set();
-    const fresh = (a.permissions || []).filter((p) => !S.askOpened.has(p.id));
-    if (fresh.length) { fresh.forEach((p) => S.askOpened.add(p.id)); S.sidePref[a.id] = 'open'; S.sideTab = 'calls'; (S.sideChosen = S.sideChosen || {})[a.id] = true; if (S.tab !== 'chat') S.tab = 'calls'; S.diffKey = ''; }
-    // The graph is the first thing in the right column while there are no changes to show, so it is open by default.
-    S.sideDefault = S.sideDefault || {};
-    if (!S.sideDefault[a.id]) S.sideDefault[a.id] = window.CullyPrefs.get('sideTab') !== 'auto' ? window.CullyPrefs.get('sideTab') : nChanges > 0 ? 'changes' : 'graph';
-    const showSide = S.sidePref[a.id] ? S.sidePref[a.id] === 'open' : true;
-    const grid = $('agrid');
-    if (grid) grid.classList.toggle('no-side', !showSide);
-    const sideBtn = h('button', { class: 'btn ghost small sidetoggle', title: (showSide ? 'Hide' : 'Show') + ' the side panel (graph, calls, changes, summary)' + (!showSide && nChanges ? ', ' + nChanges + ' changed' : ''), 'aria-label': showSide ? 'Hide side panel' : 'Show side panel', 'aria-expanded': String(showSide), onclick: () => { S.sidePref[a.id] = showSide ? 'closed' : 'open'; S.diffKey = ''; drawAgentChrome(a); loadSide(a, true); } }, icon('panelR'), !showSide && nChanges ? h('span', { class: 'sidecnt' }, String(nChanges)) : null);
     const item = (ic, label, title, fn) => h('button', { type: 'button', class: 'menuitem', title, onclick: (e) => { const d = e.currentTarget.closest('details'); if (d) d.open = false; fn(); } }, icon(ic), label);
     // the header is redrawn whenever the task changes, so an open menu and the focused control are carried across
     const moreOpen = !!S.moreOpen;
@@ -1246,13 +1272,15 @@
         finished ? null : item('plus', 'Continue in a new task', 'Start a new task from where this one is', () => continueFrom(a))));
     const railHidden = (() => { try { return localStorage.getItem('cully-rail-hidden') === '1'; } catch (_) { return false; } })();
     $('view-agents').classList.toggle('rail-hidden', railHidden);
-    const railBtn = h('button', { class: 'btn ghost small', title: railHidden ? 'Show the task list and usage panel on the left' : 'Hide the task list and usage panel on the left so the chat has the whole window', 'aria-label': railHidden ? 'Show task list' : 'Hide task list', 'aria-expanded': String(!railHidden), onclick: () => { try { localStorage.setItem('cully-rail-hidden', railHidden ? '0' : '1'); } catch (_) { /* optional */ } drawAgentChrome(a); } }, icon('panelL'), h('span', { class: 'btnlbl' }, railHidden ? 'Show task list' : 'Hide task list'));
+    const railBtn = h('button', { class: 'btn ghost small', title: railHidden ? 'Show the task sidebar' : 'Hide the task sidebar', 'aria-label': railHidden ? 'Show task sidebar' : 'Hide task sidebar', 'aria-expanded': String(!railHidden), onclick: () => { try { localStorage.setItem('cully-rail-hidden', railHidden ? '0' : '1'); } catch (_) { /* optional */ } drawAgentChrome(a); } }, icon('panelL'), h('span', { class: 'btnlbl' }, railHidden ? 'Show sidebar' : 'Hide sidebar'));
     railBtn.classList.add('railtoggle');
     const keepAt = (box) => { const ae = document.activeElement; return ae && box && box.contains(ae) ? [...box.querySelectorAll('button, summary, a[href]')].indexOf(ae) : -1; };
     const keepBack = (box, i) => { if (i < 0 || !box) return; const el = [...box.querySelectorAll('button, summary, a[href]')][i]; if (el) el.focus({ preventScroll: true }); };
     const aheadKeep = keepAt($('ahead')); const subKeep = keepAt($('sub2'));
+    const inChat = S.route.tab === 'chat';
+    const taskLink = h('a', { class: 'btn ghost small', href: taskHref(a.id, inChat ? 'graph' : 'chat') }, icon(inChat ? 'branch' : 'send'), inChat ? 'Task details' : 'Back to chat');
     $('ahead').replaceChildren(railBtn, h('h2', { title: a.title }, a.title), h('span', { class: 'pill ' + phaseCls(a) }, dot(a), stateLabel(a)),
-      h('span', { class: 'sp' }, finished ? null : stopNote, ...(window.CullyInbox ? window.CullyInbox.taskTools(a) : []), sideBtn, more, finished ? null : stop));
+      h('span', { class: 'sp' }, finished ? null : stopNote, ...(window.CullyInbox ? window.CullyInbox.taskTools(a) : []), taskLink, more, finished ? null : stop));
     keepBack($('ahead'), aheadKeep);
     drawContextNote(a);
     drawTaskPanel(a);
@@ -1283,13 +1311,11 @@
         ? h('button', { class: 'step ' + s.status, title: 'See what the ' + s.name + ' searched and found', onclick: () => { location.hash = '#/insights/advisor/scout'; } }, label)
         : h('span', { class: 'step ' + s.status, title: s.detail || '' }, label);
     }));
-    const tabLabel = (k, label) => label + (k === 'changes' && a.files && a.files.length ? ' (' + a.files.length + (a.files.length >= 50 ? '+' : '') + ')' : k === 'calls' && S.feed && S.feed.calls.length ? ' (' + S.feed.calls.length + ')' : '');
-    $('tabs').replaceChildren(...[['chat', 'Chat'], ['graph', 'Graph'], ['calls', 'Calls'], ['changes', 'Changes'], ['handoff', 'Summary']].map(([k, label]) =>
-      h('button', { class: S.tab === k ? 'on' : '', role: 'tab', 'aria-selected': String(S.tab === k), onclick: () => setTab(k) }, tabLabel(k, label))));
-    $('tabs').setAttribute('role', 'tablist'); $('tabs').setAttribute('aria-label', 'Task views'); $('tabs-side').setAttribute('role', 'tablist'); $('tabs-side').setAttribute('aria-label', 'Side panel');
-    const sideKind = sideKindNow();
-    $('tabs-side').replaceChildren(...[['graph', 'Graph'], ['calls', 'Calls'], ['changes', 'Changes'], ['handoff', 'Summary']].map(([k, label]) =>
-      h('button', { class: sideKind === k ? 'on' : '', role: 'tab', 'aria-selected': String(sideKind === k), onclick: () => setTab(k) }, tabLabel(k, label))));
+    const tabs = $('tabs');
+    if (!inChat && tabs.dataset.active !== S.route.tab) {
+      tabs.dataset.active = S.route.tab;
+      tabs.replaceChildren(...TASK_DETAIL_VIEWS.map(([key, label]) => h('a', { href: taskHref(a.id, key), 'aria-current': S.route.tab === key ? 'page' : null }, label)));
+    }
     if (S.feed) {
       S.feed.composer.hidden = finished;
       // a task that has ended has no composer; say so, and offer the way forward instead of a dead end
@@ -1310,14 +1336,7 @@
       markStopped(a);
     }
     drawStatusline(a);
-    if (sideKind === 'calls' || sideKindNow() === 'calls') loadSide(a, true);
   }
-  const sideKindNow = () => {
-    if (['calls', 'changes', 'handoff', 'graph'].includes(S.tab)) return S.tab;
-    const id = S.route && S.route.id;
-    if (id && !(S.sideChosen && S.sideChosen[id]) && S.sideDefault && S.sideDefault[id]) return S.sideDefault[id]; // your own choice always wins over the default
-    return S.sideTab || 'changes';
-  };
   // The bottom status line, like a terminal's: state, harness and model, context, tokens or cost, and the
   // time since the task last moved.
   function drawStatusline(a) {
@@ -1385,9 +1404,13 @@
     f.sendBtn.replaceChildren(...(busy ? ['Steer', h('kbd', {}, '\u21b5')] : [icon('send')]));
     const k = (t) => h('kbd', {}, t);
     f.hint.replaceChildren(...(busy ? [k('\u21e7\u21b5'), ' new line'] : [k('\u21b5'), ' send', h('i', {}, '\u00b7'), k('\u21e7\u21b5'), ' new line']));
-    // Messages that have not been delivered yet sit at the end of the conversation, dimmed and labelled with
-    // when they will go, until the task takes them and they become an ordinary message of yours.
+    // A pending bubble exists only until delivery. The conversation event renders the delivered message.
     const items = waitingMessages(a);
+    if (!items.length) {
+      if (f.pend) f.pend.remove();
+      f.pend = null;
+      return;
+    }
     if (!f.pend) f.pend = h('div', { class: 'pend', 'aria-label': 'Messages waiting to be sent' });
     if (!f.pend.parentNode) f.body.append(f.pend);
     const key = JSON.stringify(items.map((m) => [m.id, m.text, m.note]));
@@ -1403,7 +1426,9 @@
           const current = S.agents.find((agent) => agent.id === a.id);
           if (current) current.queue = (current.queue || []).filter((item) => item.id !== m.id);
           if (S.feed === f) {
-            drawAgentChrome(current || a);
+            f.queueRevision++;
+            drawSteerUI(current || a);
+            renderRail();
             if (hadFocus && (document.activeElement === document.body || document.activeElement === remove)) f.ta.focus();
           }
         } catch (error) {
@@ -1422,8 +1447,7 @@
   // reach a server or the model in this phase.
   const APP_ERR = { code: -32601, message: 'Cully does not allow this yet. Apps can only be viewed.' };
   function appBox(c) {
-    if (c.appEl) return c.appEl; // the Calls panel redraws as calls change; an opened app must survive that
-    const box = c.appEl = h('div', { class: 'appbox' });
+    const box = h('div', { class: 'appbox' });
     const draw = (kids) => box.replaceChildren(...kids);
     const open = h('button', { type: 'button', class: 'btn small', onclick: async () => {
       open.disabled = true; open.textContent = 'Opening app…';
@@ -1460,7 +1484,7 @@
     };
     window.addEventListener('message', onMsg);
     // Close (button, or Esc anywhere in the box outside the app) puts focus on the Open app button that replaces it
-    const closeApp = () => { window.removeEventListener('message', onMsg); window.removeEventListener('message', onHeard); clearTimeout(quiet); c.appEl = null; const nb = appBox(c); box.replaceWith(nb); const ob = nb.querySelector('button'); if (ob) ob.focus({ preventScroll: true }); };
+    const closeApp = () => { window.removeEventListener('message', onMsg); window.removeEventListener('message', onHeard); clearTimeout(quiet); const nb = appBox(c); box.replaceWith(nb); const ob = nb.querySelector('button'); if (ob) ob.focus({ preventScroll: true }); };
     const close = h('button', { type: 'button', class: 'btn ghost small', title: 'Close the app (Esc)', onclick: closeApp }, icon('x'), 'Close');
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeApp(); } });
     const note = [info.changed ? 'This app changed since you last opened it.' : '', info.wantsNetwork && info.wantsNetwork.length ? 'It asked for network access, which is not granted.' : ''].filter(Boolean).join(' ');
@@ -1554,7 +1578,7 @@
   // ---------- chat feed ----------
   // A task opens on its latest FEED_TAIL events, not its whole history: the stream starts there, "Show earlier" pages
   // back with ?before=, and the page keeps a bounded number of nodes and tool records however long the task runs.
-  const FEED_TAIL = 200; const FEED_KEEP_NODES = 1200; const FEED_KEEP_CALLS = 500; const FEED_KEEP_ROWS = 400;
+  const FEED_TAIL = 200; const FEED_KEEP_NODES = 1200; const FEED_KEEP_ROWS = 400;
   // The newest chat node that is not the typing dots or an end-of-feed marker.
   const feedLastNode = (f) => { let n = f.body.lastElementChild; while (n && (n === f.typing || n === f.stopEl || n === f.pend)) n = n.previousElementSibling; return n; };
   // Draws one event and tags the top-level node it produced (the first event to land in a node names it), so the page
@@ -1570,8 +1594,7 @@
       const btn = h('button', { type: 'button', class: 'btn ghost small', onclick: () => loadEarlier(f) }, 'Show earlier messages');
       f.earlier = h('div', { class: 'feed-earlier' }, btn);
     }
-    // at the top, under the Summary so far card when there is one
-    const top = [...f.body.children].find((n) => !n.classList.contains('thread-sum'));
+    const top = f.body.firstElementChild;
     if (top !== f.earlier) { if (top) top.before(f.earlier); else f.body.append(f.earlier); }
     const btn = f.earlier.firstChild; btn.disabled = !!f.loadingEarlier;
     btn.textContent = f.loadingEarlier ? 'Loading…' : 'Show earlier messages';
@@ -1586,28 +1609,25 @@
     if (S.feed !== f || !r) { if (S.feed === f) paintEarlier(f); return; }
     const evs = (r.eventList || []).filter((e) => e.seq < f.firstSeq);
     // Draw the page into a detached box with its own run state, then put it above the live feed.
-    const live = { body: f.body, group: f.group, lastRole: f.lastRole, turnOut: f.turnOut, turnT0: f.turnT0, calls: f.calls, callLast: f.callLast, running: f.running, typing: f.typing, batch: f.batch, batchSeen: f.batchSeen };
-    const box = h('div', {}); let older = [];
-    Object.assign(f, { body: box, group: null, lastRole: '', turnOut: undefined, turnT0: 0, calls: [], callLast: null, typing: null, batch: true, batchSeen: 0 });
-    try { for (const ev of evs) drawEvent(ev, true); older = f.calls; } finally { Object.assign(f, live); }
+    const live = { body: f.body, group: f.group, lastRole: f.lastRole, turnOut: f.turnOut, turnT0: f.turnT0, callLast: f.callLast, running: f.running, typing: f.typing, batch: f.batch, batchSeen: f.batchSeen };
+    const box = h('div', {});
+    Object.assign(f, { body: box, group: null, lastRole: '', turnOut: undefined, turnT0: 0, callLast: null, typing: null, batch: true, batchSeen: 0 });
+    try { for (const ev of evs) drawEvent(ev, true); } finally { Object.assign(f, live); }
     const b = f.body; const h0 = b.scrollHeight; const t0 = b.scrollTop; const smooth = b.style.scrollBehavior; b.style.scrollBehavior = 'auto';
     if (f.earlier) f.earlier.after(...box.childNodes); else b.prepend(...box.childNodes);
     b.scrollTop = t0 + (b.scrollHeight - h0); b.style.scrollBehavior = smooth;
-    f.calls = older.concat(f.calls); f.calls.forEach((c, i) => { c.n = i + 1; });
     if (evs.length) f.firstSeq = evs[0].seq;
     f.more = !!r.more && evs.length > 0;
     paintEarlier(f);
-    const ag = S.agents.find((x) => x.id === S.route.id); if (ag && sideKindNow() === 'calls') drawCalls(ag);
   }
   // Keeps the page bounded on a long run: drops the oldest nodes and tool records, and offers them again via "Show earlier".
   function trimFeed(f) {
     const b = f.body;
-    if (f.calls.length > FEED_KEEP_CALLS * 1.25) f.calls.splice(0, f.calls.length - FEED_KEEP_CALLS);
     if (b.childElementCount <= FEED_KEEP_NODES * 1.25) return;
     const h0 = b.scrollHeight; const t0 = b.scrollTop; let drop = b.childElementCount - FEED_KEEP_NODES;
     for (let n = b.firstElementChild; n && drop > 0;) {
       const next = n.nextElementSibling;
-      if (n === f.earlier || n.classList.contains('thread-sum')) { n = next; continue; } // fixed at the top
+      if (n === f.earlier) { n = next; continue; } // fixed at the top
       if (f.group && n === f.group.el) break; // never the group still filling
       n.remove(); drop--; n = next;
     }
@@ -1637,7 +1657,6 @@
       if (stick || f.forceStick) trimFeed(f); // never while you read older messages above
       paintEarlier(f);
       paintJump(); updateActivity();
-      const ag = S.agents.find((x) => x.id === S.route.id); if (ag && evs.length > 1 && sideKindNow() === 'calls') drawCalls(ag);
     };
     es.onmessage = (m) => { let ev; try { ev = JSON.parse(m.data); } catch (_) { return; } pending.push(ev); if (!timer) timer = setTimeout(flush, 16); };
   }
@@ -1733,7 +1752,12 @@
     if (ev.kind === 'queue_update') {
       if (f.hist) return; // an old queue state must not replace the current one
       const ag = S.agents.find((x) => x.id === S.route.id);
-      if (ag) { try { ag.queue = JSON.parse(ev.text); } catch (_) { return; } drawSteerUI(ag); if ($('tabs-side')) drawAgentChrome(ag); if (S.route.name === 'tasks') refreshTasksPage(); renderRail(); }
+      if (ag) {
+        try { ag.queue = JSON.parse(ev.text); } catch (_) { return; }
+        f.queueRevision++;
+        drawSteerUI(ag);
+        renderRail();
+      }
       return;
     }
     if (ev.text == null) ev.text = ''; // an empty message arrives without a text field
@@ -1797,8 +1821,7 @@
       g.n += 1; g.names[ev.tool] = (g.names[ev.tool] || 0) + 1;
       const row = h('div', { class: 'trow2 run' }, h('span', { class: 'tspin' }, icon(toolIcon(ev.tool))), h('b', {}, toolLabel(ev.tool)), h('span', { class: 'tsum' }, ev.text || ''));
       g.rows.append(row); g.last = row; f.running = ev.tool + (ev.text ? ' ' + ev.text : '');
-      f.callLast = { n: f.calls.length + 1, tool: ev.tool, input: ev.text || '', t0: new Date(ev.t).getTime() || Date.now(), status: 'run' };
-      f.calls.push(f.callLast);
+      f.callLast = { tool: ev.tool, input: ev.text || '', t0: new Date(ev.t).getTime() || Date.now(), status: 'run' };
     } else {
       f.running = '';
       const row = g.last; g.last = null;
@@ -1806,11 +1829,14 @@
       if (ev.failed) { g.bad = true; g.el.classList.add('bad'); if (g.n <= 3) g.el.open = true; /* a long run stays folded: its summary already says it had a failure */ }
       g.rows.append(h('div', { class: 'tres' + (ev.failed ? ' f' : '') }, (ev.text || 'ok').slice(0, 240)));
       const c = f.callLast; f.callLast = null;
-      if (c) { c.status = ev.failed ? 'failed' : 'ok'; c.t1 = new Date(ev.t).getTime() || Date.now(); c.result = ev.text || 'ok'; }
+      if (c && S.mcpApps && /^mcp__/.test(c.tool)) {
+        c.status = ev.failed ? 'failed' : 'ok';
+        c.result = ev.text || 'ok';
+        g.rows.append(appBox(c));
+      }
     }
     while (g.rows.childElementCount > FEED_KEEP_ROWS && g.rows.firstElementChild !== g.last) g.rows.firstElementChild.remove(); // g.n still counts every call
     const parts = Object.entries(g.names).map(([k, v]) => toolLabel(k) + (v > 1 ? ' ×' + v : '')).join(', ');
-    if (!f.batch && sideKindNow() === 'calls' && S.agents.some((x) => x.id === S.route.id)) drawCalls(S.agents.find((x) => x.id === S.route.id));
     g.el.classList.toggle('running', !!g.last);
     g.sum.replaceChildren(h('span', { class: 'ts-state' }), h('b', { class: 'ts-main' }, (g.last ? 'Running ' : 'Ran ') + g.n + (g.n === 1 ? ' tool' : ' tools')), parts ? h('span', { class: 'ts-names' }, parts) : null, g.bad ? h('span', { class: 'ts-bad' }, 'with a failure') : null);
     if (!f.batch) updateActivity();
@@ -1932,170 +1958,11 @@
     const have = new Set(files.map((f) => f.name));
     return { head, files, notes, listedOnly: untracked.filter((n) => !have.has(n)) };
   }
-  // ---- the calls tab: every tool call this task made, with the one waiting on you pinned on top ----
   const callTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'; };
-  function drawCalls(a) {
-    const body = $('sidebody'); const f = S.feed;
-    if (!body || !f || sideKindNow() !== 'calls') return;
-    const perms = a.permissions || [];
-    const now = Date.now();
-    // The latest running call of the tool that asked is the one waiting for the answer.
-    const claimed = new Map();
-    for (const p of perms) { for (let i = f.calls.length - 1; i >= 0; i--) { const c = f.calls[i]; if (c.status === 'run' && c.tool === p.tool && ![...claimed.values()].includes(c)) { claimed.set(p.id, c); break; } } }
-    const state = (c) => ([...claimed.values()].includes(c) ? 'wait' : c.status);
-    const GLYPH = { run: '', wait: '!', ok: '✓', failed: '✗' };
-    const glyph = (st) => h('span', { class: 'cglyph ' + st, 'aria-hidden': 'true' }, GLYPH[st]);
-    const open = (f.callOpen = f.callOpen || new Set());
-    const row = (c) => {
-      const st = state(c);
-      const dur = callTime((c.t1 || now) - c.t0);
-      const isOpen = open.has(c.n);
-      const label = { run: 'running', wait: 'waiting for you', ok: 'finished', failed: 'failed' }[st];
-      return h('li', { class: 'crow ' + st },
-        h('button', { type: 'button', class: 'chead', 'aria-expanded': String(isOpen), title: (c.input ? uiClipText(c.input, 300) + '. ' : '') + 'Click to show or hide the result', onclick: () => { if (open.has(c.n)) open.delete(c.n); else open.add(c.n); drawCalls(a); } },
-          glyph(st), h('b', {}, toolLabel(c.tool)), h('span', { class: 'csum' }, c.input), h('span', { class: 'cdur faint' }, dur)),
-        h('div', { class: 'cstate faint' }, label),
-        isOpen ? h('pre', { class: 'cres' }, c.result || (st === 'run' ? 'No result yet.' : st === 'wait' ? 'Waiting for your answer before it runs.' : 'No output.')) : null,
-        isOpen && S.mcpApps && /^mcp__/.test(c.tool) && (st === 'ok' || st === 'failed') ? appBox(c) : null);
-    };
-    const pinned = [];
-    for (const p of perms) pinned.push(h('div', { class: 'cpin wait' }, glyph('wait'), h('div', { class: 'cpinbody' }, h('b', {}, 'Waiting for you to allow'), h('div', {}, toolLabel(p.tool) + (p.summary ? ': ' + uiClipText(p.summary, 160) : '')), h('div', { class: 'faint small' }, (ago(p.at) ? 'Asked ' + ago(p.at) + '. ' : '') + 'Answer in the box under the chat.'))));
-    for (const c of f.calls) if (c.status === 'run' && ![...claimed.values()].includes(c)) pinned.push(h('div', { class: 'cpin run' }, glyph('run'), h('div', { class: 'cpinbody' }, h('b', {}, 'Running'), h('div', {}, toolLabel(c.tool) + (c.input ? ': ' + uiClipText(c.input, 160) : '')), h('div', { class: 'faint small' }, callTime(now - c.t0) + ' so far'))));
-    const failed = f.calls.filter((c) => c.status === 'failed').length;
-    // The search box and the list live in one kept container, so a redraw every second never takes focus or the caret away.
-    // A long run shows its newest 120 calls; a search or the failed-only switch looks through all of them.
-    if (!f.callWrap) {
-      const q = h('input', { type: 'search', class: 'callq', placeholder: 'Search calls', 'aria-label': 'Search calls', autocomplete: 'off' });
-      q.addEventListener('input', () => { f.callQ = q.value; f.callAll = false; const cur = S.agents.find((x) => x.id === S.route.id); if (cur) drawCalls(cur); });
-      q.addEventListener('keydown', (e) => { if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = ''; f.callQ = ''; const cur = S.agents.find((x) => x.id === S.route.id); if (cur) drawCalls(cur); } });
-      const fb = h('button', { type: 'button', class: 'btn ghost small callfail', 'aria-pressed': 'false' });
-      fb.addEventListener('click', () => { f.callFailed = !f.callFailed; f.callAll = false; const cur = S.agents.find((x) => x.id === S.route.id); if (cur) drawCalls(cur); });
-      f.callWrap = { box: h('div', { class: 'callwrap' }), pins: h('div', { class: 'callpins' }), bar: h('div', { class: 'callbar' }, q, fb), count: h('div', { class: 'ccount faint small', role: 'status' }), list: h('ol', { class: 'calls' }), fb };
-      f.callWrap.box.append(f.callWrap.pins, f.callWrap.bar, f.callWrap.count, f.callWrap.list);
-    }
-    const W = f.callWrap;
-    const needle = (f.callQ || '').trim().toLowerCase();
-    const shownAll = f.calls.filter((c) => (!f.callFailed || c.status === 'failed') && (!needle || (c.tool + ' ' + (c.input || '') + ' ' + (c.result || '')).toLowerCase().includes(needle)));
-    const CAP = 120;
-    const cut = !needle && !f.callFailed && !f.callAll && shownAll.length > CAP ? shownAll.length - CAP : 0;
-    const vis = cut ? shownAll.slice(cut) : shownAll;
-    W.fb.setAttribute('aria-pressed', String(!!f.callFailed)); W.fb.classList.toggle('on', !!f.callFailed);
-    W.fb.textContent = 'Failed' + (failed ? ' (' + failed + ')' : ''); W.fb.disabled = !failed && !f.callFailed;
-    W.bar.hidden = f.calls.length < 6;
-    W.pins.replaceChildren(...pinned);
-    W.count.replaceChildren(...(f.calls.length ? [f.calls.length + (f.calls.length === 1 ? ' call' : ' calls') + (failed ? ', ' + failed + ' failed' : '') + (needle || f.callFailed ? '. ' + shownAll.length + ' match.' : '')] : pinned.length ? [] : [h('div', { class: 'empty' }, 'No tool calls yet. They appear as the task uses tools.')]));
-    W.list.replaceChildren(...(cut ? [h('li', { class: 'callmore' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { f.callAll = true; const cur = S.agents.find((x) => x.id === S.route.id); if (cur) drawCalls(cur); } }, 'Show ' + cut + ' earlier calls'))] : []), ...vis.map(row), ...(!vis.length && f.calls.length ? [h('li', { class: 'faint small callnone' }, 'No call matches. Esc clears the search.')] : []));
-    if (body.firstChild !== W.box || body.childNodes.length !== 1) body.replaceChildren(W.box);
-  }
-  setInterval(() => { if (S.route && S.route.name === 'agent' && S.feed && sideKindNow() === 'calls') { const a = S.agents.find((x) => x.id === S.route.id); if (a && S.feed.calls.some((c) => c.status === 'run') && !document.querySelector('#sidebody .app-frame')) drawCalls(a); } }, 1000);
-  // ---- the graph tab: what the task did, as phases joined by the reason for each step ----
-  // It is a picture of a trace Cully observed. The layout comes from graph.js; this part only draws it.
-  const SVGNS = 'http://www.w3.org/2000/svg';
-  function sv(tag, attrs, ...kids) {
-    const el = document.createElementNS(SVGNS, tag);
-    for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v); }
-    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
-    return el;
-  }
   const ANSWER_WORDS = { allowed: 'Allowed once', 'allowed-always': 'Allowed for the rest of the task', denied: 'Denied', expired: 'No answer in time, so it was not allowed' };
   const ACT_GLYPH = { tool: '>', said: '"', you: '@', plan: '#', note: '-', error: '!', turn: '|' };
   const ACT_WORD = { tool: 'Tool', said: 'It said', you: 'You said', plan: 'Plan', note: 'Note', error: 'Error', turn: 'Turn' };
-  // One state as a card on the flow: what state it was, how long, what it did there, and what came of it.
-  function graphStep(n, view, ui, now, a, extra) {
-    const G = window.CullyGraph;
-    const open = G.isOpen(n);
-    const ms = fin(Math.max(0, (open ? now : new Date(n.end).getTime()) - new Date(n.start).getTime()));
-    const sum = G.actSummary(n);
-    const needs = n.phase === 'needs-you';
-    const acts = n.acts || [];
-    const stepTitle = n.phase === 'tool' && n.tool ? n.tool : n.phase === 'earlier' ? (n.summary || 'Earlier steps') : G.nodeLabel(n);
-    const head = h('div', { class: 'gf-head' },
-      h('span', { class: 'pill ph-' + n.phase }, n.phase === 'tool' && n.tool ? 'Tool' : G.PHASE_LABEL[n.phase] || n.phase), // the tool's own name follows; "Waiting on a tool" squeezed it out
-      stepTitle && stepTitle !== (G.PHASE_LABEL[n.phase] || n.phase) ? h('b', { class: 'gf-title' }, stepTitle) : null, // the pill already says the phase: say it once
-      n.count > 1 && (n.phase === 'tool' || n.phase === 'working') ? h('span', { class: 'chip' }, n.count + ' times') : null,
-      h('span', { class: 'sp' }),
-      h('span', { class: 'faint small' }, (n.start ? new Date(n.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + ', ' + (open ? G.dur(ms) + ' so far' : G.dur(ms))),
-      h('button', { type: 'button', class: 'iconbtn gf-show', title: 'Show this step on the graph', 'aria-label': 'Show this step on the graph', onclick: () => openGraphWindow(a, n.id) }, icon('branch')));
-    const lines = [];
-    if (needs) {
-      if (!(n.tags || []).includes('permission') && !n.summary && !n.tool && !n.answer) lines.push(h('p', { class: 'gf-line' }, open ? 'The turn ended. It is waiting for your next message.' : 'The turn ended and it waited for your next message, ' + G.dur(ms) + '.')); // no question was asked: this is the end of a turn
-      else {
-        lines.push(h('p', { class: 'gf-line' }, h('b', {}, 'Asked: '), n.summary || n.tool || 'permission'));
-        lines.push(h('p', { class: 'gf-line' }, h('b', {}, 'You answered: '), ANSWER_WORDS[n.answer] || (open ? 'Not answered yet' : n.answer || 'No answer recorded'), open ? '' : ', after ' + G.dur(ms)));
-      }
-    } else if (sum.sentence) lines.push(h('p', { class: 'gf-line' }, sum.sentence + '.'));
-    else if (n.summary && n.phase !== 'earlier' && n.phase !== 'tool') lines.push(h('p', { class: 'gf-line' }, n.summary));
-    if (n.changed) lines.push(h('p', { class: 'gf-line' }, h('b', {}, 'Files: '), n.changed + ' ', h('button', { type: 'button', class: 'linkbtn', onclick: () => setTab('changes') }, 'Open the Changes tab')));
-    const chips = [];
-    for (const t of n.tags || []) if (!t.startsWith('tool:') && t !== 'permission') chips.push(h('span', { class: 'chip' }, t));
-    if (n.cost) chips.push(h('span', { class: 'chip' }, '$' + n.cost.toFixed(2)));
-    if (n.tokens) chips.push(h('span', { class: 'chip' }, fmtTokens(n.tokens) + ' tokens'));
-    if (n.ended === 'restart') chips.push(h('span', { class: 'chip warn' }, 'The server restarted here'));
-    const more = acts.length ? h('details', { class: 'gf-acts', ...(ui.open.has(n.id) ? { open: true } : {}) },
-      h('summary', {}, 'What it did here', h('span', { class: 'faint small' }, ' ' + (sum.total > sum.shown ? sum.shown + ' of ' + sum.total : String(sum.total)))),
-      h('ol', { class: 'gf-list' }, ...acts.map((x) => h('li', { class: 'gf-act k-' + x.k + (x.ok === 'fail' ? ' bad' : '') },
-        h('span', { class: 'gf-glyph', 'aria-hidden': 'true' }, ACT_GLYPH[x.k] || '-'),
-        h('span', { class: 'gf-t faint small' }, x.t ? new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''),
-        h('span', { class: 'gf-l' }, h('span', { class: 'visually-hidden' }, (ACT_WORD[x.k] || '') + ': '), x.l,
-          x.k === 'tool' ? h('span', { class: 'gf-r ' + (x.ok === 'fail' ? 'bad' : '') }, x.ok === 'fail' ? ' failed' + (x.r ? ': ' + x.r : '') : x.ok === 'ok' ? ' ok' + (x.r ? ': ' + x.r : '') : ' running') : null))))) : null;
-    if (more) more.addEventListener('toggle', () => { if (more.open) ui.open.add(n.id); else ui.open.delete(n.id); });
-    const notes = [];
-    if (extra && extra.suspected) notes.push(h('p', { class: 'faint small' }, 'Suspected: this step came just before the failure. It is a hint and may not be the cause.'));
-    if (n.phase === 'stuck') notes.push(h('p', { class: 'faint small' }, 'Cully thinks the task was going in circles. That is a guess from repeated calls.'));
-    if (n.phase === 'failed') notes.push(h('p', { class: 'faint small' }, 'The task failed here. From outside, Cully cannot tell what caused it.'));
-    if (n.phase === 'earlier') notes.push(h('p', { class: 'faint small' }, 'Older plain steps were folded into this one to keep the graph short. Questions to you, stuck spells, helpers and failures are kept.'));
-    return h('article', { class: 'gf-card ph-' + n.phase + (open ? ' open' : '') + (extra && extra.suspected ? ' suspected' : '') + (needs ? ' needs' : '') },
-      head, ...lines, chips.length ? h('div', { class: 'row gf-chips' }, ...chips) : null, more, ...notes);
-  }
-  function renderGraph(body, a, view) {
-    const G = window.CullyGraph;
-    const now = Date.now();
-    S.graphUi = S.graphUi || {};
-    const ui = (S.graphUi[a.id] = S.graphUi[a.id] || { open: new Set() });
-    if (!ui.open) ui.open = new Set();
-    const live = ['preparing', 'working', 'waiting'].includes(a.state);
-    const keep = body.scrollTop; const atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 60;
-    const firstDraw = !body.querySelector('.gf-flow');
-    const all = (view && view.nodes) || [];
-    if (!all.length) { body.replaceChildren(h('div', { class: 'empty' }, 'No steps recorded yet. They appear here as the task works.')); return; }
-    const col = G.collapseLoops(all);
-    const loops = new Map(col.loops.map((l) => [l.to, l]));
-    const lanes = new Map(((view && view.lanes) || []).map((l) => [l.id, l]));
-    // a step before a failure is only a suspect, never named as the cause
-    const suspect = new Set();
-    col.nodes.forEach((n, k) => { if (n.phase !== 'failed') return; for (let m = k - 1; m >= 0; m--) if (col.nodes[m].phase === 'tool' || col.nodes[m].phase === 'working') { suspect.add(col.nodes[m].id); break; } });
-    const bar = h('div', { class: 'gf-strip', role: 'img', 'aria-label': 'The whole trace: one segment per state, as wide as it lasted' },
-      ...G.strip(view, now).map((sg) => { const el = h('i', { class: 'gf-seg ph-' + sg.phase, title: (G.PHASE_LABEL[sg.phase] || sg.phase) + ', ' + G.dur(sg.ms) }); el.style.flexGrow = String(sg.grow); return el; }));
-    const flow = h('div', { class: 'gf-flow' });
-    let lastLane = null; const multiLane = new Set(col.nodes.map((n) => n.session || 'run')).size > 1; // one session needs no lane heading
-    // A long trace shows its latest 60 steps; the rest is one click away (the large window has all of it).
-    const hiddenN = ui.all ? 0 : Math.max(0, col.nodes.length - 60);
-    if (hiddenN) flow.append(h('button', { type: 'button', class: 'btn ghost small gf-earlier', onclick: () => { ui.all = true; renderGraph(body, a, view); } }, 'Show ' + hiddenN + ' earlier steps'));
-    col.nodes.forEach((n, k) => {
-      if (k < hiddenN) return;
-      const lane = n.session || 'run';
-      if (lane !== lastLane && multiLane) {
-        const meta = lanes.get(lane) || { label: lane, agent: '' };
-        // the harness chip already says "Claude"; the bold part says which session, never the same word again
-        const rest = String(meta.label || lane); const tail0 = meta.agent && rest.toLowerCase().startsWith(meta.agent.toLowerCase()) ? rest.slice(meta.agent.length).trim() : rest; const tail = /^code$/i.test(tail0) ? '' : tail0; // "Claude Code" is the product name, not a session name
-        flow.append(h('div', { class: 'gf-lane' }, meta.agent ? harnessChip(meta.agent) : null, h('b', {}, meta.agent ? (tail ? 'Session ' + tail : k ? 'New session' : 'This run') : tail || 'This run'), k && tail ? h('span', { class: 'faint small' }, 'a new session') : null));
-        lastLane = lane;
-      }
-      if (k > 0) flow.append(h('div', { class: 'gf-edge' + (col.nodes[k - 1].session !== n.session ? ' cross' : '') }, h('span', { class: 'gf-edgel' }, G.reasonLabel(n.cause) || '')));
-      const row = h('div', { class: 'gf-row' + (n.phase === 'helper' ? ' helper' : '') }, h('span', { class: 'gf-node ph-' + n.phase + (G.isOpen(n) ? ' open' : '') + (n.phase === 'needs-you' ? ' ring' : '') }), graphStep(n, view, ui, now, a, { suspected: suspect.has(n.id) }));
-      flow.append(row);
-      const lp = loops.get(n.id);
-      if (lp) flow.append(h('div', { class: 'gf-loop' }, h('span', { class: 'gf-loopchip' }, icon('refresh'), 'These two steps repeated ' + lp.count + ' times, shown once')));
-    });
-    body.replaceChildren(
-      h('div', { class: 'ghead' }, h('b', {}, G.headline(view, now)), live ? h('span', { class: 'faint small' }, 'updating live') : null, h('span', { class: 'sp' }), h('button', { type: 'button', class: 'btn ghost small', title: 'Open the graph in a large window', onclick: () => openGraphWindow(a) }, icon('branch'), 'Large view')),
-      bar, flow,
-      view.mermaid ? h('details', { class: 'gtext' }, h('summary', { class: 'faint small' }, 'Text version of the same trace'), h('pre', { class: 'gpre' }, view.mermaid)) : null,
-      h('p', { class: 'faint small' }, view.note || ''));
-    // the first draw starts at the top, with the headline and key in view; only a reader already at the end follows a live trace
-    body.scrollTop = atEnd && live && !firstDraw ? body.scrollHeight : keep;
-  }
-  // Drag handles that resize the task list on the left and the Graph/Calls/Changes/Summary panel on the right.
+  // Drag handles that resize the task list on the left.
   // The widths are remembered in this browser.
   const PANEL_KEY = 'cully.panelw';
   function panelWidths() { try { return JSON.parse(localStorage.getItem(PANEL_KEY)) || {}; } catch (_) { return {}; } }
@@ -2103,7 +1970,6 @@
   function applyPanelWidths() {
     const w = panelWidths(); const rail = document.querySelector('.rail');
     if (rail && w.rail) rail.style.width = w.rail + 'px';
-    const grid = $('agrid'); if (grid && w.side) grid.style.setProperty('--side-w', w.side + 'px');
   }
   // kb = { min, max, now(), set(px, dir) }: arrow keys move the handle 16 px (48 with Shift), Home and End go to the ends,
   // and aria-valuenow follows the width so a screen reader can say where it is.
@@ -2135,18 +2001,10 @@
     hd.addEventListener('dblclick', () => { rail.style.width = ''; const w = panelWidths(); delete w.rail; try { localStorage.setItem(PANEL_KEY, JSON.stringify(w)); } catch (_) {} });
     rail.after(hd);
   }
-  function installSideResizer(grid, side) {
-    side.style.position = 'relative';
-    side.append(dragHandle('side-rz', 'Resize the side panel', () => side.getBoundingClientRect().width,
-      (w0, dx) => { const max = Math.max(360, grid.getBoundingClientRect().width - 320); grid.style.setProperty('--side-w', Math.min(max, Math.max(300, w0 - dx)) + 'px'); },
-      () => savePanelWidth('side', side.getBoundingClientRect().width),
-      { dir: -1, limits: () => ({ min: 300, max: Math.max(360, grid.getBoundingClientRect().width - 320) }), now: () => side.getBoundingClientRect().width, set: (px) => grid.style.setProperty('--side-w', px + 'px') }));
-    side.querySelector('.resizer').addEventListener('dblclick', () => { grid.style.removeProperty('--side-w'); const w = panelWidths(); delete w.side; try { localStorage.setItem(PANEL_KEY, JSON.stringify(w)); } catch (_) {} });
-  }
-  // ---- the graph window: a large canvas with every state as a node, and a panel for the one you pick ----
-  function openGraphWindow(a, focusId) {
+  // The task detail graph pairs a zoomable timeline with the selected step.
+  function mountTaskGraph(target, a) {
     const G = window.CullyGraph;
-    const st = { view: null, sel: focusId || null, scale: 1, tx: 0, ty: 0, L: null, groups: new Map(), moved: false };
+    const st = { view: null, sel: null, scale: 1, tx: 0, ty: 0, L: null, groups: new Map(), moved: false };
     const canvas = h('div', { class: 'gw-canvas', tabindex: '0', role: 'application', 'aria-label': 'Task graph. Drag to move, scroll to zoom, left and right arrows to step between states, plus and minus to zoom, 0 to fit.' });
     const panel = h('aside', { class: 'gw-panel', 'aria-live': 'polite' });
     const headline = h('span', { class: 'faint small' });
@@ -2189,7 +2047,7 @@
       const lower = (t) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : '');
       const phaseWord = { working: 'The task was working', tool: 'The task was waiting on ' + (n.tool || 'a tool'), 'needs-you': 'The task was waiting for you', helper: 'The task was waiting on a helper', checking: 'Cully was checking the work', stuck: 'The task looked stuck', done: 'The task finished', failed: 'The task failed', preparing: 'Cully was getting the task ready', queued: 'The task was queued', stopped: 'The task was stopped', limit: 'A limit was reached', earlier: 'Earlier steps' }[n.phase] || (G.PHASE_LABEL[n.phase] || n.phase);
       const began = G.reasonLabel(n.cause);
-      const story = phaseWord + (open ? ' for ' + G.dur(ms) + ' so far' : ' for ' + G.dur(ms)) + (began ? ', after ' + (/^(the|a|an|you)\b/i.test(began) ? lower(began) : lower(began)) : '') + '. ' + (sum.sentence ? sum.sentence + '.' : '');
+      const story = phaseWord + (open ? ' for ' + G.dur(ms) + ' so far' : ' for ' + G.dur(ms)) + (began ? ', after ' + lower(began) : '') + '. ' + (sum.sentence ? sum.sentence + '.' : '');
       const quietTags = (n.tags || []).filter((t) => !t.startsWith('tool:') && t !== 'agent');
       const chip = (txt, cls, title) => h('span', { class: 'chip ' + (cls || ''), title: title || '' }, txt);
       const chips = [
@@ -2217,7 +2075,7 @@
               h('div', { class: 'gw-tk' }, ACT_WORD[x.k] || ''),
               clamp(x.l, x.k === 'tool'),
               x.k === 'tool' ? h('div', { class: 'gw-res ' + (x.ok === 'fail' ? 'bad' : x.ok === 'ok' ? 'ok' : '') }, x.ok === 'fail' ? 'Failed' + (x.r ? ': ' + x.r : '') : x.ok === 'ok' ? 'Finished' + (x.r ? ': ' + x.r : '') : 'No result seen yet') : null))))) : h('p', { class: 'faint small' }, 'Nothing was recorded inside this state. Cully sees only the events the harness sends, so a quiet stretch can still hide work.'),
-        n.changed ? h('div', { class: 'gw-sec' }, h('b', {}, 'Files'), h('p', { class: 'gf-line' }, n.changed), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { closeGraphWindow(); setTab('changes'); } }, 'Open the Changes tab')) : null,
+        n.changed ? h('div', { class: 'gw-sec' }, h('b', {}, 'Files'), h('p', { class: 'gf-line' }, n.changed), h('a', { class: 'btn ghost small', href: taskHref(a.id, 'changes') }, 'Open changes')) : null,
         n.phase === 'stuck' ? h('p', { class: 'faint small' }, 'Cully thinks the task was going in circles. That is a guess from repeated calls.') : null,
         n.phase === 'failed' ? h('p', { class: 'faint small' }, 'The task failed here. From outside, Cully cannot tell what caused it.') : null,
         n.phase === 'earlier' ? h('p', { class: 'faint small' }, 'Older plain steps were folded into this one to keep the graph short.') : null,
@@ -2287,78 +2145,73 @@
     });
 
     const zbtn = (label, aria, fn) => h('button', { type: 'button', class: 'btn ghost small', 'aria-label': aria, title: aria, onclick: fn }, label);
-    const modal = h('div', { class: 'modal gw-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Task graph' },
-      h('header', { class: 'gw-top' }, h('h2', {}, 'What this task did'), headline, liveTag, h('span', { class: 'sp' }),
+    const graph = h('div', { class: 'task-graph-view' },
+      h('header', { class: 'gw-top' }, headline, liveTag, h('span', { class: 'sp' }),
         zbtn('-', 'Zoom out', () => zoomAt(1 / 1.2)), zbtn('+', 'Zoom in', () => zoomAt(1.2)), zbtn('Fit', 'Fit the whole graph', fit),
-        zbtn('Latest', 'Go to the latest state', () => { const l = nodes(); if (l.length) { st.scale = 1; select(l[l.length - 1].id, true); } }),
-        h('button', { class: 'btn ghost small', onclick: closeGraphWindow }, 'Close')),
-      h('div', { class: 'gw-body-wrap' }, h('div', { class: 'gw-main' }, canvas, h('label', { class: 'gw-hbarwrap' }, hbar), stripBox, h('p', { class: 'faint small gw-note' }, 'Observed by Cully, not a plan it follows. It cannot see inside the harness, so steps between tool calls are inferred.')), panel));
-    const bg = h('div', { class: 'modal-bg', onclick: (e) => { if (e.target === bg) closeGraphWindow(); } }, modal);
-    $('modal-root').replaceChildren(bg);
-    S.modal = { agent: 'graphwin' };
-    document.removeEventListener('keydown', escClose);
-    document.addEventListener('keydown', escClose);
-    function closeGraphWindow() { closeMCP(); }
+        zbtn('Latest', 'Go to the latest state', () => { const l = nodes(); if (l.length) { st.scale = 1; select(l[l.length - 1].id, true); } })),
+      h('div', { class: 'gw-body-wrap' }, h('div', { class: 'gw-main' }, canvas, h('label', { class: 'gw-hbarwrap' }, hbar), stripBox), panel));
+    target.replaceChildren(graph);
+    let loading = false;
     const load = async () => {
-      let next; try { next = await api('/api/agents/' + a.id + '/graph'); } catch (_) { if (!st.view) canvas.replaceChildren(h('div', { class: 'empty' }, 'The graph is not available right now.')); return; }
-      if (!document.body.contains(canvas)) return;
+      if (loading) return;
+      loading = true;
+      let next;
+      try { next = await api('/api/agents/' + a.id + '/graph'); }
+      catch (_) {
+        if (!st.view) canvas.replaceChildren(h('div', { class: 'empty' }, 'The graph is not available right now. ', h('button', { class: 'linkbtn', onclick: load }, 'Try again')));
+        return;
+      } finally { loading = false; }
+      if (!canvas.isConnected) return;
       // A trace of hundreds of states is not redrawn when nothing in it changed.
       const ns = (next.nodes || []).length; const last = (next.nodes || [])[ns - 1] || {}; const sig = ns + '|' + last.id + '|' + last.phase + '|' + (last.end || '') + '|' + (last.actsN || 0);
       st.view = next; if (sig === st.sig && st.L) { headline.textContent = G.headline(next, Date.now()); return; } st.sig = sig;
       draw();
     };
-    load().then(() => canvas.focus({ preventScroll: true }));
+    load();
+    let version = a.state + '|' + a.events;
     const timer = setInterval(() => {
-      if (!document.body.contains(canvas)) { clearInterval(timer); return; }
+      if (!canvas.isConnected || S.route.id !== a.id || S.route.tab !== 'graph') { clearInterval(timer); return; }
       const cur = S.agents.find((x) => x.id === a.id);
-      if (cur && ['preparing', 'working', 'waiting'].includes(cur.state)) load();
+      if (!cur || loading) return;
+      const nextVersion = cur.state + '|' + cur.events;
+      if (nextVersion !== version || ['preparing', 'working', 'waiting'].includes(cur.state)) load();
+      version = nextVersion;
     }, 3000);
   }
-  async function drawGraph(a) {
-    const body = $('sidebody'); if (!body || sideKindNow() !== 'graph') return;
-    let view;
-    try { view = await api('/api/agents/' + a.id + '/graph'); } catch (_) { if (!body.querySelector('.gwrap')) body.replaceChildren(h('div', { class: 'empty' }, 'The graph is not available right now.')); return; }
-    if (sideKindNow() !== 'graph' || !S.route || S.route.id !== a.id) return;
-    renderGraph(body, a, view);
-  }
-  setInterval(() => {
-    if (!S.route || S.route.name !== 'agent' || sideKindNow() !== 'graph') return;
-    const a = S.agents.find((x) => x.id === S.route.id);
-    if (a && ['preparing', 'working', 'waiting'].includes(a.state)) drawGraph(a);
-  }, 3000);
-  async function loadSide(a, force) {
+  async function loadTaskDetails(a, force) {
     const body = $('sidebody'); const head = $('sidehead');
-    if (!body) return;
-    const kind = sideKindNow();
-    // a different tab starts at its top; it must not inherit the scroll position of the one before
-    if (S.sideLast !== a.id + kind) { S.sideLast = a.id + kind; body.scrollTop = 0; }
+    const current = S.route;
+    const kind = current.tab;
+    if (!body || current.id !== a.id || kind === 'chat') return;
+    if (body.dataset.tab !== kind) {
+      body.dataset.tab = kind;
+      body.replaceChildren();
+      body.scrollTop = 0;
+    }
     if (kind === 'graph') {
-      S.diffKey = '';
       head.replaceChildren();
-      drawGraph(a);
+      if (!body.firstElementChild) mountTaskGraph(body, a);
       return;
     }
-    if (kind === 'calls') {
-      S.diffKey = '';
-      head.replaceChildren();
-      drawCalls(a);
-      return;
-    }
-    const key = a.id + kind + (a.events || 0) + a.state;
+    const key = [a.id, kind, a.events || 0, a.state, a.updated].join('|');
     if (!force && (key === S.diffKey || (kind === 'changes' && body.querySelector('.rcomposer')))) return; // a comment being written is not redrawn away
     S.diffKey = key;
-    const refreshBtn = h('button', { class: 'btn ghost small sp', onclick: () => loadSide(a, true) }, icon('refresh'), 'Refresh');
-    head.replaceChildren(h('span', {}, kind === 'changes' ? 'Changed since the task started' : 'Where this task left off'), refreshBtn);
+    const refreshBtn = h('button', { class: 'btn ghost small sp', onclick: () => loadTaskDetails(a, true) }, icon('refresh'), 'Refresh');
+    head.replaceChildren(h('span', {}, kind === 'changes' ? 'Changed since the task started' : kind === 'checkpoints' ? 'Saved versions of task files' : 'Where this task left off'), refreshBtn);
     try {
-      if (kind === 'handoff') {
-        const sum = await api('/api/agents/' + a.id + '/summary');
-        const tsec = await taskSessionsSection(a);
-        body.replaceChildren(h('div', { class: 'toolbar slim' }, h('div', { class: 'actions' }, copyBtn('Copy handoff', () => api('/api/agents/' + a.id + '/handoff')))), tsec, renderSummary(sum, { agent: a }));
+      if (kind === 'checkpoints') {
+        const section = await checkpointSection(a);
+        if (S.route === current) body.replaceChildren(section);
         return;
       }
-      const cpNode = await checkpointSection(a);
+      if (kind === 'handoff') {
+        const [sum, tsec] = await Promise.all([api('/api/agents/' + a.id + '/summary'), taskSessionsSection(a)]);
+        if (S.route === current) body.replaceChildren(h('div', { class: 'toolbar slim' }, h('div', { class: 'actions' }, copyBtn('Copy handoff', () => api('/api/agents/' + a.id + '/handoff')))), renderSummary(sum, { agent: a }), tsec);
+        return;
+      }
       const d = parseDiff(await api('/api/agents/' + a.id + '/diff'));
-      if (!d.files.length && !d.head) { body.replaceChildren(cpNode, h('div', { class: 'empty' }, 'No file changes yet. Edits appear here once the task changes files.')); return; }
+      if (S.route !== current || S.diffKey !== key) return;
+      if (!d.files.length && !d.head) { body.replaceChildren(h('div', { class: 'empty' }, 'No file changes yet. Edits appear here once the task changes files.')); return; }
       const nodes = [];
       const notes = (S.notes[a.id] = S.notes[a.id] || []);
       const bar = h('div', { class: 'notebar', hidden: !notes.length });
@@ -2367,15 +2220,15 @@
         bar.replaceChildren(h('span', {}, notes.length + (notes.length === 1 ? ' comment' : ' comments') + ' ready for the task'),
           h('button', { class: 'btn small', onclick: async () => {
             const text = 'Please address these review comments on your change:\n' + notes.map((n, i) => (i + 1) + '. ' + n.file + ' — "' + n.line + '": ' + n.text).join('\n');
-            try { await api('/api/agents/' + a.id + '/message', { method: 'POST', body: JSON.stringify({ text }) }); notes.length = 0; drawBar(); toast('Comments sent to ' + a.title); S.tab = 'chat'; mountAgent(a.id); } catch (x) { toast(x.message, true); }
+            try { await api('/api/agents/' + a.id + '/message', { method: 'POST', body: JSON.stringify({ text }) }); notes.length = 0; drawBar(); toast('Comments sent to ' + a.title); if (S.route === current) setTab('chat'); } catch (x) { toast(x.message, true); }
           } }, icon('send'), 'Send to task'),
           h('button', { class: 'btn ghost small', onclick: () => { notes.length = 0; drawBar(); } }, 'Clear'));
       };
       drawBar();
       if (d.head && !d.files.length) nodes.push(/^\s*no (changes|worktree)/i.test(d.head) ? h('div', { class: 'empty' }, 'No file changes yet. Edits appear here once the task changes files.') : h('pre', { class: 'stat' }, d.head));
       nodes.push(...window.CullyDiff.nodes(d, notes, drawBar, { agent: a, busy: () => { const c = S.agents.find((x) => x.id === a.id); return !!c && (c.state === 'working' || c.state === 'preparing'); } })); // the review lives in diffview.js
-      body.replaceChildren(...nodes, cpNode); // the review first, the checkpoints (a different job) after it
-    } catch (e) { body.replaceChildren(h('div', { class: 'err' }, e.message)); }
+      body.replaceChildren(...nodes);
+    } catch (e) { if (S.route === current) body.replaceChildren(h('div', { class: 'err' }, e.message)); }
   }
 
   // ---------- checkpoints ----------
@@ -2386,7 +2239,7 @@
     const sec = h('section', { class: 'cpsec' }, h('h3', {}, 'Checkpoints'));
     if (!v.available) { sec.hidden = true; return sec; } // nothing to show, so no heading either
     if (v.shadow) sec.append(h('p', { class: 'faint small' }, 'This folder has no git, so Cully keeps its snapshots in a private repository inside its own folder. Nothing is added to your folder.'));
-    if (!v.checkpoints.length) { sec.hidden = true; return sec; }
+    if (!v.checkpoints.length) { sec.append(h('p', { class: 'faint' }, 'No checkpoints yet.')); return sec; }
     const when = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const list = h('div', { class: 'cptl' });
     v.checkpoints.slice().reverse().forEach((c) => {
@@ -2398,7 +2251,7 @@
         body: ['Files in this task change back to how they were at ' + when(c.time) + '. Edits made after that are lost from the folder, and files created after that are deleted. The branch, your commits and ignored files are not touched.',
           'Cully takes a safety checkpoint of the current state first, so you can undo this revert from the list.'],
         confirmLabel: 'Revert files', cancelLabel: 'Keep files',
-        onConfirm: async () => { const r = await api('/api/agents/' + a.id + '/checkpoints/' + c.n + '/revert', { method: 'POST' }); toast('Reverted: ' + r.restored + ' restored, ' + r.removed + ' removed.'); loadSide(a, true); },
+        onConfirm: async () => { const r = await api('/api/agents/' + a.id + '/checkpoints/' + c.n + '/revert', { method: 'POST' }); toast('Reverted: ' + r.restored + ' restored, ' + r.removed + ' removed.'); loadTaskDetails(a, true); },
       }) }, 'Revert to here');
       const row = h('details', { class: 'cprow' },
         h('summary', {}, h('span', { class: 'cpdot' }), head),
@@ -2481,7 +2334,7 @@
     const act = (label, ic, fn, cls, short) => h('button', { class: 'btn small ' + (cls || 'ghost'), title: label, 'aria-label': label + ': ' + a.title, onclick: (e) => { e.preventDefault(); e.stopPropagation(); fn(); } }, ic ? icon(ic) : null, h('span', { class: 'blbl' }, short || label));
     const actions = [];
     if (a.state === 'waiting') actions.push(act('Reply', 'send', () => { location.hash = '#/task/' + a.id; }, 'reply'));
-    if (files.length) actions.push(act('Review changes', 'eye', () => { S.tab = 'changes'; location.hash = '#/task/' + a.id; }, 'ghost', 'Changes'));
+    if (files.length) actions.push(act('Review changes', 'eye', () => { location.hash = taskHref(a.id, 'changes'); }, 'ghost', 'Changes'));
     if (!live) actions.push(act('Copy handoff', 'copy', async () => { try { await writeClip(await api('/api/agents/' + a.id + '/handoff')); toast('Handoff copied. Paste it into the session you are continuing.'); } catch (x) { toast(x.message, true); } }, 'ghost', 'Handoff'));
     if (live) actions.push(act('Stop', 'stop', () => stopFromBoard(a)), moveToButton('run', a, a.state === 'waiting' ? 'waiting' : 'working'));
     return h('div', { class: 'card bcard' + (a.state === 'waiting' ? ' attn' : '') },
@@ -2556,7 +2409,7 @@
       h('div', { class: 'row' }, h('span', { class: 'chip' }, cnt((a.files || []).length, 'file') + ' changed')),
       h('ul', { class: 'files' }, ...(a.files || []).slice(0, 12).map((f) => h('li', {}, f))),
       h('div', { class: 'row' },
-        h('a', { class: 'btn ghost small', href: '#/task/' + a.id, onclick: () => { S.tab = 'changes'; closeMCP(); } }, icon('eye'), 'Open'),
+        h('a', { class: 'btn ghost small', href: taskHref(a.id, 'changes'), onclick: closeMCP }, icon('eye'), 'Open'),
         h('button', { class: 'btn small', title: 'Stop the other options and keep this one', onclick: async () => {
           try { for (const o of opts) if (o.id !== a.id && live(o)) await api('/api/agents/' + o.id + '/stop', { method: 'POST' }); toast('Kept option ' + a.option + '. The others are stopped.'); closeMCP(); await refresh(); renderBoard(); } catch (x) { toast(x.message, true); }
         } }, icon('check'), 'Keep this one')))); 
@@ -6314,7 +6167,20 @@
     S.refreshedAt = Date.now();
     // a list that arrives as anything but a list is ignored, so one odd answer cannot break every view
     const list = (x, was) => (Array.isArray(x) ? x : was || []);
-    try { S.agents = list(await api('/api/agents'), S.agents); S.agentsLoaded = true; if (window.CullyInbox) S.agents.sort(window.CullyInbox.urgency); } catch (_) { return; } // most urgent first, everywhere
+    const feed = S.feed;
+    const queueRevision = feed && feed.queueRevision;
+    const taskID = S.route.id;
+    try {
+      const agents = list(await api('/api/agents'), S.agents);
+      if (feed && S.feed === feed && feed.queueRevision !== queueRevision) {
+        const current = S.agents.find((task) => task.id === taskID);
+        const fetched = agents.find((task) => task.id === taskID);
+        if (current && fetched) fetched.queue = current.queue; // the event stream advanced while the poll was in flight
+      }
+      S.agents = agents;
+      S.agentsLoaded = true;
+      if (window.CullyInbox) S.agents.sort(window.CullyInbox.urgency);
+    } catch (_) { return; }
     // advice changes a few times an hour: ask every 6 seconds, not with every 2-second task refresh (it was a third of the idle requests)
     if (!S.adviceAt || Date.now() - S.adviceAt > 5500 || (S.route.name === 'dashboard' && S.route.panel === 'advisor')) { S.adviceAt = Date.now(); try { S.advice = list(await api('/api/advice'), S.advice); } catch (_) { /* older server */ } }
     try { S.interrupted = list(await api('/api/interrupted'), S.interrupted); } catch (_) { /* older server */ }
@@ -6341,7 +6207,8 @@
       } else if (a) {
         drawAgentChrome(a);
         const sig = a.id + a.state + a.events;
-        if (sig !== lastStates && (S.tab !== 'chat' || window.matchMedia('(min-width:1180px)').matches)) loadSide(a, false);
+        if (S.route.tab === 'chat') drawTaskGraphPreview(a);
+        else if (sig !== lastStates && S.route.tab === 'changes') loadTaskDetails(a, false);
         lastStates = sig;
       } else if (!$('stage').querySelector('.empty')) route();
     }

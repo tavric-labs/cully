@@ -291,8 +291,8 @@
 #view-agents .agent-stage .ahead .btn.ghost.small:not(.danger):hover { background: var(--raised); color: var(--ink); border-color: var(--line2); }
 #view-agents .agent-stage .ahead .btn.danger.small { background: transparent; box-shadow: none; }
 /* the two layout switches are quiet until hovered; the task list switch is just its icon */
-#view-agents .agent-stage .ahead .railtoggle, #view-agents .agent-stage .ahead .sidetoggle { background: transparent; border-color: transparent; box-shadow: none; color: var(--soft); }
-#view-agents .agent-stage .ahead .railtoggle:hover, #view-agents .agent-stage .ahead .sidetoggle:hover { background: var(--surface2); color: var(--ink); border-color: transparent; }
+#view-agents .agent-stage .ahead .railtoggle { background: transparent; border-color: transparent; box-shadow: none; color: var(--soft); }
+#view-agents .agent-stage .ahead .railtoggle:hover { background: var(--surface2); color: var(--ink); border-color: transparent; }
 #view-agents .agent-stage .ahead .railtoggle { position: relative; width: 32px; padding: 0; justify-content: center; margin-left: -8px; }
 #view-agents .agent-stage .ahead .railtoggle .i { width: 16px; height: 16px; }
 /* chips: a quiet second line under the title, starting where the title starts (the toggle is 32px, the gap 12px, minus its pull) */
@@ -338,7 +338,7 @@
 #view-agents .agent-stage .tabs button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--forest-hi); }
 
 /* ---------- 6 conversation ---------- */
-#view-agents .agent-stage .chatcol { background: var(--bg); }
+#view-agents .agent-stage .chatcol { background: var(--bg); --tk-col: 100%; --tk-inset: var(--tk-pad); }
 #view-agents .agent-stage .feed {
   font-family: var(--sans); font-size: var(--tk-prose); line-height: 1.65; gap: 6px; padding: 28px var(--tk-pad) 20px; background: var(--bg); scroll-padding-bottom: 24px;
 }
@@ -614,18 +614,6 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 /* a message opened from a link, or a turn jumped to, is marked for a moment (a static mark: reduced motion keeps it) */
 #view-agents .agent-stage .feed > .msg, #view-agents .agent-stage .feed > .msg .md-h { scroll-margin-top: 56px; transition: background var(--dur-slow) var(--ease-out), box-shadow var(--dur-slow) var(--ease-out); }
 #view-agents .agent-stage .feed .thread-flash { background: color-mix(in srgb, var(--forest-hi) 16%, transparent); box-shadow: 0 0 0 2px var(--forest-hi); border-radius: var(--r-m); }
-/* Summary so far */
-#view-agents .agent-stage .feed > .thread-sum { box-sizing: border-box; width: 100%; max-width: var(--tk-col); margin: 4px auto 10px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); font-size: var(--t-s); }
-#view-agents .thread-sum > summary { display: flex; align-items: baseline; gap: 12px; min-height: var(--target); padding: 8px 14px; cursor: pointer; list-style: none; }
-#view-agents .thread-sum > summary::-webkit-details-marker { display: none; }
-#view-agents .thread-sum > summary::before { content: ""; flex: none; align-self: center; width: 6px; height: 6px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(-45deg); transition: transform var(--dur) var(--ease); }
-#view-agents .thread-sum[open] > summary::before { transform: rotate(45deg); }
-#view-agents .thread-sum > summary:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 1px; border-radius: var(--r-l); }
-#view-agents .thread-sum .ts-row { padding: 6px 14px 8px 32px; border-top: 1px solid var(--line); }
-#view-agents .thread-sum .ts-row b { display: block; margin-bottom: 2px; color: var(--soft); font: 600 var(--t-xs) var(--sans); letter-spacing: .04em; text-transform: uppercase; }
-#view-agents .thread-sum .ts-row p { margin: 0; overflow-wrap: anywhere; }
-#view-agents .thread-sum .ts-row.ask b { color: var(--peach-ink); }
-#view-agents .thread-sum .ts-quote { max-height: 9.5em; overflow: auto; color: var(--soft); }
 /* reading aids inside a reply: sections bar, code and table tools */
 #view-agents .msg-toc { position: sticky; top: 4px; z-index: 3; display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 3px 4px 3px 8px; width: fit-content; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--raised); box-shadow: var(--tk-shadow); font-family: var(--sans); font-size: var(--t-xs); }
 #view-agents .msg-toc .toc > summary { display: flex; align-items: center; min-height: var(--target); cursor: pointer; color: var(--soft); font-weight: 600; }
@@ -856,19 +844,31 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 .statusline .cbar-t i { display: block; height: 100%; background: var(--forest-hi); border-radius: var(--r-pill); }
 .statusline .ctxbar.warn .cbar-t i { background: var(--amber); }
 
-/* ---------- 11 side panel ---------- */
-@media (min-width: 1180px) {
-  /* the conversation keeps the room by default; the panel is 40% unless you drag it */
-  #view-agents .agent-stage .agrid { grid-template-columns: minmax(360px, 1fr) minmax(340px, var(--side-w, 40%)); }
-  #view-agents .agent-stage .agrid.no-side { grid-template-columns: minmax(0, 1fr); }
+/* ---------- 11 task details ---------- */
+#view-agents .agent-stage .task-detail { font-family: var(--sans); background: var(--surface); }
+.task-detail-nav { overflow-x: auto; }
+.task-detail-nav[hidden] { display: none; }
+.task-detail-nav a { padding: 8px 12px; color: var(--soft); border-bottom: 2px solid transparent; font-weight: 600; text-decoration: none; }
+.task-detail-nav a[aria-current="page"] { color: var(--ink); border-color: var(--forest-hi); }
+#taskgraph { margin: 0 8px 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-m); }
+.taskgraph-link { display: flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; font-size: var(--t-s); }
+.taskgraph-steps { display: grid; gap: 5px; margin: 8px 0 0; padding: 0; list-style: none; }
+.taskgraph-steps li { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: var(--t-xs); color: var(--soft); }
+.taskgraph-steps li > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.taskgraph-steps .gf-node { position: static; flex: 0 0 8px; width: 8px; height: 8px; margin: 0; }
+.task-graph-view { display: flex; flex-direction: column; min-height: 100%; container: task-graph / inline-size; }
+.task-graph-view .gw-top { gap: 6px; padding-bottom: 8px; }
+.task-graph-view .gw-body-wrap { grid-template-columns: minmax(0, 1fr) minmax(250px, 35%); }
+.task-graph-view .gw-canvas { min-height: 320px; }
+@container task-graph (max-width: 42rem) {
+  .task-graph-view .gw-body-wrap { grid-template-columns: minmax(0, 1fr); }
+  .task-graph-view .gw-panel { border-top: 1px solid var(--line); border-left: 0; }
 }
-#view-agents .agent-stage .sidecol { font-family: var(--sans); background: var(--surface); }
-#view-agents .agent-stage .sidecol .tabs.side { background: var(--surface); padding: 0 14px; }
 /* the description is opaque with a hairline under it, and the top 14px of the scroll area fades content out as it scrolls away */
 #view-agents .agent-stage .sidehead > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #view-agents .agent-stage .sidehead { padding: 8px 20px 6px; font-size: var(--t-s); color: var(--faint); background: var(--surface); position: relative; z-index: 1; border-bottom: 1px solid var(--line); }
 #view-agents .agent-stage .sidehead:empty { display: none; }
-#view-agents .agent-stage .sidebody { padding: 14px 20px 28px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 14px); mask-image: linear-gradient(to bottom, transparent 0, black 14px); }
+#view-agents .agent-stage .sidebody { padding: 12px 20px 24px; }
 #view-agents .agent-stage .ghead { font-family: var(--sans); font-size: var(--t-s); align-items: center; margin-bottom: 10px; }
 #view-agents .agent-stage .ghead { flex-wrap: wrap; gap: 6px 12px; }
 #view-agents .agent-stage .ghead .btn { flex: none; white-space: nowrap; }
@@ -1128,9 +1128,7 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 
 /* ---------- 14 responsive and motion ---------- */
 @media (max-width: 1240px) { #view-agents .howpick .how-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
-/* below 1180px the side panel is a set of tabs, so there is nothing to hide or show */
 @media (max-width: 1179px) {
-  #view-agents .agent-stage .ahead .sidetoggle { display: none !important; }
   #view-agents .agent-stage .feed { padding: 18px 20px 14px; }
 }
 
@@ -1165,7 +1163,6 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 #view-agents .tseg:hover, #view-agents .tseg.cur { opacity: 1; }
 #view-agents .tseg.cur { height: 14px; }
 #view-agents .thread-strip { padding-top: 5px; padding-bottom: 6px; min-height: 22px; }
-#view-agents .sidetoggle .sidecnt { font-size: var(--t-xs); font-weight: 600; background: var(--surface2); border-radius: var(--r-pill); padding: 0 6px; }
 #view-agents .agent-stage .sidehead { padding: 6px 20px; }
 
 /* calmer title row: title and state together on the left, the actions quiet on the right; facts under it as plain text */

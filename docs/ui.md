@@ -94,7 +94,7 @@ The new-task box and the message box inside a task share a few helpers. Everythi
 **Preferences** (`#/preferences`, from the theme menu or the palette) is one searchable page. Every change applies at once and has a one-line description and a **Reset**; a bar beside a setting marks it as changed, and **Changed only** lists just those.
 
 - **Appearance:** theme (follow system, Harbor, Graphite), density, accent colour (six hues, each checked for contrast in every theme by `scripts/ui-contrast.js`), text size (90 to 125%), reduce motion (follow system or always), chat line height and width, code size, message times, task list width.
-- **Behaviour:** the single-key shortcut switch, confirm before stop, follow new messages, the side panel's starting tab, and the defaults for a new task (recipe, coding tool, folder).
+- **Behaviour:** the single-key shortcut switch, confirm before stop, follow new messages, and the defaults for a new task (recipe, coding tool, folder).
 - **Shortcuts:** every shortcut with its keys. The `g` then letter pages and the one-letter keys (`c`, `j`, `k`, `?`) can be rebound; a key already in use is refused with the name of what uses it. `y` and `n` (permission answers) and `Ctrl+K` are fixed on purpose. The palette, the chord hint and the help dialog read the same table.
 - **Data:** export and import preferences as JSON, what this browser stores and how much, and clearing drafts, prompt history or templates (each asks first).
 
@@ -229,7 +229,7 @@ A task is the unit of work you care about, and it can be more than one session o
 
 ## The task window and the board
 
-The agent window follows what other agent front ends do: the agent's own plan (its todo list) is pinned above the chat and ticked off as it goes, a line always says what it is doing now or that it is your turn, tool calls are typed rows with an icon, a spinner while they run and a tick or cross after, and the Changes column appears when there is something to review. The left panel's sections (Now, Context window, Usage limits, Tokens, Harness, Work so far, Other harnesses) fold, with the first three open by default and your choices remembered; the whole left column scrolls as one instead of in pieces; and **Hide task list** and **Hide side panel** in the task header give the chat more of the window.
+The task window gives chat and its message composer the full space beside the left sidebar. The agent's plan is pinned above the conversation, and related tool calls are grouped inline. The sidebar shows recent graph steps, task context, and usage. Open **Task details** from the header or **Open task graph** from the sidebar to see the complete graph, summary, checkpoints, and file changes.
 
 Scrolling follows the same rule as other chat apps: only the conversation scrolls, never the whole page, and scrolling it does not drag the page along. It stays at the newest message while you are at the bottom; when you scroll up to read, a **Latest** button shows how many messages arrived meanwhile, and your own message always scrolls into view. A very long reply is shortened with Show all, code blocks scroll on their own, and Home and End jump to the start and end of the chat. The stage line (context, recall, scout) shows only while it is running or has failed.
 
@@ -267,7 +267,7 @@ Point at a line's gutter **+** (Shift+click for a range) to ask the agent about 
 
 ## Checkpoints
 
-Cully snapshots every task's files before its first turn and after each turn that changed something, whatever harness runs the task. The Changes tab lists them newest first, each with its turn, time, file count and the first line of the agent's last message. Expand one to see its files and what that turn changed, or press **Revert files to here** to put the task's files back as they were: edited files are restored and files created later are deleted. Cully takes a "before revert" safety checkpoint first, so a revert can be undone from the same list. Revert is refused while the task is working; stop it first. Snapshots are kept as private git refs under `refs/cully/checkpoints/<task>/<n>` (untracked files included, ignored files not), so the branch, your commits and your staged changes are never touched; the last 100 per task are kept. A folder with no git has no checkpoints, and the tab says so. API: `GET /api/agents/{id}/checkpoints`, `GET|POST .../checkpoints/{n}/diff`, `POST .../checkpoints/{n}/revert`.
+Cully snapshots every task's files before its first turn and after each turn that changed something, whatever harness runs the task. The Checkpoints tab in Task details lists them newest first, each with its turn, time, file count and the first line of the agent's last message. Expand one to see its files and what that turn changed, or press **Revert files to here** to put the task's files back as they were: edited files are restored and files created later are deleted. Cully takes a "before revert" safety checkpoint first, so a revert can be undone from the same list. Revert is refused while the task is working; stop it first. Snapshots are kept as private git refs under `refs/cully/checkpoints/<task>/<n>` (untracked files included, ignored files not), so the branch, your commits and your staged changes are never touched; the last 100 per task are kept. For non-Git folders Cully keeps checkpoints in a private repository. API: `GET /api/agents/{id}/checkpoints`, `GET|POST .../checkpoints/{n}/diff`, `POST .../checkpoints/{n}/revert`.
 
 ## Voice
 
@@ -417,7 +417,7 @@ While a task works, messages you type wait for the model. The **Queue** tab in t
 
 ## MCP Apps (read-only viewer)
 
-Some MCP tools ship an interactive app (a `ui://` resource). Start Cully with `CULLY_MCP_APPS=1` and a finished call to an `mcp__server__tool` tool shows **Open app** when you expand it in the Calls tab. Cully connects to that server itself (stdio, or HTTP without sign-in), checks that the tool declares `_meta.ui.resourceUri`, reads the resource and shows it in a sandboxed frame under the call, with the call's input and result pushed to it.
+Some MCP tools ship an interactive app (a `ui://` resource). Start Cully with `CULLY_MCP_APPS=1` and a finished call to an `mcp__server__tool` tool shows **Open app** inside its expanded tool group in chat. Cully connects to that server itself (stdio, or HTTP without sign-in), checks that the tool declares `_meta.ui.resourceUri`, reads the resource and shows it in a sandboxed frame under the call, with the call's input and result pushed to it.
 
 The frame has no access to Cully: it runs with `sandbox="allow-scripts"` and no same-origin rights, so it cannot read the page's cookie or token, and its content policy allows no network, no nested frames and no forms, plus only the `https` resource domains the app declared. In this phase the app cannot call tools or read resources, send messages to the model or open links; those requests get an error. Servers that need sign-in are not supported. A resource over 1 MiB is refused, and a card says when an app changed since you last opened it. [The design](superpowers/specs/2026-11-27-mcp-apps-design.md) covers the later phases (approved calls, declared network domains, Codex and Cursor).
 
@@ -430,7 +430,7 @@ The frame has no access to Cully: it runs with `sandbox="allow-scripts"` and no 
 
 ### The graph window
 
-The Graph tab lists every state a task went through as a card: what state it was, how long, and what it did there (the tools it ran and how each ended, what it said, your messages, plan updates, files changed). "Open the graph" or "Show on graph" opens a large window with the same trace as a graph: one node per state, curved arrows between them labelled with why the state changed, a lane for each session, repeated retries folded into a loop with a counter, and the state happening now pulsing. Drag to move, scroll to zoom, arrow keys to step from state to state, and click a node to see in the side panel what it did and how, what came before and after it, its cost and the files it changed. It is a trace of what Cully observed, not a plan the task follows.
+The Graph tab in Task details shows the states Cully observed, with one node per state and one lane per session. Arrows show why a state changed, and repeated retries appear as a loop with a counter. Drag to pan, scroll to zoom, or use the arrow keys to move through the states. Select a node to inspect its activity, tool results, and files. **Fit** shows the whole trace and **Latest** returns to the newest state.
 
 ## Task graph
 

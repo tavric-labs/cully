@@ -395,6 +395,7 @@ func seedSessions(t *testing.T, m *uiManager, cwd string, n int, task string) {
 }
 
 func TestSetupSuggestionsAreStrictAndHonest(t *testing.T) {
+	uiStubJobTools(t, "make")
 	m, repo := setupFixture(t)
 	e := newSetupEngine(m)
 	seedSessions(t, m, repo, 19, "fix the flaky parser tests")

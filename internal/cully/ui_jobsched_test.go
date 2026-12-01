@@ -238,6 +238,7 @@ func TestPauseAndResumeKeepTheJob(t *testing.T) {
 }
 
 func TestParseJobDraft(t *testing.T) {
+	uiStubJobTools(t, "make", "go", "git")
 	folders := map[string]string{"app": "/tmp"}
 	line := func(f ...string) string { return "JOB|" + strings.Join(f, "|") }
 	ok := line("test-app", "app", `["make","-C","{folder}","test"]`, "every 6h", "none", "5", "Run the tests every six hours.")
