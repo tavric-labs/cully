@@ -286,12 +286,15 @@ func TestAReviewerCanNeverChangeTheAgentsNotes(t *testing.T) {
 	})
 }
 
-func TestTaskWindowOffersTheCallsTabAndWhatItWaitsOn(t *testing.T) {
+func TestTaskWindowKeepsPermissionsInChatAndOpensGraphInTaskDetails(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"['calls', 'Calls']", "Waiting for you to allow", "function drawCalls", "function drawStatusline", "hash: p.hash"} {
+	for _, want := range []string{"Open task graph", "mountTaskGraph(body, a)", "['handoff', 'Summary']", "['checkpoints', 'Checkpoints']", "function drawPermissions", "Waiting for you to allow", "hash: p.hash"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}
+	}
+	if strings.Contains(string(b), "['calls', 'Calls']") {
+		t.Error("app.js still offers the separate Calls tab")
 	}
 }
 
