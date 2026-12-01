@@ -92,9 +92,9 @@ func (m *uiManager) enqueue(req uiStartRequest) (uiQueuedView, error) {
 	}
 	item := &uiQueued{id: uiNewID(), title: uiQueueTitle(req), repo: req.Repo, added: time.Now().UTC(), req: req}
 	m.queue = append(m.queue, item)
+	v := item.view()
 	m.persistQueueLocked()
 	m.qmu.Unlock()
-	v := item.view()
 	m.drainQueue()
 	return v, nil
 }
@@ -124,6 +124,8 @@ func (m *uiManager) dequeue(id string) error {
 
 // startQueued starts one waiting task now. It fails when there is no room.
 func (m *uiManager) startQueued(id string) (*uiAgent, error) {
+	m.queueStartMu.Lock()
+	defer m.queueStartMu.Unlock()
 	m.qmu.Lock()
 	var item *uiQueued
 	for _, q := range m.queue {
@@ -145,6 +147,8 @@ func (m *uiManager) startQueued(id string) (*uiAgent, error) {
 
 // drainQueue starts waiting tasks, oldest first, while there is room.
 func (m *uiManager) drainQueue() {
+	m.queueStartMu.Lock()
+	defer m.queueStartMu.Unlock()
 	if m.paused() {
 		return
 	}

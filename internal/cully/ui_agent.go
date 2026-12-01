@@ -222,8 +222,9 @@ type uiManager struct {
 	policy       uiPolicy
 	policyLoaded bool
 
-	qmu   sync.Mutex
-	queue []*uiQueued
+	queueStartMu sync.Mutex // serializes claiming and starting waiting tasks
+	qmu          sync.Mutex
+	queue        []*uiQueued
 
 	imu         sync.Mutex      // guards interrupted and restored
 	interrupted map[string]bool // task ids a restart interrupted that nothing has resumed

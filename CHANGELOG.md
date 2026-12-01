@@ -4,6 +4,8 @@
 
 - Give task chat and its composer the full workspace beside the left rail. Open the full graph, summary, checkpoints, and changes from Task details. Delivered messages disappear from the queue immediately and stay visible in chat.
 
+- Prevent simultaneous slot releases from starting the same queued task twice and leaving another task waiting.
+
 - Use fake command binaries in job suggestion tests so validation is independent of tools installed on the test machine.
 
 - Keep browser UI requests within Cully's API, normalize all tabs in checkpoint file labels, and update tests for the redesigned navigation and task views.
