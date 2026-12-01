@@ -270,31 +270,6 @@
 @media (prefers-reduced-motion: reduce) { .gw-strip .gw-mini { transition: none; } }
 
 /* ---------- responsive ---------- */
-@media (max-width: 860px) {
-  #view-dashboard .panels { width: auto; padding: 8px 10px; gap: 4px; overflow-x: auto; scrollbar-width: none; background: var(--surface); }
-  #view-dashboard .panels a { flex: none; padding: 6px 12px; white-space: nowrap; margin: 0; }
-  #view-dashboard .panels a.on::before { left: 10px; right: 10px; top: auto; bottom: 0; width: auto; height: 2px; border-radius: 2px 2px 0 0; }
-  #view-dashboard .panels .navgroup, #view-dashboard .panels a span { display: none; }
-    #view-dashboard .toolbar h2, #view-dashboard .hello { font-size: var(--t-l); }
-  #view-dashboard .hero-sav { padding: 20px 18px 18px; }
-  #view-dashboard .hero-sav .big { font-size: var(--t-l); }
-  #view-dashboard .glance-row { grid-template-columns: 1fr auto; padding: 14px 16px; }
-  #view-dashboard .glance-row .gl { grid-column: 1 / -1; }
-  #view-dashboard ul.fbars li, #view-dashboard .gbars li { grid-template-columns: minmax(70px, 110px) 1fr auto; gap: 10px; }
-  #setup .su-grid { grid-template-columns: 1fr; gap: 18px; }
-  #setup .su-rail { flex-direction: row; overflow-x: auto; position: static; gap: 4px; scrollbar-width: none; }
-  #setup .su-rail li::after { display: none; }
-  #setup .su-step { white-space: nowrap; width: auto; }
-  #setup .su-body { padding: 20px 18px 16px; }
-  #setup .su { padding-top: 22px; }
-  #setup .su-head h1 { font-size: var(--h1); }
-}
-@media (max-width: 560px) {
-    #view-dashboard .stats .kpi b { font-size: var(--h1); }
-  #view-dashboard .timeline { padding-left: 24px; }
-  #view-dashboard .tl-dot { left: -24px; }
-  #view-dashboard .tl-block .tw { min-width: 0; }
-}
 
 /* ---------- motion ---------- */
 @keyframes ins-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

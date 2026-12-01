@@ -586,30 +586,6 @@ body.lpeek-open main.view:not([hidden]) { padding-right: 392px; }
 .lcmp-d { font-weight: 400; color: var(--soft); font-size: var(--t-xs); }
 
 /* ============================ RESPONSIVE (desktop first) ============================ */
-@media (max-width: 960px) {
-  #board > .cols { grid-template-columns: repeat(4, minmax(260px, 78vw)); }
-  #harness .hlayout { grid-template-columns: 1fr; gap: var(--sp-3); }
-  #harness .hnav { position: static; display: flex; overflow-x: auto; gap: var(--sp-1); padding-bottom: var(--sp-1); scrollbar-width: none; }
-  #harness .hnav a { white-space: nowrap; flex: none; }
-  #harness .hnav a.on { box-shadow: var(--lift), 0 0 0 1px var(--line), inset 0 -2px 0 var(--forest-hi); }
-}
-@media (max-width: 760px) {
-  #board .bfilters .bsearch { flex: 1 1 100%; min-width: 0; }
-  #board .bcol-body { max-height: 70vh; }
-  #sessions .sx-row { padding-inline: var(--sp-4); }
-  #sessions .sx-act { justify-content: flex-start; }
-  #sessions .sx-meta { flex-wrap: wrap; }
-  #sessions .sx-head { align-items: flex-start; }
-  #sessions .tabs-seg { overflow-x: auto; flex-wrap: nowrap; max-width: 100%; scrollbar-width: none; border-radius: var(--r-l); }
-  #sessions .tabs-seg button { white-space: nowrap; flex: none; }
-  #team .agentgrid { grid-template-columns: 1fr; }
-  #team .agentcard2 { padding: var(--sp-4); }
-  #team .pills { overflow-x: auto; flex-wrap: nowrap; border-radius: var(--r-l); }
-  #team .pills .pill { white-space: nowrap; flex: none; }
-  #team .describe { flex-wrap: wrap; }
-  #team .describe .btn { width: 100%; }
-    #harness table.ptable { display: block; overflow-x: auto; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   #board .bcard, #board .bcol, #team .agentcard2, #harness .hcard, #sessions .sx-row::before, .tasks-page .tlane > summary::before, .tasks-page .tsessions > summary::before, .tasks-page .tcard, #board .lanemore { transition: none; }

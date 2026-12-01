@@ -149,33 +149,7 @@ tbody tr:hover td { background: var(--surface2); }
 .kbhelp dd { margin: 0; color: var(--soft); }
 
 /* responsive: 360 and 768 px. Touch targets reach 44 px on narrow or coarse screens. */
-@media (max-width: 860px) {
-  .top { min-height: 52px; row-gap: 0; }
-  
-    
-  .live { display: none; }
-  .cmdk-btn span { display: none; }
-  .btn, .seg button, .tabs button, .mtabs button, .quick button, .toggle, select, .themebtn, .cmdk-btn, .inboxbtn, .mcpchip, .panels a, .item { min-height: 44px; }
-  .btn.small, .chip, .pill, .step { min-height: 0; }
-    .btn.round { width: 44px; height: 44px; }
-  .themebtn, .cmdk-btn { min-width: 44px; justify-content: center; }
-  .tabs, .mtabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
-  .tabs button, .mtabs button { white-space: nowrap; flex: none; }
-  .composer { gap: var(--sp-2); }
-  .composer-hint { display: none; }
-  .modal { max-height: 96vh; }
-  .modal header, .mbody { padding-left: var(--sp-4); padding-right: var(--sp-4); }
-  .toasts { left: var(--sp-3); right: var(--sp-3); }
-  .toast { max-width: none; }
-    .boardwrap, .panelout { padding: var(--sp-4); }
-  table { display: block; overflow-x: auto; }
-}
-@media (max-width: 420px) {
-  .brand span { display: none; }
-    .cmdk-foot { display: none; }
-  .kbhelp dl { grid-template-columns: 1fr; gap: 2px; }
-  .kbhelp dd { margin-bottom: var(--sp-2); }
-}
+
 @media (hover: none) { .card:hover, .item:hover { border-color: inherit; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
