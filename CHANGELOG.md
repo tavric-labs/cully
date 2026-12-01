@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove the More menu from the top bar. The bar is now Tasks, Sessions, Agents, Insights and Setup. Dashboard is renamed Insights (its address `#/dashboard` still works), and Preferences is now a tab of Setup next to Checklist, Harness and Improve. `#/preferences` still opens it.
+
 - Redesign the browser UI for desktop and drop the phone layouts. The top bar is Tasks, Sessions, Agents, Dashboard and More. Tasks and the Board are one page with a List and Board switch, and New task has its own page at `#/new`. The Dashboard sidebar goes from nine pages to five: Savings is a tab of Overview, Scout of Advisor, Evals of Session library and History of changes of Activity. Setup now holds Harness and Improve Cully as tabs, with a checklist that leads with what is not done. Agents and Preferences are simpler. The task window has a quieter title row, a compact Calls table, a shorter Graph and a cleaner Changes tab. Old addresses such as `#/board`, `#/harness` and `#/dashboard/evals` still open the right page.
 
 - Remove the task window's Queue tab: a message waiting for the task shows in the chat as a plain dimmed message, without queue labels, buttons or a note. Fix Background work showing "Could not load the background work list" on an install with no runs or workers yet.

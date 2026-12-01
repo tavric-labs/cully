@@ -394,10 +394,9 @@
     S.route = parseHash();
     { const nb = document.querySelector('.newbtn'); if (nb && nb.getAttribute('href') !== '#/new') nb.setAttribute('href', '#/new'); } // the rail's New task opens the composer; #/ is the tasks page
     if (S.route.name === 'dashboard' && REDIRECT[S.route.panel]) { location.replace('#/dashboard/' + REDIRECT[S.route.panel] + (S.route.panel === 'history' && S.route.kind ? '/' + S.route.kind : '')); return; }
-    const section = S.route.name === 'harness' || S.route.name === 'improve' ? 'setup' : S.route.name === 'team' ? 'team' : ['board', 'tasks'].includes(S.route.name) ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
+    const section = ['harness', 'improve', 'prefs'].includes(S.route.name) ? 'setup' : S.route.name === 'team' ? 'team' : ['board', 'tasks'].includes(S.route.name) ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
     const navKey = { agents: 'tasks', board: 'tasks' }[section] || section; // Board is a Tasks view; Harness and Improve Cully already map to the Setup page
     for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('active', a.dataset.route === navKey);
-    { const more = $('navmore'); if (more) { more.classList.toggle('active', !!more.querySelector('.navpop a.active')); more.open = false; } }
     for (const s of ['agents', 'board', 'dashboard', 'sessions', 'team', 'harness', 'setup', 'improve', 'inbox', 'prefs']) $('view-' + s).hidden = s !== (section === 'notfound' ? 'board' : section); // the not-found page borrows the Board's frame
     if (S.es) { S.es.close(); S.es = null; }
     S.feed = null;
@@ -407,7 +406,7 @@
     if (S.route.name === 'agent') mountAgent(S.route.id);
     else if (S.route.name === 'home') mountHome();
     else if (S.route.name === 'inbox') { if (window.CullyInbox) window.CullyInbox.page($('inbox'), S.route.tab); }
-    else if (S.route.name === 'prefs') window.CullyPrefs.render($('prefs'));
+    else if (S.route.name === 'prefs') window.CullyPrefs.render(setupFrame('prefs'));
     else if (S.route.name === 'notfound') renderNotFound(S.route.path);
     else if (S.route.name === 'tasks') mountTasksPage();
     else if (S.route.name === 'team') renderTeam();
@@ -4460,13 +4459,13 @@
   async function suFinish() {
     try { SU.state = await suPost('/api/setup/complete'); S.info = await api('/api/info').catch(() => S.info); drawSetupPage(); toast('Setup finished'); } catch (e) { SU.err = e.message; drawSetupPage(); }
   }
-  // The Setup page holds three tabs: the checklist, Harness and Improve. Each draws into the same body.
+  // The Setup page holds four tabs: the checklist, Harness, Improve and Preferences. Each draws into the same body.
   function setupFrame(tab) {
     const root = $('setup'); if (!root) return null;
     let body = root.querySelector('.sfbody');
     if (!body) body = h('div', { class: 'sfbody' });
     if (body.dataset.tab !== tab) { body.replaceChildren(); body.dataset.tab = tab; }
-    const tabs = [['setup', 'Checklist', '#/setup'], ['harness', 'Harness', '#/harness'], ['improve', 'Improve', '#/improve']];
+    const tabs = [['setup', 'Checklist', '#/setup'], ['harness', 'Harness', '#/harness'], ['improve', 'Improve', '#/improve'], ['prefs', 'Preferences', '#/preferences']];
     root.replaceChildren(h('header', { class: 'sfhead' }, h('h1', {}, 'Setup'), h('nav', { class: 'seg', 'aria-label': 'Setup sections' }, ...tabs.map(([k, l, href]) => h('a', { href, class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null }, l)))), body);
     return body;
   }

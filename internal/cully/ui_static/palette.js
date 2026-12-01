@@ -70,17 +70,17 @@
       goTo('New task', '#/new', 'start create compose'),
       goTo('Sessions', '#/sessions', 'terminals live'),
       goTo('Agents', '#/agents', 'scheduled'),
-      goTo('Dashboard', '#/dashboard', 'insight'),
+      goTo('Insights', '#/dashboard', 'insight'),
       goTo('Setup', '#/setup', 'configure install harness permissions mcp skills improve rules'),
-      { group: 'Dashboard', label: 'Overview', run: go('#/dashboard/overview') },
-      { group: 'Dashboard', label: 'Advisor', run: go('#/dashboard/advisor') },
-      { group: 'Dashboard', label: 'Session library', run: go('#/dashboard/library') },
-      { group: 'Dashboard', label: 'Evals', run: go('#/dashboard/evals') },
-      { group: 'Dashboard', label: 'Scout', run: go('#/dashboard/scout') },
-      { group: 'Dashboard', label: 'History of changes', run: go('#/dashboard/history') },
-      { group: 'Dashboard', label: 'Activity', run: go('#/dashboard/activity') },
-      { group: 'Dashboard', label: 'Savings', kw: 'tokens cost', run: go('#/dashboard/savings') },
-      { group: 'Dashboard', label: 'Background work', kw: 'workers budget tokens cost pause analysis scout advisor daemon jobs scheduled schedule cron', run: go('#/background') },
+      { group: 'Insights', label: 'Overview', run: go('#/dashboard/overview') },
+      { group: 'Insights', label: 'Advisor', run: go('#/dashboard/advisor') },
+      { group: 'Insights', label: 'Session library', run: go('#/dashboard/library') },
+      { group: 'Insights', label: 'Evals', run: go('#/dashboard/evals') },
+      { group: 'Insights', label: 'Scout', run: go('#/dashboard/scout') },
+      { group: 'Insights', label: 'History of changes', run: go('#/dashboard/history') },
+      { group: 'Insights', label: 'Activity', run: go('#/dashboard/activity') },
+      { group: 'Insights', label: 'Savings', kw: 'tokens cost', run: go('#/dashboard/savings') },
+      { group: 'Insights', label: 'Background work', kw: 'workers budget tokens cost pause analysis scout advisor daemon jobs scheduled schedule cron', run: go('#/background') },
       { group: 'Actions', label: 'Pause or resume new work', show: shownId('pausebtn'), run: clickId('pausebtn') },
       { group: 'Actions', label: 'Show status', kw: 'connection server memory mcp', run: () => setTimeout(clickId('statusbtn'), 0) },
       { group: 'Actions', label: 'Notification settings', kw: 'bell sound desktop history', run: () => setTimeout(clickId('notifybtn'), 0) },
@@ -129,7 +129,7 @@
     try { localStorage.setItem(RECENT_KEY, JSON.stringify([idOf(it)].concat(recentIds().filter((x) => x !== idOf(it))).slice(0, 5))); } catch (_) { /* storage blocked */ }
   }
   // a leading > means commands only, # tasks only, / pages only
-  const SCOPES = { '>': { name: 'Commands', groups: ['Actions', 'Theme', 'Density'] }, '#': { name: 'Tasks', groups: ['Tasks'] }, '/': { name: 'Pages', groups: ['Go to', 'Dashboard'] } };
+  const SCOPES = { '>': { name: 'Commands', groups: ['Actions', 'Theme', 'Density'] }, '#': { name: 'Tasks', groups: ['Tasks'] }, '/': { name: 'Pages', groups: ['Go to', 'Insights'] } };
 
   function trapTab(bg) {
     return (e) => {

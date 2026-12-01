@@ -106,7 +106,7 @@
 
   // ---------- the tour ----------
   const STEPS = [
-    { sel: '#nav', title: 'Sections', text: 'Tasks, Board and Sessions are your daily pages. More holds Agents, Harness, Dashboard and Setup.' },
+    { sel: '#nav', title: 'Sections', text: 'Tasks and Sessions are your daily pages. Agents are your saved helpers, Insights shows what happened and what it cost, and Setup holds connections and preferences.' },
     { sel: '.hero-composer', title: 'Describe a task', text: 'Say what you want changed. Cully gives the agent context and starts it on its own branch, so your files stay untouched until you review.', home: true },
     { sel: '#view-agents .rail', title: 'Your tasks', text: 'Every task you start is listed here with its state. Pick one to read the conversation, answer a request or stop it.', home: true },
     { sel: '#statusbtn', title: 'Status', text: 'The connection, the Cully memory sign-in and the switch that pauses new work are all in this one button.' },

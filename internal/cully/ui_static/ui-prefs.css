@@ -14,7 +14,7 @@ html[data-rail="narrow"] .rail { width: 260px; }
 html[data-rail="wide"] .rail { width: 400px; }
 
 /* ================= Preferences page ================= */
-#prefs .pf-wrap { display: grid; grid-template-columns: 180px minmax(0, 780px); gap: var(--sp-6); align-items: start; }
+.pf-root .pf-wrap { display: grid; grid-template-columns: 180px minmax(0, 780px); gap: var(--sp-6); align-items: start; }
 .pf-nav { position: sticky; top: var(--sp-4); display: flex; flex-direction: column; gap: 2px; }
 .pf-nav a { display: flex; align-items: center; gap: 8px; min-height: var(--target); padding: 5px 10px; border-radius: var(--r-m); color: var(--soft); font-size: var(--t-b); text-decoration: none; transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
 .pf-nav a:hover { background: var(--surface2); color: var(--ink); }
@@ -84,7 +84,7 @@ html[data-rail="wide"] .rail { width: 400px; }
 .pf-links { margin: var(--sp-2) 0 var(--sp-3); padding-left: 18px; color: var(--soft); }
 .pf-links li { margin: 4px 0; }
 .pf-diag { width: 100%; min-height: 160px; margin-top: var(--sp-3); font: var(--t-xs)/1.5 var(--mono); }
-@media (max-width: 1180px) { #prefs .pf-wrap { grid-template-columns: 150px minmax(0, 1fr); gap: var(--sp-4); } .pf-row { grid-template-columns: minmax(0, 1fr) auto; } .pf-row .pf-reset { grid-column: 2; justify-self: end; } }
+@media (max-width: 1180px) { .pf-root .pf-wrap { grid-template-columns: 150px minmax(0, 1fr); gap: var(--sp-4); } .pf-row { grid-template-columns: minmax(0, 1fr) auto; } .pf-row .pf-reset { grid-column: 2; justify-self: end; } }
 
 /* ================= illustrations and empty states ================= */
 .ill { display: block; margin: 0 auto var(--sp-3); width: 96px; height: 72px; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -173,6 +173,6 @@ html[data-motion="reduce"] .toast-check path, html[data-motion="reduce"] .ob-che
 .sx-row .su-copy { margin: 0; }
 
 /* ================= Preferences: compact rows ================= */
-#prefs .pf-row { padding-top: 6px; padding-bottom: 6px; }
-#prefs .pf-desc { margin: 0; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#prefs .pf-sec { margin-bottom: var(--sp-4); }
+.pf-root .pf-row { padding-top: 6px; padding-bottom: 6px; }
+.pf-root .pf-desc { margin: 0; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-root .pf-sec { margin-bottom: var(--sp-4); }
