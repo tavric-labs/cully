@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record in the contributor guide that the browser UI supports desktop browsers only, not mobile or narrow layouts.
+
 - Show the signed-in account name in the browser UI even when the server runs under a UID with no system account, as in the Docker task server.
 
 - Add a native Linux service that serves the browser UI and runs tasks with the host user’s agent logins, Git configuration and toolchains.
