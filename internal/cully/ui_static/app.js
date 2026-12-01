@@ -2574,7 +2574,7 @@
     const title = (id) => (S.agents.find((a) => a.id === id) || {}).title || id;
     const COLS = [['queued', 'Up next', 'Waits for a free slot'], ['working', 'Working', 'Busy right now'], ['waiting', 'Needs you', 'Waiting for your reply'], ['finished', 'Finished', 'Review it, then carry on']];
     const listOf = (k) => (k === 'queued' ? queue.filter((x) => !q || ((x.title || '') + ' ' + (x.prompt || '')).toLowerCase().includes(q)) : shown.filter((a) => bucket(a) === k));
-    const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Search tasks, branches, files', title: 'Search words, or filter with state:failed harness:codex folder:web is:needs-you; put - in front to exclude', 'aria-label': 'Search the board', value: prefs.q, autocomplete: 'off' });
+    const search = h('input', { type: 'text', inputmode: 'search', role: 'searchbox', class: 'bsearch', placeholder: 'Search tasks, branches, files', title: 'Search words, or filter with state:failed harness:codex folder:web is:needs-you; put - in front to exclude', 'aria-label': 'Search the board', value: prefs.q, autocomplete: 'off' });
     search.addEventListener('input', () => { saveBoardPrefs({ ...boardPrefs(), q: search.value }); renderBoard().then(() => { const el = document.querySelector('.bsearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); });
     const sel = repos.length > 1 ? pickControl({ label: 'Folder', value: repoNow, options: [['', 'All folders', null], ...repos.map((r) => [r, repoName(r), r])].map(([v, t, hint]) => [v, t, hint && hint !== t ? hint : null]), onChange: (v) => { saveBoardPrefs({ ...boardPrefs(), repo: v }); renderBoard(); } }) : null;
     const filterBar = h('div', { class: 'bfilters' }, search, sel);
@@ -3329,7 +3329,22 @@
   async function mountTasks(stage) {
     const view = { period: S.taskPeriodAll || 'all', q: '', more: {}, open: new Set() };
     S.taskLaneShut = S.taskLaneShut || {};
-    const wrap = h('div', { class: 'home tasks-page' }); stage.replaceChildren(wrap);
+    let drawSequence = 0;
+    const periods = [['today', 'Today'], ['week', 'This week'], ['all', 'All time']].map(([key, label]) => {
+      const button = h('button', { type: 'button', onclick: () => {
+        view.period = key; S.taskPeriodAll = key; draw();
+      } }, label);
+      return { key, button };
+    });
+    const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Search tasks', 'aria-label': 'Search tasks', autocomplete: 'off' });
+    search.addEventListener('input', () => { view.q = search.value; draw(true); });
+    const filters = h('div', { class: 'filters task-toolbar', hidden: true },
+      h('div', { class: 'seg task-period', role: 'group', 'aria-label': 'Task date range' }, ...periods.map(({ button }) => button)),
+      h('div', { class: 'task-search' }, icon('search'), search));
+    const listControls = h('div', { class: 'task-list-controls' });
+    const results = h('div', { class: 'task-results', 'aria-busy': 'true' });
+    const wrap = h('div', { class: 'home tasks-page' }, filters, listControls, results);
+    stage.replaceChildren(wrap);
     const shortDate = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const sessionRow = (x) => {
       const st = taskPair(x);
@@ -3343,14 +3358,24 @@
         known ? h('a', { class: 'btn ghost small', href: '#/task/' + x.run }, 'Open') : null);
     };
     async function draw(keep) { // keep: typing in the search re-filters what is loaded instead of asking the server on every key
-      let all = [];
-      try { all = keep && view.cache && view.cacheKey === view.period ? view.cache : await api('/api/tasks?range=' + view.period); view.cache = all; view.cacheKey = view.period; } catch (e) { wrap.replaceChildren(h('div', { class: 'err', role: 'alert' }, 'Could not load tasks: ' + e.message + ' ', h('button', { type: 'button', class: 'btn ghost small', onclick: () => draw() }, 'Try again'))); return; }
+      const sequence = ++drawSequence, period = view.period;
+      const cached = keep && view.cache && view.cacheKey === period;
+      let all;
+      if (!cached) results.setAttribute('aria-busy', 'true');
+      try {
+        all = cached ? view.cache : await api('/api/tasks?range=' + period);
+      } catch (e) {
+        if (sequence !== drawSequence) return;
+        results.setAttribute('aria-busy', 'false');
+        results.replaceChildren(h('div', { class: 'err', role: 'alert' }, 'Could not load tasks: ' + e.message + ' ',
+          h('button', { type: 'button', class: 'btn ghost small', onclick: () => draw() }, 'Try again')));
+        return;
+      }
+      if (sequence !== drawSequence) return;
+      view.cache = all; view.cacheKey = period;
       const q = CullyLists.text('tasks', view.q).trim().toLowerCase();
       const shown = CullyLists.order('tasks', all.filter((t) => CullyLists.keep('tasks', t))).filter((t) => !q || (t.title + ' ' + (t.summary || '') + ' ' + (t.last || '')).toLowerCase().includes(q));
       const by = (k) => shown.filter((t) => t.status === k);
-      const per = ([k, l]) => h('button', { type: 'button', class: 'toggle' + (view.period === k ? ' on' : ''), onclick: () => { view.period = k; S.taskPeriodAll = k; draw(); } }, l);
-      const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Search tasks', 'aria-label': 'Search tasks', value: view.q, autocomplete: 'off' });
-      search.addEventListener('input', () => { view.q = search.value; const pos = search.selectionStart; draw(true).then(() => { const el = wrap.querySelector('.bsearch'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }); });
       const closeTask = async (t, closed) => { try { await api('/api/tasks/' + t.id + '/close', { method: 'POST', body: JSON.stringify({ closed }) }); await refresh(); draw(); if (closed) toastAction('Closed "' + t.title + '". Nothing was deleted.', 'Reopen', () => closeTask(t, false)); } catch (e) { toast(e.message, true); } };
       const card = (t) => {
         const st = taskPair(t);
@@ -3360,26 +3385,28 @@
         const tone = st[1] === 'good' ? 'good' : st[1] === 'bad' ? 'bad' : st[1] === 'wait' ? 'wait' : st[1] === 'idle' ? 'idle' : 'info';
         const gist = plainPreview(t.why || taskBlurb(t).text);
         const opened = view.open.has(t.id);
-        const body = h('div', { class: 'trow-body', hidden: opened ? null : true },
+        const body = h('div', { id: 'task-details-' + t.id, class: 'trow-body', hidden: opened ? null : true },
           t.why ? h('p', { class: 'twhy' + (t.interrupted ? ' intr' : '') }, t.why) : null,
           h('p', { class: 'fprev' }, plainPreview(taskBlurb(t).text)),
           h('div', { class: 'row' }, t.repo ? h('span', { class: 'chip', title: t.repo }, icon('folder'), t.repo.split('/').filter(Boolean).pop()) : null, ...[...new Set(ss.map((x) => x.agent).filter(Boolean))].map((x) => harnessChip(x)),
             t.files ? h('span', { class: 'chip' }, t.files + (t.files === 1 ? ' file' : ' files')) : null, t.runs ? h('span', { class: 'chip' }, t.runs + (t.runs === 1 ? ' run' : ' runs')) : null, memChip),
           ss.length ? det : null);
-        const caret = h('button', { type: 'button', class: 'btn ghost small tcaret', 'aria-expanded': String(opened), 'aria-label': 'Show details for ' + t.title, title: 'Details', onclick: () => {
-          const o = body.hidden; body.hidden = !o; caret.setAttribute('aria-expanded', String(o)); if (o) view.open.add(t.id); else view.open.delete(t.id);
-        } }, icon('down'));
+        const title = h('button', { type: 'button', class: 'ttitle', title: t.title, 'aria-expanded': String(opened), 'aria-controls': body.id, onclick: () => {
+          const expanded = body.hidden;
+          body.hidden = !expanded;
+          title.setAttribute('aria-expanded', String(expanded));
+          if (expanded) view.open.add(t.id); else view.open.delete(t.id);
+        } }, icon('down'), h('span', {}, t.title));
         return h('article', { class: 'tcard trow' + (t.closed ? ' closed' : ''), 'data-lid': t.id },
           h('div', { class: 'trow-line' },
-            t.closed ? h('span', { class: 'chip' }, 'Closed') : h('span', { class: 'chip fs-' + tone }, st[0]),
-            h('b', { class: 'ttitle', title: t.title }, t.title),
+            title,
             h('span', { class: 'tgist faint small', title: gist }, gist),
+            h('span', { class: 'tstate chip' + (t.closed ? '' : ' fs-' + tone) }, t.closed ? 'Closed' : st[0]),
             h('span', { class: 'faint small twhen' }, ago(t.updated)),
             h('span', { class: 'tact' },
-              t.live ? h('a', { class: 'btn small', href: '#/task/' + t.live, 'aria-label': 'Open ' + t.title }, 'Open') : t.interrupted ? h('button', { class: 'btn small', title: 'Carry on in its own folder and branch, with the same checks and settings', 'aria-label': 'Resume ' + t.title, onclick: (e) => resumeTask(t, e.currentTarget) }, icon('send'), 'Resume') : h('button', { class: 'btn small', 'aria-label': (t.closed ? 'Reopen and continue ' : 'Continue ') + t.title, onclick: () => continueTaskDialog(t) }, icon('send'), t.closed ? 'Reopen and continue' : 'Continue'),
-              t.closed ? h('button', { class: 'btn ghost small', 'aria-label': 'Reopen ' + t.title, onclick: () => closeTask(t, false) }, 'Reopen')
-              : h('button', { class: 'btn ghost small', title: 'Stop any run and move it to Finished. Nothing is deleted', 'aria-label': 'Close task ' + t.title, onclick: () => closeTask(t, true) }, icon('check'), 'Close task')),
-            caret),
+              t.live ? h('a', { class: 'btn ghost small task-next', href: '#/task/' + t.live, 'aria-label': 'Open ' + t.title }, 'Open') : t.interrupted ? h('button', { type: 'button', class: 'btn ghost small task-next', title: 'Carry on in its own folder and branch, with the same checks and settings', 'aria-label': 'Resume ' + t.title, onclick: (e) => resumeTask(t, e.currentTarget) }, 'Resume') : h('button', { type: 'button', class: 'btn ghost small task-next', 'aria-label': (t.closed ? 'Reopen and continue ' : 'Continue ') + t.title, onclick: () => continueTaskDialog(t) }, t.closed ? 'Reopen and continue' : 'Continue'),
+              t.closed ? h('button', { type: 'button', class: 'btn ghost small task-action', title: 'Reopen task', 'aria-label': 'Reopen ' + t.title, onclick: () => closeTask(t, false) }, icon('refresh'))
+              : h('button', { type: 'button', class: 'btn ghost small task-action', title: 'Close task', 'aria-label': 'Close task ' + t.title, onclick: () => closeTask(t, true) }, icon('check')))),
           body);
       };
       const lane = ([k, label, hint]) => {
@@ -3391,8 +3418,16 @@
         return d;
       };
       const order = by('attention').length ? TASK_LANES : [TASK_LANES[1], TASK_LANES[0], TASK_LANES[2]];
-      wrap.replaceChildren(
-        ...(all.length || view.period !== 'all' ? [h('div', { class: 'row filters' }, ...[['today', 'Today'], ['week', 'This week'], ['all', 'All time']].map(per), h('span', { class: 'sp' }), search), CullyLists.bar('tasks', all)] : []),
+      const showFilters = !!(all.length || view.period !== 'all');
+      filters.hidden = !showFilters;
+      listControls.hidden = !showFilters;
+      for (const { key, button } of periods) {
+        button.classList.toggle('on', view.period === key);
+        button.setAttribute('aria-pressed', String(view.period === key));
+      }
+      if (showFilters && !cached) listControls.replaceChildren(CullyLists.bar('tasks', all));
+      results.setAttribute('aria-busy', 'false');
+      results.replaceChildren(
         shown.length ? h('div', { class: 'tlanes' }, ...order.filter(([k]) => by(k).length).map(lane)) : emptyCard(all.length ? 'No task matches' : 'No tasks yet', all.length ? 'Clear the search or filters to see them again.' : 'Describe what you want done and Cully starts an agent on it.', all.length ? '' : 'New task', '#/new'));
     }
     await draw();

@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/ui-background.css">
   <link rel="stylesheet" href="/inbox.css">
   <link rel="stylesheet" href="/ui-prefs.css">
+  <link rel="stylesheet" href="/ui-fluid.css">
 </head>
 <body>
   <a class="skip-link" id="skiplink" href="#main-content">Skip to content</a>
@@ -48,7 +49,11 @@
   <div id="boot" class="boot" aria-hidden="true"><div class="boot-rail"><i></i><i></i><i></i><i></i><i></i></div><div class="boot-stage"><i class="boot-h"></i><i class="boot-box"></i><i></i><i></i></div></div>
 
   <main id="view-agents" aria-label="Tasks" tabindex="-1" class="view agents-view">
-    <aside class="rail" aria-label="Tasks">
+    <button id="task-rail-toggle" type="button" class="btn ghost compact-rail-toggle" aria-expanded="false" aria-controls="task-rail">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9 5v14"/></svg>
+      Task sidebar
+    </button>
+    <aside id="task-rail" class="rail" aria-label="Tasks">
       <a class="newbtn" href="#/"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New task</a>
       <div id="taskpanel"></div>
       <div id="rail"></div>

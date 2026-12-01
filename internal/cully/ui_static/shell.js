@@ -96,6 +96,28 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
   fit();
 
+  const taskView = $('view-agents'), railToggle = $('task-rail-toggle'), taskRail = $('task-rail');
+  function showTaskRail(open) {
+    taskView.classList.toggle('compact-rail-open', open);
+    railToggle.setAttribute('aria-expanded', String(open));
+  }
+  railToggle.addEventListener('click', () => showTaskRail(railToggle.getAttribute('aria-expanded') !== 'true'));
+  taskView.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !railToggle.offsetWidth ||
+        !taskView.classList.contains('compact-rail-open') ||
+        !(railToggle.contains(event.target) || taskRail.contains(event.target))) return;
+    showTaskRail(false);
+    railToggle.focus();
+    event.preventDefault();
+  });
+  taskRail.addEventListener('click', (event) => {
+    if (event.target.closest('a[href^="#/"]') && railToggle.offsetWidth) {
+      showTaskRail(false);
+      railToggle.focus();
+    }
+  });
+  window.addEventListener('hashchange', () => showTaskRail(false));
+
   // ---------- boot skeleton: shown by markup and CSS alone, gone once a view has drawn ----------
   const boot = $('boot');
   if (boot) {

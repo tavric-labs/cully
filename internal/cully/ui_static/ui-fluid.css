@@ -1,0 +1,298 @@
+/* Workspace surfaces and controls share the app's theme, density, and motion. */
+:root {
+  --workspace-gutter: clamp(12px, 3vw, 40px);
+  --workspace-gap: clamp(8px, 1.2vw, 16px);
+  --control-hover: color-mix(in srgb, var(--ink) 6%, var(--raised));
+  --control-pressed: color-mix(in srgb, var(--ink) 11%, var(--raised));
+  --action-hover: color-mix(in srgb, var(--btn-hi) 88%, var(--forest-deep));
+}
+
+.top {
+  --hd-ink: var(--ink);
+  --hd-soft: var(--soft);
+  --hd-line: var(--line);
+  min-height: var(--header-h);
+  height: auto;
+  gap: clamp(12px, 2vw, 28px);
+  padding-inline: var(--workspace-gutter);
+  background: var(--raised);
+  border-bottom-color: var(--line);
+  box-shadow: none;
+}
+
+.top .brand img, .top .badge { box-shadow: none; }
+.top #nav { align-items: center; gap: 4px; min-width: 0; }
+.top #nav > a { height: 36px; white-space: nowrap; border-bottom: 0; }
+.top #nav > a:hover { background: var(--control-hover); }
+.top #nav > a.active {
+  background: var(--green);
+  color: var(--green-ink);
+  box-shadow: none;
+}
+.top #nav > a.active::before { content: none; }
+.top .cmdk-btn kbd { background: var(--surface); }
+.top .statusbtn { border-radius: var(--r-m); }
+.top .st-dot::after { animation: none; }
+
+.btn:not(.ghost, .danger, .done, .rec, .danger-solid) {
+  background: var(--btn-hi);
+  box-shadow: none;
+}
+.btn:not(.ghost, .danger, .done, .rec, .danger-solid):hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--action-hover);
+}
+.btn.ghost:not(.danger, .danger-solid) { box-shadow: none; }
+.btn.ghost:not(.danger, .danger-solid):hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--control-hover);
+  border-color: var(--line2);
+}
+.btn.ghost:not(.danger, .danger-solid):active:not(:disabled, [aria-disabled="true"]) {
+  background: var(--control-pressed);
+}
+.btn:active:not(:disabled, [aria-disabled="true"]) { transform: none; }
+
+#view-agents .rail {
+  width: clamp(220px, 23vw, 302px);
+  background: var(--surface);
+}
+#view-agents .newbtn {
+  justify-content: flex-start;
+  color: var(--ink);
+  background: var(--raised);
+  border-color: var(--line2);
+  box-shadow: 0 -14px 0 var(--surface), 0 5px 0 var(--surface);
+}
+#view-agents .newbtn:hover { background: var(--control-hover); }
+#view-agents .newbtn .i { color: var(--link); }
+#view-agents #rail .item { padding-block: clamp(8px, 1vh, var(--d-row-y)); }
+#view-agents #rail .item.sel:not(.ask) {
+  background: var(--green);
+  border-color: transparent;
+  box-shadow: inset 3px 0 var(--forest);
+}
+#view-agents .compact-rail-toggle { display: none; }
+
+#board .tphead {
+  align-items: center;
+  gap: var(--workspace-gap);
+  padding-block: clamp(10px, 1.5vh, 20px);
+}
+#board .tphead h1 { margin-block: 0; letter-spacing: -.035em; }
+#board .viewseg, .tasks-page .task-period {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface2);
+}
+#board .viewseg .viewbtn, .task-period > button {
+  min-height: var(--d-ctl-s);
+  padding: 4px 11px;
+  border: 1px solid transparent;
+  border-radius: var(--r-s);
+  background: transparent;
+  color: var(--soft);
+  font: 550 var(--t-s) var(--sans);
+  white-space: nowrap;
+}
+#board .viewseg .viewbtn[aria-pressed="true"], .task-period > button.on {
+  background: var(--raised);
+  border-color: var(--line);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.home.tasks-page { container: tasks / inline-size; }
+.tasks-page .task-toolbar {
+  display: grid;
+  grid-template-columns: max-content minmax(150px, 320px);
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--workspace-gap);
+}
+.task-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--d-ctl);
+  padding: 0 10px;
+  color: var(--soft);
+  background: var(--raised);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-m);
+}
+.task-search:focus-within {
+  border-color: var(--forest-hi);
+  box-shadow: var(--ring);
+}
+#board .task-search .bsearch,
+#board .task-search .bsearch:is(:focus, :focus-visible, :hover) {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  outline: 0;
+}
+.tasks-page .task-search .bsearch::placeholder { color: var(--faint); }
+.tasks-page .task-list-controls .lbar { margin-top: 8px; }
+.tasks-page .tlane > summary { min-height: 38px; }
+.tasks-page .tlane-attention { border-color: color-mix(in srgb, var(--warn-line) 52%, var(--line)); }
+.tasks-page .tlist {
+  gap: 0;
+  overflow: clip;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+}
+.home.tasks-page .tcard.trow {
+  align-items: stretch;
+  margin: 0;
+  padding: 0 var(--workspace-gap);
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.home.tasks-page .tcard.trow + .trow { border-top: 1px solid var(--line); }
+.home.tasks-page .tcard.trow:hover { background: var(--control-hover); }
+.tasks-page .trow-line {
+  display: grid;
+  min-height: 52px;
+  grid-template-columns: minmax(140px, 1.15fr) minmax(90px, 1fr) minmax(105px, 11ch) 8ch minmax(110px, max-content);
+  align-items: center;
+  gap: var(--workspace-gap);
+}
+.tasks-page .trow-line .ttitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 3px 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: transparent;
+  text-align: start;
+  overflow: visible;
+}
+.tasks-page .ttitle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tasks-page .ttitle .i {
+  width: 13px;
+  color: var(--faint);
+  transform: rotate(-90deg);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.tasks-page .ttitle[aria-expanded="true"] .i { transform: none; }
+.tasks-page .ttitle:hover span { color: var(--link); }
+.tasks-page .trow-line .tstate { justify-self: start; max-width: 100%; }
+.tasks-page .trow-line .twhen { font-variant-numeric: tabular-nums; }
+.tasks-page .trow-line .tact { justify-content: flex-end; }
+.tasks-page .task-next.btn.ghost {
+  background: var(--green);
+  color: var(--green-ink);
+  border-color: transparent;
+}
+.tasks-page .task-next.btn.ghost:hover {
+  background: color-mix(in srgb, var(--green) 82%, var(--forest));
+  border-color: transparent;
+}
+.tasks-page .task-action.btn.ghost {
+  width: var(--d-ctl-s);
+  padding: 0;
+  background: transparent;
+  color: var(--soft);
+  border-color: transparent;
+}
+.tasks-page .trow-body {
+  margin-inline-start: 21px;
+  padding-block: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+.tasks-page .tlist > .tmore { align-self: center; margin: 8px; }
+
+#view-agents .hero-composer { box-shadow: var(--e1); }
+#view-agents .hero-composer:focus-within { box-shadow: var(--e1), var(--ring); }
+#view-agents .hero-composer .cbar { display: flex; flex-wrap: wrap; }
+#view-agents .hero-composer .cbar .sp { flex: 1 1 12px; }
+#view-agents .btn.round.send:not(.rec) {
+  border-radius: var(--r-m);
+  background: var(--btn-hi);
+  box-shadow: none;
+}
+#view-agents .btn.round.send:hover:not(:disabled) { transform: none; background: var(--action-hover); }
+
+/* Row layout follows the panel width, including when the desktop split is resized. */
+@container tasks (max-width: 47rem) {
+  .tasks-page .trow-line {
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    grid-template-areas: "title state state" "preview time actions";
+    gap: 4px 10px;
+    padding-block: 8px;
+  }
+  .tasks-page .trow-line .ttitle { grid-area: title; }
+  .tasks-page .trow-line .tgist { grid-area: preview; padding-inline-start: 21px; }
+  .tasks-page .trow-line .tstate { grid-area: state; justify-self: end; }
+  .tasks-page .trow-line .twhen { grid-area: time; }
+  .tasks-page .trow-line .tact { grid-area: actions; }
+}
+
+@container tasks (max-width: 30rem) {
+  .tasks-page .task-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .tasks-page .task-period { justify-self: start; max-width: 100%; }
+  .tasks-page .trow-line {
+    grid-template-areas: "title title state" "preview preview preview" "time actions actions";
+  }
+  .tasks-page .ttitle span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tasks-page .trow-line .twhen { padding-inline-start: 21px; }
+  .tasks-page .trow-line .tgist { white-space: normal; overflow-wrap: anywhere; }
+  .tasks-page .tact .btn { min-height: 36px; }
+  .tasks-page .task-action.btn.ghost { width: 36px; }
+}
+
+@media (max-width: 900px) {
+  .top {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 8px;
+    padding-block: 6px;
+  }
+  .top .meta { grid-column: 2; grid-row: 1; gap: 4px; }
+  .top #nav { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; scrollbar-width: none; }
+  .top #nav > a { flex: none; height: 34px; padding-inline: 9px; }
+  .top .statuspop { position: fixed; right: var(--workspace-gutter); top: 48px; width: min(340px, calc(100vw - 2 * var(--workspace-gutter))); }
+}
+
+@media (max-width: 700px) {
+  #view-agents { flex-direction: column; }
+  #view-agents .compact-rail-toggle { display: inline-flex; flex: none; align-self: flex-start; margin: 8px var(--workspace-gutter); }
+  #view-agents .rail { display: none; width: 100% !important; border-right: 0; border-block: 1px solid var(--line); }
+  #view-agents.compact-rail-open .rail { display: flex; max-height: min(40dvh, 300px); }
+  #view-agents .agent-stage .ahead .railtoggle { display: none; }
+  #view-agents .agent-stage .sub2 { padding-inline-start: 24px; }
+  #view-agents .home-bg .home { padding: 24px var(--workspace-gutter) 32px; }
+  #view-agents .hero-composer .howpick .pickpop { max-width: calc(100vw - 2 * var(--workspace-gutter) - 24px); }
+}
+
+@media (max-width: 520px) {
+  .top .cmdk-btn { min-width: 34px; width: 34px; padding: 0; justify-content: center; }
+  .top .cmdk-btn::before { margin: 0; }
+  .top .cmdk-btn :is(span, kbd) { display: none; }
+}
+
+@media (max-width: 385px) {
+  .top .brand span, .top .statusbtn .slbl, .top .inboxbtn .lbl { display: none; }
+  #board .tphead { flex-wrap: wrap; }
+}
