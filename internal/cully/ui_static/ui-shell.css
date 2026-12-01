@@ -738,7 +738,7 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 .chordhint { max-width: min(92vw, 760px); flex-wrap: wrap; }
 .modal .row.mrow-end { justify-content: flex-end; }
 .modal .row.mrow-end > :first-child { margin-right: auto; }
-.modal header .iconbtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-m); }
+.modal header .iconbtn { width: var(--d-ctl-s); height: var(--d-ctl-s); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-m); }
 .themebtn:empty { visibility: hidden; }
 .chordhint { pointer-events: none; }
 
