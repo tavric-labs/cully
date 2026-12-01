@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"bufio"
 	"errors"
 	"os"
 	"os/exec"
@@ -98,7 +99,11 @@ func TestRunAgentUtilityKeepsTTYWithoutPanel(t *testing.T) {
 	defer slave.Close()
 	_ = pty.Setsize(slave, &pty.Winsize{Rows: 40, Cols: 100})
 	got := make(chan string, 1)
-	go func() { b := make([]byte, 4096); n, _ := master.Read(b); got <- string(b[:n]) }()
+	go func() {
+		// A PTY read may return the message and its line ending separately.
+		line, _ := bufio.NewReader(master).ReadString('\n')
+		got <- line
+	}()
 	if err := RunAgent("codex", []string{"mcp", "--help"}, slave, slave, slave); err != nil {
 		t.Fatal(err)
 	}
