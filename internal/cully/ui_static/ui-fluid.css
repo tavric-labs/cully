@@ -258,7 +258,7 @@
   }
   .tasks-page .trow-line .twhen { padding-inline-start: 21px; }
   .tasks-page .trow-line .tgist { white-space: normal; overflow-wrap: anywhere; }
-  .tasks-page .tact .btn { min-height: 36px; }
+  .tasks-page .tact .btn { min-height: var(--d-ctl); }
   .tasks-page .task-action.btn.ghost { width: 36px; }
 }
 

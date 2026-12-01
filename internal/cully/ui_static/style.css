@@ -78,7 +78,7 @@ button.chip:hover { background: var(--surface); border-color: var(--line2); }
 /* buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 
-.btn.round { width: 40px; height: 40px; }
+.btn.round { width: var(--d-ctl); height: var(--d-ctl); }
 .hint { font-size: var(--t-s); }
 .err { color: var(--red); font-size: var(--t-s); }
 
@@ -974,7 +974,7 @@ details.sgroup > summary { cursor: pointer; } details.sgroup > summary::-webkit-
 .agent-stage .composer .box { display: flex; align-items: flex-start; gap: 1ch; border-radius: var(--tui-radius); background: var(--surface); padding: 6px 10px; }
 .agent-stage .composer .box::before { content: "❯"; color: var(--forest-hi); font-weight: 700; line-height: 1.5; }
 .agent-stage .composer textarea { font-family: var(--mono); font-size: var(--t-s); flex: 1; width: auto; min-width: 0; }
-.agent-stage .composer .btn.round { border-radius: var(--tui-radius); width: 34px; height: 34px; }
+.agent-stage .composer .btn.round { border-radius: var(--tui-radius); width: var(--d-ctl); height: var(--d-ctl); }
 .agent-stage .composer-hint { padding: 0 20px 6px; font-size: var(--t-xs); }
 .statusline { display: flex; flex-wrap: wrap; gap: 0; padding: 0 20px; border-top: 1px solid var(--line); background: var(--surface2); font: var(--t-xs)/22px var(--mono); color: var(--soft); flex: none; overflow: hidden; }
 .statusline:empty { display: none; }
@@ -1092,7 +1092,7 @@ details.sgroup > summary { cursor: pointer; } details.sgroup > summary::-webkit-
 .hero-composer textarea { min-height: 92px; }
 .hero-composer .cbar { display: flex; align-items: center; margin-top: 8px; }
 .hero-composer .cbar .sp { flex: 1; }
-.btn.round.send { width: 42px; height: 42px; background: var(--forest); color: var(--on-primary); border: 0; }
+.btn.round.send { width: var(--d-ctl); height: var(--d-ctl); background: var(--forest); color: var(--on-primary); border: 0; }
 .btn.round.send:hover { background: var(--forest-hi); }
 .btn.round.send:disabled { opacity: .5; }
 

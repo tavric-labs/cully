@@ -158,7 +158,7 @@
 }
 #view-agents .hero-composer .cbar .seg button:hover { color: var(--ink); }
 #view-agents .hero-composer .cbar .seg button.on { background: var(--forest); color: var(--on-primary); font-weight: 600; box-shadow: var(--tk-hi), var(--tk-shadow); }
-#view-agents .hero-composer .cbar > .btn.ghost:not(.round) { height: 34px; min-height: 0; border-radius: var(--r-pill); font-size: var(--t-s); padding: 0 14px; }
+#view-agents .hero-composer .cbar > .btn.ghost:not(.round) { height: var(--d-ctl); min-height: 0; border-radius: var(--r-pill); font-size: var(--t-s); padding: 0 14px; }
 #view-agents .round.mic { width: 34px; height: 34px; border-radius: 50%; border-color: var(--line); background: var(--surface); color: var(--soft); }
 #view-agents .round.mic:hover { background: var(--surface2); color: var(--ink); border-color: var(--line2); }
 #view-agents .round.mic.rec { background: var(--red); color: var(--on-primary); border-color: var(--red); animation: tk-rec 1.6s ease-in-out infinite; }
