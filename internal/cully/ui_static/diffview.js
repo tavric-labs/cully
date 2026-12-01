@@ -361,14 +361,12 @@
 
     // ---- summary strip ----
     const chip = (tone, ...kids) => h('span', { class: 'rchip ' + tone }, ...kids);
-    const kinds = [sum.kinds.new ? sum.kinds.new + ' new' : '', sum.kinds.deleted ? sum.kinds.deleted + ' deleted' : '', sum.kinds.renamed ? sum.kinds.renamed + ' renamed' : ''].filter(Boolean).join(', ');
     const jump = (name) => { const i = d.files.findIndex((f) => f.name === name); if (i >= 0) goFile(i, true); };
     const riskNode = sum.risks.length ? h('details', { class: 'rrisks', open: sum.risks.length <= 3 ? true : null }, h('summary', {}, 'Look closely at ' + plural(sum.risks.length, 'file')),
       ...sum.risks.slice(0, 6).map((r) => h('div', { class: 'rrisk' }, h('button', { type: 'button', class: 'linkbtn mono-s', onclick: () => jump(r.name) }, r.name), h('span', { class: 'faint small' }, r.why))),
       sum.risks.length > 6 ? h('span', { class: 'faint small' }, 'and ' + (sum.risks.length - 6) + ' more flagged files') : null) : null;
     const summary = d.files.length ? h('section', { class: 'rsum', 'aria-label': 'Review summary' },
-      h('div', { class: 'rsum-row' }, h('b', {}, 'Review summary'),
-        chip('', plural(sum.files, 'file')), chip('', h('span', { class: 'plus' }, '+' + sum.add), ' ', h('span', { class: 'minus' }, '−' + sum.del)), kinds ? chip('', kinds) : null,
+      h('div', { class: 'rsum-row' }, h('b', {}, 'Review'),
         sum.tests.length ? chip('ok', 'Tests changed: ' + plural(sum.tests.length, 'file')) : chip(sum.srcOnly ? 'warn' : '', 'No test files changed'),
         sum.risks.length ? chip('warn', plural(sum.risks.length, 'file') + ' to check') : chip('', 'Nothing risky spotted')),
       riskNode) : null;

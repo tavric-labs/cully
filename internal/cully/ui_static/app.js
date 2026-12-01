@@ -2111,7 +2111,7 @@
     else if (n.summary && n.phase !== 'earlier' && n.phase !== 'tool') lines.push(h('p', { class: 'gf-line' }, n.summary));
     if (n.changed) lines.push(h('p', { class: 'gf-line' }, h('b', {}, 'Files: '), n.changed + ' ', h('button', { type: 'button', class: 'linkbtn', onclick: () => setTab('changes') }, 'Open the Changes tab')));
     const chips = [];
-    for (const t of n.tags || []) if (!t.startsWith('tool:')) chips.push(h('span', { class: 'chip' }, t));
+    for (const t of n.tags || []) if (!t.startsWith('tool:') && t !== 'permission') chips.push(h('span', { class: 'chip' }, t));
     if (n.cost) chips.push(h('span', { class: 'chip' }, '$' + n.cost.toFixed(2)));
     if (n.tokens) chips.push(h('span', { class: 'chip' }, fmtTokens(n.tokens) + ' tokens'));
     if (n.ended === 'restart') chips.push(h('span', { class: 'chip warn' }, 'The server restarted here'));
@@ -2151,14 +2151,14 @@
     const bar = h('div', { class: 'gf-strip', role: 'img', 'aria-label': 'The whole trace: one segment per state, as wide as it lasted' },
       ...G.strip(view, now).map((sg) => { const el = h('i', { class: 'gf-seg ph-' + sg.phase, title: (G.PHASE_LABEL[sg.phase] || sg.phase) + ', ' + G.dur(sg.ms) }); el.style.flexGrow = String(sg.grow); return el; }));
     const flow = h('div', { class: 'gf-flow' });
-    let lastLane = null;
+    let lastLane = null; const multiLane = new Set(col.nodes.map((n) => n.session || 'run')).size > 1; // one session needs no lane heading
     // A long trace shows its latest 60 steps; the rest is one click away (the large window has all of it).
     const hiddenN = ui.all ? 0 : Math.max(0, col.nodes.length - 60);
     if (hiddenN) flow.append(h('button', { type: 'button', class: 'btn ghost small gf-earlier', onclick: () => { ui.all = true; renderGraph(body, a, view); } }, 'Show ' + hiddenN + ' earlier steps'));
     col.nodes.forEach((n, k) => {
       if (k < hiddenN) return;
       const lane = n.session || 'run';
-      if (lane !== lastLane) {
+      if (lane !== lastLane && multiLane) {
         const meta = lanes.get(lane) || { label: lane, agent: '' };
         // the harness chip already says "Claude"; the bold part says which session, never the same word again
         const rest = String(meta.label || lane); const tail0 = meta.agent && rest.toLowerCase().startsWith(meta.agent.toLowerCase()) ? rest.slice(meta.agent.length).trim() : rest; const tail = /^code$/i.test(tail0) ? '' : tail0; // "Claude Code" is the product name, not a session name
@@ -2172,7 +2172,7 @@
       if (lp) flow.append(h('div', { class: 'gf-loop' }, h('span', { class: 'gf-loopchip' }, icon('refresh'), 'These two steps repeated ' + lp.count + ' times, shown once')));
     });
     body.replaceChildren(
-      h('div', { class: 'ghead' }, h('b', {}, G.headline(view, now)), live ? h('span', { class: 'faint small' }, 'updating live') : null, h('span', { class: 'sp' }), h('button', { type: 'button', class: 'btn small', title: 'Open the graph in a large window', onclick: () => openGraphWindow(a) }, icon('branch'), 'Open the graph')),
+      h('div', { class: 'ghead' }, h('b', {}, G.headline(view, now)), live ? h('span', { class: 'faint small' }, 'updating live') : null, h('span', { class: 'sp' }), h('button', { type: 'button', class: 'btn ghost small', title: 'Open the graph in a large window', onclick: () => openGraphWindow(a) }, icon('branch'), 'Large view')),
       bar, flow,
       view.mermaid ? h('details', { class: 'gtext' }, h('summary', { class: 'faint small' }, 'Text version of the same trace'), h('pre', { class: 'gpre' }, view.mermaid)) : null,
       h('p', { class: 'faint small' }, view.note || ''));

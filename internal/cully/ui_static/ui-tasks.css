@@ -1184,3 +1184,23 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 #view-agents .thread-strip { padding-top: 5px; padding-bottom: 6px; min-height: 22px; }
 #view-agents .sidetoggle .sidecnt { font-size: var(--t-xs); font-weight: 600; background: var(--surface2); border-radius: var(--r-pill); padding: 0 6px; }
 #view-agents .agent-stage .sidehead { padding: 6px 20px; }
+
+/* calmer title row: title and state together on the left, the actions quiet on the right; facts under it as plain text */
+#view-agents .agent-stage .ahead h2 { flex: 0 1 auto; min-width: 0; }
+#view-agents .agent-stage .sub2 .chip:not(.warn) { background: transparent; border-color: transparent; padding-left: 6px; padding-right: 6px; color: var(--soft); }
+#view-agents .agent-stage .sub2 .detailspop > summary { border-color: var(--line); }
+/* the chat: tool groups are one quiet line until opened; messages sit closer together */
+#view-agents .agent-stage .tools:not([open]) { border-color: transparent; }
+#view-agents .agent-stage .tools:not([open]) summary { min-height: 28px; padding-top: 3px; padding-bottom: 3px; }
+#view-agents .agent-stage .feed > .msg.you { margin-top: 14px; }
+/* graph: a compact step list, the reason between steps is a hint on hover instead of a line of text */
+#view-agents .gf-edge { min-height: 8px; }
+#view-agents .gf-edge::after { display: none; }
+#view-agents .gf-edgel { display: none; }
+#view-agents .gf-card { padding: 6px 10px; box-shadow: none; }
+#view-agents .gf-card .gf-line { margin: 2px 0; }
+#view-agents .gf-head .gf-show { opacity: 0; } #view-agents .gf-card:hover .gf-show, #view-agents .gf-show:focus-visible { opacity: 1; }
+/* changes: copy and open buttons stay out of the way until the file is hovered */
+#view-agents .sidebody .file .fhead { justify-content: flex-end; padding: 2px 8px; background: transparent; opacity: .5; transition: opacity var(--dur) var(--ease); }
+#view-agents .sidebody .file:hover .fhead, #view-agents .sidebody .file .fhead:focus-within { opacity: 1; }
+#view-agents .sidebody .file .fhead .btn { height: 22px; min-height: 0; font-size: var(--t-xs); padding: 0 8px; }
