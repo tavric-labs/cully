@@ -766,3 +766,12 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 /* The bell: a count of what arrived since it was last opened, so a notification that went by is not lost. */
 #notifybtn { position: relative; }
 #notifybtn .bell-badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; text-align: center; border-radius: var(--r-pill); }
+
+/* compact toasts: two lines, then Read more */
+#toasts.toasts { width: min(300px, calc(100vw - 24px)); }
+#toasts .toast { padding: 8px 12px; flex-wrap: wrap; }
+#toasts .toast-msg { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#toasts .toast-msg.open { display: block; -webkit-line-clamp: unset; line-clamp: unset; max-height: 40vh; overflow: auto; }
+#toasts .toast-more { flex: none; border: 0; background: transparent; color: inherit; opacity: .75; font: inherit; font-size: var(--t-xs); text-decoration: underline; cursor: pointer; padding: 0 2px; }
+#toasts .toast-more:hover { opacity: 1; }
+#toasts .toast-msg.open ~ .toast-more { flex-basis: 100%; text-align: right; }

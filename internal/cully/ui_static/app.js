@@ -117,7 +117,7 @@
   function toast(msg, bad) {
     if (msg === 'Your session expired. Sign in again to continue.') return; // the banner already says it, once
     noteEvent(msg == null || msg === '' ? 'Done' : msg, bad);
-    const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: bad ? 'alert' : null, title: 'Click to dismiss' }, msg == null || msg === '' ? 'Done' : String(msg));
+    const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: bad ? 'alert' : null, title: 'Click to dismiss' }, h('span', { class: 'toast-msg' }, msg == null || msg === '' ? 'Done' : String(msg)));
     pushToast(t, bad ? 6000 : 2800);
   }
   // At most three toasts show at once, under the bell at the top right; more wait their turn and start their clock when they appear.
@@ -133,6 +133,18 @@
     t.addEventListener('mouseenter', stop); t.addEventListener('mouseleave', start); t.addEventListener('focusin', stop); t.addEventListener('focusout', start);
     t.addEventListener('click', (e) => { if (!e.target.closest('button, a') && !String(window.getSelection()).length) gone(); }); // selecting the text to copy it does not dismiss it
     $('toasts').append(t);
+    // keep a toast small: two lines at most, and "Read more" opens the rest and keeps it up until you close it
+    const msg = t.querySelector('.toast-msg') || (t.firstElementChild && t.firstElementChild.tagName === 'SPAN' ? t.firstElementChild : null);
+    if (msg) {
+      msg.classList.add('toast-msg');
+      if (msg.scrollHeight > msg.clientHeight + 1) {
+        const more = h('button', { type: 'button', class: 'toast-more', 'aria-expanded': 'false', onclick: () => {
+          const open = msg.classList.toggle('open'); more.textContent = open ? 'Show less' : 'Read more'; more.setAttribute('aria-expanded', String(open));
+          if (open) { clearTimeout(timer); t.removeEventListener('mouseleave', start); t.removeEventListener('focusout', start); } else { left = 4000; start(); }
+        } }, 'Read more');
+        t.insertBefore(more, t.querySelector('.btn') || null);
+      }
+    }
     start();
   }
   function pushToast(t, life) {
@@ -383,7 +395,6 @@
   window.addEventListener('error', (e) => { try { if (e.error) stray(e.error); } catch (_) { /* never loop */ } });
   function route() { clearBoundary(); try { routeNow(); } catch (e) { boundary(e); } }
   function routeNow() {
-    if (location.hash === '#/insights/background') { location.replace('#/insights/background'); return; }
     S.route = parseHash();
     { const nb = document.querySelector('.newbtn'); if (nb && nb.getAttribute('href') !== '#/new') nb.setAttribute('href', '#/new'); } // the rail's New task opens the composer; #/ is the tasks page
     const section = ['harness', 'improve', 'prefs'].includes(S.route.name) ? 'setup' : S.route.name === 'team' ? 'team' : ['board', 'tasks'].includes(S.route.name) ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
