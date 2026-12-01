@@ -154,3 +154,25 @@ html[data-motion="reduce"]::view-transition-group(*), html[data-motion="reduce"]
 @keyframes draw-check-1 { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .toast-check path, .ob-check path { animation: none; stroke-dashoffset: 0; } .ob-card, .pf-saved { animation: none; } .tour-hole { transition: none; } }
 html[data-motion="reduce"] .toast-check path, html[data-motion="reduce"] .ob-check path { animation: none; stroke-dashoffset: 0; }
+
+/* ================= Setup page: checklist, Harness and Improve tabs ================= */
+#setup .sfhead { display: flex; align-items: center; gap: var(--sp-4); margin: 0 0 var(--sp-4); }
+#setup .sfhead h1 { margin: 0; font: 600 var(--h1) var(--serif); }
+#setup .sfhead .seg a { display: inline-flex; align-items: center; min-height: var(--d-ctl-s); padding: 2px 14px; border-radius: var(--r-s); color: var(--soft); text-decoration: none; }
+#setup .sfhead .seg a.on { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: var(--e1), 0 0 0 1px var(--line2); }
+#setup .su { max-width: 880px; margin: 0; }
+.sx-sec { margin-bottom: var(--sp-5); }
+.sx-sec > h2 { margin: 0 0 var(--sp-2); font-size: var(--h3); }
+.sx-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--raised); }
+.sx-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.sx-row:last-child { border-bottom: 0; }
+.sx-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sx-tick { width: 20px; height: 20px; border-radius: var(--r-pill); border: 1.5px solid var(--n9); display: inline-flex; align-items: center; justify-content: center; color: var(--on-primary); }
+.sx-tick .i { width: 12px; height: 12px; }
+.sx-row.ok .sx-tick { background: var(--a-solid); border-color: var(--a-solid); }
+.sx-row .su-copy { margin: 0; }
+
+/* ================= Preferences: compact rows ================= */
+#prefs .pf-row { padding-top: 6px; padding-bottom: 6px; }
+#prefs .pf-desc { margin: 0; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#prefs .pf-sec { margin-bottom: var(--sp-4); }
