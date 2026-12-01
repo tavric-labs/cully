@@ -15,8 +15,9 @@ func runUIStack(args []string) error {
 	envFile := flags.String("env-file", "", "path to the UI stack environment file")
 	project := flags.String("project", "cully-ui", "Compose project name")
 	prebuilt := flags.Bool("prebuilt", false, "run prebuilt Cully binaries from the Compose overlay")
+	sshAgent := flags.Bool("ssh-agent", false, "forward the configured SSH agent to the task server")
 	flags.Usage = func() {
-		fmt.Fprintln(flags.Output(), "usage: cully ui stack [--file FILE] [--env-file FILE] [--project NAME] [--prebuilt] up|status|reload-ui|reload-server|logs|code|stop")
+		fmt.Fprintln(flags.Output(), "usage: cully ui stack [--file FILE] [--env-file FILE] [--project NAME] [--prebuilt] [--ssh-agent] up|status|reload-ui|reload-server|logs|code|stop")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -63,6 +64,9 @@ func runUIStack(args []string) error {
 	command = append(command, "--project-name", *project, "--file", *file)
 	if *prebuilt {
 		command = append(command, "--file", filepath.Join(filepath.Dir(*file), "compose.ui.prebuilt.yaml"))
+	}
+	if *sshAgent {
+		command = append(command, "--file", filepath.Join(filepath.Dir(*file), "compose.ui.ssh-agent.yaml"))
 	}
 	if *envFile != "" {
 		command = append(command, "--env-file", *envFile)

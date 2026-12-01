@@ -21,6 +21,9 @@ services:
         source: ${CULLY_UI_CLAUDE_BIN:?set CULLY_UI_CLAUDE_BIN}
         target: /usr/local/bin/claude
         read_only: true
+    configs:
+      - source: cully-server-passwd
+        target: /etc/passwd
     healthcheck:
       test: [CMD, /cully-release/cully-server, ui, status]
 
@@ -33,3 +36,9 @@ services:
         source: ${CULLY_UI_RELEASE_DIR:?set CULLY_UI_RELEASE_DIR}
         target: /cully-release
         read_only: true
+
+configs:
+  cully-server-passwd:
+    content: |
+      root:x:0:0:root:/root:/bin/sh
+      cully:x:${CULLY_UI_UID:-1000}:${CULLY_UI_GID:-1000}:Cully task user:/state/claude:/bin/sh

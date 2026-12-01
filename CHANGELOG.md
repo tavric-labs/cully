@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give prebuilt Docker task servers a local account entry for their configured UID and support forwarding an SSH agent to tasks.
+
 - Restore Continue for saved tasks and let users choose an available workspace when the original folder is missing.
 
 - Put session insights and evals under Sessions and replace the Insights Activity feed with a compact, responsive navigation panel.

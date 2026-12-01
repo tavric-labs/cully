@@ -1,0 +1,18 @@
+# Forward an explicitly selected SSH agent only to the task server.
+services:
+  cully-server:
+    environment:
+      SSH_AUTH_SOCK: /run/cully/ssh-agent.sock
+    volumes:
+      - type: bind
+        source: ${CULLY_UI_SSH_AGENT_SOCKET:?set CULLY_UI_SSH_AGENT_SOCKET}
+        target: /run/cully/ssh-agent.sock
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CULLY_UI_SSH_KNOWN_HOSTS:?set CULLY_UI_SSH_KNOWN_HOSTS}
+        target: /etc/ssh/ssh_known_hosts
+        read_only: true
+        bind:
+          create_host_path: false

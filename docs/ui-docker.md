@@ -37,6 +37,18 @@ The browser access code only authorizes browser access. It is separate from the 
 
 The image installs Claude Code. Set `CULLY_UI_CLAUDE_VERSION` in the configuration to select another version.
 
+## Use your SSH identity in tasks
+
+The task server runs with the configured UID and GID. Docker gives that account access to files under the workspace bind mount according to the host filesystem permissions.
+
+Set `CULLY_UI_SSH_AGENT_SOCKET` to a socket owned by the same user on the Docker host and `CULLY_UI_SSH_KNOWN_HOSTS` to a trusted host-key file. Load the identities you want to delegate into that SSH agent. Anyone who can start a task on this Cully server can request authentication using those identities.
+
+```sh
+cully ui stack --ssh-agent --env-file /path/to/ui.env reload-server
+```
+
+Use the same `--ssh-agent` and, if applicable, `--prebuilt` flags for subsequent stack commands. The socket and trusted host keys are mounted into the task server. When the host agent moves to a new socket, update the path and reload the server. Remote access as an account such as `root@host` uses the remote host's SSH policy and whichever identity your agent can use for that host.
+
 ## Reload one container
 
 Use the same configuration file for each action.

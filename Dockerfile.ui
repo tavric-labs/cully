@@ -20,7 +20,7 @@ RUN npm install --global @anthropic-ai/claude-code@"${CLAUDE_CODE_VERSION}" \
 FROM debian:bookworm-slim AS server
 ARG CULLY_UID=1000
 ARG CULLY_GID=1000
-RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates git passwd \
+RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates git openssh-client passwd \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --non-unique --gid "${CULLY_GID}" cully \
     && useradd --non-unique --uid "${CULLY_UID}" --gid cully --create-home cully \
