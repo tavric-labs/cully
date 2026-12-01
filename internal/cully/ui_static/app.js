@@ -265,11 +265,14 @@
   // The browser's own time zone, so the server splits daily figures at your midnight, not UTC's.
   const BROWSER_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; } })();
   async function api(path, opts = {}) {
+    if (!path.startsWith('/api/')) throw new Error('Invalid Cully API path');
+    const url = new URL(path, window.location.origin);
+    if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')) throw new Error('Invalid Cully API path');
     if (expiredAt && Date.now() - expiredTry < 8000) { const q = new Error(EXPIRED_MSG); q.status = 401; q.quiet = true; throw q; }
     if (expiredAt) expiredTry = Date.now();
     let res;
     try {
-      res = await fetch(path, {
+      res = await fetch(url, {
         credentials: 'same-origin', ...opts,
         headers: { 'X-Cully-UI': '1', ...(BROWSER_TZ ? { 'X-Cully-TZ': BROWSER_TZ } : {}), ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
       });
@@ -296,7 +299,7 @@
     if (res.status === 204) return null;
     const ctype = res.headers.get('Content-Type') || '';
     if (!ctype.includes('json')) {
-      if (/html/i.test(ctype) && path.startsWith('/api/')) throw badAnswer(); // a proxy or sign-in page answered instead of Cully
+      if (/html/i.test(ctype)) throw badAnswer(); // a proxy or sign-in page answered instead of Cully
       return res.text();
     }
     let body;
@@ -2399,7 +2402,7 @@
       }) }, 'Revert to here');
       const row = h('details', { class: 'cprow' },
         h('summary', {}, h('span', { class: 'cpdot' }), head),
-        h('ul', { class: 'files' }, ...(c.files || []).map((f) => h('li', { class: 'mono' }, f.replace('\t', ' '))), c.total > (c.files || []).length ? h('li', {}, 'and ' + (c.total - c.files.length) + ' more') : null),
+        h('ul', { class: 'files' }, ...(c.files || []).map((f) => h('li', { class: 'mono' }, f.replaceAll('\t', ' '))), c.total > (c.files || []).length ? h('li', {}, 'and ' + (c.total - c.files.length) + ' more') : null),
         diffBox, revert);
       row.addEventListener('toggle', async () => {
         if (!row.open || diffBox.dataset.loaded) return;
@@ -3175,7 +3178,7 @@
         v.named < v.needed ? h('p', { class: 'faint small' }, 'Cully needs ' + v.needed + ' analysed sessions to write it; ' + v.named + ' so far. Start naming sessions on the Session library page.') : null),
       proposal,
       (v.overlaps || []).length ? h('section', { class: 'lib-card' }, h('b', {}, 'Rules that overlap'), h('p', { class: 'faint small' }, 'Found by comparing words, with no model. Edit the file, or approve a draft that merges them.'), h('ul', { class: 'how' }, ...v.overlaps.map((o) => h('li', {}, o.kind === 'conflict' ? 'May contradict: ' : 'Repeats: ', h('i', {}, o.rule), ' and ', h('i', {}, o.other))))) : null,
-      v.exists ? h('section', { class: 'lib-card' }, h('b', {}, 'Your current rules'), h('div', { class: 'quote' }, markdown(String(v.current || '').replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/<!--[\s\S]*?-->\n?/g, '').trim() || v.current))) : null);
+      v.exists ? h('section', { class: 'lib-card' }, h('b', {}, 'Your current rules'), h('div', { class: 'quote' }, markdown(String(v.current || '').replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/<!--[\s\S]*?-->/g, ' ').trim()))) : null);
   }
 
   // ---------- session health ----------

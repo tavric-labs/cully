@@ -9,6 +9,44 @@ import (
 	"testing"
 )
 
+// TestBrowserAPIUsesOnlyLocalAPIPaths exercises the request wrapper with a
+// fake fetch, without starting the page or making any network calls.
+func TestBrowserAPIUsesOnlyLocalAPIPaths(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	cmd := exec.Command(node, "-e", `
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('ui_static/app.js', 'utf8');
+const origin = 'https://cully.example';
+const requests = [];
+const window = { location: { origin }, addEventListener() {} };
+const live = { textContent: 'live', classList: { contains: () => false } };
+const document = { addEventListener() {}, getElementById: (id) => id === 'live' ? live : { hidden: true } };
+vm.runInNewContext(source.replace(/\n  boot\(\);\n/, '\n'), {
+  window, document, Element: class {}, URL, setInterval() {},
+  fetch: async (url, opts) => {
+    requests.push({ href: url.href, method: opts.method, marker: opts.headers['X-Cully-UI'] });
+    return { ok: true, status: 204, headers: { get: () => null } };
+  },
+});
+(async () => {
+  const { api } = window.CullyKit;
+  await api('/api/agents/task-1?tail=20', { method: 'GET' });
+  await assert.rejects(api('https://other.example/api/info'), /Invalid Cully API path/);
+  await assert.rejects(api('/assets/app.js'), /Invalid Cully API path/);
+  await assert.rejects(api('/api/../assets/app.js'), /Invalid Cully API path/);
+  assert.deepEqual(requests, [{ href: origin + '/api/agents/task-1?tail=20', method: 'GET', marker: '1' }]);
+})().catch((err) => { console.error(err); process.exitCode = 1; });
+`)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("node: %v\n%s", err, out)
+	}
+}
+
 func TestSecurityHeadersOnEveryKindOfResponse(t *testing.T) {
 	srv, _, _ := uiTestServer(t, false)
 	for _, path := range []string{"/", "/app.js", "/api/info", "/nope", "/diagram/frame.html"} {
