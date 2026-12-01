@@ -347,6 +347,10 @@ func uiTaskStatus(r uiTaskRecord, v uiAgentView, isLive bool) (status, why strin
 // carries on, so the conversation continues. Otherwise (the work began in another harness, or the
 // session is gone) a new run starts from a handoff of the task, in the folder it worked in.
 func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
+	return m.taskContinueIn(id, next, "")
+}
+
+func (m *uiManager) taskContinueIn(id, next, repo string) (*uiAgent, error) {
 	var rec uiTaskRecord
 	if !uiDB().get("task", id, &rec) {
 		return nil, errors.New("no such task")
@@ -359,8 +363,8 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 		}
 	}
 	m.mu.Unlock()
-	next = strings.TrimSpace(next)
-	for i := len(rec.Sessions) - 1; i >= 0; i-- {
+	next, repo = strings.TrimSpace(next), strings.TrimSpace(repo)
+	for i := len(rec.Sessions) - 1; repo == "" && i >= 0; i-- {
 		if s := rec.Sessions[i]; s.Agent == "claude" && s.Role == "run" {
 			if a, err := m.resumeSessionFor(s.ID, next, false, id); err == nil {
 				m.clearInterrupted(id)
@@ -374,7 +378,10 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 	if rec.Prompt != "" {
 		b.WriteString("What it was asked: " + rec.Prompt + "\n")
 	}
-	if rec.Last != "" {
+	if rec.Summary != "" {
+		b.WriteString("Handoff summary: " + rec.Summary + "\n")
+	}
+	if rec.Last != "" && rec.Last != rec.Summary {
 		b.WriteString("Where it stood: " + rec.Last + "\n")
 	}
 	if rec.Files > 0 {
@@ -398,7 +405,9 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 	if ok, _ := osStatDir(dir); !ok {
 		dir = rec.Repo
 	}
-	if _, err := uiRepoRoot(dir); err == nil && rec.Worktree != "" && dir == rec.Worktree && rec.Repo != "" {
+	if repo != "" {
+		req.Repo = repo
+	} else if _, err := uiRepoRoot(dir); err == nil && rec.Worktree != "" && dir == rec.Worktree && rec.Repo != "" {
 		// Carry on in the folder the task worked in, on its branch, as a switch of harness does. A new
 		// worktree would start from the last commit and leave the task's uncommitted work behind, and the
 		// old worktree would be added to the list of project folders.
@@ -416,7 +425,7 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 	} else if ok, _ := osStatDir(dir); ok {
 		req.inPlaceDir = dir
 	} else {
-		return nil, errors.New("the folder this task worked in is gone")
+		return nil, errors.New("the original folder is unavailable here; choose a workspace")
 	}
 	a, err := m.start(req)
 	if err == nil {
@@ -437,11 +446,12 @@ func (s *uiServer) tasksGet(w http.ResponseWriter, r *http.Request) {
 func (s *uiServer) taskContinueH(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Prompt string `json:"prompt"`
+		Repo   string `json:"repo"`
 	}
 	if r.ContentLength > 0 && !uiDecode(w, r, &body) {
 		return
 	}
-	a, err := s.m.taskContinue(r.PathValue("id"), body.Prompt)
+	a, err := s.m.taskContinueIn(r.PathValue("id"), body.Prompt, body.Repo)
 	if err != nil {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return

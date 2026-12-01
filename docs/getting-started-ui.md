@@ -101,14 +101,15 @@ The task's branch is named `cully/<title>-<id>`. Cully does not merge it for you
 
 The **Sessions** tab lists every Claude, Codex and Cursor session open on this computer, in any folder, however it was started, plus recent ones. Claude sessions can be resumed or forked from there; a session open in a terminal can only be forked, so two writers never share one session. Cully reads only process names, folders and session files, not your conversation, to list them.
 
-## 8. The dashboard and what Cully does for you
+In **Sessions**, open **Session insights** for health, time worked and analysis. Open **Evals** to review or run cases you make from past sessions.
 
-Under **More**, then **Dashboard**:
+## 8. Insights
 
-- **Overview** shows what needs you, time worked, tokens, and session health.
+Open **Insights** in the top bar.
+
+- **Overview** shows what needs your attention, what is running, token savings and usage limits.
 - **Savings** shows tokens Cully estimates it saved, for example by skipping repeated analysis or answering from memory. It is empty until there is something to count.
 - **Advisor** reviews an agent's work and gives up to three pieces of advice you can send to the agent or dismiss. It uses Claude, and is limited to six requests an hour.
-- **Session library** lists past sessions, how each one ended and which to look at first, and can turn good ones into evals.
 - **Background work** lists everything that runs by itself, including scheduled jobs: fixed commands such as running the tests.
 
 Memory: with no Cully MCP connected, Cully runs in **local mode** and keeps everything in a SQLite file on this computer. That works with nothing to install, but recall is by keyword only, so agents may be given more context than they need. Connect the Cully MCP from the header's Status button to get smarter recall that uses fewer tokens. See [One machine or many?](/choose-a-mode).
@@ -117,7 +118,7 @@ Memory: with no Cully MCP connected, Cully runs in **local mode** and keeps ever
 
 - **Ctrl+K** (Cmd+K on a Mac) opens the command palette: type to jump to any page, task or action. Start with `>` for commands, `#` for tasks, `/` for pages.
 - **?** opens a list of shortcuts and a short glossary of the words Cully uses (the first screen also has a help link, because `?` types a question mark while the task box has focus).
-- **g then a letter** goes to a page: `g t` Tasks, `g n` New task, `g b` Board, `g s` Sessions, `g d` Dashboard.
+- **g then a letter** goes to a page: `g t` Tasks, `g n` New task, `g b` Board, `g s` Sessions, `g d` Insights.
 - In a task: **Enter** sends, **Shift+Enter** adds a line, **Ctrl+Enter** starts the task you are describing, **y**, **n** and **Esc** answer an approval.
 
 ## When something goes wrong

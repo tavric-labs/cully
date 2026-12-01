@@ -50,7 +50,7 @@
         diffRows(x.changes),
         h('div', { class: 'row' },
           x.canRollback ? h('button', { class: 'btn ghost small', onclick: () => ask(x) }, 'Roll back') : h('span', { class: 'faint small' }, x.whyNot || 'This change cannot be rolled back.'))));
-    const pills = h('div', { class: 'pills', role: 'tablist', 'aria-label': 'Filter by kind' }, ...KINDS.map(([k, label]) => h('a', { class: 'pill', role: 'tab', 'aria-selected': k === (kind || '') ? 'true' : 'false', href: '#/insights/activity/history' + (k ? '/' + k : '') }, label)));
+    const pills = h('div', { class: 'pills', role: 'tablist', 'aria-label': 'Filter by kind' }, ...KINDS.map(([k, label]) => h('a', { class: 'pill', role: 'tab', 'aria-selected': k === (kind || '') ? 'true' : 'false', href: '#/insights/advisor/changes' + (k ? '/' + k : '') }, label)));
     // 50 entries at a time; "Show more" appends in place, so the scroll position and focus stay where they are
     const PAGE = 50; let shown = Math.min(PAGE, list.length);
     const olist = h('ol', { class: 'timeline' }, ...list.slice(0, shown).map(item));
@@ -72,10 +72,10 @@
     drawMore();
     return h('div', { class: 'ledger' }, pills,
       list.length ? h('div', {}, olist, moreRow)
-        : emptyCard(kind ? 'No changes of this kind yet' : 'No changes yet', 'When an agent, a background job, your workflow rules or your tool policy is created, changed or removed, it is listed here with a way to undo it.', kind ? 'Show every change' : 'Open Agents', kind ? '#/insights/activity/history' : '#/agents'));
+        : emptyCard(kind ? 'No changes of this kind yet' : 'No changes yet', 'When an agent, a background job, your workflow rules or your tool policy is created, changed or removed, it is listed here with a way to undo it.', kind ? 'Show every change' : 'Open Agents', kind ? '#/insights/advisor/changes' : '#/agents'));
   }
 
-  const link = (kind) => { const { h } = K(); return h('a', { class: 'btn ghost small', href: '#/insights/activity/history' + (kind ? '/' + kind : ''), title: 'See every change, and undo one' }, 'History of changes'); };
+  const link = (kind) => { const { h } = K(); return h('a', { class: 'btn ghost small', href: '#/insights/advisor/changes' + (kind ? '/' + kind : ''), title: 'See every change, and undo one' }, 'History of changes'); };
 
   // Agent cards
   function agentChips(a) {

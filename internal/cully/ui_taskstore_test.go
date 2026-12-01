@@ -80,6 +80,51 @@ func TestContinuingATaskFromAnotherHarnessRunsInTheSameRecordWithItsHandoff(t *t
 	}
 }
 
+func TestContinueWithAnAvailableWorkspaceKeepsTheSavedHandoff(t *testing.T) {
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	s := &uiServer{m: m}
+	task := uiTaskRecord{ID: "imported", Title: "Imported task",
+		Repo: filepath.Join(t.TempDir(), "old-host-folder"), Summary: "The tests pass; review the diff."}
+	uiDB().put("task", task.ID, task)
+	continueTask := func(repo string) *httptest.ResponseRecorder {
+		t.Helper()
+		body, err := json.Marshal(map[string]string{"repo": repo, "prompt": "Review the diff before merging."})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("POST", "/api/tasks/"+task.ID+"/continue", strings.NewReader(string(body)))
+		req.SetPathValue("id", task.ID)
+		res := httptest.NewRecorder()
+		s.taskContinueH(res, req)
+		return res
+	}
+	if res := continueTask(""); res.Code != 400 || !strings.Contains(res.Body.String(), "choose a workspace") {
+		t.Fatalf("missing original folder: %d %s", res.Code, res.Body)
+	}
+	if res := continueTask(t.TempDir()); res.Code != 400 {
+		t.Fatalf("unlisted folder: %d %s", res.Code, res.Body)
+	}
+	res := continueTask(repo)
+	if res.Code != 201 {
+		t.Fatalf("continue: %d %s", res.Code, res.Body)
+	}
+	var run struct{ ID string }
+	if err := json.Unmarshal(res.Body.Bytes(), &run); err != nil {
+		t.Fatal(err)
+	}
+	m.mu.Lock()
+	a := m.agents[run.ID]
+	m.mu.Unlock()
+	if a == nil {
+		t.Fatal("continued run was not registered")
+	}
+	uiWaitState(t, a, "waiting")
+	if a.taskID() != task.ID || a.snapshot().Repo != repo ||
+		!strings.Contains(a.req.Prompt, task.Summary) || !strings.Contains(a.req.Prompt, "Review the diff before merging.") {
+		t.Fatal("continued run lost its task, selected workspace, or handoff")
+	}
+}
+
 func TestTheTaskReportIsSelfContainedEscapedAndHoldsNoSecretsOrPaths(t *testing.T) {
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	a, err := m.start(uiStartRequest{Repo: repo, Title: `Fix <script>alert(1)</script> & more`, Prompt: "Use tok-aaa1 to fix the login <b>bug</b>"})

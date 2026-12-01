@@ -87,7 +87,7 @@ func TestStaticAssetsEmbedded(t *testing.T) {
 		}
 	}
 	html, _ := uiStaticFS.ReadFile("ui_static/index.html")
-	for _, want := range []string{"Tasks", "Board", "Dashboard", `src="/app.js"`, `src="/palette.js"`, `href="/style.css"`, `href="/polish.css"`} {
+	for _, want := range []string{"Tasks", "Board", "Insights sections", `src="/app.js"`, `src="/palette.js"`, `href="/style.css"`, `href="/polish.css"`} {
 		if !strings.Contains(string(html), want) {
 			t.Fatalf("index.html lacks %q", want)
 		}

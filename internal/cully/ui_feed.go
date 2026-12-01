@@ -152,7 +152,7 @@ func (m *uiManager) feed(kind string, limit int) []uiFeedItem {
 				}
 				lines = append(lines, "- **"+name+"**: "+x.Status+". "+x.Reason)
 			}
-			add(uiFeedItem{ID: "aeval-" + run.ID, Kind: "eval", Status: st, Title: id.Name + ": " + strconv.Itoa(pass) + " of " + strconv.Itoa(run.Total) + " eval cases passed", Body: strings.Join(lines, "\n"), At: run.Started, Href: "#/insights/library/evals", Repo: id.Folder,
+			add(uiFeedItem{ID: "aeval-" + run.ID, Kind: "eval", Status: st, Title: id.Name + ": " + strconv.Itoa(pass) + " of " + strconv.Itoa(run.Total) + " eval cases passed", Body: strings.Join(lines, "\n"), At: run.Started, Href: "#/sessions/evals", Repo: id.Folder,
 				Meta: uiMetaList("Agent", id.Name, "Cases", strconv.Itoa(run.Total), "Passed", strconv.Itoa(pass))})
 		}
 	}
@@ -166,7 +166,7 @@ func (m *uiManager) feed(kind string, limit int) []uiFeedItem {
 		case "partial":
 			st = "wait"
 		}
-		add(uiFeedItem{ID: "eval-" + r.ID, Kind: "eval", Status: st, Title: "Eval " + r.Status + ": " + r.Task, Detail: r.Reason, Body: r.Reason, At: r.Started, Href: "#/insights/library/evals",
+		add(uiFeedItem{ID: "eval-" + r.ID, Kind: "eval", Status: st, Title: "Eval " + r.Status + ": " + r.Task, Detail: r.Reason, Body: r.Reason, At: r.Started, Href: "#/sessions/evals",
 			Meta: uiMetaList("Result", r.Status, "Took", uiNonZeroDur(r.Seconds), "Files changed", uiNonZero(r.Files))})
 	}
 	for _, r := range m.researchList("", uiResearchKeep) {

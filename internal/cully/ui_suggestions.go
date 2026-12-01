@@ -130,7 +130,7 @@ func uiCoachHref(kind string) string {
 	case "workflow":
 		return "#/improve/rules"
 	case "eval":
-		return "#/insights/library/evals"
+		return "#/sessions/evals"
 	case "mcp", "skill":
 		return "#/harness"
 	}

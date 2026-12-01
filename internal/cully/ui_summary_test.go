@@ -105,7 +105,7 @@ func TestAppNeverShowsAgentFacingHandoffText(t *testing.T) {
 			t.Fatalf("app.js mentions the internal tool %q", internal)
 		}
 	}
-	for _, want := range []string{"/summary", "/api/handoff"} {
+	for _, want := range []string{"/summary", "/handoff"} {
 		if !strings.Contains(string(js), want) {
 			t.Fatalf("app.js does not use %s", want)
 		}

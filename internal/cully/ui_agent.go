@@ -433,6 +433,13 @@ func (m *uiManager) start(req uiStartRequest) (*uiAgent, error) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if req.taskRef != "" {
+		for _, a := range m.agents {
+			if a.taskID() == req.taskRef && uiLive(a.snapshot().State) {
+				return nil, errors.New("this task is already running")
+			}
+		}
+	}
 	if m.liveCount() >= m.cfg.MaxAgents {
 		return nil, fmt.Errorf("already running %d agents; stop one first", m.cfg.MaxAgents)
 	}

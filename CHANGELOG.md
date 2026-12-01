@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Restore Continue for saved tasks and let users choose an available workspace when the original folder is missing.
+
+- Put session insights and evals under Sessions and replace the Insights Activity feed with a compact, responsive navigation panel.
+
 - Give opt-in cross-machine sync its own background worker with pause controls and usage estimates.
 
 - Retire the VS Code extension and its release package. Use the Cully browser UI for tasks, session history, and handoffs.

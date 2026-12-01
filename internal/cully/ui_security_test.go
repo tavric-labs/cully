@@ -47,6 +47,19 @@ vm.runInNewContext(source.replace(/\n  boot\(\);\n/, '\n  window.taskUI = { drop
     assert.equal(route.tab, tab);
     assert.equal(route.m, suffix === '/m/12' ? 12 : 0);
   }
+  for (const [path, name, kind, id, redirect] of [
+    ['#/sessions', 'sessions'], ['#/sessions/analysis', 'sessions', 'analysis'],
+    ['#/sessions/evals', 'sessions', 'evals'], ['#/sessions/abc12345', 'session', undefined, 'abc12345'],
+    ['#/sessions/live/125', 'session-live', undefined, '125'],
+    ['#/insights/library', undefined, undefined, undefined, '#/sessions'],
+    ['#/insights/library/evals', undefined, undefined, undefined, '#/sessions/evals'],
+    ['#/insights/activity', undefined, undefined, undefined, '#/insights'],
+    ['#/insights/activity/history/jobs', undefined, undefined, undefined, '#/insights/advisor/changes/jobs'],
+  ]) {
+    window.location.hash = path;
+    const route = parseHash();
+    assert.deepEqual([route.name, route.kind, route.id, route.redirect], [name, kind, id, redirect]);
+  }
   const pending = { id: 'waiting', text: 'Same text' };
   const sent = { id: 'delivered', text: pending.text, sent: true };
   assert.deepEqual(waitingMessages({ queue: [pending, sent] }), [pending]);

@@ -386,6 +386,7 @@
     if (p[0] === 'mcp') return { name: 'home', mcp: p[1] || 'claude' };
     if (p[0] === 'tasks') return { name: 'tasks' }; // old address: routeNow sends it to #/ in List view
     if (p[0] === 'sessions') {
+      if (p[1] === 'analysis' || p[1] === 'evals') return { name: 'sessions', kind: p[1] };
       if (p[1] === 'live' && p[2]) return { name: 'session-live', id: p[2] };
       if (p[1]) return { name: 'session', id: p[1] };
       return { name: 'sessions' };
@@ -398,6 +399,8 @@
     if (p[0] === 'harness') return { name: 'harness', tab: p[1] || '' };
     if (p[0] === 'setup') return { name: 'setup' };
     if (p[0] === 'improve') return { name: 'improve', tab: p[1] || 'ideas' };
+    if (p[0] === 'insights' && p[1] === 'library') return { redirect: p[2] === 'evals' ? '#/sessions/evals' : '#/sessions' };
+    if (p[0] === 'insights' && p[1] === 'activity') return { redirect: p[2] === 'history' ? '#/insights/advisor/changes' + (p[3] ? '/' + p[3] : '') : '#/insights' };
     if (p[0] === 'insights') return { name: 'dashboard', panel: p[1] || 'overview', kind: p[2] || '', sub: p[3] || '' }; // panel/tab/sub-filter
     if (p[0] === '') return { name: 'tasks' };
     return { name: 'notfound', path: p.join('/') };
@@ -428,7 +431,9 @@
   function route() { clearBoundary(); try { routeNow(); } catch (e) { boundary(e); } }
   function routeNow() {
     const prev = S.route;
-    S.route = parseHash();
+    const route = parseHash();
+    if (route.redirect) { location.replace(route.redirect); return; }
+    S.route = route;
     if (prev.name === 'agent' && S.route.name === 'agent' && prev.id === S.route.id && prev.tab !== S.route.tab && !S.route.m && S.feed && $('agrid')) {
       const a = S.agents.find((task) => task.id === S.route.id);
       if (a) { showTaskView(a); return; }
@@ -453,7 +458,10 @@
     else if (S.route.name === 'harness') renderHarness();
     else if (S.route.name === 'setup') renderSetupPage();
     else if (S.route.name === 'improve') renderImprove();
-    else if (S.route.name === 'sessions') { S.sessSig = ''; renderSessions(); }
+    else if (S.route.name === 'sessions') {
+      if (S.route.kind) mountSessionAnalysis(S.route.kind);
+      else { S.sessSig = ''; renderSessions(); }
+    }
     else if (S.route.name === 'session') renderSessionDetail(S.route.id);
     else if (S.route.name === 'session-live') renderLiveSession(S.route.id);
     else mountDashboard(S.route.panel);
@@ -1753,6 +1761,36 @@
     if (r.interrupted) parts.push(r.interrupted + (r.interrupted === 1 ? ' task was' : ' tasks were') + ' interrupted by the restart and can be resumed');
     if (parts.length) toast(parts.join('. '));
   }
+  function continueTaskDialog(task) {
+    const next = h('textarea', { rows: '3', 'aria-label': 'What to do next', placeholder: 'What should the agent do next? Optional' });
+    const repos = (S.info && S.info.repos) || [];
+    const folder = h('select', { id: 'continue-folder' },
+      h('option', { value: '' }, 'Original folder'),
+      ...repos.filter((repo) => repo !== task.repo).map((repo) => h('option', { value: repo }, repo)));
+    const err = h('div', { class: 'err', role: 'alert', hidden: true });
+    const go = h('button', { type: 'button', class: 'btn', onclick: async () => {
+      go.disabled = true; err.hidden = true;
+      try {
+        const body = { prompt: next.value };
+        if (folder.value) body.repo = folder.value;
+        const run = await api('/api/tasks/' + task.id + '/continue', { method: 'POST', body: JSON.stringify(body) });
+        closeMCP(); await refresh(); location.hash = '#/task/' + run.id;
+      } catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = false; }
+    } }, 'Continue');
+    const modal = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Continue task' },
+      h('header', {}, h('h2', {}, 'Continue task'), h('button', { type: 'button', class: 'btn ghost small sp', onclick: closeMCP }, 'Cancel')),
+      h('div', { class: 'mbody' }, h('p', {}, h('b', {}, task.title)),
+        task.summary || task.last ? h('p', { class: 'faint small' }, task.summary || task.last) : null,
+        repos.some((repo) => repo !== task.repo) ? h('label', { for: 'continue-folder' }, 'Workspace', folder) : null,
+        next, err, h('div', { class: 'row' }, go)));
+    const bg = h('div', { class: 'modal-bg', onclick: (e) => { if (e.target === bg) closeMCP(); } }, modal);
+    $('modal-root').replaceChildren(bg);
+    S.modal = { agent: 'continue' };
+    document.removeEventListener('keydown', escClose);
+    document.addEventListener('keydown', escClose);
+    next.focus();
+  }
+
   async function resumeTask(a, btn) {
     btn.disabled = true;
     try { const v = await api('/api/tasks/' + a.id + '/continue', { method: 'POST', body: JSON.stringify({ prompt: '' }) }); await refresh(); location.hash = '#/task/' + v.id; } catch (e) { toast(e.message, true); btn.disabled = false; }
@@ -2565,7 +2603,7 @@
     return h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Scout the web while you work'), on && lib.analysis.lastScout && !lib.analysis.lastScout.startsWith('0001') ? h('span', { class: 'faint small' }, 'last ran ' + ago(lib.analysis.lastScout)) : null,
       h('button', { class: 'btn small sp' + (on ? ' ghost' : ''), onclick: flip }, icon(on ? 'x' : 'globe'), on ? 'Turn off' : 'Turn on')),
       h('p', { class: 'faint small' }, 'At most one general search an hour, picked from what you are working on. Never a folder, path, link or ticket.'),
-      h('details', { class: 'ev-more' }, h('summary', {}, 'How it decides'), h('p', { class: 'faint small' }, 'While you are working (a session changed in the last 90 minutes), at most once an hour the advisor gives one search; when you are away, every 12 hours the scouts found so far are merged into at most three suggestions, with repeats of the last week dropped. The advisor reads what you have been working on and picks a specific search that would help, such as a library, an error or a practice you keep running into. The scout runs it and keeps the findings on this page. Searches use general technical terms only: never a folder, project, path, link or ticket. It needs at least three named sessions, so start naming sessions on the Session library page first.')));
+      h('details', { class: 'ev-more' }, h('summary', {}, 'How it decides'), h('p', { class: 'faint small' }, 'While you are working (a session changed in the last 90 minutes), at most once an hour the advisor gives one search; when you are away, every 12 hours the scouts found so far are merged into at most three suggestions, with repeats of the last week dropped. The advisor reads what you have been working on and picks a specific search that would help, such as a library, an error or a practice you keep running into. The scout runs it and keeps the findings on this page. Searches use general technical terms only: never a folder, project, path, link or ticket. It needs at least three named sessions, so start naming sessions on the Sessions page first.')));
   }
   async function scoutHistory() {
     let list = [];
@@ -2725,7 +2763,7 @@
   async function evalFactsCard() {
     const f = await api('/api/evals/facts').catch(() => null);
     if (!f || !f.lines.length) return null;
-    return h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Eval results'), h('a', { class: 'linkbtn sp', href: '#/insights/library/evals' }, 'Evals')),
+    return h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Eval results'), h('a', { class: 'linkbtn sp', href: '#/sessions/evals' }, 'Evals')),
       h('ul', { class: 'attn-list' }, ...f.lines.map((l) => h('li', {}, icon(f.regressed ? 'alert' : 'check'), h('div', {}, l)))),
       h('p', { class: 'faint small' }, 'Counted from the stored runs of ' + cnt(f.graded, 'eval') + '. Nothing was asked of a model.'));
   }
@@ -2772,8 +2810,8 @@
   }
   async function renderEvals(out, head) {
     const [cases, runs] = await Promise.all([api('/api/sessions/evals').catch(() => []), api('/api/evals/runs').catch(() => [])]);
-    const live = () => S.route.name === 'dashboard' && S.route.panel === 'library';
-    const again = () => renderEvals(out, head);
+    const live = () => out.isConnected && S.route.name === 'sessions' && S.route.kind === 'evals';
+    const again = () => renderEvals(out, head).catch(stray);
     const active = runs.some((r) => r.status === 'running' || r.status === 'judging');
     const start = async (c, btn) => { btn.disabled = true; try { await api('/api/evals/' + c.id + '/run', { method: 'POST' }); toast('Started. A fresh agent is working on this goal.'); again(); } catch (e) { toast(e.message, true); btn.disabled = false; } };
     const lastFor = (id) => runs.find((r) => r.evalId === id);
@@ -2782,6 +2820,7 @@
     const agentCards = await agentEvalCards(again);
     const agentBusy = agentCards.busy;
     const settingsCard = await evalSettings(again).catch(() => null);
+    if (!live()) return;
     out.replaceChildren(head(refreshBtn(again)),
       evalsExplainer(),
       settingsCard,
@@ -2807,7 +2846,7 @@
           c.criteria.length ? h('ul', { class: 'files' }, ...c.criteria.map((x) => h('li', {}, x))) : null,
           suggestRows(c, again),
           h('div', { class: 'row' }, h('span', { class: 'chip' }, icon('folder'), c.folder), h('span', { class: 'chip' }, 'made ' + ago(c.created)))), h('div', { class: 'row hact' }, btn)); }))
-        : emptyCard('No eval cases yet', 'Open the Session library, pick a session that finished its job and choose Make an eval.', 'Open Session library', '#/insights/library'));
+        : emptyCard('No eval cases yet', 'Open the Sessions, pick a session that finished its job and choose Make an eval.', 'Open Sessions', '#/sessions'));
     if (active || agentBusy) setTimeout(() => { if (live()) again(); }, 4000);
   }
 
@@ -3063,7 +3102,7 @@
       h('p', { class: 'faint' }, 'One skill, dev-workflow-rules, that tells every harness how you work: the projects you are on, the harnesses you use, habits that help and things to avoid. Cully drafts it from your sessions and keeps it up to date, but never saves anything until you approve it. It looks about once a day, and a notification asks you to review.'),
       h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Where it lives'), askBtn),
         h('ul', { class: 'rules' }, ...v.targets.map((t) => h('li', {}, harnessChip(t.agent), h('code', { title: t.path }, t.path), h('span', { class: 'chip ' + (t.exists ? 'ok' : '') }, t.exists ? 'Saved' : 'Not created yet')))),
-        v.named < v.needed ? h('p', { class: 'faint small' }, 'Cully needs ' + v.needed + ' analysed sessions to write it; ' + v.named + ' so far. Start naming sessions on the Session library page.') : null),
+        v.named < v.needed ? h('p', { class: 'faint small' }, 'Cully needs ' + v.needed + ' analysed sessions to write it; ' + v.named + ' so far. Start naming sessions on the Sessions page.') : null),
       proposal,
       (v.overlaps || []).length ? h('section', { class: 'lib-card' }, h('b', {}, 'Rules that overlap'), h('p', { class: 'faint small' }, 'Found by comparing words, with no model. Edit the file, or approve a draft that merges them.'), h('ul', { class: 'how' }, ...v.overlaps.map((o) => h('li', {}, o.kind === 'conflict' ? 'May contradict: ' : 'Repeats: ', h('i', {}, o.rule), ' and ', h('i', {}, o.other))))) : null,
       v.exists ? h('section', { class: 'lib-card' }, h('b', {}, 'Your current rules'), h('div', { class: 'quote' }, markdown(String(v.current || '').replace(/^---\n[\s\S]*?\n---\n?/, '').replace(/<!--[\s\S]*?-->/g, ' ').trim()))) : null);
@@ -3081,7 +3120,7 @@
     const why = 'Why: ' + ev + ' Confidence: ' + (x.confidence || 'not recorded') + (x.source === 'ai' ? '.' : '. Counted from the record, not yet read by the model.');
     return h('span', { class: 'chip ' + (STATE_CLS[x.state] || ''), title: why, tabindex: '0', 'aria-label': label + '. ' + why }, label);
   }
-  // How the sessions ended and which ones to look at first. It is a section of the Session library, not a page of its own,
+  // How the sessions ended and which ones to look at first. It is a section of the Sessions, not a page of its own,
   // because it reads the same list. It returns nodes for the library to place.
   async function healthSections(lib, again) {
     const evals = await api('/api/sessions/evals').catch(() => []);
@@ -3122,7 +3161,7 @@
     return { insights: [parts[0], parts[1], parts[5]], look: [parts[2], parts[3], parts[4]] };
   }
 
-  // ---------- session library ----------
+  // ---------- session analysis ----------
   // The page's content security policy forbids inline styles, so widths are set through the CSSOM.
   const fill = (pct) => { const i = h('i', {}); i.style.width = pct + '%'; return i; };
   const dur = (sec) => { if (!(sec > 0)) return '0 min'; const m = Math.round(sec / 60); if (m < 1) return 'under a minute'; if (m < 60) return m + ' min'; return Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
@@ -3158,11 +3197,11 @@
         all.length && Object.keys(origins).length ? h('div', {}, h('span', { class: 'opt-label' }, 'Where sessions start'), h('ul', { class: 'fbars' }, ...Object.entries(origins).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => h('li', {}, h('span', { class: 'fname' }, k), h('span', { class: 'fbar' }, fill(Math.round(v / all.length * 100))), h('span', { class: 'faint small' }, String(v)))))) : null));
     return { kpis, card, week, trend, perDay: { sec: days.map((d) => d.sec), n: days.map((d) => d.n) } };
   }
-  async function renderLibrary(out, head) {
+  async function renderSessionAnalysis(out, head) {
     const lib = await api('/api/sessions/library');
     const t = lib.totals;
-    const live = () => S.route.name === 'dashboard' && S.route.panel === 'library';
-    const again = () => renderLibrary(out, head);
+    const live = () => out.isConnected && S.route.name === 'sessions' && S.route.kind === 'analysis';
+    const again = () => renderSessionAnalysis(out, head).catch(stray);
     const total = t.analyzed + t.pending;
     const pct = total ? Math.round((t.analyzed / total) * 100) : 0;
     const toggle = async (on) => { try { await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ on }) }); again(); } catch (e) { toast(e.message, true); } };
@@ -3177,34 +3216,27 @@
     const folders = h('section', { class: 'lib-card' }, h('b', {}, 'Where the time went'),
       h('ul', { class: 'fbars' }, ...lib.folders.slice(0, 12).map((f) => h('li', { title: f.cwd }, h('span', { class: 'fname' }, f.name), h('span', { class: 'fbar' }, fill(Math.max(2, Math.round((f.activeSec / maxT) * 100)))),
         h('span', { class: 'faint small' }, f.count + (f.count === 1 ? ' session, ' : ' sessions, ') + dur(f.activeSec))))));
-    const shown = S.libShown || 30;
-    const rows = lib.sessions.slice(0, shown).map((x) => h('li', { class: 'hrow' },
-      h('div', { class: 'hmain' },
-        h('div', { class: 'ht' }, harnessChip(x.agent), sessionLink(x)),
-        x.description ? h('p', { class: 'hdesc' }, x.description) : null,
-        h('div', { class: 'row' }, h('span', { class: 'chip' }, icon('folder'), x.name), x.origin ? h('span', { class: 'chip' }, x.origin) : null, x.branch ? h('span', { class: 'chip mono' }, icon('branch'), x.branch) : null,
-          h('span', { class: 'chip' }, ago(x.updated)), h('span', { class: 'chip' }, dur(x.activeSec) + ' worked'),
-          x.files ? h('span', { class: 'chip' }, x.files + (x.files === 1 ? ' file changed' : ' files changed')) : null,
-          x.checks ? h('span', { class: 'chip' }, x.checks + (x.checks === 1 ? ' test run' : ' test runs')) : null,
-          x.errors ? h('span', { class: 'chip warn' }, x.errors + (x.errors === 1 ? ' tool error' : ' tool errors')) : null),
-        x.different && x.different !== 'Nothing notable.' ? h('p', { class: 'hdiff' }, h('b', {}, 'Could go better: '), x.different) : null)));
     const insights = libraryInsights(lib);
-    // The list and what needs a look come first. The charts, habits and where the time went wait on Insights, so the page is not one long scroll.
-    const tab = lib.sessions.length && S.libTab === 'insights' ? 'insights' : 'sessions';
-    const needsSetup = !lib.analysis.on || t.pending > 0; // analysis that is not running or not finished is worth saying up front
     const health = lib.sessions.length ? await healthSections(lib, again) : { insights: [], look: [] };
-    const libSeg = lib.sessions.length ? h('div', { class: 'seg', role: 'group', 'aria-label': 'Library view' }, ...[['sessions', 'Sessions'], ['insights', 'Insights']].map(([k, l]) => h('button', { type: 'button', class: k === tab ? 'on' : '', 'aria-pressed': String(k === tab), onclick: () => { S.libTab = k; again(); } }, l))) : null;
-    out.replaceChildren(head(libSeg, refreshBtn(again)),
-      !lib.sessions.length || tab !== 'insights' ? null : h('div', { class: 'kpis' }, statTile(String(t.sessions), 'Sessions', 'a day over the last 14 days', { series: insights.perDay.n }), statTile(dur(t.activeSec), 'Time worked', dur(insights.week) + ' this week', { delta: insights.trend, series: insights.perDay.sec }), statTile(t.analyzed + ' of ' + total, 'Analysed', null, { meter: total ? pct : null }),
-        ...insights.kpis.map(([k, v, sub]) => statTile(v, k, sub || null))),
-      ...(!lib.sessions.length ? [] : tab === 'insights'
-        ? [analysis, insights.card, await coachCard(again, true), folders, ...health.insights]
-        : [needsSetup ? analysis : null, ...health.look]),
-      lib.sessions.length && tab !== 'insights' ? h('h3', { class: 'section-h' }, 'All sessions') : null,
-      tab === 'insights' && lib.sessions.length ? null : rows.length ? h('ul', { class: 'hrows' }, ...rows) : emptyCard('No sessions yet', 'Sessions you run appear here, with how long you worked and what you did.', 'New task', '#/new'),
-      tab !== 'insights' && lib.sessions.length > shown ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { S.libShown = shown + 30; again(); } }, 'Show more')) : null);
-    if (lib.analysis.on) setTimeout(() => { if (live()) again(); }, 30000);
+    const coach = lib.sessions.length ? await coachCard(again, true) : null;
+    if (!live()) return;
+    const content = [head(refreshBtn(again)), analysis,
+      lib.sessions.length ? h('div', { class: 'kpis' },
+        statTile(String(t.sessions), 'Sessions', 'a day over the last 14 days', { series: insights.perDay.n }),
+        statTile(dur(t.activeSec), 'Time worked', dur(insights.week) + ' this week', { delta: insights.trend, series: insights.perDay.sec }),
+        statTile(t.analyzed + ' of ' + total, 'Analysed', null, { meter: total ? pct : null }),
+        ...insights.kpis.map(([k, v, sub]) => statTile(v, k, sub || null))) : null,
+      ...health.look,
+      ...(lib.sessions.length ? [insights.card, coach, folders, ...health.insights] : [])];
+    out.replaceChildren(...content.filter(Boolean));
+    if (lib.analysis.on) {
+      clearTimeout(out.analysisTimer);
+      out.analysisTimer = setTimeout(() => { if (live()) again(); }, 30000);
+    }
   }
+
+  const plainPreview = (t) => (t || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|__|`/g, '').replace(/^\s*[-*#]+\s+/gm, '').replace(/\s+/g, ' ').trim();
+  const clockTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   // ---------- the task overview ----------
   // Every task, open and closed, with how many sessions it has spawned and on which harnesses, whether it
@@ -3892,7 +3924,7 @@
         h('button', { type: 'button', class: 'folderrow', onclick: (e) => run(e.currentTarget, '/api/coach/run', () => 'The coach has new suggestions') }, icon('refresh'), h('span', { class: 'fr-main' }, h('b', {}, 'Ask the coach again'), h('small', { class: 'faint' }, ago(c.at) ? 'Last read ' + c.based + (c.based === 1 ? ' session, ' : ' sessions, ') + ago(c.at) : 'Reads your analysed sessions'))),
         h('button', { type: 'button', class: 'folderrow', onclick: (e) => run(e.currentTarget, '/api/job-suggestions/run', (r) => (r.added ? r.added + ' background job ' + (r.added === 1 ? 'proposal' : 'proposals') : 'Nothing repeats enough to need a background job yet.')) }, icon('spark'), h('span', { class: 'fr-main' }, h('b', {}, 'Look for jobs'), h('small', { class: 'faint' }, 'Chores one fixed command can do'))),
         h('button', { type: 'button', class: 'folderrow', onclick: () => { S.inboxArchived = !archived; again(); } }, icon('folder'), h('span', { class: 'fr-main' }, h('b', {}, archived ? 'Show waiting' : 'Show archived')),),
-        h('a', { class: 'folderrow', href: '#/insights/activity/history' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'History of changes'), h('small', { class: 'faint' }, 'Every change, with undo'))))));
+        h('a', { class: 'folderrow', href: '#/insights/advisor/changes' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'History of changes'), h('small', { class: 'faint' }, 'Every change, with undo'))))));
     const chip = (v, label, n) => h('button', { type: 'button', class: 'ssf' + (filter === v ? ' on' : ''), 'aria-pressed': String(filter === v), onclick: () => { S.adviceFilter = v; again(); } }, label, h('span', { class: 'ssn' }, String(n)));
     const row = (x) => {
       const it = coachOf(x);
@@ -4183,11 +4215,12 @@
 
   // ----- structure -----
   const DASH = [
-    [null, [['overview', 'Overview', 'What needs you, and what Cully saved'], ['advisor', 'Advisor', 'Advice for your tasks, and Scout'], ['library', 'Session library', 'Past sessions, how they ended, and evals'], ['activity', 'Activity', 'What was done, and every change with undo'], ['background', 'Background work', 'What runs by itself, on a schedule, and what it costs']]],
+    ['overview', 'Overview', 'Tasks, savings and usage limits', 'panelL'],
+    ['advisor', 'Advisor', 'Recommendations and Scout findings', 'spark'],
+    ['background', 'Background work', 'Workers and scheduled jobs', 'clock'],
   ];
-  // Tabs inside a page: the first has no suffix in the address, the others are #/insights/<page>/<tab>.
-  const DASH_TABS = { overview: [['', 'Overview'], ['savings', 'Savings']], advisor: [['', 'For your tasks'], ['terminal', 'From terminals'], ['scout', 'Scout']], library: [['', 'Sessions'], ['evals', 'Evals']], activity: [['', 'Feed'], ['folder', 'This folder'], ['history', 'History of changes']] };
-  const DASH_TITLES = Object.fromEntries(DASH.flatMap(([, items]) => items.map(([k, t, d]) => [k, [t, d]])));
+  const DASH_TABS = { overview: [['', 'Summary'], ['savings', 'Savings']], advisor: [['', 'For your tasks'], ['terminal', 'From terminals'], ['scout', 'Scout']] };
+  const DASH_TITLES = Object.fromEntries(DASH.map(([k, title, sub]) => [k, [title, sub]]));
   const fmtTokens = (n) => {
     if (n == null || n === '' || !Number.isFinite(+n)) return '—'; // never NaN or undefined
     n = +n; const v = Math.abs(n);
@@ -4259,7 +4292,6 @@
       if (n) rows.push({ icon: 'spark', text: n + (n === 1 ? ' piece of advice' : ' pieces of advice') + ' for ' + g.agentTitle, label: 'Review', href: '#/insights/advisor' });
     }
     if (memoryMode() === 'mcp') for (const m of mcpNeeding()) rows.push({ icon: 'lock', text: 'Cully MCP needs sign-in for ' + AGENT_NAMES[m.agent], label: 'Sign in', onclick: () => openMCP(m.agent) });
-    if (S.overview && S.overview.activity && S.overview.activity.facts.loops > 0) rows.push({ icon: 'alert', text: 'A recent session repeated a failing command', label: 'Look', href: '#/insights/activity' });
     if (S.overview && S.overview.setup && !S.overview.setup.allReady) rows.push({ icon: 'alert', text: 'Cully setup needs attention', label: 'See what', href: '#/setup' });
     return rows;
   }
@@ -4281,11 +4313,13 @@
     box.sigOfKids = sig;
     box.replaceChildren(...kids);
   }
-  async function renderOverview(out, head) {
-    const repo = encodeURIComponent(S.opts.repo || '');
-    const [impact, setup, activity, lib, usage, running, agents, proposals, coach, limitsAll, evalFacts] = await Promise.all([api('/api/impact?days=14').catch(() => null), api('/api/setup').catch(() => null), api('/api/activity?repo=' + repo).catch(() => null),
-      api('/api/sessions/library').catch(() => null), api('/api/usage?days=7').catch(() => null), api('/api/running').catch(() => null), api('/api/identities').catch(() => []), api('/api/agent-suggestions').catch(() => []), api('/api/coach').catch(() => null), api('/api/limits').catch(() => null), api('/api/evals/facts').catch(() => null)]);
-    S.overview = { impact, setup, activity };
+  async function renderOverview(out, head, live) {
+    const [impact, setup, running, agents, proposals, limitsAll] = await Promise.all([
+      api('/api/impact?days=14').catch(() => null), api('/api/setup').catch(() => null), api('/api/running').catch(() => null),
+      api('/api/identities').catch(() => []), api('/api/agent-suggestions').catch(() => []), api('/api/limits').catch(() => null),
+    ]);
+    if (!live()) return;
+    S.overview = { impact, setup };
     // Things that need a decision, beyond tasks waiting for a reply.
     const extra = [];
     try { S.rules = await api('/api/rules'); S.rulesAt = Date.now(); } catch (_) { /* optional */ }
@@ -4293,54 +4327,34 @@
     const drafts = agents.filter((x) => !x.approved);
     if (drafts.length) extra.push({ icon: 'check', text: drafts.length + (drafts.length === 1 ? ' agent is a draft waiting for your approval' : ' agents are drafts waiting for your approval'), label: 'Review', href: '#/agents' });
     if (proposals.length) extra.push({ icon: 'spark', text: 'Cully noticed work you repeat and proposed ' + proposals.length + (proposals.length === 1 ? ' agent' : ' agents'), label: 'Look', href: '#/agents' });
-    if (evalFacts && evalFacts.regressed) extra.push({ icon: 'alert', text: evalFacts.lines[0], label: 'Look', href: '#/insights/library/evals' });
     // The harness compacts its own history near the limit, so a full window is not a problem. Many compactions are: detail from early on is gone.
     const worn = S.agents.filter((x) => x.context && x.context.compactions >= 3 && ['working', 'waiting'].includes(x.state));
     for (const x of worn) extra.push({ icon: 'alert', text: '"' + x.title + '" has been compacted ' + x.context.compactions + ' times, so early details may be lost', label: 'Look', href: '#/task/' + x.id });
     S.extraNeeds = extra;
-    const sessions = lib ? lib.sessions : [];
-    const dayAgo = (n) => Date.now() - n * 864e5;
-    const week = sessions.filter((x) => new Date(x.updated).getTime() >= dayAgo(7)); const prior = sessions.filter((x) => { const t = new Date(x.updated).getTime(); return t < dayAgo(7) && t >= dayAgo(14); });
-    const sec = (l) => l.reduce((n, x) => n + x.activeSec, 0);
-    const trend = sec(prior) ? Math.round(((sec(week) - sec(prior)) * 100) / sec(prior)) : null;
-    const judged = week.filter((x) => x.source === 'ai' && x.completed);
-    const avgHealth = judged.length ? Math.round(judged.reduce((n, x) => n + x.health, 0) / judged.length) : null;
-    const byHarness = {}; for (const x of week) byHarness[x.agent] = (byHarness[x.agent] || 0) + 1;
-    const dayKeys = [...Array(7)].map((_, i) => new Date(Date.now() - (6 - i) * 864e5).toISOString().slice(0, 10)); // the last 7 days, oldest first
-    const perDay = (fn) => dayKeys.map((k) => week.filter((x) => String(x.updated).slice(0, 10) === k).reduce((n, x) => n + fn(x), 0));
-    const countTrend = prior.length ? Math.round(((week.length - prior.length) * 100) / prior.length) : null;
-    const kpis = h('div', { class: 'kpis' },
-      statTile(week.length ? dur(sec(week)) : 'No sessions', 'Time worked, 7 days', week.length ? week.length + (week.length === 1 ? ' session' : ' sessions') + ': ' + Object.entries(byHarness).map(([k, v]) => (AGENT_LABEL[k] || k) + ' ' + v).join(', ') : 'Sessions from every harness count here', { delta: week.length ? trend : null, series: perDay((x) => x.activeSec || 0) }),
-      statTile(impact && impact.net > 0 ? fmtTokens(impact.net) : 'Nothing yet', 'Cully saved, 14 days', impact && impact.net > 0 ? 'tokens, after what Cully itself used' : 'Skipped analyses and memory hits show up here', { series: impact && impact.net > 0 ? (impact.daily || []).map((d) => +d.saved || 0) : null }),
-      avgHealth == null ? statTile('Not judged', 'Session health', 'Start analysing sessions') : statTile(String(avgHealth), 'Session health', judged.filter((x) => x.completed === 'yes').length + ' of ' + judged.length + ' finished the job', { meter: avgHealth }));
-    // Right now.
-    // Tasks waiting on you are already in the list at the top, so this card is about what is moving.
-    const live = S.agents.filter((x) => ['preparing', 'working'].includes(x.state)); const waitingN = S.agents.filter((x) => x.state === 'waiting').length;
+    const savings = statTile(impact && impact.net > 0 ? fmtTokens(impact.net) : 'Nothing yet', 'Tokens saved, 14 days',
+      impact && impact.net > 0 ? 'After Cully’s own usage' : 'Skipped analyses and memory hits show up here',
+      { series: impact && impact.net > 0 ? (impact.daily || []).map((d) => +d.saved || 0) : null });
+    const working = S.agents.filter((x) => ['preparing', 'working'].includes(x.state));
+    const waitingN = S.agents.filter((x) => x.state === 'waiting').length;
     const taskRow = (x) => h('li', {}, dot(x), h('a', { class: 'rt', href: '#/task/' + x.id }, x.title),
       x.context ? h('span', { class: 'chip ' + (x.context.near ? 'warn' : ''), title: 'How full this task\'s context window is' }, x.context.percent + '% of context') : null, h('span', { class: 'faint small' }, stateLabel(x)));
     const open = running ? running.sessions.filter((x) => !x.detached) : [];
-    const nowCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Right now'), h('a', { class: 'linkbtn sp', href: '#/' }, 'Open the board')),
+    const nowCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Right now'), h('a', { class: 'linkbtn sp', href: '#/' }, 'Open Tasks')),
       h('ul', { class: 'rn-list' },
-        ...live.slice(0, 5).map(taskRow),
+        ...working.slice(0, 5).map(taskRow),
         ...(running ? running.agents.map((a) => h('li', {}, h('span', { class: 'dot working' }), h('a', { class: 'rt', href: '#/task/' + a.taskId }, a.name), h('span', { class: 'chip' }, 'Agent at work'))) : []),
         ...open.slice(0, 4).map((x) => h('li', {}, harnessChip(x.agent), h('b', {}, x.name), h('span', { class: 'faint small' }, 'open in a terminal')))),
-      !live.length && !open.length && !(running && running.agents.length) ? h('p', { class: 'faint small' }, (waitingN ? waitingN + (waitingN === 1 ? ' task is' : ' tasks are') + ' waiting for you, listed above. Nothing else is running.' : 'Nothing is running. Start a task, or open Claude, Codex or Cursor in a terminal and it shows here.')) : null);
-    const attention = judged.filter((x) => x.health < 70).sort((x, y) => x.health - y.health).slice(0, 3);
-    const failedTasks = S.agents.filter((x) => x.state === 'failed').slice(0, 3); // tasks that ended in an error, before any analysis
-    const lookCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Worth a look'), h('a', { class: 'linkbtn sp', href: '#/insights/library' }, 'Session library')),
-      attention.length || failedTasks.length ? h('ul', { class: 'attn-list' }, ...failedTasks.map((x) => h('li', {}, dot(x), h('div', {}, h('a', { class: 'rt', href: '#/task/' + x.id }, x.title), h('div', { class: 'faint small' }, 'Failed' + (x.last ? ': ' + uiClipText(x.last, 90) : ''))))), ...attention.map((x) => h('li', {}, ring(x.health, 34), h('div', {}, sessionLink(x), harnessChip(x.agent), h('div', { class: 'faint small' }, (x.signals || []).join('. ') || 'Low health')))))
-        : h('p', { class: 'faint small' }, judged.length ? 'Every session this week looks healthy.' : 'Once your sessions are analysed, the ones that went wrong show here.'),
-      evalFacts && evalFacts.lines.length ? h('ul', { class: 'attn-list' }, ...evalFacts.lines.map((l) => h('li', {}, icon(evalFacts.regressed ? 'alert' : 'check'), h('div', {}, h('a', { class: 'rt', href: '#/insights/library/evals' }, 'Evals'), h('div', { class: 'faint small' }, l))))) : null,
-      coach && coach.items.length ? h('div', { class: 'coachline' }, h('span', { class: 'kind' }, COACH_KIND[coach.items[0].kind] || coach.items[0].kind), h('div', {}, h('b', {}, coach.items[0].title), h('div', { class: 'faint small' }, coach.items[0].how)), h('button', { class: 'btn small', onclick: () => pushSuggestion(coach.items[0]) }, 'Apply')) : null);
+      !working.length && !open.length && !(running && running.agents.length) ? h('p', { class: 'faint small' }, (waitingN ? waitingN + (waitingN === 1 ? ' task is' : ' tasks are') + ' waiting for you, listed above. Nothing else is running.' : 'Nothing is running. Start a task, or open Claude, Codex or Cursor in a terminal and it shows here.')) : null);
     const limitsCard = h('section', { class: 'lib-card' }, h('b', {}, 'Usage limits'),
       ...((limitsAll && limitsAll.claude.length) ? limitsAll.claude.map((l) => h('div', { class: 'lim-acct' }, h('span', { class: 'chip harness h-claude' }, 'Claude'), h('span', { class: 'faint small' }, l.account), limitBar('Last 5 hours', l.limits.fiveHour), limitBar('Last 7 days', l.limits.sevenDay), limitsCheckBtn(l.limits.seen))) : [h('p', { class: 'faint small' }, 'Claude reports its limits when a task runs; none has run since this page started.'), limitsCheckBtn(0)]),
       limitsAll && limitsAll.codex && limitsAll.codex.limits ? h('div', { class: 'lim-acct' }, h('span', { class: 'chip harness h-codex' }, 'Codex'), limitBar('Primary window', limitsAll.codex.limits.fiveHour), limitBar('Secondary window', limitsAll.codex.limits.sevenDay)) : h('p', { class: 'faint small' }, 'Codex has not reported limits in its recent sessions.'),
       h('p', { class: 'faint small' }, 'Cursor does not record usage limits.'));
-    out.replaceChildren(head(refreshBtn(() => drawPanel('overview', true))),
+    if (!live()) return;
+    const content = [head(refreshBtn(() => drawPanel('overview', true))),
       h('div', { id: 'needs', class: 'overview-needs' }),
-      kpis,
-      window.CullySync && memoryMode() === 'mcp' ? h('section', { class: 'lib-card' }, window.CullySync.card()) : null,
-      h('div', { class: 'insight-grid' }, nowCard, lookCard, limitsCard));
+      h('div', { class: 'insight-grid overview-grid' }, nowCard, savings, limitsCard)];
+    if (window.CullySync && memoryMode() === 'mcp') content.push(h('section', { class: 'lib-card' }, window.CullySync.card()));
+    out.replaceChildren(...content);
     renderNeeds();
   }
 
@@ -4600,12 +4614,13 @@
   }
 
   // ----- savings -----
-  async function renderSavings(out, head, days) {
+  async function renderSavings(out, head, days, live) {
     // every field is coerced: a missing or non-numeric one shows as 0, never undefined or NaN
     const raw = (await api('/api/impact?days=' + days)) || {}; const n0 = (x) => (Number.isFinite(+x) ? +x : 0);
     const v = { ...raw, days: n0(raw.days) || days, sessions: n0(raw.sessions), saved: n0(raw.saved), cost: n0(raw.cost), net: n0(raw.net), memoryHits: n0(raw.memoryHits), analysesSkipped: n0(raw.analysesSkipped), loopsCaught: n0(raw.loopsCaught), wasteSessions: n0(raw.wasteSessions != null ? raw.wasteSessions : raw.oversized), wasteTokens: n0(raw.wasteTokens),
       daily: (Array.isArray(raw.daily) ? raw.daily : []).map((d) => ({ date: String((d && d.date) || ''), saved: n0(d && d.saved) })) };
     const u = await api('/api/usage?days=' + days).catch(() => null);
+    if (!live() || S.savingsDays !== days) return;
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Period' }, ...[7, 14, 30].map((d) => h('button', { type: 'button', class: d === days ? 'on' : '', 'aria-pressed': String(d === days), onclick: () => { S.dashSig = ''; drawPanel('overview', true, d); } }, d + ' days')));
     const total = v.saved + v.cost;
     const bar = h('div', { class: 'balance', role: 'img', 'aria-label': 'Saved versus spent' }, h('span', { class: 'saved' }), v.cost > 0 ? h('span', { class: 'cost' }) : null);
@@ -4662,182 +4677,56 @@
       u.top.length ? h('div', {}, h('span', { class: 'opt-label' }, 'Biggest tasks'), h('ul', { class: 'hrows' }, ...u.top.map((t) => h('li', { class: 'hrow' }, h('div', { class: 'hmain' }, h('div', { class: 'ht' }, t.title), h('div', { class: 'row' }, h('span', { class: 'chip' }, fmtTokens(t.tokens) + ' tokens'), h('span', { class: 'chip' }, t.cachedShare + '% from cache'), ago(t.time) ? h('span', { class: 'chip' }, ago(t.time)) : null)), h('div', { class: 'row hact' }, h('a', { class: 'btn ghost small', href: '#/task/' + t.taskId }, 'Open')))))) : null);
   }
 
-  // ----- activity -----
-  const KIND_ICON = { edit: 'pencil', read: 'eye', search: 'search', check: 'check', command: 'term', memory: 'spark', note: 'alert', start: 'plus', end: 'check' };
-  const KIND_WORD = { edit: 'Edited', read: 'Read', search: 'Searched', check: 'Ran check', command: 'Ran', memory: 'Used', note: '', start: 'Started', end: 'Ended' };
   function groupBars(sum) {
     if (!sum.groups || !sum.groups.length) return null;
     const max = Math.max(...sum.groups.map((g) => g.count));
     return h('ul', { class: 'gbars' }, ...sum.groups.map((g) => { const bar = h('i'); bar.style.width = Math.max(4, Math.round((g.count / max) * 100)) + '%'; return h('li', {}, h('span', { class: 'gn' }, g.name), h('span', { class: 'gb' }, bar), h('span', { class: 'gc' }, String(g.count))); }));
   }
-  function renderTimeline(data, filter) {
-    const keep = (e) => filter === 'all' || (filter === 'files' && ['edit', 'read', 'search'].includes(e.kind)) || (filter === 'commands' && ['command', 'check'].includes(e.kind)) || (filter === 'problems' && (e.failed || e.kind === 'note'));
-    const list = data.events.filter((e) => keep(e) && e.kind !== 'end');
-    if (!list.length) return h('p', { class: 'faint' }, 'Nothing matches this filter. Choose Everything to see every step.');
-    const blocks = []; let cur = null; let last = 0;
-    for (const e of list) {
-      const t = new Date(e.t).getTime();
-      if (!cur || t - last > 10 * 60 * 1000) { cur = { at: e.t, items: [] }; blocks.push(cur); }
-      cur.items.push(e); last = t;
-    }
-    return h('div', { class: 'timeline' }, ...blocks.map((b) => h('section', { class: 'tl-block' }, h('div', { class: 'tl-when' }, new Date(b.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })),
-      h('ul', {}, ...b.items.map((e) => h('li', { class: (e.failed ? 'bad ' : '') + e.kind }, icon(e.failed ? 'x' : KIND_ICON[e.kind] || 'spark'), h('span', { class: 'tw' }, KIND_WORD[e.kind] || ''), h('span', { class: 'tl' }, e.label || ''), h('span', { class: 'tt faint small' }, new Date(e.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))))))));
-  }
-  // The feed: what happened across Cully, as cards grouped by day. A card shows what it was, how it went
-  // and a preview; opening it shows the full text and the facts behind it.
-  const FEED_KINDS = [['', 'Everything'], ['task', 'Tasks'], ['agent', 'Agents'], ['eval', 'Evals'], ['scout', 'Scout'], ['advice', 'Advice']];
-  const FEED_ICON = { task: 'term', agent: 'spark', eval: 'check', scout: 'globe', advice: 'alert' };
-  const FEED_WORD = { task: 'Task', agent: 'Agent', eval: 'Eval', scout: 'Scout', advice: 'Advice' };
-  const FEED_STATUS = { good: ['ok', 'Went well'], bad: ['problem', 'Problem'], wait: ['needs you', 'Needs you'], info: ['info', 'For your information'] };
-  const plainPreview = (t) => (t || '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|__|`/g, '').replace(/^\s*[-*#]+\s+/gm, '').replace(/\s+/g, ' ').trim();
-  const clockTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  function feedChip(st) { const [cls, word] = FEED_STATUS[st] || FEED_STATUS.info; return h('span', { class: 'chip fs-' + st, title: word }, cls); }
-  function openFeedItem(it) {
-    const meta = (it.meta || []).length ? h('dl', { class: 'meta' }, ...it.meta.flatMap((m) => [h('dt', {}, m.label), h('dd', {}, m.value)])) : null;
-    const modal = h('div', { class: 'modal wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': it.title },
-      h('header', {}, h('h2', {}, it.title), h('button', { class: 'btn ghost small sp', onclick: closeMCP }, 'Close')),
-      h('div', { class: 'mbody' },
-        h('div', { class: 'row' }, h('span', { class: 'chip' }, icon(FEED_ICON[it.kind] || 'spark'), FEED_WORD[it.kind] || it.kind), feedChip(it.status), h('span', { class: 'faint small' }, new Date(it.at).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))),
-        meta,
-        it.body ? h('div', { class: 'findings' }, markdown(it.body)) : h('p', { class: 'faint' }, 'Nothing more was recorded for this.'),
-        h('div', { class: 'row' }, it.href ? h('a', { class: 'btn', href: it.href, onclick: closeMCP }, 'Open where it lives') : null, it.body ? copyBtn('Copy text', () => it.body) : null)));
-    const bg = h('div', { class: 'modal-bg', onclick: (e) => { if (e.target === bg) closeMCP(); } }, modal);
-    $('modal-root').replaceChildren(bg);
-    S.modal = { agent: 'feed' };
-    document.removeEventListener('keydown', escClose);
-    document.addEventListener('keydown', escClose);
-  }
-  function feedCard(it) {
-    const folder = it.repo ? it.repo.split('/').filter(Boolean).pop() : '';
-    const preview = plainPreview(it.detail || it.body);
-    const card = h('article', { class: 'fcard f-' + it.status + ' k-' + it.kind, tabindex: '0', role: 'button', 'aria-label': it.title + '. Open for details.' },
-      h('div', { class: 'row fhead' }, h('span', { class: 'fkind' }, icon(FEED_ICON[it.kind] || 'spark'), FEED_WORD[it.kind] || it.kind), feedChip(it.status), h('span', { class: 'sp' }), h('span', { class: 'faint small' }, clockTime(it.at))),
-      h('h4', { class: 'ftitle' }, it.title),
-      preview ? h('p', { class: 'fprev' }, preview) : null,
-      h('div', { class: 'row ffoot' }, folder ? h('span', { class: 'chip', title: it.repo }, icon('folder'), folder) : null, ...(it.meta || []).slice(0, 2).filter((m) => m.label !== 'Folder' && m.value.length < 40).map((m) => h('span', { class: 'chip', title: m.label }, m.value)), h('span', { class: 'sp' }), h('span', { class: 'faint small' }, 'Open ›')));
-    card.addEventListener('click', () => openFeedItem(it));
-    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFeedItem(it); } });
-    return card;
-  }
-  // What Cully did, by period. The periods sit in a column on the right with their counts, and the
-  // day-by-day feed fills the left. Everything comes from one call for the last 30 days.
-  const FEED_PERIODS = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7', '7 days'], ['15', '15 days'], ['30', '30 days']];
-  function feedWindow(key) {
-    const now = new Date(); const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    if (key === 'today') return [mid, Infinity];
-    if (key === 'yesterday') return [mid - 86400000, mid];
-    return [Date.now() - Number(key) * 86400000, Infinity];
-  }
-  async function renderFeed(out, head) {
-    const kind = S.feedKind || ''; const period = S.feedPeriod || 'today';
-    let all = [];
-    try { all = await api('/api/feed?days=30'); } catch (e) { out.replaceChildren(head(), h('div', { class: 'callout' }, e.message)); return; }
-    const again = () => renderFeed(out, head);
-    const inWin = (key) => { const [from, to] = feedWindow(key); return all.filter((i) => { const t = new Date(i.at).getTime(); return t >= from && t < to; }); };
-    const inPeriod = inWin(period);
-    const list = kind ? inPeriod.filter((i) => i.kind === kind) : inPeriod;
-    const count = (f) => inPeriod.filter(f).length;
-    const tasks = inPeriod.filter((i) => i.kind === 'task');
-    const kpis = [
-      [count((i) => i.kind === 'task' && i.status === 'good'), 'Tasks finished'], [tasks.length, 'Tasks worked on'], [count((i) => i.kind === 'agent'), 'Agent runs'],
-      [count((i) => i.kind === 'eval' && i.status === 'good'), 'Evals passed'], [count((i) => i.kind === 'eval' && i.status === 'bad'), 'Evals failed'],
-      [count((i) => i.kind === 'scout'), 'Scouts'], [count((i) => i.status === 'wait' || i.status === 'bad'), 'Need a look'],
-    ];
-    const label = (FEED_PERIODS.find(([k]) => k === period) || FEED_PERIODS[0])[1].toLowerCase();
-    const said = [];
-    if (tasks.length) said.push(tasks.length + (tasks.length === 1 ? ' task' : ' tasks'));
-    const runs = count((i) => i.kind === 'agent'); if (runs) said.push(runs + (runs === 1 ? ' agent run' : ' agent runs'));
-    const evs = count((i) => i.kind === 'eval'); if (evs) said.push(evs + (evs === 1 ? ' eval' : ' evals'));
-    const sc = count((i) => i.kind === 'scout'); if (sc) said.push(sc + (sc === 1 ? ' scout' : ' scouts'));
-    const summary = h('p', { class: 'actsum' }, said.length ? (period === 'today' || period === 'yesterday' ? 'Cully handled ' : 'Over the last ' + label + ', Cully handled ') + said.join(', ') + (period === 'today' ? ' today.' : period === 'yesterday' ? ' yesterday.' : '.') : (period === 'today' ? 'Nothing has happened today yet.' : 'Nothing happened in this period.'));
-    const side = h('aside', { class: 'actside', 'aria-label': 'Period' },
-      h('div', { class: 'actcard' }, h('div', { class: 'opt-label' }, 'Period'),
-        h('div', { class: 'actperiods', role: 'tablist' }, ...FEED_PERIODS.map(([k, l]) => h('button', { type: 'button', role: 'tab', class: 'actp' + (k === period ? ' on' : ''), 'aria-selected': String(k === period), onclick: () => { S.feedPeriod = k; again(); } }, h('span', {}, l), h('span', { class: 'pn' }, String(inWin(k).length)))))),
-      h('div', { class: 'actcard' }, h('div', { class: 'opt-label' }, 'In this period'), h('div', { class: 'actkpis' }, ...kpis.map(([n, l]) => h('div', { class: 'actk' }, h('b', {}, String(n)), h('span', {}, l))))),
-      h('div', { class: 'actcard' }, h('div', { class: 'opt-label' }, 'Show'), h('div', { class: 'actkinds' }, ...FEED_KINDS.map(([k, l]) => { const n = k ? inPeriod.filter((i) => i.kind === k).length : inPeriod.length; return h('button', { type: 'button', class: 'actp' + (kind === k ? ' on' : ''), onclick: () => { S.feedKind = k; again(); } }, h('span', {}, l), h('span', { class: 'pn' }, String(n))); }))));
-    const attention = list.filter((i) => i.status === 'wait' || i.status === 'bad').slice(0, 6);
-    const now = new Date(); const dayName = (iso) => { const d = new Date(iso); const mid = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); const diff = Math.round((mid(now) - mid(d)) / 86400000); return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }); };
-    const days = [];
-    for (const it of list) { const d = dayName(it.at); if (!days.length || days[days.length - 1].d !== d) days.push({ d, items: [] }); days[days.length - 1].items.push(it); }
-    // 50 cards at a time: "Show more" grows the list in place, so the scroll position and the button stay put
-    const fkey = period + '|' + kind; if (S.feedShownKey !== fkey) { S.feedShownKey = fkey; S.feedShown = 50; }
-    const dayBox = h('div', {}); const moreRow = h('div', { class: 'row feedmore' });
-    const drawDays = (budget) => {
-      let left = budget;
-      dayBox.replaceChildren(...days.filter(() => left > 0).map((g) => { const part = g.items.slice(0, left); left -= part.length; return h('section', { class: 'fsec' }, h('h3', { class: 'section-h' }, g.d, h('span', { class: 'faint small' }, '  ' + g.items.length + (g.items.length === 1 ? ' item' : ' items'))),
-        h('div', { class: 'fgrid' }, ...part.map(feedCard))); }));
-      const rest = list.length - budget;
-      if (!moreRow.firstChild) moreRow.append(h('button', { type: 'button', class: 'btn ghost', onclick: () => {
-        const was = S.feedShown; S.feedShown = Math.min(list.length, was + 50); drawDays(S.feedShown);
-        const first = dayBox.querySelectorAll('.fcard')[was]; if (first && moreRow.firstChild.hidden) first.focus({ preventScroll: true }); // the button went away: focus the first new card
-      } }, h('span', {}), h('span', { class: 'faint small' })));
-      const btn = moreRow.firstChild; btn.hidden = rest <= 0;
-      btn.firstChild.textContent = 'Show ' + Math.min(50, Math.max(rest, 0)) + ' more'; btn.lastChild.textContent = ' (' + rest + ' not shown)';
-    };
-    drawDays(S.feedShown);
-    const main = h('div', { class: 'actmain' }, summary,
-      attention.length ? h('section', { class: 'fsec' }, h('h3', { class: 'section-h' }, 'Needs a look'), h('div', { class: 'fgrid' }, ...attention.map(feedCard))) : null,
-      days.length ? h('div', {}, dayBox, moreRow)
-        : emptyCard(period === 'today' ? 'Nothing yet today' : 'Nothing in this period', 'Tasks, agent runs, evals, scouts and advice show up here as they happen. Try a longer period.', 'Start a task', '#/new'));
-    out.replaceChildren(head(refreshBtn(again)), activityTabs('feed'), h('div', { class: 'actwrap' }, main, side));
-  }
-  const activityTabs = () => null; // the tabs live in the page header now
-  async function renderActivity(out, head, filter) {
-    if ((S.route.kind || '') !== 'folder') { await renderFeed(out, head); return; }
-    const repo = encodeURIComponent(S.opts.repo || '');
-    const [sum, data] = await Promise.all([api('/api/handoff?repo=' + repo), api('/api/activity?repo=' + repo)]);
-    const chips = h('div', { class: 'row filters' }, ...[['all', 'Everything'], ['files', 'Files'], ['commands', 'Commands and checks'], ['problems', 'Problems']].map(([k, l]) => h('button', { type: 'button', class: 'toggle' + (k === filter ? ' on' : ''), onclick: () => { S.activityFilter = k; drawPanel('activity', true); } }, l)));
-    const state = sum.fileCount ? [h('p', { class: 'lead' }, sum.fileCount + (sum.fileCount === 1 ? ' file' : ' files') + ' changed', sum.added || sum.removed ? h('span', {}, '  ', h('span', { class: 'plus' }, '+' + sum.added), ' ', h('span', { class: 'minus' }, '−' + sum.removed)) : null, sum.branch ? h('span', { class: 'faint' }, ' on ' + sum.branch) : null), groupBars(sum),
-      h('details', { class: 'more' }, h('summary', {}, 'Show files'), h('ul', { class: 'flist' }, ...sum.files.map((f) => h('li', {}, f)), sum.fileCount > sum.files.length ? h('li', { class: 'faint' }, 'and ' + (sum.fileCount - sum.files.length) + ' more') : null))]
-      : [h('p', { class: 'faint' }, 'No uncommitted changes in this folder.')];
-    out.replaceChildren(head(copyBtn('Copy handoff', () => api('/api/panel/handoff?repo=' + repo)), refreshBtn(() => drawPanel('activity', true))),
-      activityTabs('folder'),
-      h('section', { class: 'group' }, h('header', {}, h('span', { class: 'gt' }, 'Where it left off')), ...state,
-        data.recorded ? h('p', { class: 'faint' }, checksSentence(data.facts.checks, data.facts.editsSinceCheck)) : null),
-      data.recorded
-        ? h('section', { class: 'group' }, h('header', {}, h('span', { class: 'gt' }, 'What was done'), h('span', { class: 'faint small' }, data.sessions + (data.sessions === 1 ? ' recorded session' : ' recorded sessions') + ', latest shown')), chips, renderTimeline(data, filter),
-          h('p', { class: 'faint small' }, 'Shows what the agent did: files, commands and checks. It never shows prompts or replies.'))
-        : emptyCard('No activity recorded yet', 'Activity appears here after a task runs in the Cully terminal or from this page.', 'Start a task', '#/new'));
-  }
-
-  // ----- the drawing switch -----
   async function drawPanel(name, force, arg) {
     const out = $('panel');
     if (!DASH_TITLES[name]) { out.replaceChildren(toolbar('Page not found', ''), h('div', { class: 'emptycard' }, h('h3', {}, 'There is no dashboard page called "' + name + '"'), h('p', {}, 'The address may be out of date. Pick a page from the list on the left.'), h('a', { class: 'btn small', href: '#/insights/overview' }, 'Go to Overview'))); return; }
     const [title, sub] = DASH_TITLES[name];
-    const tab = S.route.kind || '';
+    const route = S.route;
+    const tab = route.kind || '';
     const tabs = DASH_TABS[name];
-    const view = tabs && tabs.some(([k]) => k === tab) && tab !== '' && !(name === 'advisor' && tab === 'terminal') && !(name === 'activity' && tab === 'folder') ? tab : name;
+    const view = tab || name;
     const head = (...actions) => !tabs ? toolbar(title, sub, ...actions) : h('div', { class: 'dashhead' }, toolbar(title, sub, ...actions),
       h('nav', { class: 'dtabs', 'aria-label': title + ' sections' }, ...tabs.map(([k, l]) => h('a', { class: k === tab ? 'on' : '', href: '#/insights/' + name + (k ? '/' + k : ''), 'aria-current': k === tab ? 'page' : null }, l))));
-    const again = () => drawPanel(name, true);
-    const live = () => S.route.name === 'dashboard' && S.route.panel === name;
+    const live = () => S.route === route;
+    const again = () => { if (live()) drawPanel(name, true); };
     try {
-      if (view === 'history') { out.replaceChildren(head(), loadingCard()); const body = await window.CullyLedger.page(S.route.sub, () => drawPanel('activity', true)); if (live()) out.replaceChildren(head(), body); return; }
+      if (name === 'advisor' && view === 'changes') {
+        if (!force) return;
+        const header = toolbar('History of changes', '', h('a', { class: 'btn small ghost', href: '#/insights/advisor' }, 'Back to Advisor'));
+        out.replaceChildren(header, loadingCard());
+        const body = await window.CullyLedger.page(route.sub, again);
+        if (live()) out.replaceChildren(header, body);
+        return;
+      }
       if (name === 'advisor') {
         if (force && !S.dashSig) out.replaceChildren(head(), loadingCard());
         const data = await api(view === 'scout' ? '/api/scout' : '/api/advice');
         const runs = view === 'scout' ? await api('/api/scout/runs').catch(() => []) : null;
-        const sig = JSON.stringify(data) + JSON.stringify(runs) + (S.route.kind || '');
+        if (!live()) return;
+        const sig = JSON.stringify(data) + JSON.stringify(runs) + tab;
         if (!force && sig === S.dashSig) return;
         S.dashSig = sig;
-        if (!live()) return;
         if (view !== 'scout') {
           const tab = S.route.kind === 'terminal' ? 'terminal' : 'agents';
           let body;
           if (tab === 'terminal') { const text = await api('/api/panel/suggestions?repo=' + encodeURIComponent(S.opts.repo || '')); body = renderText('suggestions', text); } else body = renderAdvisor(data);
-          if (!live()) return;
-          out.replaceChildren(head(refreshBtn(again)), tab === 'agents' ? await evalFactsCard() : null, tab === 'agents' ? await adviceBoard(again) : null, tab === 'agents' && !data.length ? null : body);
-        } else out.replaceChildren(head(refreshBtn(again)), await scoutAuto(again), renderScout(data, runs), await scoutHistory());
+          const extras = tab === 'agents' ? await Promise.all([evalFactsCard(), adviceBoard(again)]) : [];
+          if (live()) out.replaceChildren(head(refreshBtn(again)), ...extras.filter(Boolean), ...(tab === 'agents' && !data.length ? [] : [body]));
+        } else {
+          const [auto, history] = await Promise.all([scoutAuto(again), scoutHistory()]);
+          if (live()) out.replaceChildren(head(refreshBtn(again)), ...[auto, renderScout(data, runs), history].filter(Boolean));
+        }
         return;
       }
       out.replaceChildren(head(), loadingCard());
-      if (view === 'savings') { const d = arg || S.savingsDays || 14; S.savingsDays = d; if (live()) await renderSavings(out, head, d); return; }
-      if (name === 'overview') { await renderOverview(out, head); return; }
-      if (view === 'evals') { if (live()) await renderEvals(out, head); return; }
-      if (name === 'library') { if (live()) await renderLibrary(out, head); return; }
+      if (view === 'savings') { const d = arg || S.savingsDays || 14; S.savingsDays = d; if (live()) await renderSavings(out, head, d, live); return; }
+      if (name === 'overview') { await renderOverview(out, head, live); return; }
       if (name === 'permissions') { if (live()) await renderPermissions(out, head); return; }
-      if (name === 'activity') { await renderActivity(out, head, S.activityFilter || 'all'); return; }
       if (name === 'background') {
         if (!live() || !window.CullyBackground) return;
         // the scheduled jobs are one more thing that runs by itself, so they sit under the workers instead of on a page of their own
@@ -4856,10 +4745,9 @@
     }
   }
   function mountDashboard(name) {
-    $('panels').replaceChildren(...DASH.flatMap(([group, items]) => [
-      group ? h('div', { class: 'navgroup' }, group) : null,
-      ...items.map(([k, t, d]) => h('a', { class: k === name ? 'on' : '', href: '#/insights/' + k, title: d, 'aria-current': k === name ? 'page' : null }, h('b', {}, t))),
-    ]).filter(Boolean));
+    $('panels').replaceChildren(...DASH.map(([key, title, description, glyph]) => h('a', {
+      class: key === name ? 'on' : '', href: '#/insights/' + key, 'aria-current': key === name ? 'page' : null,
+    }, h('span', { class: 'ins-nav-icon' }, icon(glyph)), h('span', { class: 'ins-nav-label' }, h('b', {}, title), h('small', {}, description)))));
     S.dashSig = '';
     drawPanel(name, true);
   }
@@ -5178,7 +5066,26 @@
     S.searchCount = h('span', { class: 'sscount faint small', 'aria-live': 'polite' });
     return h('div', { class: 'ssbar' }, h('div', { class: 'ssrow' }, h('span', { class: 'ssfield' }, h('span', { class: 'ssicon', 'aria-hidden': 'true' }, icon('search') || ''), input, clear), S.searchCount));
   }
+  function sessionHeading(kind, ...actions) {
+    const tabs = [['', 'History'], ['analysis', 'Session insights'], ['evals', 'Evals']];
+    return h('div', { class: 'sessions-head' }, toolbar('Sessions', '', ...actions),
+      h('nav', { class: 'dtabs', 'aria-label': 'Sessions sections' }, ...tabs.map(([key, label]) => h('a', {
+        href: '#/sessions' + (key ? '/' + key : ''), class: kind === key ? 'on' : '', 'aria-current': kind === key ? 'page' : null,
+      }, label))));
+  }
+  function mountSessionAnalysis(kind) {
+    const out = h('div', { class: 'session-analysis' });
+    const head = (...actions) => sessionHeading(kind, ...actions);
+    const draw = async () => {
+      out.replaceChildren(head(), loadingCard());
+      try { await (kind === 'evals' ? renderEvals : renderSessionAnalysis)(out, head); }
+      catch (e) { if (out.isConnected) out.replaceChildren(head(), failCard(e, draw)); }
+    };
+    $('sessions').replaceChildren(out);
+    draw();
+  }
   function renderSessions() {
+    if (S.route.name !== 'sessions' || S.route.kind) return;
     const box = $('sessions');
     const all = S.sessions || [];
     const list = all.filter((x) => S.showClosedSessions || !x.detached);
@@ -5186,7 +5093,7 @@
     const sig = JSON.stringify([list.map((x) => [x.pid, x.cwd, x.branch, x.via, x.detached, x.sessionId]), hiddenClosed, !!S.showClosedSessions, !!S.sessions]); // !!S.sessions: the answer arriving (even an empty one) must replace "Looking for open sessions…"
     if (sig === S.sessSig && box.childElementCount) return;
     S.sessSig = sig;
-    const kids = [toolbar('Sessions', '', refreshBtn(async () => { S.sessions = await api('/api/sessions'); S.sessSig = ''; S.hist = null; renderSessions(); }))];
+    const kids = [sessionHeading('', refreshBtn(async () => { S.sessions = await api('/api/sessions'); S.sessSig = ''; S.hist = null; S.libMapAt = 0; renderSessions(); }))];
     kids.push(h('div', { id: 'active' }));
     const toggles = [];
     if (hiddenClosed || S.showClosedSessions) toggles.push(h('button', { class: 'linkbtn', onclick: () => { S.showClosedSessions = !S.showClosedSessions; S.sessSig = ''; renderSessions(); } }, S.showClosedSessions ? 'Hide sessions whose terminal was closed' : 'Show ' + hiddenClosed + (hiddenClosed === 1 ? ' session' : ' sessions') + ' whose terminal was closed'));
@@ -5246,7 +5153,7 @@
     if (x.different && x.different !== 'Nothing notable.') kids.push(h('p', { class: 'hdiff' }, h('b', {}, 'Could go better: '), x.different));
     if (lib) kids.push(h('div', { class: 'row' }, x.activeSec ? h('span', { class: 'chip' }, dur(x.activeSec) + ' worked') : null, h('span', { class: 'chip' }, lib.turns + (lib.turns === 1 ? ' request' : ' requests')), h('span', { class: 'chip' }, lib.tools + ' tool calls'),
       lib.files ? h('span', { class: 'chip' }, cnt(lib.files, 'file') + ' changed') : null, lib.checks ? h('span', { class: 'chip' }, lib.checks + ' test runs') : null, lib.errors ? h('span', { class: 'chip warn' }, lib.errors + ' errors') : null));
-    if (!lib || !lib.named) {
+    if (!x.indexedOnly && (!lib || !lib.named)) {
       const btn = h('button', { class: 'btn ghost small' }, icon('spark'), 'Summarize this session');
       btn.addEventListener('click', async () => {
         btn.disabled = true; btn.textContent = 'Reading the session…';
@@ -5319,7 +5226,17 @@
 
   // Past sessions the agent recorded on this machine, with a way to continue them.
   async function loadHistory(days) {
-    try { S.hist = await api('/api/history?agent=all&days=0'); S.histErr = ''; } catch (e) { S.histErr = e.message; }
+    const [history, index] = await Promise.allSettled([api('/api/history?agent=all&days=0'), sessionIndex()]);
+    const indexed = index.status === 'fulfilled' ? index.value : new Map();
+    if (history.status === 'rejected' && !indexed.size) {
+      S.histErr = history.reason.message;
+    } else {
+      const native = history.status === 'fulfilled' ? history.value : { days, sessions: [] };
+      const seen = new Set(native.sessions.map((x) => x.id));
+      const saved = [...indexed.values()].filter((x) => !seen.has(x.id)).map((x) => ({ ...x, indexedOnly: true, library: x }));
+      S.hist = { ...native, sessions: [...native.sessions, ...saved].sort((a, b) => new Date(b.updated) - new Date(a.updated)) };
+      S.histErr = '';
+    }
     drawHistory();
   }
   // Sessions open right now, drawn as cards like the recent ones. When the agent
@@ -5395,7 +5312,9 @@
             runnable ? item('send', 'Resume this session', 'Continue the same conversation', () => continueSession(x, false), !x.exists) : null,
             runnable ? item('plus', 'Continue as a task', 'Start a task from its handoff', () => continueAsTask(x), !x.exists) : null,
             item('copy', runnable ? 'Copy command' : 'Copy resume command', 'Resume it in a terminal', copyCmd(x.resume, 'continue it')))));
-        const primary = runnable
+        const primary = x.indexedOnly
+          ? h('a', { class: 'btn ghost small', href: sessionHref(x.id) }, 'Open summary')
+          : runnable
           ? h('button', { type: 'button', class: 'btn small', disabled: !x.exists, title: 'Continue this same session here', onclick: () => continueSession(x, false) }, icon('send'), 'Resume in ' + (AGENT_LABEL[x.agent] || x.agent))
           : h('button', { type: 'button', class: 'btn small', disabled: !x.exists, title: 'This page cannot reopen a ' + (AGENT_LABEL[x.agent] || x.agent) + ' conversation itself. It starts a new task from this session\'s handoff; the menu copies the command that resumes it in the terminal.', onclick: () => continueAsTask(x) }, icon('plus'), 'Continue in ' + (AGENT_LABEL[x.agent] || x.agent));
         const li = h('li', { class: 'sx-row', 'data-lid': x.id },
@@ -5408,7 +5327,7 @@
               x.activeSec ? h('span', { class: 'faint small', title: 'Time spent working in this session' }, dur(x.activeSec) + ' worked') : null,
               x.origin ? h('span', { class: 'faint small', title: 'Where this session was started' }, x.origin) : null,
               x.description ? null : h('span', { class: 'faint small', title: 'Open it and use Summarize to add a summary' }, 'Not summarised'))),
-          h('div', { class: 'sx-act' }, primary, menu));
+          h('div', { class: 'sx-act' }, primary, x.indexedOnly ? null : menu));
         li.addEventListener('click', (e) => { if (e.target.closest('a, button, summary, details, input, select')) return; location.hash = sessionHref(x.id); });
         return li;
       };
@@ -5688,7 +5607,15 @@
             h('dt', {}, 'Active time'), h('dd', {}, x.agent === 'cursor' ? 'Unavailable' : dur(x.activeSec))),
           sessionUsage(snapshot)));
     } catch (e) {
-      if (S.route === current) box.replaceChildren(back, toolbar('Session unavailable', ''), h('p', { class: 'err' }, e.message));
+      if (S.route !== current) return;
+      const saved = e.status === 404 ? (await sessionIndex()).get(id) : null;
+      if (S.route !== current) return;
+      if (saved) {
+        box.replaceChildren(back, toolbar(saved.title || saved.name, saved.cwd),
+          h('div', { class: 'row' }, harnessChip(saved.agent), h('span', { class: 'chip' }, 'Saved record'), h('time', { class: 'faint small', datetime: saved.updated }, sessionDate(saved.updated))),
+          sessionSection('Session summary', sessionSummary({ ...saved, indexedOnly: true, library: saved }),
+            h('p', { class: 'faint small' }, 'The original transcript is unavailable on this server.')));
+      } else box.replaceChildren(back, toolbar('Session unavailable', ''), h('p', { class: 'err' }, e.message));
     }
   }
 

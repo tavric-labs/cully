@@ -180,7 +180,7 @@ func TestHistoryAndEndpointsUseTheIndex(t *testing.T) {
 func TestLibraryPageUsesTheCSSOMForBarsAndOffersNaming(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
 	js := string(b)
-	for _, want := range []string{"/api/sessions/library", "/api/sessions/analysis", "Session library", "Start naming sessions", "Could go better", "/api/history/"} {
+	for _, want := range []string{"/api/sessions/library", "/api/sessions/analysis", "Session insights", "Start naming sessions", "Could go better", "/api/history/"} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js lacks %q", want)
 		}
