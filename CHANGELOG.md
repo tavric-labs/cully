@@ -4,6 +4,8 @@
 
 - Show the signed-in account name in the browser UI even when the server runs under a UID with no system account, as in the Docker task server.
 
+- Add a native Linux service that serves the browser UI and runs tasks with the host user’s agent logins, Git configuration and toolchains.
+
 - Document Docker task SSH access, live rollout checks, and host-side Git handoffs for agent worktrees.
 
 - Make buttons, icon buttons and tabs the same height across the board, team, task views, modals and composer, including compact density, by using the shared control sizes.

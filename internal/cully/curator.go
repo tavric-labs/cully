@@ -30,6 +30,9 @@ var uiFollowEvery = 15 * time.Second
 // whether it got it. The lock is released when release is called or the process exits.
 func uiIndexerLock() (release func(), ok bool) {
 	dir := ConfigDir()
+	if os.Getenv("CULLY_STATE_DIR") != "" {
+		dir = cullyDir()
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return func() {}, false
 	}

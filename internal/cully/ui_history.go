@@ -295,7 +295,7 @@ func (m *uiManager) history(agent string, days int) uiHistory {
 	if days > 0 {
 		cutoff = time.Now().Add(-time.Duration(days) * 24 * time.Hour)
 	}
-	own := filepath.Join(ConfigDir(), "ui-worktrees")
+	own := uiWorktreesDir()
 	openCwd := map[string]bool{}
 	for _, s := range m.sessions() {
 		if s.Agent == agent {

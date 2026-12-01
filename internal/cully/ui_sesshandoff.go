@@ -46,7 +46,7 @@ func (m *uiManager) sessionEntry(id string) (uiIndexed, error) {
 
 func (m *uiManager) visibleSession(e uiIndexed) bool {
 	return e.ID != "" && !uiHidden(e.Cwd, m.cfg.HideSessionsIn) &&
-		!uiHidden(e.Cwd, []string{filepath.Join(ConfigDir(), "ui-worktrees")})
+		!uiHidden(e.Cwd, []string{uiWorktreesDir()})
 }
 
 // uiSessionHandoffNext is the handoff plus, when the user typed one, what to do next.

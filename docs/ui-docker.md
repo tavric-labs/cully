@@ -37,6 +37,16 @@ The browser access code only authorizes browser access. It is separate from the 
 
 The image installs Claude Code. Set `CULLY_UI_CLAUDE_VERSION` in the configuration to select another version.
 
+## Serve the browser and tasks without Docker
+
+On Linux with a systemd user manager, `cully ui stack --host-server` serves the embedded browser UI and runs tasks from the same native process. Tasks use the service account’s Claude, Codex, and Cursor profiles, Git configuration and tools on its `PATH`.
+
+1. Copy `deploy/cully-ui.service` to `~/.config/systemd/user/cully-ui.service`. Set `ExecStart` to the installed Cully binary and add `--repo` arguments for your host workspaces. Configure the tools and any private credential-file paths the service needs through a systemd user drop-in. Run `systemctl --user daemon-reload`.
+2. Keep the service on loopback. Use the existing HTTPS ingress to forward requests to the service’s port. Stop the old Docker stack before reusing its ingress port or Cully state.
+3. Run `cully ui stack --host-server up`. Use the same option for `status`, `logs`, `code`, and `stop`. Both `reload-server` and `reload-ui` restart the single service. Use `--host-unit NAME.service` when you installed it under another name.
+
+The example uses `~/.local/state/cully-ui` for Cully state and leaves harness configuration in the native profile directories. When overriding `CULLY_STATE_DIR`, use the same path for the user service and for the `code` command. Container-era records may still refer to container paths. Choose a host workspace when continuing a saved task whose original path is unavailable.
+
 ## Use your SSH identity in tasks
 
 The task server runs with the configured UID and GID. Docker gives that account access to files under the workspace bind mount according to the host filesystem permissions.

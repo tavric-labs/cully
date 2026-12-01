@@ -445,7 +445,7 @@ func (m *uiManager) start(req uiStartRequest) (*uiAgent, error) {
 	}
 	id := uiNewID()
 	branch := "cully/" + uiSlug(req.Title+" "+boolText(req.Title == "", req.Prompt)) + "-" + id
-	worktree := filepath.Join(ConfigDir(), "ui-worktrees", id)
+	worktree := filepath.Join(uiWorktreesDir(), id)
 	if req.resumeDir != "" { // a resumed session runs where it started, on the branch that is checked out
 		worktree = req.resumeDir
 		branch = uiCurrentBranch(req.resumeDir)

@@ -473,7 +473,7 @@ func (m *uiManager) indexSession(agent string, f uiHistFile) (uiIndexed, bool) {
 	default:
 		s, ok = uiCodexSession(f)
 	}
-	if !ok || s.ID != id || uiHidden(s.Cwd, m.cfg.HideSessionsIn) || uiHidden(s.Cwd, []string{filepath.Join(ConfigDir(), "ui-worktrees")}) {
+	if !ok || s.ID != id || uiHidden(s.Cwd, m.cfg.HideSessionsIn) || uiHidden(s.Cwd, []string{uiWorktreesDir()}) {
 		return uiIndexed{}, false
 	}
 	facts, dg, ok := uiScanAgent(agent, f.path, true)
@@ -483,6 +483,7 @@ func (m *uiManager) indexSession(agent string, f uiHistFile) (uiIndexed, bool) {
 	facts.ToolNames = uiTopTools(facts.ToolNames, 8)
 	m.idxMu.Lock()
 	defer m.idxMu.Unlock()
+	m.loadIndexLocked()
 	e := m.index.Sessions[id]
 	if e == nil {
 		e = &uiIndexed{ID: id, Agent: agent, Source: "facts"}
@@ -780,7 +781,11 @@ func (m *uiManager) summarizeOne(id string) (uiIndexed, error) {
 	}
 	m.idxMu.Lock()
 	defer m.idxMu.Unlock()
-	return uiSessionView(*m.index.Sessions[id]), nil
+	m.loadIndexLocked()
+	if saved := m.index.Sessions[id]; saved != nil {
+		return uiSessionView(*saved), nil
+	}
+	return cp, errors.New("the saved session summary is unavailable")
 }
 
 // uiHealthOf scores a session from what happened in it. The signals follow

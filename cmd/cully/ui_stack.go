@@ -16,8 +16,11 @@ func runUIStack(args []string) error {
 	project := flags.String("project", "cully-ui", "Compose project name")
 	prebuilt := flags.Bool("prebuilt", false, "run prebuilt Cully binaries from the Compose overlay")
 	sshAgent := flags.Bool("ssh-agent", false, "forward the configured SSH agent to the task server")
+	hostServer := flags.Bool("host-server", false, "serve the browser and tasks as one systemd user service")
+	hostUnit := flags.String("host-unit", "cully-ui.service", "systemd user service for native mode")
 	flags.Usage = func() {
 		fmt.Fprintln(flags.Output(), "usage: cully ui stack [--file FILE] [--env-file FILE] [--project NAME] [--prebuilt] [--ssh-agent] up|status|reload-ui|reload-server|logs|code|stop")
+		fmt.Fprintln(flags.Output(), "       cully ui stack --host-server [--host-unit UNIT] up|status|reload-server|reload-ui|logs|code|stop")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -28,6 +31,12 @@ func runUIStack(args []string) error {
 	}
 	if flags.NArg() != 1 {
 		return errors.New("choose one UI stack action; see cully ui stack --help")
+	}
+	if *hostServer {
+		if *prebuilt || *sshAgent {
+			return errors.New("--prebuilt and --ssh-agent apply to Docker stacks")
+		}
+		return runNativeUIStack(flags.Arg(0), *hostUnit)
 	}
 	buildFlag := "--build"
 	if *prebuilt {

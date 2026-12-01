@@ -87,11 +87,23 @@ func ConfigDir() string {
 }
 
 // cullyDir is where all cully state, logs, and job artifacts live, keeping
-// ~/.claude itself uncluttered. Honors CLAUDE_CONFIG_DIR via ConfigDir().
+// ~/.claude itself uncluttered. A separate service can set CULLY_STATE_DIR
+// while using the original host agent configuration.
 func cullyDir() string {
+	if d := os.Getenv("CULLY_STATE_DIR"); d != "" {
+		_ = os.MkdirAll(d, 0o700)
+		return d
+	}
 	d := filepath.Join(ConfigDir(), "cully-logs")
 	_ = os.MkdirAll(d, 0o755)
 	return d
+}
+
+func uiWorktreesDir() string {
+	if os.Getenv("CULLY_STATE_DIR") != "" {
+		return filepath.Join(cullyDir(), "ui-worktrees")
+	}
+	return filepath.Join(ConfigDir(), "ui-worktrees")
 }
 
 func debugFile() string { return filepath.Join(cullyDir(), ".cully-debug.log") }

@@ -16,6 +16,8 @@
 
 ## Docker task access and Git handoffs
 
+- Use `cully ui stack --host-server` to serve the browser and tasks from one native systemd user service. Bind it to loopback behind the existing HTTPS ingress. Verify host Git and harness access from a fresh task before switching traffic.
+
 - Run tasks with the operator-selected UID and GID. A prebuilt task server must resolve its configured UID through `getent passwd "$(id -u)"`. Tasks use the host account’s permissions on mounted workspaces. Remote accounts, including `root`, require authorization on the destination host.
 - For authenticated Git over SSH, use the Docker stack’s `--ssh-agent` option with a host-owned agent socket and trusted host keys. Keep the agent scoped to the destinations the task needs. Private keys stay on the host. See [Run the Cully UI with Docker](docs/ui-docker.md).
 - A running task inherits the task server’s environment. After enabling forwarding or changing the socket path, reload the task server once pending approvals and unsent messages are clear. Verify the build, account entry, socket, and remote access from inside the live server using `git ls-remote` and `git push --dry-run`.
