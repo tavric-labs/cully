@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Make buttons the same height across the board, team, task cards and composer, including compact density, by using the shared control sizes.
+- Make buttons, icon buttons and tabs the same height across the board, team, task views, modals and composer, including compact density, by using the shared control sizes.
 
 - Give prebuilt Docker task servers a local account entry for their configured UID and support forwarding an SSH agent to tasks.
 
