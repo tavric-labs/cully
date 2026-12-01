@@ -74,9 +74,8 @@
   const titleEl = document.querySelector('title');
   if (titleEl) new MutationObserver(() => { const s = sbtn && sbtn.dataset.tone === 'bad'; setFavicon(s ? 'off' : null); }).observe(titleEl, { childList: true, characterData: true, subtree: true });
 
-  // ---------- header fit: when the row would overflow, lower-priority items fold away, in order ----------
-  // 1 search shows its icon only, 2 the inbox shows its count only, then the Dashboard, Agents, Sessions and Board links move into More, in that order.
-  const STEPS = ['c-search', 'c-inbox', 'c-dashboard', 'c-team', 'c-sessions', 'c-board'];
+  // ---------- header fit: when the row would overflow, search shows its icon only, then the inbox its count only ----------
+  const STEPS = ['c-search', 'c-inbox'];
   let fitting = false, again = false;
   function fit() {
     if (fitting) { again = true; return; }
@@ -86,30 +85,11 @@
       if (s) top.classList.add(s);
       if (top.scrollWidth <= top.clientWidth) break;
     }
-    syncNav();
     fitting = false;
     if (again) { again = false; queueFit(); }
   }
   let fitQueued = false;
   function queueFit() { if (fitQueued) return; fitQueued = true; raf(() => { fitQueued = false; fit(); }); }
-  // More lights up when the current page's own link has folded into it, and the folded Sessions link shows its badge
-  function syncNav() {
-    const more = $('navmore'); if (!more) return;
-    const d = top.querySelector('.navdup.active');
-    const folded = !!d && top.classList.contains('c-' + d.dataset.route);
-    // the folded link's page is open: More lights up the way it does for Agents or Setup
-    if (folded) { if (!more.classList.contains('active')) { more.classList.add('active'); more.dataset.fold = '1'; } }
-    else if (more.dataset.fold && !more.querySelector('.navpop a.active:not(.navdup)')) { more.classList.remove('active'); delete more.dataset.fold; }
-    // the folded Sessions link keeps its count: it shows in the popover and rides on More's badge
-    const b = $('sbadge'), b2 = $('sbadge2'), db = $('dbadge'), db2 = $('dbadge2'), mb = $('morebadge');
-    for (const [from, to] of [[b, b2], [db, db2]]) if (from && to) { if (to.hidden !== from.hidden) to.hidden = from.hidden; if (to.textContent !== from.textContent) to.textContent = from.textContent; }
-    if (mb && b && db) {
-      const num = (x) => (x.hidden ? 0 : parseInt(x.textContent, 10) || 0);
-      const total = (top.classList.contains('c-dashboard') ? num(db) : 0) + (top.classList.contains('c-sessions') ? num(b) : 0);
-      if (mb.hidden !== (total === 0)) mb.hidden = total === 0;
-      if (total && mb.textContent !== String(total)) mb.textContent = String(total);
-    }
-  }
   if (window.ResizeObserver) new ResizeObserver(queueFit).observe(top);
   window.addEventListener('resize', queueFit);
   new MutationObserver((muts) => { if (muts.some((m) => m.target !== top)) queueFit(); }).observe(top, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });

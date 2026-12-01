@@ -391,11 +391,9 @@
     S.route = parseHash();
     if (S.route.name === 'dashboard' && REDIRECT[S.route.panel]) { location.replace('#/dashboard/' + REDIRECT[S.route.panel]); return; }
     const section = S.route.name === 'harness' ? 'harness' : S.route.name === 'team' ? 'team' : S.route.name === 'board' ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
-    for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('active', a.dataset.route === section);
-    { // Harness, Improve and Setup live under More and it lights up on them; Agents and Dashboard are in the bar and shell.js folds them in when it is full
-      const more = $('navmore');
-      if (more) { more.classList.toggle('active', ['harness', 'setup', 'improve'].includes(section)); more.open = false; }
-    }
+    const navKey = { agents: 'tasks', board: 'tasks', harness: 'setup', improve: 'setup' }[section] || section; // Board is a Tasks view; Harness and Improve Cully live in Setup
+    for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('active', a.dataset.route === navKey);
+    { const more = $('navmore'); if (more) { more.classList.toggle('active', !!more.querySelector('.navpop a.active')); more.open = false; } }
     for (const s of ['agents', 'board', 'dashboard', 'sessions', 'team', 'harness', 'setup', 'improve', 'inbox', 'prefs']) $('view-' + s).hidden = s !== (section === 'notfound' ? 'board' : section); // the not-found page borrows the Board's frame
     if (S.es) { S.es.close(); S.es = null; }
     S.feed = null;
