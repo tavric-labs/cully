@@ -474,11 +474,7 @@
       for (const a of shut ? list.filter((x) => S.route.name === 'agent' && S.route.id === x.id) : list) {
         kids.push(h('a', { class: 'item' + (a.state === 'waiting' ? ' attn' : '') + ((a.permissions || []).length ? ' ask' : '') + (S.route.name === 'agent' && S.route.id === a.id ? ' sel' : ''), href: '#/task/' + a.id, title: a.title + (a.last ? ' \u00b7 ' + a.last : ''), ...(S.route.name === 'agent' && S.route.id === a.id ? { 'aria-current': 'page' } : {}) },
           h('div', { class: 'r1' }, dot(a), h('span', { class: 't' }, a.title)),
-          h('div', { class: 'r2' }, a.last || (a.state === 'preparing' ? 'Preparing…' : '')),
-          h('div', { class: 'r3' }, window.CullyInbox ? window.CullyInbox.ageChip(a) : null, recipeChip(a), a.token ? h('span', { class: 'chip' }, 'token ' + a.token) : null,
-            a.files && a.files.length ? h('span', { class: 'chip' }, a.files.length + (a.files.length === 1 ? ' file' : ' files')) : null,
-            queuedChip(a),
-            window.CullyInbox && window.CullyInbox.ageChip(a) ? null : h('span', { class: 'chip' }, ago(a.updated || a.created)))));
+          h('div', { class: 'r3' }, window.CullyInbox && window.CullyInbox.ageChip(a) ? window.CullyInbox.ageChip(a) : h('span', { class: 'chip' }, a.state === 'preparing' ? 'Preparing' : ago(a.updated || a.created)))));
       }
     }
     // Tasks a restart of the server interrupted: nothing runs them now, but each can be resumed where it stopped.
@@ -3331,7 +3327,7 @@
   }
   function refreshTasksPage() { if (tasksView() === 'board' && $('tbody')) renderBoard(); }
   async function mountTasks(stage) {
-    const view = { period: S.taskPeriodAll || 'all', q: '', more: {} };
+    const view = { period: S.taskPeriodAll || 'all', q: '', more: {}, open: new Set() };
     S.taskLaneShut = S.taskLaneShut || {};
     const wrap = h('div', { class: 'home tasks-page' }); stage.replaceChildren(wrap);
     const shortDate = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -3360,24 +3356,37 @@
         const st = taskPair(t);
         const ss = t.sessions || [];
         const det = h('details', { class: 'rl tsessions' }, h('summary', {}, h('span', { class: 'rq' }, 'Sessions (' + ss.length + ')')), h('ul', { class: 'evlist' }, ...ss.map(sessionRow)));
-        const memChip = t.entries ? h('span', { class: 'chip fs-good', title: 'Summarised and saved to Cully memory (PostgreSQL, indexed by Mem0)' }, 'In memory' + (t.entries > 1 ? ' x' + t.entries : '')) : null; // only what is saved is worth a chip: "Not saved yet" on every card was noise (the header already says Local mode)
-        return h('article', { class: 'tcard' + (t.closed ? ' closed' : ''), 'data-lid': t.id },
-          h('div', { class: 'row' }, h('b', { class: 'ttitle' }, t.title), t.closed ? h('span', { class: 'chip' }, 'Closed') : h('span', { class: 'chip fs-' + (st[1] === 'good' ? 'good' : st[1] === 'bad' ? 'bad' : st[1] === 'wait' ? 'wait' : st[1] === 'idle' ? 'idle' : 'info') }, st[0]), h('span', { class: 'sp' }), h('span', { class: 'faint small' }, ago(t.updated))),
+        const memChip = t.entries ? h('span', { class: 'chip fs-good', title: 'Summarised and saved to Cully memory (PostgreSQL, indexed by Mem0)' }, 'In memory' + (t.entries > 1 ? ' x' + t.entries : '')) : null;
+        const tone = st[1] === 'good' ? 'good' : st[1] === 'bad' ? 'bad' : st[1] === 'wait' ? 'wait' : st[1] === 'idle' ? 'idle' : 'info';
+        const gist = plainPreview(t.why || taskBlurb(t).text);
+        const opened = view.open.has(t.id);
+        const body = h('div', { class: 'trow-body', hidden: opened ? null : true },
           t.why ? h('p', { class: 'twhy' + (t.interrupted ? ' intr' : '') }, t.why) : null,
           h('p', { class: 'fprev' }, plainPreview(taskBlurb(t).text)),
           h('div', { class: 'row' }, t.repo ? h('span', { class: 'chip', title: t.repo }, icon('folder'), t.repo.split('/').filter(Boolean).pop()) : null, ...[...new Set(ss.map((x) => x.agent).filter(Boolean))].map((x) => harnessChip(x)),
             t.files ? h('span', { class: 'chip' }, t.files + (t.files === 1 ? ' file' : ' files')) : null, t.runs ? h('span', { class: 'chip' }, t.runs + (t.runs === 1 ? ' run' : ' runs')) : null, memChip),
-          ss.length ? det : null,
-          h('div', { class: 'row' },
-            t.live ? h('a', { class: 'btn small', href: '#/task/' + t.live, 'aria-label': 'Open ' + t.title }, 'Open') : t.interrupted ? h('button', { class: 'btn small', title: 'Carry on in its own folder and branch, with the same checks and settings', 'aria-label': 'Resume ' + t.title, onclick: (e) => resumeTask(t, e.currentTarget) }, icon('send'), 'Resume') : h('button', { class: 'btn small', 'aria-label': (t.closed ? 'Reopen and continue ' : 'Continue ') + t.title, onclick: () => continueTaskDialog(t) }, icon('send'), t.closed ? 'Reopen and continue' : 'Continue'),
-            t.closed ? h('button', { class: 'btn ghost small', 'aria-label': 'Reopen ' + t.title, onclick: () => closeTask(t, false) }, 'Reopen')
-              : h('button', { class: 'btn ghost small', title: 'Stop any run and move it to Finished. Nothing is deleted', 'aria-label': 'Close task ' + t.title, onclick: () => closeTask(t, true) }, icon('check'), 'Close task')));
+          ss.length ? det : null);
+        const caret = h('button', { type: 'button', class: 'btn ghost small tcaret', 'aria-expanded': String(opened), 'aria-label': 'Show details for ' + t.title, title: 'Details', onclick: () => {
+          const o = body.hidden; body.hidden = !o; caret.setAttribute('aria-expanded', String(o)); if (o) view.open.add(t.id); else view.open.delete(t.id);
+        } }, icon('down'));
+        return h('article', { class: 'tcard trow' + (t.closed ? ' closed' : ''), 'data-lid': t.id },
+          h('div', { class: 'trow-line' },
+            t.closed ? h('span', { class: 'chip' }, 'Closed') : h('span', { class: 'chip fs-' + tone }, st[0]),
+            h('b', { class: 'ttitle', title: t.title }, t.title),
+            h('span', { class: 'tgist faint small', title: gist }, gist),
+            h('span', { class: 'faint small twhen' }, ago(t.updated)),
+            h('span', { class: 'tact' },
+              t.live ? h('a', { class: 'btn small', href: '#/task/' + t.live, 'aria-label': 'Open ' + t.title }, 'Open') : t.interrupted ? h('button', { class: 'btn small', title: 'Carry on in its own folder and branch, with the same checks and settings', 'aria-label': 'Resume ' + t.title, onclick: (e) => resumeTask(t, e.currentTarget) }, icon('send'), 'Resume') : h('button', { class: 'btn small', 'aria-label': (t.closed ? 'Reopen and continue ' : 'Continue ') + t.title, onclick: () => continueTaskDialog(t) }, icon('send'), t.closed ? 'Reopen and continue' : 'Continue'),
+              t.closed ? h('button', { class: 'btn ghost small', 'aria-label': 'Reopen ' + t.title, onclick: () => closeTask(t, false) }, 'Reopen')
+              : h('button', { class: 'btn ghost small', title: 'Stop any run and move it to Finished. Nothing is deleted', 'aria-label': 'Close task ' + t.title, onclick: () => closeTask(t, true) }, icon('check'), 'Close task')),
+            caret),
+          body);
       };
       const lane = ([k, label, hint]) => {
         const items = by(k);
-        const cap = 24 * (1 + (view.more[k] || 0)); // a group draws 24 cards at a time, so hundreds of tasks stay quick
+        const cap = 8 * (1 + (view.more[k] || 0)); // a group draws 8 rows at a time, so a long list stays short and quick
         const d = h('details', { class: 'tlane tlane-' + k, open: !S.taskLaneShut[k], 'data-all': items.map((x) => x.id).join(' ') }, h('summary', {}, h('b', {}, label), h('span', { class: 'chip' }, String(items.length)), h('span', { class: 'sp' })),
-          items.length ? h('div', { class: 'tgrid' }, ...items.slice(0, cap).map(card), items.length > cap ? h('button', { type: 'button', class: 'btn ghost tmore', onclick: () => { view.more[k] = (view.more[k] || 0) + 1; draw(true); } }, 'Show ' + Math.min(24, items.length - cap) + ' more (' + (items.length - cap) + ' left)') : null) : h('p', { class: 'faint small tempty' }, 'No tasks here yet. A task moves here when it matches this group.'));
+          items.length ? h('div', { class: 'tlist' }, ...items.slice(0, cap).map(card), items.length > cap ? h('button', { type: 'button', class: 'btn ghost tmore', onclick: () => { view.more[k] = (view.more[k] || 0) + 1; draw(true); } }, 'Show ' + Math.min(8, items.length - cap) + ' more (' + (items.length - cap) + ' left)') : null) : h('p', { class: 'faint small tempty' }, 'No tasks here yet. A task moves here when it matches this group.'));
         d.addEventListener('toggle', () => { S.taskLaneShut[k] = !d.open; });
         return d;
       };

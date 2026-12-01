@@ -613,3 +613,17 @@ body.lpeek-open main.view:not([hidden]) { padding-right: 392px; }
 .lbar:focus-within > .lhint, .lbar:focus-within > .lnote, .bfilters:focus-within + .lbar > .lhint, .bfilters:focus-within + .lbar > .lnote { display: block; flex: 0 0 100%; }
 #board .lcount { display: none; }
 #board .bfilters .bsearch { flex: 0 1 420px; }
+
+/* the task list: one compact row per task, details on demand */
+.tlist { display: flex; flex-direction: column; gap: 6px; }
+.tcard.trow { padding: 6px 10px; }
+.trow-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.trow-line .ttitle { flex: 0 1 220px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow-line .tgist { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow-line .twhen { flex: none; white-space: nowrap; }
+.trow-line .tact { flex: none; display: inline-flex; gap: 6px; }
+.trow-line .chip { flex: none; }
+.tcaret { flex: none; padding: 2px 6px; min-height: 0; }
+.tcaret[aria-expanded="true"] .i { transform: rotate(180deg); }
+.trow-body { padding: 8px 0 4px 2px; display: flex; flex-direction: column; gap: 6px; }
+.trow-body p { margin: 0; }
