@@ -9,9 +9,8 @@ import (
 	"testing"
 )
 
-// TestBrowserAPIUsesOnlyLocalAPIPaths exercises the request wrapper with a
-// fake fetch, without starting the page or making any network calls.
-func TestBrowserAPIUsesOnlyLocalAPIPaths(t *testing.T) {
+// TestBrowserTaskRoutesAndAPI uses a fake browser environment and fetch.
+func TestBrowserTaskRoutesAndAPI(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node is not installed")
@@ -26,8 +25,8 @@ const requests = [];
 const window = { location: { origin }, addEventListener() {} };
 const live = { textContent: 'live', classList: { contains: () => false } };
 const document = { addEventListener() {}, getElementById: (id) => id === 'live' ? live : { hidden: true } };
-vm.runInNewContext(source.replace(/\n  boot\(\);\n/, '\n  window.dropOn = dropOn;\n'), {
-  window, document, Element: class {}, URL, setInterval() {},
+vm.runInNewContext(source.replace(/\n  boot\(\);\n/, '\n  window.taskUI = { dropOn, parseHash, waitingMessages };\n'), {
+  window, document, location: window.location, Element: class {}, URL, setInterval() {},
   fetch: async (url, opts) => {
     requests.push({ href: url.href, method: opts.method, marker: opts.headers['X-Cully-UI'] });
     // Leave queue starts in flight so the test only exercises request dispatch.
@@ -37,11 +36,25 @@ vm.runInNewContext(source.replace(/\n  boot\(\);\n/, '\n  window.dropOn = dropOn
 });
 (async () => {
   const { api } = window.CullyKit;
+  const { parseHash, dropOn, waitingMessages } = window.taskUI;
+  for (const [suffix, tab] of [
+    ['', 'chat'], ['/m/12', 'chat'], ['/details', 'graph'], ['/details/handoff', 'handoff'],
+    ['/details/checkpoints', 'checkpoints'], ['/details/changes', 'changes'], ['/details/calls', 'graph'],
+  ]) {
+    window.location.hash = '#/task/abc12345' + suffix;
+    const route = parseHash();
+    assert.equal(route.id, 'abc12345');
+    assert.equal(route.tab, tab);
+    assert.equal(route.m, suffix === '/m/12' ? 12 : 0);
+  }
+  const pending = { id: 'waiting', text: 'Same text' };
+  const sent = { id: 'delivered', text: pending.text, sent: true };
+  assert.deepEqual(waitingMessages({ queue: [pending, sent] }), [pending]);
   await api('/api/agents/task-1?tail=20', { method: 'GET' });
   await assert.rejects(api('https://other.example/api/info'), /Invalid Cully API path/);
   await assert.rejects(api('/assets/app.js'), /Invalid Cully API path/);
   await assert.rejects(api('/api/../assets/app.js'), /Invalid Cully API path/);
-  const drop = (data) => window.dropOn('working', { preventDefault() {}, dataTransfer: { getData: () => data } });
+  const drop = (data) => dropOn('working', { preventDefault() {}, dataTransfer: { getData: () => data } });
   await drop('queue:invalid/path');
   drop('queue:abc12345');
   assert.deepEqual(requests, [

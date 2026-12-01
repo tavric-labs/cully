@@ -2004,6 +2004,16 @@
   // The task detail graph pairs a zoomable timeline with the selected step.
   function mountTaskGraph(target, a) {
     const G = window.CullyGraph;
+    const sv = (tag, attrs, ...kids) => {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+        else el.setAttribute(k, v);
+      }
+      el.append(...kids);
+      return el;
+    };
     const st = { view: null, sel: null, scale: 1, tx: 0, ty: 0, L: null, groups: new Map(), moved: false };
     const canvas = h('div', { class: 'gw-canvas', tabindex: '0', role: 'application', 'aria-label': 'Task graph. Drag to move, scroll to zoom, left and right arrows to step between states, plus and minus to zoom, 0 to fit.' });
     const panel = h('aside', { class: 'gw-panel', 'aria-live': 'polite' });
@@ -2237,7 +2247,7 @@
     let v;
     try { v = await api('/api/agents/' + a.id + '/checkpoints'); } catch (e) { return h('section', { class: 'cpsec' }, h('div', { class: 'err' }, e.message)); }
     const sec = h('section', { class: 'cpsec' }, h('h3', {}, 'Checkpoints'));
-    if (!v.available) { sec.hidden = true; return sec; } // nothing to show, so no heading either
+    if (!v.available) { sec.append(h('p', { class: 'faint' }, v.revertBlock || 'Checkpoints are unavailable for this task.')); return sec; }
     if (v.shadow) sec.append(h('p', { class: 'faint small' }, 'This folder has no git, so Cully keeps its snapshots in a private repository inside its own folder. Nothing is added to your folder.'));
     if (!v.checkpoints.length) { sec.append(h('p', { class: 'faint' }, 'No checkpoints yet.')); return sec; }
     const when = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
