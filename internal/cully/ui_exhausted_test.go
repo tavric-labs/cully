@@ -98,7 +98,7 @@ func TestOutcomeMarksAndClears(t *testing.T) {
 	a.add(uiEvent{Kind: "user", Text: "go"})
 	a.add(uiEvent{Kind: "error", Text: "Codex refused the turn: You've hit your usage limit. Try again in 45 minutes."})
 	a.add(uiEvent{Kind: "result", Text: "The turn did not start.", Failed: true})
-	m.noteHarnessOutcome(a, uiFailed)
+	m.noteHarnessOutcome(a, uiFailed, time.Now())
 	u, ok := m.harnessExhaustion("codex", time.Now())
 	if !ok || u.Sub(time.Now()) < 44*time.Minute {
 		t.Fatalf("not marked: %v %v", u, ok)
@@ -107,7 +107,7 @@ func TestOutcomeMarksAndClears(t *testing.T) {
 	b := uiTestOutcomeAgent(m, "cursor")
 	b.add(uiEvent{Kind: "user", Text: "go"})
 	b.add(uiEvent{Kind: "error", Text: "could not start: no such file"})
-	m.noteHarnessOutcome(b, uiFailed)
+	m.noteHarnessOutcome(b, uiFailed, time.Now())
 	if _, ok := m.harnessExhaustion("cursor", time.Now()); ok {
 		t.Fatal("ordinary error hid cursor")
 	}
@@ -115,14 +115,14 @@ func TestOutcomeMarksAndClears(t *testing.T) {
 	c := uiTestOutcomeAgent(m, "codex")
 	c.add(uiEvent{Kind: "user", Text: "again"})
 	c.add(uiEvent{Kind: "result", Text: "done"})
-	m.noteHarnessOutcome(c, uiWaiting)
+	m.noteHarnessOutcome(c, uiWaiting, time.Now())
 	if _, ok := m.harnessExhaustion("codex", time.Now()); ok {
 		t.Fatal("success should clear")
 	}
 	// Claude is never learned from failures.
 	d := uiTestOutcomeAgent(m, "")
 	d.add(uiEvent{Kind: "error", Text: "usage limit reached"})
-	m.noteHarnessOutcome(d, uiFailed)
+	m.noteHarnessOutcome(d, uiFailed, time.Now())
 	if _, ok := uiExhaustedAt("claude", time.Now()); ok {
 		t.Fatal("claude comes from the limits data")
 	}
@@ -133,7 +133,7 @@ func TestHarnessAvailableMarksExhausted(t *testing.T) {
 	m.setLimits(0, uiLimits{FiveHour: uiWindow{Used: 100, Known: true, ResetsAt: time.Now().Add(time.Hour).Unix()}})
 	uiMarkExhausted("codex", time.Now().Add(time.Hour), "quota")
 	list := []uiHarnessChoice{{ID: "claude", Available: true}, {ID: "codex", Available: true}, {ID: "cursor"}}
-	m.markExhausted(list)
+	m.markExhausted(list, time.Now())
 	if !list[0].Exhausted || !list[1].Exhausted || list[2].Exhausted || list[0].Until == 0 {
 		t.Fatalf("%+v", list)
 	}
@@ -145,13 +145,14 @@ func TestHarnessAvailableMarksExhausted(t *testing.T) {
 
 func TestCursorLimitFailureHidesCursor(t *testing.T) {
 	m, _, _ := uiTestManager(t, "")
+	now := time.Date(2026, 11, 27, 14, 0, 0, 0, time.UTC)
 	a := uiTestOutcomeAgent(m, "cursor")
 	a.add(uiEvent{Kind: "user", Text: "go"})
 	a.add(uiEvent{Kind: "error", Text: "team has reached its usage limit, resets 12/1/2026"})
-	m.noteHarnessOutcome(a, uiFailed)
+	m.noteHarnessOutcome(a, uiFailed, now)
 	list := []uiHarnessChoice{{ID: "cursor", Available: true}}
-	m.markExhausted(list)
-	want := time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local)
+	m.markExhausted(list, now)
+	want := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	if !list[0].Exhausted || list[0].Until != want.Unix() {
 		t.Fatalf("%+v want until %d", list[0], want.Unix())
 	}

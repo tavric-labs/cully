@@ -385,6 +385,7 @@ func TestEventTailAndBeforePaging(t *testing.T) {
 	srv, m, repo := uiTestServer(t, true)
 	a := &uiAgent{id: "pg1", title: "t", repo: repo, tokens: m.cfg.Tokens, notify: make(chan struct{}), state: uiDone,
 		uses: map[string]uiToolUse{}, files: map[string]struct{}{}, done: make(chan struct{}), created: time.Now()}
+	close(a.done) // already finished: the cleanup must not wait on it
 	for i := 1; i <= 10; i++ {
 		a.addEvent(uiEvent{Kind: "text", Text: fmt.Sprintf("e%d", i)})
 	}
@@ -461,6 +462,7 @@ func TestEventStreamTailStartsFromTheLatest(t *testing.T) {
 	srv, m, repo := uiTestServer(t, true)
 	a := &uiAgent{id: "pg2", title: "t", repo: repo, tokens: m.cfg.Tokens, notify: make(chan struct{}), state: uiDone,
 		uses: map[string]uiToolUse{}, files: map[string]struct{}{}, done: make(chan struct{}), created: time.Now()}
+	close(a.done) // already finished: the cleanup must not wait on it
 	for i := 1; i <= 10; i++ {
 		a.addEvent(uiEvent{Kind: "text", Text: fmt.Sprintf("e%d", i)})
 	}

@@ -696,7 +696,7 @@ func (a *uiAgent) setState(s string) {
 	a.graphSync("state")
 	if a.mgr != nil {
 		a.mgr.saveTask(a) // the task is kept in the database, so it survives a restart
-		a.mgr.noteHarnessOutcome(a, s)
+		a.mgr.noteHarnessOutcome(a, s, time.Now())
 	}
 	if a.mgr != nil && (s == uiDone || s == uiFailed || s == uiStopped) {
 		a.mgr.bg.Add(1)

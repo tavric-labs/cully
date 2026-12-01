@@ -177,7 +177,7 @@ func (m *uiManager) harnessExhaustion(id string, now time.Time) (time.Time, bool
 // noteHarnessOutcome learns from how a task ended its turn. Only Codex and Cursor are learned this way.
 // An error in the latest turn that reads as a usage limit marks the harness; a turn that finished with
 // no such error clears it.
-func (m *uiManager) noteHarnessOutcome(a *uiAgent, state string) {
+func (m *uiManager) noteHarnessOutcome(a *uiAgent, state string, now time.Time) {
 	h := uiHarnessID(a.req.Harness)
 	if h == "claude" || (state != uiFailed && state != uiDone && state != uiWaiting) {
 		return
@@ -190,7 +190,6 @@ func (m *uiManager) noteHarnessOutcome(a *uiAgent, state string) {
 		}
 	}
 	finished := false
-	now := time.Now()
 	for _, e := range evs[start:] {
 		switch e.Kind {
 		case "error":
@@ -210,8 +209,7 @@ func (m *uiManager) noteHarnessOutcome(a *uiAgent, state string) {
 }
 
 // markExhausted adds what is known about used-up harnesses to the picker's list.
-func (m *uiManager) markExhausted(list []uiHarnessChoice) {
-	now := time.Now()
+func (m *uiManager) markExhausted(list []uiHarnessChoice, now time.Time) {
 	for i := range list {
 		if until, ok := m.harnessExhaustion(list[i].ID, now); ok {
 			list[i].Exhausted, list[i].Until = true, until.Unix()

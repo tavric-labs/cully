@@ -178,7 +178,7 @@ func TestADescriptionThatRestatesTheRequestIsReplacedByTheFacts(t *testing.T) {
 
 // What leaves the machine: no credentials, no personal addresses, bounded size.
 func TestPromptsCarryNoSecretsAndAreBounded(t *testing.T) {
-	m, cases := uiCorpusManager(t)
+	m, cases := uiCorpusManagerWithLarge(t, true)
 	rec := &uiPromptLog{}
 	m.cfg.Advisor = rec.advisor
 	for _, c := range cases {
