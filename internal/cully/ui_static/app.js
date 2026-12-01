@@ -3366,7 +3366,7 @@
       if (showFilters && !cached) listControls.replaceChildren(CullyLists.bar('tasks', all));
       results.setAttribute('aria-busy', 'false');
       results.replaceChildren(
-        shown.length ? h('div', { class: 'tlanes' }, ...order.filter(([k]) => by(k).length).map(lane)) : emptyCard(all.length ? 'No task matches' : 'No tasks yet', all.length ? 'Clear the search or filters to see them again.' : 'Describe what you want done and Cully starts an agent on it.', all.length ? '' : 'New task', '#/new'));
+        shown.length ? h('div', { class: 'tlanes' }, ...order.filter(([k]) => by(k).length).map(lane)) : emptyCard(all.length ? 'No task matches' : 'No tasks yet', all.length ? 'Clear the search or filters to see them again.' : 'Describe what you want done and Cully starts an agent on it.', '', '#/new'));
     }
     await draw();
   }

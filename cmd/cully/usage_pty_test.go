@@ -22,6 +22,9 @@ import (
 // Exercise the actual CLI dispatch, native launch arguments, callback process,
 // private state, and terminal repaint without installed agents or model calls.
 func TestMain(m *testing.M) {
+	// A service-managed state directory in the developer's environment would
+	// send fixtures to live state instead of each test's temporary HOME.
+	os.Unsetenv("CULLY_STATE_DIR")
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "_internal":

@@ -23,6 +23,9 @@ func TestMain(m *testing.M) {
 	// Set the fixture timezone before tests start background panel workers.
 	// Per-test writes race with time.Now in those workers.
 	time.Local = time.UTC
+	// A service-managed state directory in the developer's environment would
+	// send fixtures to live state instead of each test's temporary HOME.
+	os.Unsetenv("CULLY_STATE_DIR")
 	// PTY fixtures must not inherit an unsupported terminal from the developer
 	// running the suite. Rejection tests supply their own terminal profile.
 	program := "gnome-terminal"

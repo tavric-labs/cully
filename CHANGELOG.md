@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep the Go test suites independent of a `CULLY_STATE_DIR` set in the developer's environment, so fixtures no longer write to live Cully state.
+
+- Drop the duplicate "New task" button from the empty task list; the header already has one.
+
 - Record in the contributor guide that the browser UI supports desktop browsers only, not mobile or narrow layouts.
 
 - Show the signed-in account name in the browser UI even when the server runs under a UID with no system account, as in the Docker task server.
