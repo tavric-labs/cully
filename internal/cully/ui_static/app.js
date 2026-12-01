@@ -353,11 +353,11 @@
     if (p[0] === 'harness') return { name: 'harness', tab: p[1] || '' };
     if (p[0] === 'setup') return { name: 'setup' };
     if (p[0] === 'improve') return { name: 'improve', tab: p[1] || 'ideas' };
-    if (p[0] === 'dashboard') return { name: 'dashboard', panel: p[1] || 'overview', kind: p[2] || '' };
+    if (p[0] === 'dashboard') return { name: 'dashboard', panel: p[1] || 'overview', kind: p[2] || '', sub: p[3] || '' }; // panel/tab/sub-filter
     if (p[0] === '') return { name: 'home' };
     return { name: 'notfound', path: p.join('/') };
   }
-  const REDIRECT = { health: 'library', jobs: 'background', status: 'savings', timeline: 'activity', replay: 'activity', handoff: 'activity', suggestions: 'advisor', impact: 'savings', rescue: 'overview' };
+  const REDIRECT = { status: 'overview/savings', timeline: 'activity', replay: 'activity', handoff: 'activity/folder', suggestions: 'advisor', impact: 'overview/savings', rescue: 'overview', savings: 'overview/savings', health: 'library', jobs: 'background', evals: 'library/evals', scout: 'advisor/scout', history: 'activity/history' };
   // The last line of defence: a view that throws while it draws (an odd answer, a bug) must not blank the page.
   // The shell stays, and a card at the top of the visible view says so, with one button to draw it again.
   function clearBoundary() { const c = document.getElementById('boundary'); if (c) c.remove(); }
@@ -389,7 +389,7 @@
     if (location.hash === '#/background') { location.replace('#/dashboard/background'); return; }
     if (/^#\/agent\//.test(location.hash)) { location.replace(location.hash.replace('#/agent/', '#/task/')); return; }
     S.route = parseHash();
-    if (S.route.name === 'dashboard' && REDIRECT[S.route.panel]) { location.replace('#/dashboard/' + REDIRECT[S.route.panel]); return; }
+    if (S.route.name === 'dashboard' && REDIRECT[S.route.panel]) { location.replace('#/dashboard/' + REDIRECT[S.route.panel] + (S.route.panel === 'history' && S.route.kind ? '/' + S.route.kind : '')); return; }
     const section = S.route.name === 'harness' ? 'harness' : S.route.name === 'team' ? 'team' : S.route.name === 'board' ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
     const navKey = { agents: 'tasks', board: 'tasks', harness: 'setup', improve: 'setup' }[section] || section; // Board is a Tasks view; Harness and Improve Cully live in Setup
     for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('active', a.dataset.route === navKey);
@@ -1377,7 +1377,7 @@
       const label = (({ ok: '✓ ', failed: '✗ ', skipped: '– ', running: '● ' })[s.status] || '') + s.name;
       const look = s.name === 'scout' || s.name === 'recall';
       return look && s.status !== 'skipped'
-        ? h('button', { class: 'step ' + s.status, title: 'See what the ' + s.name + ' searched and found', onclick: () => { location.hash = '#/dashboard/scout'; } }, label)
+        ? h('button', { class: 'step ' + s.status, title: 'See what the ' + s.name + ' searched and found', onclick: () => { location.hash = '#/dashboard/advisor/scout'; } }, label)
         : h('span', { class: 'step ' + s.status, title: s.detail || '' }, label);
     }));
     const tabLabel = (k, label) => label + (k === 'changes' && a.files && a.files.length ? ' (' + a.files.length + (a.files.length >= 50 ? '+' : '') + ')' : k === 'calls' && S.feed && S.feed.calls.length ? ' (' + S.feed.calls.length + ')' : '');
@@ -2665,8 +2665,8 @@
     const line = (ic, title, text, extra, href, label) => h('li', { class: 'bg-row' }, h('span', { class: 'bg-ic' }, icon(ic)), h('div', { class: 'bg-main' }, h('b', {}, title), h('span', { class: 'faint' }, text), extra),
       href ? h('a', { class: 'btn ghost small', href }, label) : null);
     for (const a of r.agents) work.push(line('spark', a.name, (a.scope === 'global' ? 'An agent for all your projects is' : 'An agent is') + ' doing its work now, for ' + ago(a.started).replace(' ago', ''), null, a.taskId ? '#/task/' + a.taskId : null, 'Open the task'));
-    for (const e of r.evals) work.push(line('check', 'Eval running', e.task + (e.status === 'judging' ? ' (being judged)' : ''), null, e.agentId ? '#/task/' + e.agentId : '#/dashboard/evals', 'Open'));
-    for (const c of r.scouts) work.push(line('search', 'Scout searching the web', c.query + ', ' + c.steps + (c.steps === 1 ? ' step' : ' steps') + ' so far', null, '#/dashboard/scout', 'Watch it'));
+    for (const e of r.evals) work.push(line('check', 'Eval running', e.task + (e.status === 'judging' ? ' (being judged)' : ''), null, e.agentId ? '#/task/' + e.agentId : '#/dashboard/library/evals', 'Open'));
+    for (const c of r.scouts) work.push(line('search', 'Scout searching the web', c.query + ', ' + c.steps + (c.steps === 1 ? ' step' : ' steps') + ' so far', null, '#/dashboard/advisor/scout', 'Watch it'));
     for (const a of r.advisor) work.push(line('spark', 'Advisor reviewing', a.title, null, '#/dashboard/advisor', 'See advice'));
     if (r.naming.on && r.naming.pending > 0) {
       const total = r.naming.done + r.naming.pending; const bar = h('span', { class: 'fbar' }, fill(Math.round(r.naming.done * 100 / total)));
@@ -2956,7 +2956,7 @@
   async function evalFactsCard() {
     const f = await api('/api/evals/facts').catch(() => null);
     if (!f || !f.lines.length) return null;
-    return h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Eval results'), h('a', { class: 'linkbtn sp', href: '#/dashboard/evals' }, 'Evals')),
+    return h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Eval results'), h('a', { class: 'linkbtn sp', href: '#/dashboard/library/evals' }, 'Evals')),
       h('ul', { class: 'attn-list' }, ...f.lines.map((l) => h('li', {}, icon(f.regressed ? 'alert' : 'check'), h('div', {}, l)))),
       h('p', { class: 'faint small' }, 'Counted from the stored runs of ' + cnt(f.graded, 'eval') + '. Nothing was asked of a model.'));
   }
@@ -3003,7 +3003,7 @@
   }
   async function renderEvals(out, head) {
     const [cases, runs] = await Promise.all([api('/api/sessions/evals').catch(() => []), api('/api/evals/runs').catch(() => [])]);
-    const live = () => S.route.name === 'dashboard' && S.route.panel === 'evals';
+    const live = () => S.route.name === 'dashboard' && S.route.panel === 'library';
     const again = () => renderEvals(out, head);
     const active = runs.some((r) => r.status === 'running' || r.status === 'judging');
     const start = async (c, btn) => { btn.disabled = true; try { await api('/api/evals/' + c.id + '/run', { method: 'POST' }); toast('Started. A fresh agent is working on this goal.'); again(); } catch (e) { toast(e.message, true); btn.disabled = false; } };
@@ -4098,7 +4098,7 @@
         h('button', { type: 'button', class: 'folderrow', onclick: (e) => run(e.currentTarget, '/api/coach/run', () => 'The coach has new suggestions') }, icon('refresh'), h('span', { class: 'fr-main' }, h('b', {}, 'Ask the coach again'), h('small', { class: 'faint' }, ago(c.at) ? 'Last read ' + c.based + (c.based === 1 ? ' session, ' : ' sessions, ') + ago(c.at) : 'Reads your analysed sessions'))),
         h('button', { type: 'button', class: 'folderrow', onclick: (e) => run(e.currentTarget, '/api/job-suggestions/run', (r) => (r.added ? r.added + ' background job ' + (r.added === 1 ? 'proposal' : 'proposals') : 'Nothing repeats enough to need a background job yet.')) }, icon('spark'), h('span', { class: 'fr-main' }, h('b', {}, 'Look for jobs'), h('small', { class: 'faint' }, 'Chores one fixed command can do'))),
         h('button', { type: 'button', class: 'folderrow', onclick: () => { S.inboxArchived = !archived; again(); } }, icon('folder'), h('span', { class: 'fr-main' }, h('b', {}, archived ? 'Show waiting' : 'Show archived')),),
-        h('a', { class: 'folderrow', href: '#/dashboard/history' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'History of changes'), h('small', { class: 'faint' }, 'Every change, with undo'))))));
+        h('a', { class: 'folderrow', href: '#/dashboard/activity/history' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'History of changes'), h('small', { class: 'faint' }, 'Every change, with undo'))))));
     const chip = (v, label, n) => h('button', { type: 'button', class: 'ssf' + (filter === v ? ' on' : ''), 'aria-pressed': String(filter === v), onclick: () => { S.adviceFilter = v; again(); } }, label, h('span', { class: 'ssn' }, String(n)));
     const row = (x) => {
       const it = coachOf(x);
@@ -4389,10 +4389,10 @@
 
   // ----- structure -----
   const DASH = [
-    [null, [['overview', 'Overview', 'What needs you']]],
-    ['Work', [['advisor', 'Advisor', 'Advice for your tasks'], ['library', 'Session library', 'Every past session, how it ended'], ['evals', 'Evals', 'Test cases and their runs'], ['scout', 'Scout', 'Live searches and findings'], ['history', 'History of changes', 'Every change, with undo'], ['activity', 'Activity', 'What was done, step by step']]],
-    ['Cost and background', [['savings', 'Savings', 'What Cully saved and cost'], ['background', 'Background work', 'What runs by itself, on a schedule, and what it costs']]],
+    [null, [['overview', 'Overview', 'What needs you, and what Cully saved'], ['advisor', 'Advisor', 'Advice for your tasks, and Scout'], ['library', 'Session library', 'Past sessions, how they ended, and evals'], ['activity', 'Activity', 'What was done, and every change with undo'], ['background', 'Background work', 'What runs by itself, on a schedule, and what it costs']]],
   ];
+  // Tabs inside a page: the first has no suffix in the address, the others are #/dashboard/<page>/<tab>.
+  const DASH_TABS = { overview: [['', 'Overview'], ['savings', 'Savings']], advisor: [['', 'For your tasks'], ['terminal', 'From terminals'], ['scout', 'Scout']], library: [['', 'Sessions'], ['evals', 'Evals']], activity: [['', 'Feed'], ['folder', 'This folder'], ['history', 'History of changes']] };
   const DASH_TITLES = Object.fromEntries(DASH.flatMap(([, items]) => items.map(([k, t, d]) => [k, [t, d]])));
   const fmtTokens = (n) => {
     if (n == null || n === '' || !Number.isFinite(+n)) return '—'; // never NaN or undefined
@@ -4499,7 +4499,7 @@
     const drafts = agents.filter((x) => !x.approved);
     if (drafts.length) extra.push({ icon: 'check', text: drafts.length + (drafts.length === 1 ? ' agent is a draft waiting for your approval' : ' agents are drafts waiting for your approval'), label: 'Review', href: '#/agents' });
     if (proposals.length) extra.push({ icon: 'spark', text: 'Cully noticed work you repeat and proposed ' + proposals.length + (proposals.length === 1 ? ' agent' : ' agents'), label: 'Look', href: '#/agents' });
-    if (evalFacts && evalFacts.regressed) extra.push({ icon: 'alert', text: evalFacts.lines[0], label: 'Look', href: '#/dashboard/evals' });
+    if (evalFacts && evalFacts.regressed) extra.push({ icon: 'alert', text: evalFacts.lines[0], label: 'Look', href: '#/dashboard/library/evals' });
     // The harness compacts its own history near the limit, so a full window is not a problem. Many compactions are: detail from early on is gone.
     const worn = S.agents.filter((x) => x.context && x.context.compactions >= 3 && ['working', 'waiting'].includes(x.state));
     for (const x of worn) extra.push({ icon: 'alert', text: '"' + x.title + '" has been compacted ' + x.context.compactions + ' times, so early details may be lost', label: 'Look', href: '#/task/' + x.id });
@@ -4518,7 +4518,6 @@
     const kpis = h('div', { class: 'kpis' },
       statTile(week.length ? dur(sec(week)) : 'No sessions', 'Time worked, 7 days', week.length ? week.length + (week.length === 1 ? ' session' : ' sessions') + ': ' + Object.entries(byHarness).map(([k, v]) => (AGENT_LABEL[k] || k) + ' ' + v).join(', ') : 'Sessions from every harness count here', { delta: week.length ? trend : null, series: perDay((x) => x.activeSec || 0) }),
       statTile(impact && impact.net > 0 ? fmtTokens(impact.net) : 'Nothing yet', 'Cully saved, 14 days', impact && impact.net > 0 ? 'tokens, after what Cully itself used' : 'Skipped analyses and memory hits show up here', { series: impact && impact.net > 0 ? (impact.daily || []).map((d) => +d.saved || 0) : null }),
-      usage && usage.tasks ? statTile(fmtTokens(usage.tokens), 'Task tokens, 7 days', usage.cachedShare + '% from cache, about ' + fmtTokens(usage.saved) + ' saved', { series: (usage.daily || []).map((d) => +d.tokens || 0) }) : statTile('None yet', 'Task tokens, 7 days', 'Shows once a task finishes'),
       avgHealth == null ? statTile('Not judged', 'Session health', 'Start analysing sessions') : statTile(String(avgHealth), 'Session health', judged.filter((x) => x.completed === 'yes').length + ' of ' + judged.length + ' finished the job', { meter: avgHealth }));
     // Right now.
     // Tasks waiting on you are already in the list at the top, so this card is about what is moving.
@@ -4537,33 +4536,16 @@
     const lookCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Worth a look'), h('a', { class: 'linkbtn sp', href: '#/dashboard/library' }, 'Session library')),
       attention.length || failedTasks.length ? h('ul', { class: 'attn-list' }, ...failedTasks.map((x) => h('li', {}, dot(x), h('div', {}, h('a', { class: 'rt', href: '#/task/' + x.id }, x.title), h('div', { class: 'faint small' }, 'Failed' + (x.last ? ': ' + uiClipText(x.last, 90) : ''))))), ...attention.map((x) => h('li', {}, ring(x.health, 34), h('div', {}, sessionLink(x), harnessChip(x.agent), h('div', { class: 'faint small' }, (x.signals || []).join('. ') || 'Low health')))))
         : h('p', { class: 'faint small' }, judged.length ? 'Every session this week looks healthy.' : 'Once your sessions are analysed, the ones that went wrong show here.'),
-      evalFacts && evalFacts.lines.length ? h('ul', { class: 'attn-list' }, ...evalFacts.lines.map((l) => h('li', {}, icon(evalFacts.regressed ? 'alert' : 'check'), h('div', {}, h('a', { class: 'rt', href: '#/dashboard/evals' }, 'Evals'), h('div', { class: 'faint small' }, l))))) : null,
+      evalFacts && evalFacts.lines.length ? h('ul', { class: 'attn-list' }, ...evalFacts.lines.map((l) => h('li', {}, icon(evalFacts.regressed ? 'alert' : 'check'), h('div', {}, h('a', { class: 'rt', href: '#/dashboard/library/evals' }, 'Evals'), h('div', { class: 'faint small' }, l))))) : null,
       coach && coach.items.length ? h('div', { class: 'coachline' }, h('span', { class: 'kind' }, COACH_KIND[coach.items[0].kind] || coach.items[0].kind), h('div', {}, h('b', {}, coach.items[0].title), h('div', { class: 'faint small' }, coach.items[0].how)), h('button', { class: 'btn small', onclick: () => pushSuggestion(coach.items[0]) }, 'Apply')) : null);
-    // Harness mix and agents.
-    const mixTotal = Object.values(byHarness).reduce((n, v) => n + v, 0);
-    const mix = mixTotal ? h('div', {}, h('span', { class: 'opt-label' }, 'Sessions by harness, 7 days'), h('div', { class: 'stackbar' }, ...Object.entries(byHarness).map(([k, v]) => { const i = h('i', { class: 'seg-' + k, title: (AGENT_LABEL[k] || k) + ': ' + v }); i.style.width = (v / mixTotal * 100) + '%'; return i; })),
-      h('div', { class: 'row legend' }, ...Object.entries(byHarness).map(([k, v]) => h('span', { class: 'chip harness h-' + k }, (AGENT_LABEL[k] || k) + ' ' + v)))) : null;
     const limitsCard = h('section', { class: 'lib-card' }, h('b', {}, 'Usage limits'),
       ...((limitsAll && limitsAll.claude.length) ? limitsAll.claude.map((l) => h('div', { class: 'lim-acct' }, h('span', { class: 'chip harness h-claude' }, 'Claude'), h('span', { class: 'faint small' }, l.account), limitBar('Last 5 hours', l.limits.fiveHour), limitBar('Last 7 days', l.limits.sevenDay), limitsCheckBtn(l.limits.seen))) : [h('p', { class: 'faint small' }, 'Claude reports its limits when a task runs; none has run since this page started.'), limitsCheckBtn(0)]),
       limitsAll && limitsAll.codex && limitsAll.codex.limits ? h('div', { class: 'lim-acct' }, h('span', { class: 'chip harness h-codex' }, 'Codex'), limitBar('Primary window', limitsAll.codex.limits.fiveHour), limitBar('Secondary window', limitsAll.codex.limits.sevenDay)) : h('p', { class: 'faint small' }, 'Codex has not reported limits in its recent sessions.'),
       h('p', { class: 'faint small' }, 'Cursor does not record usage limits.'));
-    const approved = agents.filter((x) => x.approved);
-    const teamCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Your agents'), h('a', { class: 'linkbtn sp', href: '#/agents' }, 'Manage')),
-      agents.length || proposals.length ? h('p', { class: 'faint small' }, approved.length + (approved.length === 1 ? ' approved' : ' approved') + (drafts.length ? ', ' + drafts.length + ' draft' + (drafts.length === 1 ? '' : 's') : '') + (proposals.length ? ', ' + proposals.length + ' proposed by Cully' : '') + '. ' + approved.filter((x) => x.enabled).length + ' on a schedule.')
-        : h('p', { class: 'faint small' }, 'No agents yet. Cully proposes one when it sees work you repeat, or you can create your own.'),
-      mix);
     out.replaceChildren(head(refreshBtn(() => drawPanel('overview', true))),
       h('div', { id: 'needs', class: 'overview-needs' }),
       kpis,
-      h('div', { class: 'insight-grid' }, nowCard, lookCard, teamCard, limitsCard),
-      h('div', { class: 'glance' },
-        h('a', { class: 'glance-row', href: '#/dashboard/savings' }, h('span', { class: 'gl' }, 'Savings'), h('span', { class: 'gv' }, impact && impact.net > 0 ? 'Cully saved about ' + fmtTokens(impact.net) + ' tokens in 14 days' : 'Nothing saved yet'), h('span', { class: 'ga' }, 'Details')),
-        h('a', { class: 'glance-row', href: '#/setup' }, h('span', { class: 'gl' }, 'Setup'), h('span', { class: 'gv' }, !setup ? 'Not checked' : setup.allReady ? 'Everything is connected' : 'Needs attention'), h('span', { class: 'ga' }, 'Details')),
-        h('a', { class: 'glance-row', href: '#/dashboard/library' }, h('span', { class: 'gl' }, 'Library'), h('span', { class: 'gv' }, lib ? cnt(lib.totals.sessions, 'session') + ', ' + lib.totals.analyzed + ' named' : 'Not available'), h('span', { class: 'ga' }, 'Details')),
-        h('a', { class: 'glance-row', href: '#/dashboard/activity' }, h('span', { class: 'gl' }, 'This folder'), h('span', { class: 'gv' }, activity && activity.recorded ? activity.facts.edits + (activity.facts.edits === 1 ? ' edit' : ' edits') + ' recorded' : 'Nothing recorded yet'), h('span', { class: 'ga' }, 'Details'))),
-      h('section', { class: 'start-else' }, h('h3', {}, 'Start somewhere else'), h('p', { class: 'faint' }, 'Choose any folder on this machine and start a new task there.'),
-        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => openFolderChooser() }, icon('folder'), 'Choose a folder'),
-          ...recentFolders(5).filter((r) => r.path !== S.opts.repo).map((r) => h('button', { class: 'chip', title: r.path, onclick: () => startIn(r.path) }, icon('folder'), r.name)))));
+      h('div', { class: 'insight-grid' }, nowCard, lookCard, limitsCard));
     renderNeeds();
   }
 
@@ -4840,7 +4822,7 @@
     const v = { ...raw, days: n0(raw.days) || days, sessions: n0(raw.sessions), saved: n0(raw.saved), cost: n0(raw.cost), net: n0(raw.net), memoryHits: n0(raw.memoryHits), analysesSkipped: n0(raw.analysesSkipped), loopsCaught: n0(raw.loopsCaught), wasteSessions: n0(raw.wasteSessions != null ? raw.wasteSessions : raw.oversized), wasteTokens: n0(raw.wasteTokens),
       daily: (Array.isArray(raw.daily) ? raw.daily : []).map((d) => ({ date: String((d && d.date) || ''), saved: n0(d && d.saved) })) };
     const u = await api('/api/usage?days=' + days).catch(() => null);
-    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Period' }, ...[7, 14, 30].map((d) => h('button', { type: 'button', class: d === days ? 'on' : '', 'aria-pressed': String(d === days), onclick: () => { S.dashSig = ''; drawPanel('savings', true, d); } }, d + ' days')));
+    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Period' }, ...[7, 14, 30].map((d) => h('button', { type: 'button', class: d === days ? 'on' : '', 'aria-pressed': String(d === days), onclick: () => { S.dashSig = ''; drawPanel('overview', true, d); } }, d + ' days')));
     const total = v.saved + v.cost;
     const bar = h('div', { class: 'balance', role: 'img', 'aria-label': 'Saved versus spent' }, h('span', { class: 'saved' }), v.cost > 0 ? h('span', { class: 'cost' }) : null);
     bar.querySelector('.saved').style.flexGrow = String(v.saved); // an empty track, not a full green bar, when nothing was saved or spent
@@ -4850,7 +4832,7 @@
     const bars = anySaved ? barChart(v.daily.map((d, i) => ({ v: d.saved, x: dlabel(d.date, i, v.daily.length), tip: d.date + ': ' + fmtTokens(d.saved) + ' tokens saved' })), { title: 'Tokens saved per day', unit: ' a day', aria: 'Tokens saved per day over the last ' + v.days + ' days' })
       : h('p', { class: 'faint small vc-none' }, 'No savings recorded in this period yet. Skipped analyses and memory lookups that found prior work show up here as they happen.');
     const stat = (n, label, note) => statTile(n, label, note);
-    out.replaceChildren(head(seg, refreshBtn(() => drawPanel('savings', true, days))),
+    out.replaceChildren(head(seg, refreshBtn(() => drawPanel('overview', true, days))),
       h('div', { class: 'hero-sav' },
         h('p', { class: 'big' }, v.net > 0 ? ['Cully saved about ', h('b', {}, fmtTokens(v.net)), ' tokens in the last ' + v.days + ' days.'] : 'Cully has not saved anything yet in the last ' + v.days + ' days.'),
         v.sessions ? h('p', { class: 'faint' }, 'Across ' + v.sessions + (v.sessions === 1 ? ' recorded session.' : ' recorded sessions.')) : h('p', { class: 'faint' }, 'No sessions recorded in this period.'),
@@ -5015,9 +4997,9 @@
         : emptyCard(period === 'today' ? 'Nothing yet today' : 'Nothing in this period', 'Tasks, agent runs, evals, scouts and advice show up here as they happen. Try a longer period.', 'Start a task', '#/'));
     out.replaceChildren(head(refreshBtn(again)), activityTabs('feed'), h('div', { class: 'actwrap' }, main, side));
   }
-  const activityTabs = (on) => h('div', { class: 'row filters' }, h('button', { type: 'button', class: 'toggle' + (on === 'feed' ? ' on' : ''), onclick: () => { S.activityTab = 'feed'; drawPanel('activity', true); } }, 'Feed'), h('button', { type: 'button', class: 'toggle' + (on === 'folder' ? ' on' : ''), onclick: () => { S.activityTab = 'folder'; drawPanel('activity', true); } }, 'This folder'));
+  const activityTabs = () => null; // the tabs live in the page header now
   async function renderActivity(out, head, filter) {
-    if ((S.activityTab || 'feed') === 'feed') { await renderFeed(out, head); return; }
+    if ((S.route.kind || '') !== 'folder') { await renderFeed(out, head); return; }
     const repo = encodeURIComponent(S.opts.repo || '');
     const [sum, data] = await Promise.all([api('/api/handoff?repo=' + repo), api('/api/activity?repo=' + repo)]);
     const chips = h('div', { class: 'row filters' }, ...[['all', 'Everything'], ['files', 'Files'], ['commands', 'Commands and checks'], ['problems', 'Problems']].map(([k, l]) => h('button', { type: 'button', class: 'toggle' + (k === filter ? ' on' : ''), onclick: () => { S.activityFilter = k; drawPanel('activity', true); } }, l)));
@@ -5039,35 +5021,38 @@
     const out = $('panel');
     if (!DASH_TITLES[name]) { out.replaceChildren(toolbar('Page not found', ''), h('div', { class: 'emptycard' }, h('h3', {}, 'There is no dashboard page called "' + name + '"'), h('p', {}, 'The address may be out of date. Pick a page from the list on the left.'), h('a', { class: 'btn small', href: '#/dashboard/overview' }, 'Go to Overview'))); return; }
     const [title, sub] = DASH_TITLES[name];
-    const head = (...actions) => toolbar(title, sub, ...actions);
+    const tab = S.route.kind || '';
+    const tabs = DASH_TABS[name];
+    const view = tabs && tabs.some(([k]) => k === tab) && tab !== '' && !(name === 'advisor' && tab === 'terminal') && !(name === 'activity' && tab === 'folder') ? tab : name;
+    const head = (...actions) => !tabs ? toolbar(title, sub, ...actions) : h('div', { class: 'dashhead' }, toolbar(title, sub, ...actions),
+      h('nav', { class: 'dtabs', 'aria-label': title + ' sections' }, ...tabs.map(([k, l]) => h('a', { class: k === tab ? 'on' : '', href: '#/dashboard/' + name + (k ? '/' + k : ''), 'aria-current': k === tab ? 'page' : null }, l))));
     const again = () => drawPanel(name, true);
     const live = () => S.route.name === 'dashboard' && S.route.panel === name;
     try {
-      if (name === 'history') { out.replaceChildren(head(), loadingCard()); const body = await window.CullyLedger.page(S.route.kind, () => drawPanel('history', true)); if (live()) out.replaceChildren(head(), body); return; }
-      if (name === 'advisor' || name === 'scout') {
+      if (view === 'history') { out.replaceChildren(head(), loadingCard()); const body = await window.CullyLedger.page(S.route.sub, () => drawPanel('activity', true)); if (live()) out.replaceChildren(head(), body); return; }
+      if (name === 'advisor') {
         if (force && !S.dashSig) out.replaceChildren(head(), loadingCard());
-        const data = await api(name === 'advisor' ? '/api/advice' : '/api/scout');
-        const runs = name === 'scout' ? await api('/api/scout/runs').catch(() => []) : null;
-        const sig = JSON.stringify(data) + JSON.stringify(runs) + (S.advisorTab || '');
+        const data = await api(view === 'scout' ? '/api/scout' : '/api/advice');
+        const runs = view === 'scout' ? await api('/api/scout/runs').catch(() => []) : null;
+        const sig = JSON.stringify(data) + JSON.stringify(runs) + (S.route.kind || '');
         if (!force && sig === S.dashSig) return;
         S.dashSig = sig;
         if (!live()) return;
-        if (name === 'advisor') {
-          const tab = S.advisorTab || 'agents';
-          const tabs = h('div', { class: 'seg', role: 'group', 'aria-label': 'Source' }, ...[['agents', 'For your tasks'], ['terminal', 'From terminal sessions']].map(([k, l]) => h('button', { type: 'button', class: k === tab ? 'on' : '', 'aria-pressed': String(k === tab), onclick: () => { S.advisorTab = k; drawPanel('advisor', true); } }, l)));
+        if (view !== 'scout') {
+          const tab = S.route.kind === 'terminal' ? 'terminal' : 'agents';
           let body;
           if (tab === 'terminal') { const text = await api('/api/panel/suggestions?repo=' + encodeURIComponent(S.opts.repo || '')); body = renderText('suggestions', text); } else body = renderAdvisor(data);
           if (!live()) return;
-          out.replaceChildren(head(tabs, refreshBtn(again)), tab === 'agents' ? await evalFactsCard() : null, tab === 'agents' ? await adviceBoard(again) : null, tab === 'agents' && !data.length ? null : body);
+          out.replaceChildren(head(refreshBtn(again)), tab === 'agents' ? await evalFactsCard() : null, tab === 'agents' ? await adviceBoard(again) : null, tab === 'agents' && !data.length ? null : body);
         } else out.replaceChildren(head(refreshBtn(again)), await scoutAuto(again), renderScout(data, runs), await scoutHistory());
         return;
       }
       out.replaceChildren(head(), loadingCard());
+      if (view === 'savings') { const d = arg || S.savingsDays || 14; S.savingsDays = d; if (live()) await renderSavings(out, head, d); return; }
       if (name === 'overview') { await renderOverview(out, head); return; }
-      if (name === 'evals') { if (live()) await renderEvals(out, head); return; }
+      if (view === 'evals') { if (live()) await renderEvals(out, head); return; }
       if (name === 'library') { if (live()) await renderLibrary(out, head); return; }
       if (name === 'permissions') { if (live()) await renderPermissions(out, head); return; }
-      if (name === 'savings') { const d = arg || S.savingsDays || 14; S.savingsDays = d; if (live()) await renderSavings(out, head, d); return; }
       if (name === 'activity') { await renderActivity(out, head, S.activityFilter || 'all'); return; }
       if (name === 'background') {
         if (!live() || !window.CullyBackground) return;
@@ -5089,7 +5074,7 @@
   function mountDashboard(name) {
     $('panels').replaceChildren(...DASH.flatMap(([group, items]) => [
       group ? h('div', { class: 'navgroup' }, group) : null,
-      ...items.map(([k, t, d]) => h('a', { class: k === name ? 'on' : '', href: '#/dashboard/' + k, title: d, 'aria-current': k === name ? 'page' : null }, h('b', {}, t), k === name ? h('span', {}, d) : null)),
+      ...items.map(([k, t, d]) => h('a', { class: k === name ? 'on' : '', href: '#/dashboard/' + k, title: d, 'aria-current': k === name ? 'page' : null }, h('b', {}, t))),
     ]).filter(Boolean));
     S.dashSig = '';
     drawPanel(name, true);
@@ -6479,7 +6464,7 @@
     setCount($('dbadge'), unread);
     renderRail();
     checkAttention();
-    if (S.route.name === 'dashboard' && (S.route.panel === 'advisor' || S.route.panel === 'scout')) drawPanel(S.route.panel, false);
+    if (S.route.name === 'dashboard' && S.route.panel === 'advisor') drawPanel('advisor', false);
     if (S.route.name === 'dashboard' && S.route.panel === 'overview') renderNeeds();
     if (S.route.name === 'home') renderFleet();
     if (S.route.name === 'board') renderBoard();
