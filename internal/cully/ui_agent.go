@@ -205,8 +205,10 @@ type uiManager struct {
 	}
 	limitMu       sync.Mutex
 	accountLimits map[int]uiLimits
-	libCache      uiSWR // the session library as a ready JSON body, see ui_apicache.go
-	setupCache    uiSWR // the setup state, the same way
+	claudeRetryAt map[int]time.Time // cooldowns learned from quota failures
+	limitsChanged chan struct{}     // wakes tasks waiting for a subscription account
+	libCache      uiSWR             // the session library as a ready JSON body, see ui_apicache.go
+	setupCache    uiSWR             // the setup state, the same way
 	codexLim      uiCodexLimitsCache
 	identities    []*uiIdentity
 	coachMu       sync.Mutex
@@ -448,7 +450,8 @@ func (m *uiManager) start(req uiStartRequest) (*uiAgent, error) {
 		branch:   branch,
 		worktree: worktree,
 		tokens:   m.cfg.Tokens, mgr: m, state: uiPreparing,
-		notify: make(chan struct{}), uses: map[string]uiToolUse{}, files: map[string]struct{}{}, done: make(chan struct{}),
+		stopSignal: make(chan struct{}),
+		notify:     make(chan struct{}), uses: map[string]uiToolUse{}, files: map[string]struct{}{}, done: make(chan struct{}),
 	}
 	if req.Loop {
 		a.harness = newUIHarness(req)
@@ -543,7 +546,10 @@ type uiAgent struct {
 		Close() error
 	}
 	stopped       bool
-	pending       int // turns sent and not yet answered by a result
+	stopSignal    chan struct{}
+	claudeWrite   sync.Mutex // keep in-flight messages in the same order as the wire
+	claudeInput   []string   // in-flight messages on the subscription Claude process
+	pending       int        // turns sent and not yet answered by a result
 	harness       *uiHarness
 	runInfo       *uiRunInfo
 	model         string  // reported by the agent when it starts
@@ -690,7 +696,7 @@ func (a *uiAgent) setState(s string) {
 	a.graphSync("state")
 	if a.mgr != nil {
 		a.mgr.saveTask(a) // the task is kept in the database, so it survives a restart
-		a.mgr.noteHarnessOutcome(a, s)
+		a.mgr.noteHarnessOutcome(a, s, time.Now())
 	}
 	if a.mgr != nil && (s == uiDone || s == uiFailed || s == uiStopped) {
 		a.mgr.bg.Add(1)
@@ -749,6 +755,7 @@ func uiAgentEnv(token string) []string {
 		k, _, _ := strings.Cut(kv, "=")
 		switch {
 		case k == "ANTHROPIC_API_KEY", k == "ANTHROPIC_AUTH_TOKEN", k == "CLAUDE_CODE_OAUTH_TOKEN",
+			uiTokenKey.MatchString(k),
 			strings.HasPrefix(k, "CULLY_PANE"), k == "CULLY_SESSION", k == "CULLY_AGENT", k == "MODEL_HINT_GUARD":
 			continue
 		}
@@ -827,7 +834,6 @@ func (a *uiAgent) run(m *uiManager) {
 	if bin == "" {
 		bin = claudeExecutable()
 	}
-	idx, tok := m.cfg.Tokens.take()
 	permission := "acceptEdits"
 	if a.req.Mode == "plan" {
 		permission = "plan"
@@ -863,12 +869,6 @@ func (a *uiAgent) run(m *uiManager) {
 	if sys := strings.TrimSpace(a.req.appendSystem + "\n\n" + uiDiagramHint()); sys != "" {
 		args = append(args, "--append-system-prompt", sys)
 	}
-	if a.req.resumeID != "" {
-		args = append(args, "--resume", a.req.resumeID)
-		if a.req.fork {
-			args = append(args, "--fork-session")
-		}
-	}
 	if a.req.Model != "" {
 		args = append(args, "--model", a.req.Model)
 	}
@@ -880,60 +880,7 @@ func (a *uiAgent) run(m *uiManager) {
 		a.fail("cannot start claude: " + binErr.Error())
 		return
 	}
-	cmd := exec.Command(bin, args...)
-	cmd.Dir = a.worktree
-	cmd.Env = uiAgentEnv(tok)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		a.fail("stdin: " + err.Error())
-		return
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		a.fail("stdout: " + err.Error())
-		return
-	}
-	stderr := &uiTail{}
-	cmd.Stderr = stderr
-	if err := cmd.Start(); err != nil {
-		a.fail("cannot start claude: " + err.Error())
-		return
-	}
-	a.mu.Lock()
-	a.cmd, a.stdin, a.token = cmd, stdin, idx
-	stopped := a.stopped
-	a.mu.Unlock()
-	if stopped {
-		a.kill()
-	}
-	a.journal(journalEvent{Agent: "claude", Class: journalStart})
-	a.add(uiEvent{Kind: "user", Text: a.req.Prompt})
-	if err := a.write(prompt); err != nil {
-		a.add(uiEvent{Kind: "error", Text: "could not send the task: " + err.Error()})
-	}
-
-	_ = uiScanLines(stdout, 4*1024*1024, a.handleLine, func(n int) {
-		a.add(uiEvent{Kind: "note", Text: "Skipped one line of output from the agent: it was " + uiItoa(n/1024/1024) + " MB, too large to show."})
-	})
-	waitErr := cmd.Wait()
-	a.journal(journalEvent{Agent: "claude", Class: journalEnd})
-
-	a.mu.Lock()
-	stopped = a.stopped
-	a.mu.Unlock()
-	switch {
-	case stopped:
-		a.setState(uiStopped)
-	case waitErr == nil:
-		a.setState(uiDone)
-	default:
-		msg := "claude exited: " + waitErr.Error()
-		if tail := stderr.String(); tail != "" {
-			msg += "\n" + tail
-		}
-		a.fail(msg)
-	}
+	a.runClaude(m, bin, args, prompt)
 }
 
 func (a *uiAgent) handleLine(line []byte) {
@@ -1078,6 +1025,10 @@ func (a *uiAgent) applyParsed(p uiParsed) {
 		if a.pending > 0 {
 			a.pending--
 		}
+		if len(a.claudeInput) > 0 {
+			a.claudeInput[0] = ""
+			a.claudeInput = a.claudeInput[1:]
+		}
 		turnOver := a.pending == 0
 		a.openTools = nil
 		if a.pending == 0 && (a.state == uiWorking || a.state == uiPreparing) {
@@ -1141,6 +1092,10 @@ func (a *uiAgent) write(text string) error {
 	if err != nil {
 		return err
 	}
+	if !uiOwnRunner(a.req.Harness) {
+		a.claudeWrite.Lock()
+		defer a.claudeWrite.Unlock()
+	}
 	a.mu.Lock()
 	stdin := a.stdin
 	if a.runner != nil { // a harness with its own protocol: same turn accounting, its own wire format
@@ -1165,6 +1120,9 @@ func (a *uiAgent) write(text string) error {
 	}
 	if stdin != nil {
 		a.pending++
+		if a.token > 0 {
+			a.claudeInput = append(a.claudeInput, text)
+		}
 		if a.state == uiPreparing || a.state == uiWaiting {
 			a.state = uiWorking
 		}
@@ -1218,6 +1176,9 @@ func (a *uiAgent) kill() {
 // stop ends the agent and everything it started.
 func (a *uiAgent) stop() {
 	a.mu.Lock()
+	if !a.stopped && a.stopSignal != nil {
+		close(a.stopSignal)
+	}
 	a.stopped = true
 	stdin := a.stdin
 	a.mu.Unlock()
@@ -1415,6 +1376,10 @@ func (m *uiManager) setLimits(token int, l uiLimits) {
 		l = uiMergeLimits(old, l)
 	}
 	m.accountLimits[token] = l
+	if (l.Status == "allowed" || l.Status == "allowed_warning") && uiClaudeWindowReset(l, time.Now()).IsZero() {
+		delete(m.claudeRetryAt, token)
+	}
+	m.notifyLimitsChangedLocked()
 }
 
 // uiMergeLimits keeps a figure heard earlier when the new report leaves it out and its window has not

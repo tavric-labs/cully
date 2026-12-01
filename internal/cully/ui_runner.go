@@ -176,7 +176,7 @@ func (s *uiServer) harnessAvailable(w http.ResponseWriter, r *http.Request) {
 	}
 	out = append(out, cx)
 	out = append(out, s.cursorAvailable())
-	m.markExhausted(out)
+	m.markExhausted(out, time.Now())
 	uiJSON(w, http.StatusOK, out)
 }
 
