@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retire the VS Code extension and its release package. Use the Cully browser UI for tasks, session history, and handoffs.
+
 - Let Claude tasks use configured API credentials or subscription tokens directly. Ask for Claude Code login only when the CLI reports missing authentication.
 
 - Give task chat more room by removing the conversation toolbar and streamline the job and ledger test fixtures.

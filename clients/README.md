@@ -28,4 +28,4 @@ For client-specific sign-in instructions, see the [agent guide](../docs/agents.m
 
 Native Cully phone clients live under [`apps/`](../apps/README.md). They use the same canonical skill through its mobile profile and consume mcp-mobile; they do not run a coding terminal on the phone.
 
-The VS Code extension lives in [`vscode/`](vscode/README.md); it wraps the CLI for launching agents and viewing session status, replay and handoff.
+Use the [Cully browser UI](../docs/ui.md) to launch tasks, review session history, and continue work.
