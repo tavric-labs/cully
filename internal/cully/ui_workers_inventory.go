@@ -431,6 +431,12 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 				rc.Detail("Nothing started. " + why)
 			}
 		}})
+	r.Register(workerSpec{ID: "mcp-sync", Label: "Sync with your other machines", Process: "page", Class: workerPaid, Every: uiSyncAutoEvery, Budget: 120000, Typical: 33000, Version: "1",
+		Does: "Saves reduced session and task records, agent definitions, and rules to your Cully MCP.", Why: "You can find and continue work on the other machines connected to your Cully memory.",
+		Schedule: "Every 30 minutes after you opt in, up to three calls in MCP mode", Harnesses: workerAllHarnesses,
+		Inv: workerInv{Trigger: "The periodic tick after opt-in and the sync interval", Reads: "Saved session and task summaries, agent definitions, and rules",
+			Sends: "Reduced records through the configured Cully MCP", Writes: "A watermark for each saved record",
+			Fails: "Unsaved records can be retried", Pause: "Pause this worker, background analysis, or new work"}})
 	r.Register(workerSpec{ID: "memory-sync", Label: "Save to Cully memory", Process: "page", Class: workerFree, Every: uiAgentSyncEvery,
 		Does: "Saves your agents and the summaries of finished tasks and sessions to Cully memory so they can be found by meaning later, from any machine.", Why: "Past work is only useful if it can be found.",
 		Schedule: "At most every 10 minutes, a few items at a time, each saved once", Harnesses: "Saves summaries of Claude, Codex and Cursor sessions; it never sends transcripts.",
@@ -503,11 +509,25 @@ func (m *uiManager) backgroundTick(rounds int) (analysed int) {
 			rc.Did(why)
 		}
 	})
+	do("mcp-sync", func(rc *workerRun) {
+		result, ran := m.mcpSyncIfDue()
+		if !ran {
+			return
+		}
+		if result.Calls > 0 {
+			rc.Charge(11000 * int64(result.Calls))
+		}
+		if result.Sent > 0 {
+			rc.Did("saved " + itoaPlural(result.Sent, "record") + " to Cully memory")
+		}
+		if result.Error != "" {
+			rc.Fail(fmt.Errorf("Cully MCP sync did not finish"))
+		}
+	})
 	do("memory-sync", func(rc *workerRun) {
 		m.syncMu.Lock()
 		a, t := m.syncAt, m.taskSyncAt
 		m.syncMu.Unlock()
-		m.mcpSyncIfDue()
 		m.syncAgentsIfDue()
 		m.syncTasksIfDue()
 		m.syncMu.Lock()

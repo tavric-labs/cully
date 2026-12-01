@@ -421,7 +421,7 @@ func TestWorkerStateSurvivesANewRegistryOnTheSameStore(t *testing.T) {
 // ---- the inventory ----
 
 var workerWantIDs = []string{"agent-proposals", "coach", "daemon-acquisition", "daemon-advisor", "daemon-jobs", "daemon-self-eval", "eval-schedule", "harness-probe",
-	"job-proposals", "memory-sync", "rules-draft", "scheduled-agents", "scout", "scout-digest", "session-analysis", "session-index", "task-titles"}
+	"job-proposals", "mcp-sync", "memory-sync", "rules-draft", "scheduled-agents", "scout", "scout-digest", "session-analysis", "session-index", "task-titles"}
 
 func TestInventoryRegistersEveryKnownBackgroundActivityWithItsDescription(t *testing.T) {
 	m, _, _ := uiIndexManager(t)

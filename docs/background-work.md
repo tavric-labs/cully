@@ -15,6 +15,7 @@ Everything Cully does without you asking, what it reads, what it sends to a mode
 | Agent proposals (`agent-proposals`), cheap | page or curator | every 3 days and 10 new named sessions | counted repeats | about 3,000; cap 40k | waiting proposals | backoff, dead letter | header, background, worker |
 | Job proposals (`job-proposals`), cheap | page or curator | every 3 days and 10 new named sessions | counted repeats, existing jobs | about 3,000; cap 40k | a waiting proposal | backoff, dead letter | header, background, worker |
 | Rules draft (`rules-draft`), cheap | page or curator | daily and 5 new named sessions | current rules, counts, 25 session lines | about 5,000; cap 40k | one draft awaiting approval | backoff, dead letter | header, background, worker |
+| Sync with your other machines (`mcp-sync`), paid | page or curator | opt-in, MCP mode, at most 3 calls every 30 min | session and task summaries, agent definitions, rules | reduced records through Cully MCP | per-record watermark | retries unsaved records | header, background, worker |
 | Save to Cully memory (`memory-sync`), free | page or curator | at most every 10 min | unsaved summaries | nothing (Cully MCP only) | notes in memory | items stay unsaved | not pausable |
 | Task titles (`task-titles`), free | page or curator | every 2 min | task names, titles | nothing | better task titles | skips | not pausable |
 | Connected servers check (`harness-probe`), free | page | once at start, if older than 12 h | `claude mcp` output | nothing | cache | shows unknown | not pausable |

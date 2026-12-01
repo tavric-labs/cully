@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give opt-in cross-machine sync its own background worker with pause controls and usage estimates.
+
 - Retire the VS Code extension and its release package. Use the Cully browser UI for tasks, session history, and handoffs.
 
 - Let Claude tasks use configured API credentials or subscription tokens directly. Ask for Claude Code login only when the CLI reports missing authentication.

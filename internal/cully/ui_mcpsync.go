@@ -624,17 +624,22 @@ func (m *uiManager) markSessionsSynced(items []uiSyncItem) {
 
 // mcpSyncIfDue is the scheduler's part: at most every 30 minutes, small, only after the user has pressed a
 // sync button once, never while new work is paused and never in local mode.
-func (m *uiManager) mcpSyncIfDue() {
+func (m *uiManager) mcpSyncIfDue() (uiSyncResult, bool) {
 	if m.paused() || uiDB().metaGet("sync_consent") != "1" || m.syncMode() != "mcp" {
-		return
+		return uiSyncResult{}, false
 	}
 	rt := m.syncRT()
 	rt.mu.Lock()
-	if time.Since(rt.lastAuto) < uiSyncAutoEvery {
+	if rt.busy != "" || time.Since(rt.lastAuto) < uiSyncAutoEvery {
 		rt.mu.Unlock()
-		return
+		return uiSyncResult{}, false
 	}
-	rt.lastAuto = time.Now()
+	rt.lastAuto, rt.busy = time.Now(), "push"
 	rt.mu.Unlock()
-	m.syncPush(uiSyncAutoCalls)
+
+	result := m.syncPush(uiSyncAutoCalls)
+	rt.mu.Lock()
+	rt.busy, rt.last, rt.lastKind = "", &result, "push"
+	rt.mu.Unlock()
+	return result, true
 }
