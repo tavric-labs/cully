@@ -226,7 +226,7 @@
       h('div', { class: 'tb-row' }, T.turnsBtn, findBtn, h('span', { class: 'sp' }), T.fBtn, T.mBtn, T.live), T.fPop, T.mPop);
     T.strip = h('div', { class: 'thread-strip', title: 'One segment per turn. Hover for what it did, click to jump to it.', role: 'group', 'aria-label': 'Timeline of turns', hidden: true });
     T.findBar = h('div', { class: 'thread-find', role: 'search', hidden: true });
-    f.before(T.bar, T.strip, T.findBar);
+    // The turn list, timeline, tool filter, find and export are not shown in the chat: the bar stays detached.
   }
   function paintBar() {
     const n = T.turns.length;
@@ -512,13 +512,5 @@
   document.addEventListener('pointerdown', (e) => {
     if (T.pop && !T.pop.contains(e.target) && !T.turnsBtn.contains(e.target)) togglePop(false);
     if (T.bar && ![T.fPop, T.mPop, T.fBtn, T.mBtn].some((x) => x && x.contains(e.target))) closePanels();
-  }, true);
-  // Ctrl+F or Cmd+F opens the in-app find only when focus is in the chat of a task; anywhere else the browser's find stays.
-  document.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 'f') return;
-    const f = T.feed; if (!f || !f.isConnected || f.offsetParent === null) return;
-    const a = document.activeElement; const col = f.parentElement;
-    if (!a || !col || !col.contains(a) || a.closest('.modal-bg')) return;
-    e.preventDefault(); openFind();
   }, true);
 })();

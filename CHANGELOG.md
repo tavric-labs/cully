@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove the Turns list, timeline, Find, Filter and Export controls from the task chat, and leave Ctrl+F or Cmd+F to the browser. Make the unit tests much faster: a smaller analysis corpus, a seeded ledger, shorter job sleeps, no timing test under the race detector, and tests that no longer depend on the umask or today's date.
+
 - Show sent messages only once in task chat and let users remove a message that is still queued.
 
 - Make Tasks, its buttons, and the surrounding workspace adapt to narrower windows. Keep task search focused while filtering, show task details inline, and make the task sidebar available on small screens.
