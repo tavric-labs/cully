@@ -156,7 +156,7 @@ func TestTasksCanLoadOnlyTheChosenMCPServers(t *testing.T) {
 
 func TestPermissionsPageOffersTheConnectedToolChoiceAndLibraryInsights(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"mcpOnly: state.mcp", "function libraryInsights", "Your last two weeks", "Most used tools", "Look at these first"} {
+	for _, want := range []string{"mcpOnly: state.mcp", "function libraryInsights", "Your last two weeks", "Most used tools", "Sessions to look at first"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}

@@ -1,7 +1,6 @@
 /* The Background work page. Colours come from the shared state tokens, so every theme and density follows. */
 .bgw { display: flex; flex-direction: column; gap: 4px; max-width: 1240px; }
 .bgw-top { margin-top: 0; }
-.bgw-lead { margin: 0 0 12px; max-width: 78ch; color: var(--soft); }
 .bgw-budget { display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }
 .bgw-big { font: 600 var(--t-l) var(--serif); }
 .bgw-sel { display: inline-flex; align-items: center; gap: 8px; color: var(--soft); }
@@ -56,3 +55,8 @@
 .bgw-list2 { margin: 8px 0; padding-left: 20px; }
 .bgw-log summary { cursor: pointer; }
 .bgw-runlog { max-height: 420px; overflow: auto; }
+.bgw-group > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; padding: 6px 0; text-transform: none; letter-spacing: 0; margin: 18px 2px 8px; font: 650 var(--t-m) var(--font-ui, inherit); }
+.bgw-group > summary::-webkit-details-marker { display: none; }
+.bgw-group > summary::before { content: '\25B8'; color: var(--soft); font-size: 12px; transition: transform .12s; }
+.bgw-group[open] > summary::before { transform: rotate(90deg); }
+.bgw-blurb { font-weight: 400; }

@@ -115,6 +115,7 @@ func TestLedgerRollbackChecksTheRestoredAgentLikeANewOne(t *testing.T) {
 }
 
 func TestLedgerRecordsAndRollsBackJobs(t *testing.T) {
+	uiStubJobTools(t, "make")
 	m, repo, _ := uiIndexManager(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)

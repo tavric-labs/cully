@@ -92,9 +92,9 @@
 
     const inventory = (w) => {
       const i = w.inventory || {};
-      const rows = [['Starts', i.trigger], ['Reads', i.reads], ['Sends to a model', i.sends], ['Writes', i.writes], ['If it fails', i.fails], ['How to pause it', i.pause], ['Agents it covers', w.harnesses]].filter((r) => r[1]);
+      const rows = [['Why', w.why], ['Schedule', w.schedule], ['Starts', i.trigger], ['Reads', i.reads], ['Sends to a model', i.sends], ['Writes', i.writes], ['If it fails', i.fails], ['How to pause it', i.pause], ['Agents it covers', w.harnesses]].filter((r) => r[1]);
       const d = h('details', { class: 'bgw-more', ontoggle: (e) => { if (e.currentTarget.open) memo.open.add(w.id); else memo.open.delete(w.id); } },
-        h('summary', {}, 'What it reads, sends and writes'),
+        h('summary', {}, 'Details'),
         h('dl', { class: 'bgw-dl' }, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
         w.recent && w.recent.length ? h('div', {}, h('b', { class: 'small' }, 'Recent runs'), runDetails(w)) : null);
       if (memo.open.has(w.id)) d.open = true;
@@ -116,13 +116,11 @@
         } }, icon('send'), w.status === 'running' ? 'Running' : 'Run now') : null,
         w.pausable ? h('button', { type: 'button', class: 'btn ghost small', disabled: busy, title: w.ownPaused ? 'Let it run on its schedule again' : 'Stop it from starting by itself. A run already going is not touched.', onclick: () => call(() => api('/api/workers/' + encodeURIComponent(w.id) + '/' + (w.ownPaused ? 'resume' : 'pause'), { method: 'POST' }), null), 'aria-label': (w.ownPaused ? 'Resume ' : 'Pause ') + w.label }, w.ownPaused ? 'Resume' : 'Pause') : null,
         w.deadLetter ? h('button', { type: 'button', class: 'btn small', onclick: () => call(() => api('/api/workers/' + encodeURIComponent(w.id) + '/resume', { method: 'POST' }), 'Resumed ' + w.label) }, 'Try again') : null,
-        w.id === 'daemon-jobs' ? h('a', { class: 'btn ghost small', href: '#/dashboard/jobs' }, 'Open Background jobs') : null,
+        w.id === 'daemon-jobs' ? h('a', { class: 'btn ghost small', href: '#/insights/background' + '' , onclick: (e) => { const j = document.querySelector('.bg-jobs'); if (j) { e.preventDefault(); j.scrollIntoView({ block: 'start' }); } } }, 'Jump to the jobs') : null,
       ].filter(Boolean);
       return h('li', { class: 'bgw-card bgw-s-' + w.status.replace('skipped-', ''), 'data-worker': w.id },
         h('div', { class: 'bgw-h' }, h('b', { class: 'bgw-name' }, w.label), classChip(w), statusChip(w), w.process === 'daemon' ? h('span', { class: 'chip', title: 'Runs in the Cully daemon, a separate process, so it keeps going with the page closed' }, 'Daemon') : null),
         h('p', { class: 'bgw-does' }, w.does),
-        h('p', { class: 'faint small bgw-why' }, h('b', {}, 'Why: '), w.why),
-        h('p', { class: 'faint small' }, h('b', {}, 'Schedule: '), w.schedule),
         h('div', { class: 'bgw-facts small' }, h('span', {}, lastLine(w)), h('span', {}, nextLine(w))),
         w.deadLetter ? h('p', { class: 'bgw-blocked', role: 'note' }, w.deadLetter) : w.statusNote && w.status !== 'idle' ? h('p', { class: 'bgw-note small' }, w.statusNote) : null,
         metered ? h('div', { class: 'bgw-use' },
@@ -141,20 +139,19 @@
         ...[...new Set([...BUDGETS, b.globalDaily])].sort((x, y) => (x < 0 ? 1 : y < 0 ? -1 : x - y)).map((v) => h('option', Object.assign({ value: String(v) }, v === b.globalDaily ? { selected: true } : {}), v < 0 ? 'No limit' : '~' + tok(v) + ' tokens a day' + (v === 600000 ? ' (default)' : ''))));
       const bgPaused = data.backgroundPaused;
       return h('section', { class: 'lib-card bgw-top' },
-        h('p', { class: 'bgw-lead' }, 'Cully does a few things by itself while it is open or its daemon runs: it names your sessions, looks for patterns, and searches the web for what you keep running into. Each is listed here with what it does, what it costs and why it exists. Token numbers are estimates from the size of what is sent and received, never a bill.'),
         h('div', { class: 'bgw-budget' },
           h('div', {}, h('b', {}, b.reached ? 'Budget reached, resumes tomorrow' : 'Spent today'), h('span', { class: 'bgw-big' }, ' ~' + tok(b.usedToday)), ' of ' + limitText(b.globalDaily) + ' tokens',
             h('span', { class: 'faint small' }, '  This week ~' + tok(b.usedWeek))),
           b.globalDaily > 0 ? meter('Tokens used today, all workers', b.usedToday, b.globalDaily) : null,
-          h('p', { class: 'faint small' }, b.reached ? 'Everything that spends tokens on its own has stopped until ' + when(b.resetsAt) + '. Free workers keep going, and anything you start by hand still works.' : 'The ceiling for every worker together. Each worker below also has its own. When one is reached it stops by itself and starts again at midnight.',
+          h('p', { class: 'faint small', hidden: !(b.reached || b.savedToday > 0) }, b.reached ? 'Everything that spends tokens on its own has stopped until ' + when(b.resetsAt) + '. Free workers keep going, and anything you start by hand still works.' : 'The ceiling for every worker together. Each worker below also has its own. When one is reached it stops by itself and starts again at midnight.',
             b.savedToday > 0 ? ' Identical questions were answered from memory ' + b.cacheHitsToday + (b.cacheHitsToday === 1 ? ' time' : ' times') + ' today, saving about ' + tok(b.savedToday) + ' tokens.' : ''),
           h('label', { class: 'bgw-sel small' }, 'Daily budget ', sel)),
         h('div', { class: 'bgw-pause' },
           data.paused ? h('div', { class: 'bgw-banner', role: 'status' }, h('b', {}, 'New work is paused. '), 'The header switch has stopped everything Cully starts on its own: queued tasks, scheduled agents and jobs, and all of the workers below. Running tasks carry on. ',
             h('button', { type: 'button', class: 'btn small', onclick: () => call(() => api('/api/pause', { method: 'POST', body: JSON.stringify({ paused: false }) }), 'New work resumed') }, 'Resume new work')) : null,
           h('div', { class: 'row' },
-            h('button', { type: 'button', class: 'btn' + (bgPaused ? '' : ' ghost'), 'aria-pressed': String(bgPaused), onclick: () => call(() => api('/api/workers/pause', { method: 'POST', body: JSON.stringify({ paused: !bgPaused }) }), bgPaused ? 'Background analysis resumed' : 'Background analysis paused') }, icon(bgPaused ? 'play' : 'pause'), bgPaused ? 'Resume background analysis' : 'Pause background analysis'),
-            h('span', { class: 'faint small' }, 'Stops only the analysis below. Tasks, the queue and your scheduled jobs keep working. "Pause new work" in the header stops those as well.'))));
+            h('button', { type: 'button', title: 'Stops only the analysis below. Tasks, the queue and your scheduled jobs keep working.', class: 'btn' + (bgPaused ? '' : ' ghost'), 'aria-pressed': String(bgPaused), onclick: () => call(() => api('/api/workers/pause', { method: 'POST', body: JSON.stringify({ paused: !bgPaused }) }), bgPaused ? 'Background analysis resumed' : 'Background analysis paused') }, icon(bgPaused ? 'play' : 'pause'), bgPaused ? 'Resume background analysis' : 'Pause background analysis'),
+            null)));
     };
 
     const auditCard = () => {
@@ -182,7 +179,9 @@
       const sections = GROUPS.map(([cls, title, blurb]) => {
         const list = data.workers.filter((w) => w.class === cls);
         if (!list.length) return null;
-        return h('section', { class: 'bgw-group' }, h('h3', { class: 'section-h' }, title, h('span', { class: 'faint small' }, '  ' + list.length)), h('p', { class: 'faint small' }, blurb), h('ul', { class: 'bgw-list' }, ...list.map(card)));
+        const gk = 'g-' + title, shut = memo.open.has(gk + ':shut') || (title === 'Free' && !memo.open.has(gk + ':open'));
+        return h('details', { class: 'bgw-group', open: shut ? null : true, ontoggle: (e) => { const d = e.currentTarget.open; memo.open.delete(gk + ':shut'); memo.open.delete(gk + ':open'); memo.open.add(gk + (d ? ':open' : ':shut')); } },
+          h('summary', { class: 'section-h' }, h('b', {}, title), h('span', { class: 'chip' }, String(list.length)), h('span', { class: 'faint small bgw-blurb' }, blurb)), h('ul', { class: 'bgw-list' }, ...list.map(card)));
       });
       root.replaceChildren(budgetCard(), ...sections, auditCard(), logCard());
     }
@@ -191,7 +190,8 @@
       if (!root.isConnected && !force && memo.at) return;
       try {
         const next = await api('/api/workers');
-        try { audit = await api('/api/workers/audit'); } catch (_) { /* optional */ }
+        try { audit = await api('/api/workers/audit'); if (audit) { audit.overlaps = audit.overlaps || []; audit.rules = audit.rules || []; } } catch (_) { /* optional */ }
+        next.runs = next.runs || []; next.workers = next.workers || []; // an empty list arrives as null
         const sig = JSON.stringify(next);
         if (sig !== memo.sig || Date.now() - memo.at > 60000) { data = next; memo.sig = sig; memo.at = Date.now(); draw(); }
       } catch (e) {

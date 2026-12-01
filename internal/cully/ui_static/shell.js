@@ -74,9 +74,8 @@
   const titleEl = document.querySelector('title');
   if (titleEl) new MutationObserver(() => { const s = sbtn && sbtn.dataset.tone === 'bad'; setFavicon(s ? 'off' : null); }).observe(titleEl, { childList: true, characterData: true, subtree: true });
 
-  // ---------- header fit: when the row would overflow, lower-priority items fold away, in order ----------
-  // 1 search shows its icon only, 2 the inbox shows its count only, 3 the Sessions and then 4 the Board link move into More.
-  const STEPS = ['c-search', 'c-inbox', 'c-sessions', 'c-board'];
+  // ---------- header fit: when the row would overflow, search shows its icon only, then the inbox its count only ----------
+  const STEPS = ['c-search', 'c-inbox'];
   let fitting = false, again = false;
   function fit() {
     if (fitting) { again = true; return; }
@@ -86,35 +85,38 @@
       if (s) top.classList.add(s);
       if (top.scrollWidth <= top.clientWidth) break;
     }
-    syncNav();
     fitting = false;
     if (again) { again = false; queueFit(); }
   }
   let fitQueued = false;
   function queueFit() { if (fitQueued) return; fitQueued = true; raf(() => { fitQueued = false; fit(); }); }
-  // More lights up when the current page's own link has folded into it, and the folded Sessions link shows its badge
-  function syncNav() {
-    const more = $('navmore'); if (!more) return;
-    const d = top.querySelector('.navdup.active');
-    const folded = !!d && top.classList.contains(d.dataset.route === 'sessions' ? 'c-sessions' : 'c-board');
-    // the folded link's page is open: More lights up the way it does for Agents or Setup
-    if (folded) { if (!more.classList.contains('active')) { more.classList.add('active'); more.dataset.fold = '1'; } }
-    else if (more.dataset.fold && !more.querySelector('.navpop a.active:not(.navdup)')) { more.classList.remove('active'); delete more.dataset.fold; }
-    // the folded Sessions link keeps its count: it shows in the popover and rides on More's badge
-    const b = $('sbadge'), b2 = $('sbadge2'), db = $('dbadge'), mb = $('morebadge');
-    if (b && b2) { if (b2.hidden !== b.hidden) b2.hidden = b.hidden; if (b2.textContent !== b.textContent) b2.textContent = b.textContent; }
-    if (mb && b && db) {
-      const num = (x) => (x.hidden ? 0 : parseInt(x.textContent, 10) || 0);
-      const total = num(db) + (top.classList.contains('c-sessions') ? num(b) : 0);
-      if (mb.hidden !== (total === 0)) mb.hidden = total === 0;
-      if (total && mb.textContent !== String(total)) mb.textContent = String(total);
-    }
-  }
   if (window.ResizeObserver) new ResizeObserver(queueFit).observe(top);
   window.addEventListener('resize', queueFit);
   new MutationObserver((muts) => { if (muts.some((m) => m.target !== top)) queueFit(); }).observe(top, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
   fit();
+
+  const taskView = $('view-agents'), railToggle = $('task-rail-toggle'), taskRail = $('task-rail');
+  function showTaskRail(open) {
+    taskView.classList.toggle('compact-rail-open', open);
+    railToggle.setAttribute('aria-expanded', String(open));
+  }
+  railToggle.addEventListener('click', () => showTaskRail(railToggle.getAttribute('aria-expanded') !== 'true'));
+  taskView.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !railToggle.offsetWidth ||
+        !taskView.classList.contains('compact-rail-open') ||
+        !(railToggle.contains(event.target) || taskRail.contains(event.target))) return;
+    showTaskRail(false);
+    railToggle.focus();
+    event.preventDefault();
+  });
+  taskRail.addEventListener('click', (event) => {
+    if (event.target.closest('a[href^="#/"]') && railToggle.offsetWidth) {
+      showTaskRail(false);
+      railToggle.focus();
+    }
+  });
+  window.addEventListener('hashchange', () => showTaskRail(false));
 
   // ---------- boot skeleton: shown by markup and CSS alone, gone once a view has drawn ----------
   const boot = $('boot');

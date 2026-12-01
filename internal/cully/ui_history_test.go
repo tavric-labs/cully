@@ -279,18 +279,18 @@ func TestRunningNowGathersEverythingInOnePlace(t *testing.T) {
 	}
 }
 
-func TestSessionsPageHasTimeTabsHarnessBadgesAndTheRunningPanel(t *testing.T) {
+func TestSessionsPageShowsFullHistoryAndOpenSessions(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"'Today'", "'Last 7 days'", "'Last 15 days'", "'Last 30 days'", "'Older'", "agent=all", "harnessChip", "Background work", "/api/running", "Open in your terminals"} {
+	for _, want := range []string{"/api/history?agent=all&days=0", "CullyLists.bar('sessions', hist.sessions)", "harnessChip(x.agent)", "Open now", "Open session"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}
 	}
 }
 
-func TestBoardIsRedesignedAndDoesNotRedrawWhenNothingChanged(t *testing.T) {
+func TestTasksPageOffersListAndBoardAndSkipsUnchangedBoardRedraw(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"Background work", "Open in your terminals", "whose terminal window was closed", "S.boardSig", "dataset.sig", "btiles", "Things Cully is doing for you that are not tasks"} {
+	for _, want := range []string{"[['list', 'List'], ['board', 'Board']]", "tasksView() === 'board'", "S.boardSig === sigOf && box.childElementCount", "S.boardSig = sigOf"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}

@@ -108,8 +108,8 @@ Under **More**, then **Dashboard**:
 - **Overview** shows what needs you, time worked, tokens, and session health.
 - **Savings** shows tokens Cully estimates it saved, for example by skipping repeated analysis or answering from memory. It is empty until there is something to count.
 - **Advisor** reviews an agent's work and gives up to three pieces of advice you can send to the agent or dismiss. It uses Claude, and is limited to six requests an hour.
-- **Session library** and **Session health** score past sessions and can turn good ones into evals.
-- **Background jobs** are fixed commands that run on a schedule, such as running the tests.
+- **Session library** lists past sessions, how each one ended and which to look at first, and can turn good ones into evals.
+- **Background work** lists everything that runs by itself, including scheduled jobs: fixed commands such as running the tests.
 
 Memory: with no Cully MCP connected, Cully runs in **local mode** and keeps everything in a SQLite file on this computer. That works with nothing to install, but recall is by keyword only, so agents may be given more context than they need. Connect the Cully MCP from the header's Status button to get smarter recall that uses fewer tokens. See [One machine or many?](/choose-a-mode).
 

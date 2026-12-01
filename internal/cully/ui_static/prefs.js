@@ -57,9 +57,6 @@
       desc: 'Stop asks you to press it a second time. Turn this off to stop on the first press.' },
     { id: 'autoScroll', group: 'Behaviour', label: 'Follow new messages', type: 'bool', def: true, kw: 'auto scroll chat',
       desc: 'Keep the conversation scrolled to the newest message while you are at the bottom.' },
-    { id: 'sideTab', group: 'Behaviour', label: 'Side panel starts on', type: 'choice', def: 'auto', kw: 'tab changes graph calls summary',
-      desc: 'The tab the side panel of a task opens on. Automatic shows Changes once files changed, otherwise the Graph.',
-      options: [['auto', 'Automatic'], ['changes', 'Changes'], ['graph', 'Graph'], ['calls', 'Calls'], ['queue', 'Queue'], ['handoff', 'Summary']] },
     { id: 'defaultMode', group: 'Behaviour', label: 'Default recipe', type: 'str', def: '', pattern: /^[a-z0-9_-]{1,40}$/, kw: 'mode plan edit factory',
       desc: 'How a new task works until you pick otherwise: Edit, Plan only or one of your recipes.', dynamic: 'recipes' },
     { id: 'defaultHarness', group: 'Behaviour', label: 'Default coding tool', type: 'choice', def: '', kw: 'harness claude codex cursor agent',
@@ -135,11 +132,10 @@
   // stay y and n on purpose: they decide whether an agent may act, so they must never move under your fingers).
   const SHORTCUTS = [
     { id: 'palette', name: 'Command palette', group: 'Go anywhere', kind: 'fixed', show: 'Ctrl+K or Cmd+K', label: 'Open the command palette. Type > for commands only, # for tasks, / for pages' },
-    { id: 'go-tasks', group: 'Go anywhere', kind: 'chord', key: 't', hash: '#/tasks', label: 'Tasks' },
-    { id: 'go-new', group: 'Go anywhere', kind: 'chord', key: 'n', hash: '#/', label: 'New task' },
-    { id: 'go-board', group: 'Go anywhere', kind: 'chord', key: 'b', hash: '#/board', label: 'Board' },
+    { id: 'go-tasks', group: 'Go anywhere', kind: 'chord', key: 't', hash: '#/', label: 'Tasks' },
+    { id: 'go-new', group: 'Go anywhere', kind: 'chord', key: 'n', hash: '#/new', label: 'New task' },
     { id: 'go-sessions', group: 'Go anywhere', kind: 'chord', key: 's', hash: '#/sessions', label: 'Sessions' },
-    { id: 'go-dashboard', group: 'Go anywhere', kind: 'chord', key: 'd', hash: '#/dashboard', label: 'Dashboard' },
+    { id: 'go-dashboard', group: 'Go anywhere', kind: 'chord', key: 'd', hash: '#/insights', label: 'Insights' },
     { id: 'go-agents', group: 'Go anywhere', kind: 'chord', key: 'a', hash: '#/agents', label: 'Agents' },
     { id: 'go-harness', group: 'Go anywhere', kind: 'chord', key: 'h', hash: '#/harness', label: 'Harness' },
     { id: 'go-improve', group: 'Go anywhere', kind: 'chord', key: 'i', hash: '#/improve', label: 'Improve Cully' },
@@ -198,7 +194,7 @@
   function resetKey(id) { const sc = SHORTCUTS.find((x) => x.id === id); return sc && sc.key ? setKey(id, sc.key) : { ok: true }; }
   function resetKeys() { const o = Object.assign({}, stored()); delete o.keys; write(o); document.dispatchEvent(new CustomEvent('cully-prefs', { detail: { id: 'keys' } })); }
   const keyChanged = (id) => { const sc = SHORTCUTS.find((x) => x.id === id); return !!sc && sc.key !== undefined && keyOf(id) !== sc.key; };
-  // for the palette: { t: ['#/tasks', 'Tasks'], ... }
+  // for the palette: { t: ['#/', 'Tasks'], ... }
   function chords() { const out = {}; for (const sc of SHORTCUTS) if (sc.kind === 'chord') out[keyOf(sc.id)] = [sc.hash, sc.label]; return out; }
   const singleKeys = () => ['g', 'y', 'n', '/'].concat(SHORTCUTS.filter((x) => x.kind === 'single').map((x) => keyOf(x.id)));
   const keyText = (sc) => (sc.kind === 'fixed' ? sc.show : sc.kind === 'chord' ? 'g then ' + keyOf(sc.id) : keyOf(sc.id));
@@ -410,8 +406,7 @@
   const SLUG = { Appearance: 'appearance', Behaviour: 'behaviour', Shortcuts: 'shortcuts', Notifications: 'notifications', Data: 'data' };
 
   function render(box) {
-    pageBox = box; rows.length = 0;
-    const T = kit().toolbar || ((t, s) => h('div', { class: 'toolbar' }, h('h2', {}, t), h('p', {}, s)));
+    pageBox = box; rows.length = 0; box.classList.add('pf-root');
     const search = h('input', { type: 'search', class: 'pf-search', id: 'pf-search', placeholder: 'Search settings', 'aria-label': 'Search settings', autocomplete: 'off', spellcheck: 'false', value: ui.q,
       oninput: (e) => { ui.q = e.target.value; applyFilter(); } });
     const changedCb = h('input', { type: 'checkbox', id: 'pf-changed', checked: ui.changed ? true : null, onchange: (e) => { ui.changed = e.target.checked; applyFilter(); } });
@@ -430,7 +425,7 @@
     });
     const nav = h('nav', { class: 'pf-nav', 'aria-label': 'Preferences sections' }, ...GROUPS.map(([g]) => h('a', { href: '#/preferences/' + SLUG[g], onclick: (e) => { e.preventDefault(); jump(SLUG[g]); } }, g)),
       h('a', { href: '#/preferences', class: 'pf-about', onclick: (e) => { e.preventDefault(); showAbout(); } }, icon('spark'), 'About Cully'));
-    box.replaceChildren(T('Preferences', 'Every change applies at once and is saved in this browser. Reset puts one setting back.', h('button', { type: 'button', class: 'btn ghost small', onclick: showAbout }, icon('spark'), 'About Cully')),
+    box.replaceChildren(h('p', { class: 'faint small' }, 'Saved in this browser as you change them.'),
       h('div', { class: 'pf-wrap' }, nav, h('div', { class: 'pf-main' },
         h('div', { class: 'pf-bar' }, h('label', { class: 'visually-hidden', for: 'pf-search' }, 'Search settings'), search, h('label', { class: 'pf-chk', for: 'pf-changed' }, changedCb, ' Changed only'), h('span', { class: 'visually-hidden pf-count', role: 'status', 'aria-live': 'polite' })),
         ...secs,

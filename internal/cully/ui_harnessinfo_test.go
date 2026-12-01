@@ -90,13 +90,13 @@ func TestHarnessEndpoint(t *testing.T) {
 	}
 }
 
-func TestHarnessPageIsInTheNavigationAndShowsServersSkillsAndHooks(t *testing.T) {
+func TestSetupHarnessTabShowsServersSkillsAndHooks(t *testing.T) {
 	idx, _ := uiStaticFS.ReadFile("ui_static/index.html")
-	if !strings.Contains(string(idx), `href="#/harness"`) || !strings.Contains(string(idx), `id="view-harness"`) {
-		t.Error("index.html has no Harness page")
+	if !strings.Contains(string(idx), `href="#/setup"`) || !strings.Contains(string(idx), `id="view-setup"`) {
+		t.Error("index.html has no Setup page")
 	}
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"function renderHarness", "Connected servers", "function openServerModal", "role: 'switch'", "Load descriptions and parameters", "Resources", "Tasks run here", "#/harness/permissions", "/api/harness?agent="} {
+	for _, want := range []string{"['harness', 'Harness', '#/harness']", "setupFrame('harness')", "['permissions', 'Permissions']", "Connected servers", "Skills", "Hooks", "function openServerModal", "role: 'switch'", "Load descriptions and parameters", "Resources", "Tasks run here", "/api/harness?agent="} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}

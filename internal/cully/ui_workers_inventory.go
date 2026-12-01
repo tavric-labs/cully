@@ -88,10 +88,10 @@ func registerDaemonWorkers(r *workerRegistry) {
 			Fails: "Skips a tick", Pause: "Not pausable; it only copies numbers"},
 		Live: daemonLive("", nil)})
 	r.Register(workerSpec{ID: "daemon-jobs", Label: "Scheduled jobs", Process: "daemon", Class: workerFree, Every: 0,
-		Does: "Starts your own commands at the time you set (the Background jobs page lists them) and keeps their last output.", Why: "Chores such as running the tests overnight, with no model and no tokens.",
+		Does: "Starts your own commands at the time you set (the Scheduled jobs section of Background work lists them) and keeps their last output.", Why: "Chores such as running the tests overnight, with no model and no tokens.",
 		Schedule: "Checked every 5 minutes; each job has its own time", Harnesses: "Not tied to an agent; jobs are plain commands.",
 		Inv: workerInv{Trigger: "A 5 minute ticker in the daemon", Reads: "jobs.json and the job state file", Sends: "Nothing to a model", Writes: "A log file for each job (rotated at a size limit) and a run history of the last runs",
-			Fails: "Retries up to the job's attempts, then waits for the next slot", Pause: "Not pausable here: Pause new work stops it, and each job has its own Pause on the Background jobs page"},
+			Fails: "Retries up to the job's attempts, then waits for the next slot", Pause: "Not pausable here: Pause new work stops it, and each job has its own Pause in the Scheduled jobs section of Background work"},
 		Live: jobsLive})
 	r.Register(workerSpec{ID: "daemon-self-eval", Label: "Cully self-check", Process: "daemon", Class: workerFree, Every: 24 * time.Hour,
 		Does: "Re-runs Cully's own checks (setup, hooks, memory) and lists what failed as improvement proposals.", Why: "So a broken hook or a missing registration shows up instead of silently costing you.",

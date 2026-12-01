@@ -185,18 +185,18 @@ func TestQueuedAndFannedOutTasksGetTheRecipe(t *testing.T) {
 	first[1].stop()
 	started.stop()
 	uiWaitFor(t, "options to start", func() bool { return len(m.queueList()) == 0 })
-	n := 0
+	options := make(map[string]int)
 	for _, v := range m.list() {
 		if v.Group == res.Group {
 			a, _ := m.get(v.ID)
-			n++
+			options[v.Option]++
 			if !a.req.Loop || a.req.MaxRounds != 3 || strings.Count(a.req.Prompt, "Fix in three phases") != 1 {
 				t.Fatalf("option: %+v", a.req)
 			}
 		}
 	}
-	if n != 2 {
-		t.Fatalf("%d options started", n)
+	if len(options) != 2 || options["A"] != 1 || options["B"] != 1 {
+		t.Fatalf("expected each fan-out option to start once, got %v", options)
 	}
 }
 

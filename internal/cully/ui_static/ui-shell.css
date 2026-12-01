@@ -412,18 +412,6 @@ nav#nav .navpop a.active { background: color-mix(in srgb, var(--forest-hi) 14%, 
 .kbhelp { border-radius: var(--r-l); background: color-mix(in srgb, var(--overlay) 96%, transparent); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
 
 /* mobile: header packs into one row plus nav */
-@media (max-width: 860px) {
-  .top { height: auto; flex-wrap: wrap; align-items: center; }
-  .brand { order: 1; }
-  .meta { order: 2; flex: 1 1 0; justify-content: flex-end; flex-wrap: wrap; }
-  nav#nav { order: 3; flex: 1 0 100%; height: 40px; margin: 0 -4px; }
-  nav#nav > a, .navmore > summary { height: 40px; }
-  nav#nav > a.active::before, .navmore.active > summary::before { bottom: 1px; }
-  .cmdk-btn { padding: 0; justify-content: center; }
-  .cmdk-btn::before { margin: 0; }
-  .cmdk-btn kbd { display: none; }
-  .banner, .where { padding-left: 14px; padding-right: 14px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .live::before, .menu-pop, .navpop, .thememenu, .inboxpop, .modal, .modal-bg, .toast, .cmdk, .cmdk-bg, .kbhelp { animation: none !important; }
@@ -675,9 +663,6 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 .top.c-search .cmdk-btn::before { margin: 0; }
 .top.c-inbox .inboxbtn .lbl { display: none; }
 .top.c-inbox .inboxbtn { padding: 0 10px; gap: 6px; }
-nav#nav .navpop a.navdup { display: none; }
-.top.c-sessions nav#nav > a.navprio[data-route="sessions"], .top.c-board nav#nav > a.navprio[data-route="board"] { display: none; }
-.top.c-sessions nav#nav .navpop a.navdup[data-route="sessions"], .top.c-board nav#nav .navpop a.navdup[data-route="board"] { display: flex; }
 .navmore { flex: none; }
 .navmore > summary { white-space: nowrap; }
 .navpop a .badge { margin-left: auto; }
@@ -697,7 +682,7 @@ nav#nav .navpop a.navdup { display: none; }
 .banner .btn.ghost { color: var(--ink); }
 
 /* ---- toasts: one stack under the header, centred, at most three; it never sits over the rail, the dashboard panels or the composer ---- */
-#toasts.toasts { position: fixed; top: calc(var(--header-h) + 12px); left: 50%; right: auto; bottom: auto; transform: translateX(-50%); width: min(460px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: stretch; gap: 8px; pointer-events: none; }
+#toasts.toasts { position: fixed; top: calc(var(--header-h) + 8px); right: var(--sp-4); left: auto; bottom: auto; transform: none; width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; align-items: stretch; gap: 8px; pointer-events: none; }
 #toasts .toast { pointer-events: auto; max-width: none; overflow-wrap: anywhere; display: flex; align-items: center; gap: 12px; justify-content: space-between; cursor: default; animation: shell-toast var(--dur-slow) var(--ease-out) both; }
 #toasts .toast.has-action .btn { flex: none; }
 #toasts .toast:not(.has-action) { cursor: pointer; }
@@ -777,3 +762,16 @@ nav#nav .navpop a.navdup { display: none; }
 .boundary h3 { font: 600 var(--t-m) var(--sans); margin: 0 0 var(--sp-2); }
 .boundary p { color: var(--soft); margin: 0 0 var(--sp-3); }
 .boundary .row { justify-content: center; }
+
+/* The bell: a count of what arrived since it was last opened, so a notification that went by is not lost. */
+#notifybtn { position: relative; }
+#notifybtn .bell-badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; text-align: center; border-radius: var(--r-pill); }
+
+/* compact toasts: two lines, then Read more */
+#toasts.toasts { width: min(300px, calc(100vw - 24px)); }
+#toasts .toast { padding: 8px 12px; flex-wrap: wrap; }
+#toasts .toast-msg { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#toasts .toast-msg.open { display: block; -webkit-line-clamp: unset; line-clamp: unset; max-height: 40vh; overflow: auto; }
+#toasts .toast-more { flex: none; border: 0; background: transparent; color: inherit; opacity: .75; font: inherit; font-size: var(--t-xs); text-decoration: underline; cursor: pointer; padding: 0 2px; }
+#toasts .toast-more:hover { opacity: 1; }
+#toasts .toast-msg.open ~ .toast-more { flex-basis: 100%; text-align: right; }

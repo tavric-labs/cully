@@ -3,13 +3,26 @@ package cully
 import (
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
+// These tests check command validation and job storage. Stub lookup so a
+// developer's local tools do not affect the result.
+func uiStubJobTools(t *testing.T, tools ...string) {
+	t.Helper()
+	bin := t.TempDir()
+	for _, tool := range tools {
+		if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
 func TestJobProposalsAreCheckedStrictly(t *testing.T) {
+	uiStubJobTools(t, "make", "pytest", "npm")
 	folders := map[string]string{"app": "/tmp"}
 	out := strings.Join([]string{
 		`JOB|nightly-tests|app|["make","-C","{folder}","test"]|02:00|You rerun the tests by hand every evening`,
@@ -42,7 +55,7 @@ func TestJobProposalsAreCheckedStrictly(t *testing.T) {
 			t.Fatalf("%v was accepted", c)
 		}
 	}
-	if _, err := exec.LookPath("pytest"); err == nil && uiJobCommandOK([]string{"pytest", "-q", "/tmp"}, "/tmp") != nil {
+	if uiJobCommandOK([]string{"pytest", "-q", "/tmp"}, "/tmp") != nil {
 		t.Fatal("pytest on the proposal's folder was refused")
 	}
 	if got := uiParseJobSuggestions(out, folders, []scheduledJob{{Name: "nightly-tests", Command: []string{"make", "-C", "/tmp", "test"}, After: "01:00"}}, nil); len(got) != 0 {
@@ -51,6 +64,7 @@ func TestJobProposalsAreCheckedStrictly(t *testing.T) {
 }
 
 func TestApprovingAJobProposalWritesJobsJSONPrivatelyAndKeepsOtherJobs(t *testing.T) {
+	uiStubJobTools(t, "make")
 	m, repo, _ := uiIndexManager(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -124,6 +138,7 @@ func TestProposalsAreListedForTheBackgroundJobsPageWithTheExactCommand(t *testin
 }
 
 func TestAProposalForWhatAlreadyExistsIsDroppedOrBecomesAnUpdate(t *testing.T) {
+	uiStubJobTools(t, "make")
 	folders := map[string]string{"app": "/tmp"}
 	line := func(name, cmd, at string) string { return "JOB|" + name + "|app|" + cmd + "|" + at + "|You repeat it" }
 	same := `["make","-C","{folder}","test"]`
@@ -154,6 +169,7 @@ func TestAProposalForWhatAlreadyExistsIsDroppedOrBecomesAnUpdate(t *testing.T) {
 }
 
 func TestApprovingAnUpdateChangesThatJobAndKeepsItsOtherSettings(t *testing.T) {
+	uiStubJobTools(t, "make")
 	m, repo, _ := uiIndexManager(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -179,7 +195,7 @@ func TestApprovingAnUpdateChangesThatJobAndKeepsItsOtherSettings(t *testing.T) {
 }
 
 func TestTipsOpenThePageTheyAreAboutOrNothing(t *testing.T) {
-	for kind, want := range map[string]string{"job": "#/dashboard/jobs", "workflow": "#/improve/rules", "eval": "#/dashboard/evals", "mcp": "#/harness", "skill": "#/harness", "habit": ""} {
+	for kind, want := range map[string]string{"job": "#/insights/background", "workflow": "#/improve/rules", "eval": "#/insights/library/evals", "mcp": "#/harness", "skill": "#/harness", "habit": ""} {
 		if got := uiCoachHref(kind); got != want {
 			t.Errorf("uiCoachHref(%q) = %q, want %q", kind, got, want)
 		}

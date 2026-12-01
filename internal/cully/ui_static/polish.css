@@ -149,53 +149,12 @@ tbody tr:hover td { background: var(--surface2); }
 .kbhelp dd { margin: 0; color: var(--soft); }
 
 /* responsive: 360 and 768 px. Touch targets reach 44 px on narrow or coarse screens. */
-@media (max-width: 860px) {
-  .top { min-height: 52px; row-gap: 0; }
-  
-    
-  .live { display: none; }
-  .cmdk-btn span { display: none; }
-  .btn, .seg button, .tabs button, .mtabs button, .quick button, .toggle, select, .themebtn, .cmdk-btn, .inboxbtn, .mcpchip, .panels a, .item { min-height: 44px; }
-  .btn.small, .chip, .pill, .step { min-height: 0; }
-    .btn.round { width: 44px; height: 44px; }
-  .themebtn, .cmdk-btn { min-width: 44px; justify-content: center; }
-  .tabs, .mtabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
-  .tabs button, .mtabs button { white-space: nowrap; flex: none; }
-  .composer { gap: var(--sp-2); }
-  .composer-hint { display: none; }
-  .modal { max-height: 96vh; }
-  .modal header, .mbody { padding-left: var(--sp-4); padding-right: var(--sp-4); }
-  .toasts { left: var(--sp-3); right: var(--sp-3); }
-  .toast { max-width: none; }
-    .boardwrap, .panelout { padding: var(--sp-4); }
-  table { display: block; overflow-x: auto; }
-}
-@media (max-width: 420px) {
-  .brand span { display: none; }
-    .cmdk-foot { display: none; }
-  .kbhelp dl { grid-template-columns: 1fr; gap: 2px; }
-  .kbhelp dd { margin-bottom: var(--sp-2); }
-}
+
 @media (hover: none) { .card:hover, .item:hover { border-color: inherit; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .skeleton i { background: var(--line); }
 }
-
-/* Queue tab: the messages waiting for the model */
-.qhead { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px 6px; }
-.qlist { list-style: none; margin: 0; padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 10px; counter-reset: none; }
-.qcard { border: 1px solid var(--line2); border-left: 3px solid var(--line2); border-radius: var(--r-m); padding: 10px 12px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
-.qcard.steer { border-left-color: var(--forest-hi); }
-.qcard.sent { opacity: .7; }
-.qtop { display: flex; align-items: center; gap: 8px; }
-.qnum { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--t-xs); font-weight: 600; background: var(--line2); }
-.qwhen { margin-left: auto; }
-.qtext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--t-b); line-height: 1.45; }
-.qact { display: flex; gap: 8px; padding-top: 2px; }
-.qempty { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 48px 28px; }
-.qempty svg { width: 28px; height: 28px; opacity: .5; }
-.qempty p { margin: 0; max-width: 34ch; font-size: var(--t-s); }
 
 /* MCP Apps viewer */
 .appbox { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; }

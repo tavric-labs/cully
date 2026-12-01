@@ -157,7 +157,7 @@ func TestAgentEndpoints(t *testing.T) {
 
 func TestAgentsPageAndGoodSessionCardExist(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"function renderTeam", "function openAgentForm", "What an agent is and how it works", "Forget its notes", "Approve as agent", "function optimalCard", "What a good session looks like", "coachCard(again, true)"} {
+	for _, want := range []string{"function renderTeam", "function openAgentForm", "Forget its notes", "Approve as agent", "function optimalCard", "What a good session looks like", "coachCard(again, true)"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}

@@ -1,7 +1,7 @@
 // Reading, finding and sharing a long conversation in the task window. It adds to what app.js renders instead of
 // changing how the feed is built: it watches the feed, numbers the messages, groups them into turns from what is
 // on the page, and layers a turn outline, a timeline strip, tool filters, in-chat find, message links, an export
-// dialog, a "Summary so far" card and small reading aids on top. Built with DOM calls only (no HTML strings).
+// dialog and small reading aids on top. Built with DOM calls only (no HTML strings).
 // Claude, Codex and Cursor go through the same code. A figure the feed does not hold (Cursor keeps no times and no
 // results) is shown as "not recorded", never estimated.
 (function () {
@@ -14,13 +14,12 @@
   const READ = new Set(['Read', 'Glob', 'Grep', 'LS', 'NotebookRead', 'Search', 'ReadFile']);
   const CMD = new Set(['Bash', 'BashOutput', 'KillShell', 'exec_command', 'shell', 'Shell']);
   const kindOf = (name) => (EDIT.has(name) ? 'edit' : READ.has(name) ? 'read' : CMD.has(name) ? 'cmd' : 'other');
-  const LONG = 30; // messages before the summary card appears
   const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const dur = (ms) => (ms < 90e3 ? Math.max(1, Math.round(ms / 1000)) + ' s' : ms < 90 * 60e3 ? Math.round(ms / 60e3) + ' min' : (ms / 3600e3).toFixed(1) + ' h');
   const reduced = () => document.documentElement.dataset.motion === 'reduce' || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  const T = { feed: null, bar: null, strip: null, findBar: null, turns: [], msgs: [], filter: 'all', hide: false, sig: '', timer: 0, mo: null, io: null, taskId: '', link: 0, linkTimer: 0, find: null, sum: null, sumAt: 0, sumBusy: false, curTurn: 0, pop: null };
+  const T = { feed: null, bar: null, strip: null, findBar: null, turns: [], msgs: [], filter: 'all', hide: false, sig: '', timer: 0, mo: null, io: null, taskId: '', link: 0, linkTimer: 0, find: null, curTurn: 0, pop: null };
 
   async function clipboard(text) {
     if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return; }
@@ -70,7 +69,6 @@
     const changed = sig !== T.sig; T.sig = sig;
     if (changed) { paintBar(); paintStrip(); if (T.pop) paintPop(); watch(); }
     applyFilter();
-    summaryCard();
     if (T.find && T.find.open && changed) { clearTimeout(T.find.t); T.find.t = setTimeout(() => runFind(true), 400); }
     checkLink();
     if (T.mo) T.mo.takeRecords();
@@ -224,7 +222,7 @@
       }, 'external'));
     T.bar = h('div', { class: 'thread-bar', role: 'toolbar', 'aria-label': 'Conversation tools' },
       h('div', { class: 'tb-row' }, T.turnsBtn, findBtn, h('span', { class: 'sp' }), T.fBtn, T.mBtn, T.live), T.fPop, T.mPop);
-    T.strip = h('div', { class: 'thread-strip', role: 'group', 'aria-label': 'Timeline of turns', hidden: true });
+    T.strip = h('div', { class: 'thread-strip', title: 'One segment per turn. Hover for what it did, click to jump to it.', role: 'group', 'aria-label': 'Timeline of turns', hidden: true });
     T.findBar = h('div', { class: 'thread-find', role: 'search', hidden: true });
     f.before(T.bar, T.strip, T.findBar);
   }
@@ -354,7 +352,7 @@
     const walker = document.createTreeWalker(T.feed, NodeFilter.SHOW_TEXT, { acceptNode: (n) => {
       if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
       const p = n.parentElement; if (!p) return NodeFilter.FILTER_REJECT;
-      if (p.closest('.msg-acts, .msg-toc, .thread-sum, .typing, .tbl-tools, .cb-head, time, script, style')) return NodeFilter.FILTER_REJECT;
+      if (p.closest('.msg-acts, .msg-toc, .typing, .tbl-tools, .cb-head, time, script, style')) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     } });
     const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -395,48 +393,6 @@
     if (scroll !== false) mk.scrollIntoView({ block: 'center', behavior: 'auto' });
   }
   function stepFind(d) { const F = T.find; if (!F || !F.marks.length) { if (F && F.input.value) runFind(); return; } gotoMatch(F.i + d, true); }
-
-  // ---------- Summary so far ----------
-  async function loadSummary() {
-    if (T.sumBusy || !T.taskId) return; T.sumBusy = true; T.sumAt = T.msgs.length;
-    try { T.sum = await api('/api/agents/' + T.taskId + '/summary'); } catch (_) { T.sum = null; }
-    T.sumBusy = false;
-    if (T.feed && T.feed.isConnected) { T.sumKey = ''; summaryCard(); }
-  }
-  function summaryCard() {
-    const f = T.feed; if (!f) return;
-    if (T.msgs.length <= LONG) { if (T.sumEl) { T.sumEl.remove(); T.sumEl = null; T.sumKey = ''; } return; }
-    if (!T.sum && !T.sumBusy && !T.sumAt) { loadSummary(); return; }
-    if (T.sum && !T.sumBusy && T.msgs.length - T.sumAt >= 12) loadSummary();
-    const s = T.sum; if (!s) return;
-    const lastBot = [...T.msgs].reverse().find((m) => m.classList.contains('bot'));
-    let asks = '';
-    if (lastBot && T.turns.length && T.msgs[T.msgs.length - 1] === lastBot) {
-      const ps = [...lastBot.querySelectorAll('.md-p')]; const lp = ps.length ? ps[ps.length - 1].textContent.trim() : '';
-      if (/\?\s*$/.test(lp)) asks = clip(lp, 300);
-    }
-    const tools = T.turns.reduce((a, t) => a + t.tools, 0); const fails = T.turns.reduce((a, t) => a + t.fails, 0);
-    const key = JSON.stringify([s.task, s.lastReply, s.fileCount, s.checks, s.editsSinceCheck, asks, T.turns.length, tools, fails]);
-    if (T.sumEl && T.sumEl.isConnected && T.sumKey === key) return;
-    T.sumKey = key;
-    const rows = [];
-    if (s.task) rows.push(h('div', { class: 'ts-row' }, h('b', {}, 'What was asked'), h('p', { dir: 'auto' }, s.task)));
-    if (s.lastReply) rows.push(h('div', { class: 'ts-row' }, h('b', {}, 'Where it stands'), h('div', { class: 'ts-quote', dir: 'auto' }, window.CullyMD ? window.CullyMD.render(s.lastReply) : s.lastReply)));
-    if (s.fileCount) rows.push(h('div', { class: 'ts-row' }, h('b', {}, 'Files changed'), h('p', {}, plural(s.fileCount, 'file') + (s.added || s.removed ? ', +' + s.added + ' −' + s.removed : '') + (s.files && s.files.length ? ': ' + s.files.slice(0, 5).join(', ') + (s.fileCount > 5 ? ' and ' + (s.fileCount - 5) + ' more' : '') : ''))));
-    if (s.checks && (s.checks.last === 'passed' || s.checks.last === 'failed')) rows.push(h('div', { class: 'ts-row' }, h('b', {}, 'Checks'), h('p', {}, 'The last check ' + s.checks.last + (s.editsSinceCheck ? ', then ' + plural(s.editsSinceCheck, 'edit') + ' without a check' : '') + '.')));
-    if (asks) rows.push(h('div', { class: 'ts-row ask' }, h('b', {}, 'Waiting on you'), h('p', { dir: 'auto' }, asks)));
-    if (!rows.length) { if (T.sumEl) { T.sumEl.remove(); T.sumEl = null; } return; }
-    const open = localStorage.getItem('cully.thread.sum') !== 'closed';
-    const card = h('details', { class: 'thread-sum', ...(open ? { open: true } : {}) },
-      h('summary', {}, h('b', {}, 'Summary so far'), h('span', { class: 'faint small' }, plural(T.msgs.length, 'message') + ', ' + plural(T.turns.length, 'turn') + ', ' + plural(tools, 'tool call') + (fails ? ', ' + fails + ' failed' : ''))),
-      ...rows);
-    card.addEventListener('toggle', () => { try { localStorage.setItem('cully.thread.sum', card.open ? 'open' : 'closed'); } catch (_) { /* storage off */ } });
-    // A card that lands above what you are reading must not push it down: keep the reader's place.
-    const h0 = f.scrollHeight; const t0 = f.scrollTop; const sb = f.style.scrollBehavior;
-    if (T.sumEl) T.sumEl.remove();
-    T.sumEl = card; f.prepend(card);
-    if (t0 > 0) { f.style.scrollBehavior = 'auto'; f.scrollTop = Math.max(0, t0 + (f.scrollHeight - h0)); f.style.scrollBehavior = sb; }
-  }
 
   // ---------- export ----------
   function download(name, mime, text) {
@@ -487,11 +443,11 @@
   // ---------- wiring ----------
   function attach(f) {
     detach();
-    T.feed = f; T.sig = ''; T.turns = []; T.msgs = []; T.sum = null; T.sumAt = 0; T.sumEl = null; T.sumKey = ''; T.curTurn = 0; T.find = null; T.pop = null; T.filter = 'all'; T.hide = false;
+    T.feed = f; T.sig = ''; T.turns = []; T.msgs = []; T.curTurn = 0; T.find = null; T.pop = null; T.filter = 'all'; T.hide = false;
     const m = /^#\/(?:task|agent)\/([^/]+)(?:\/m\/(\d+))?/.exec(location.hash) || [];
     T.taskId = m[1] ? decodeURIComponent(m[1]) : ''; T.link = m[2] ? Math.min(+m[2], 1e6) : 0;
     build(f);
-    T.mo = new MutationObserver((recs) => { for (const r of recs) { if (r.target.closest && r.target.closest('mark.find-hit, .thread-bar, .thread-sum')) continue; later(); break; } });
+    T.mo = new MutationObserver((recs) => { for (const r of recs) { if (r.target.closest && r.target.closest('mark.find-hit, .thread-bar')) continue; later(); break; } });
     T.mo.observe(f, { childList: true, subtree: true });
     T.bar.addEventListener('keydown', popKeys);
     later();

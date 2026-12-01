@@ -66,27 +66,21 @@
   }
   function staticItems() {
     return [
-      goTo('Tasks', '#/tasks', 'overview list'),
-      goTo('New task', '#/', 'start create compose'),
-      goTo('Board', '#/board', 'kanban lanes'),
+      goTo('Tasks', '#/', 'overview list'),
+      goTo('New task', '#/new', 'start create compose'),
       goTo('Sessions', '#/sessions', 'terminals live'),
       goTo('Agents', '#/agents', 'scheduled'),
-      goTo('Harness', '#/harness', 'permissions mcp skills'),
-      goTo('Dashboard', '#/dashboard', 'insight'),
-      goTo('Improve Cully', '#/improve', 'ideas skills'),
-      { group: 'Go to', label: 'Improve Cully: Rules', kw: 'how you work', run: go('#/improve/rules') },
-      goTo('Setup', '#/setup', 'configure install'),
-      { group: 'Dashboard', label: 'Overview', run: go('#/dashboard/overview') },
-      { group: 'Dashboard', label: 'Advisor', run: go('#/dashboard/advisor') },
-      { group: 'Dashboard', label: 'Session library', run: go('#/dashboard/library') },
-      { group: 'Dashboard', label: 'Session health', run: go('#/dashboard/health') },
-      { group: 'Dashboard', label: 'Evals', run: go('#/dashboard/evals') },
-      { group: 'Dashboard', label: 'Scout', run: go('#/dashboard/scout') },
-      { group: 'Dashboard', label: 'History of changes', run: go('#/dashboard/history') },
-      { group: 'Dashboard', label: 'Activity', run: go('#/dashboard/activity') },
-      { group: 'Dashboard', label: 'Savings', kw: 'tokens cost', run: go('#/dashboard/savings') },
-      { group: 'Dashboard', label: 'Background work', kw: 'workers budget tokens cost pause analysis scout advisor daemon', run: go('#/background') },
-      { group: 'Dashboard', label: 'Background jobs', run: go('#/dashboard/jobs') },
+      goTo('Insights', '#/insights', 'insight'),
+      goTo('Setup', '#/setup', 'configure install harness permissions mcp skills improve rules'),
+      { group: 'Insights', label: 'Overview', run: go('#/insights/overview') },
+      { group: 'Insights', label: 'Advisor', run: go('#/insights/advisor') },
+      { group: 'Insights', label: 'Session library', run: go('#/insights/library') },
+      { group: 'Insights', label: 'Evals', run: go('#/insights/library/evals') },
+      { group: 'Insights', label: 'Scout', run: go('#/insights/advisor/scout') },
+      { group: 'Insights', label: 'History of changes', run: go('#/insights/activity/history') },
+      { group: 'Insights', label: 'Activity', run: go('#/insights/activity') },
+      { group: 'Insights', label: 'Savings', kw: 'tokens cost', run: go('#/insights/overview/savings') },
+      { group: 'Insights', label: 'Background work', kw: 'workers budget tokens cost pause analysis scout advisor daemon jobs scheduled schedule cron', run: go('#/insights/background') },
       { group: 'Actions', label: 'Pause or resume new work', show: shownId('pausebtn'), run: clickId('pausebtn') },
       { group: 'Actions', label: 'Show status', kw: 'connection server memory mcp', run: () => setTimeout(clickId('statusbtn'), 0) },
       { group: 'Actions', label: 'Notification settings', kw: 'bell sound desktop history', run: () => setTimeout(clickId('notifybtn'), 0) },
@@ -135,7 +129,7 @@
     try { localStorage.setItem(RECENT_KEY, JSON.stringify([idOf(it)].concat(recentIds().filter((x) => x !== idOf(it))).slice(0, 5))); } catch (_) { /* storage blocked */ }
   }
   // a leading > means commands only, # tasks only, / pages only
-  const SCOPES = { '>': { name: 'Commands', groups: ['Actions', 'Theme', 'Density'] }, '#': { name: 'Tasks', groups: ['Tasks'] }, '/': { name: 'Pages', groups: ['Go to', 'Dashboard'] } };
+  const SCOPES = { '>': { name: 'Commands', groups: ['Actions', 'Theme', 'Density'] }, '#': { name: 'Tasks', groups: ['Tasks'] }, '/': { name: 'Pages', groups: ['Go to', 'Insights'] } };
 
   function trapTab(bg) {
     return (e) => {

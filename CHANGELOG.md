@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+- Give task chat and its composer the full workspace beside the left rail. Open the full graph, summary, checkpoints, and changes from Task details. Delivered messages disappear from the queue immediately and stay visible in chat.
+
+- Prevent simultaneous slot releases from starting the same queued task twice and leaving another task waiting.
+
+- Use fake command binaries in job suggestion tests so validation is independent of tools installed on the test machine.
+
+- Keep browser UI requests within Cully's API, normalize all tabs in checkpoint file labels, and update tests for the redesigned navigation and task views.
+
+- Show sent messages only once in task chat and let users remove a message that is still queued.
+
+- Make Tasks, its buttons, and the surrounding workspace adapt to narrower windows. Keep task search focused while filtering, show task details inline, and make the task sidebar available on small screens.
+
+- Make the Tasks list and the task rail compact. Each task in the Tasks list is one row (state, title, one line of what happened, time, the same buttons) with a caret that opens the details, and a group shows 8 rows at a time. The rail beside an open task shows only the state dot, the title and a time.
+
+- Make pop-up messages small: they sit at the top right under the bell, show two lines at most, and a long one has a Read more link that opens the rest. The Insights page is now at `#/insights` and the old addresses and redirects (`#/dashboard`, `#/board`, `#/tasks`, `#/background`, `#/agent/`) are gone.
+
+- Remove the More menu from the top bar. The bar is now Tasks, Sessions, Agents, Insights and Setup. Dashboard is renamed Insights (its address `#/dashboard` still works), and Preferences is now a tab of Setup next to Checklist, Harness and Improve. `#/preferences` still opens it.
+
+- Redesign the browser UI for desktop and drop the phone layouts. The top bar is Tasks, Sessions, Agents, Dashboard and More. Tasks and the Board are one page with a List and Board switch, and New task has its own page at `#/new`. The Dashboard sidebar goes from nine pages to five: Savings is a tab of Overview, Scout of Advisor, Evals of Session library and History of changes of Activity. Setup now holds Harness and Improve Cully as tabs, with a checklist that leads with what is not done. Agents and Preferences are simpler. The task window has a quieter title row, a compact Calls table, a shorter Graph and a cleaner Changes tab. Old addresses such as `#/board`, `#/harness` and `#/dashboard/evals` still open the right page.
+
+- Remove the task window's Queue tab: a message waiting for the task shows in the chat as a plain dimmed message, without queue labels, buttons or a note. Fix Background work showing "Could not load the background work list" on an install with no runs or workers yet.
+
+- Maintenance: two event-paging tests no longer wait 90 seconds for a task that was already finished, and the Background jobs page wording left in worker descriptions and the suggestion button now points to Background work.
+
+- Simplify the task window's side panel. The Queue tab shows only while messages are waiting, the Graph tab drops its colour key and lists each step as one compact row (the phase, the tool's name, the time, and a small icon that opens the step on the large graph) with the reason for a step as quiet text on the connector.
+
+- Move the browser UI's pop-up messages to the bell. They now appear as small cards at the top right under the bell instead of a wide card in the middle of the page, and the bell shows how many came in since you last opened it. Everything said is still kept in the bell's Recent list.
+
+- Add a `session-advisor` skill (`skills/session-advisor/SKILL.md`): it reads a session's instruments (context, loops, checks, files, errors, cost, time, queue) and replies with one to three lines in one fixed format, `LEVEL|instrument: reading -> control`, using the advisor's existing WARN, CAUT, ADV and HANDOFF levels. It is read only: it never edits a file and never runs, resumes or finishes the task it advises on. It is not installed by setup yet.
+
+- Make the Session library less crowded. It opens on "Sessions to look at first" (5 at first, Show more for the rest) and the full list. The totals, the two-week chart, where the time went, the good-session habits and how sessions ended moved to an Insights tab. The analysis card shows on the first tab only when analysis is off or unfinished.
+
+- Simplify the browser UI's Board. The "Open in your terminals" table is gone because Sessions already shows those sessions, with a link there when any are open. The "Background work" list shows only while something is actually running, under "Cully is also working on", and links to the Background work page. The search box is wider, the syntax hint and scope note show only while you use the search or the filters, and the task count is no longer repeated beside the "All tasks" pill.
+
+- Fold two Dashboard pages into pages that already show the same thing. Session health now lives on the Session library (how sessions ended, which to look at first, Make an eval, and the good-session habits), and the duplicate copies of those on the library's insights card are gone. Background jobs now sit under the workers on Background work as a Scheduled jobs section. The old `#/dashboard/health` and `#/dashboard/jobs` addresses still open the right page, and the sidebar goes from 11 pages to 9.
+
+- Make the task graph easier to read: the large window opens on the whole trace when it stays readable, and otherwise on the latest state with the steps before it in view instead of an empty canvas. Arrow labels sit above the steps so the next step no longer covers them, and the Graph tab cards no longer say the phase twice or label a Claude run "Session Code".
+
+- Move Agents and Dashboard out of the browser UI's More menu into the header. They fold back into More, after search and the inbox label, when the header is too narrow, and More keeps their badge. An open task window no longer lists the tasks a restart interrupted; they stay on the Tasks home and the All tasks page.
+
+- Fix the browser UI on a phone: the Sessions list controls (Group, Sort, Compact) wrap instead of forcing a sideways scroll, a long folder path in Open now wraps instead of being cut off, and the Get started counter stays on one line.
+
 - Make browser UI unit tests independent of the calendar and speed them up by limiting large transcript fixtures to prompt-size coverage and marking completed task fakes as finished.
 
 - In the browser UI, Claude subscription tasks skip accounts with exhausted quota and resume in the same worktree on an available account when a turn hits a limit. Tasks wait for quota when every configured account is exhausted.

@@ -120,7 +120,7 @@ func (m *uiManager) feed(kind string, limit int) []uiFeedItem {
 			case "failed":
 				st, word = "bad", "failed"
 			}
-			href := "#/dashboard/agents"
+			href := "#/agents"
 			if r.TaskID != "" {
 				href = "#/task/" + r.TaskID
 			}
@@ -152,7 +152,7 @@ func (m *uiManager) feed(kind string, limit int) []uiFeedItem {
 				}
 				lines = append(lines, "- **"+name+"**: "+x.Status+". "+x.Reason)
 			}
-			add(uiFeedItem{ID: "aeval-" + run.ID, Kind: "eval", Status: st, Title: id.Name + ": " + strconv.Itoa(pass) + " of " + strconv.Itoa(run.Total) + " eval cases passed", Body: strings.Join(lines, "\n"), At: run.Started, Href: "#/dashboard/evals", Repo: id.Folder,
+			add(uiFeedItem{ID: "aeval-" + run.ID, Kind: "eval", Status: st, Title: id.Name + ": " + strconv.Itoa(pass) + " of " + strconv.Itoa(run.Total) + " eval cases passed", Body: strings.Join(lines, "\n"), At: run.Started, Href: "#/insights/library/evals", Repo: id.Folder,
 				Meta: uiMetaList("Agent", id.Name, "Cases", strconv.Itoa(run.Total), "Passed", strconv.Itoa(pass))})
 		}
 	}
@@ -166,22 +166,22 @@ func (m *uiManager) feed(kind string, limit int) []uiFeedItem {
 		case "partial":
 			st = "wait"
 		}
-		add(uiFeedItem{ID: "eval-" + r.ID, Kind: "eval", Status: st, Title: "Eval " + r.Status + ": " + r.Task, Detail: r.Reason, Body: r.Reason, At: r.Started, Href: "#/dashboard/evals",
+		add(uiFeedItem{ID: "eval-" + r.ID, Kind: "eval", Status: st, Title: "Eval " + r.Status + ": " + r.Task, Detail: r.Reason, Body: r.Reason, At: r.Started, Href: "#/insights/library/evals",
 			Meta: uiMetaList("Result", r.Status, "Took", uiNonZeroDur(r.Seconds), "Files changed", uiNonZero(r.Files))})
 	}
 	for _, r := range m.researchList("", uiResearchKeep) {
 		switch r.Kind {
 		case "scout":
-			add(uiFeedItem{ID: "r-" + r.ID, Kind: "scout", Status: "info", Title: "Scout: " + r.Query, Detail: uiPlain(r.Text), Body: r.Text, At: r.Time, Href: "#/dashboard/scout", Repo: r.Repo,
+			add(uiFeedItem{ID: "r-" + r.ID, Kind: "scout", Status: "info", Title: "Scout: " + r.Query, Detail: uiPlain(r.Text), Body: r.Text, At: r.Time, Href: "#/insights/advisor/scout", Repo: r.Repo,
 				Meta: uiMetaList("Searched for", r.Query, "Started by", r.Source, "Folder", r.Repo)})
 		case "digest":
-			add(uiFeedItem{ID: "r-" + r.ID, Kind: "scout", Status: "good", Title: "Suggestions from the last 12 hours", Detail: uiPlain(r.Text), Body: r.Text, At: r.Time, Href: "#/dashboard/scout", Repo: r.Repo, Meta: uiMetaList("Made from", r.Source)})
+			add(uiFeedItem{ID: "r-" + r.ID, Kind: "scout", Status: "good", Title: "Suggestions from the last 12 hours", Detail: uiPlain(r.Text), Body: r.Text, At: r.Time, Href: "#/insights/advisor/scout", Repo: r.Repo, Meta: uiMetaList("Made from", r.Source)})
 		case "advice":
 			st := "info"
 			if r.Level == "warn" {
 				st = "wait"
 			}
-			add(uiFeedItem{ID: "r-" + r.ID, Kind: "advice", Status: st, Title: "Advice: " + uiClipWords(uiPlain(r.Text), 90), Detail: uiPlain(r.Text), Body: r.Text, At: r.Time, Href: "#/dashboard/advisor", Repo: r.Repo,
+			add(uiFeedItem{ID: "r-" + r.ID, Kind: "advice", Status: st, Title: "Advice: " + uiClipWords(uiPlain(r.Text), 90), Detail: uiPlain(r.Text), Body: r.Text, At: r.Time, Href: "#/insights/advisor", Repo: r.Repo,
 				Meta: uiMetaList("For", r.Source, "Level", r.Level, "Suggested action", r.Action, "Folder", r.Repo)})
 		}
 	}
