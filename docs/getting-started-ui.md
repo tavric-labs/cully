@@ -15,7 +15,7 @@ Run this inside the project you want to work on:
 cully ui
 ```
 
-Cully prints a link ending in `?token=...`. Open that whole link once in your browser; the browser then remembers you. If you lose the link, run `cully ui url` in a terminal to print it again.
+Open the base UI address and enter the browser access code from `cully ui code`. Cully remembers the browser with a cookie. The private link printed by `cully ui` also works.
 
 If you start your agent with `cully run --ui claude` (or `codex`, `cursor`), Cully prints the same link and starts the page in the background for you.
 
@@ -23,7 +23,7 @@ What you need:
 
 - At least one coding tool installed and working in a terminal: Claude Code (`claude`), Codex (`codex`) or Cursor (`cursor-agent`). If only one is installed, the page uses it and names it next to the task box. If none is found, the task box says so.
 - A git repository is best. In a folder with no git, the agent works directly in the folder (there is no separate branch), and Cully takes snapshots you can go back to. A brand-new repository with no commits works too: the agent's branch starts empty, so its diff is everything it creates.
-- No sign-in is needed for Cully itself. Each tool uses its own login. A tokens file (`~/.cully/tokens.env`) is only for rotating several Claude subscription accounts.
+- Browser access and coding-agent credentials are separate. Claude uses a configured subscription pool or API credentials directly. Otherwise it uses its CLI login and Cully tells you how to sign in if needed.
 
 If the page says **Signed out**, your browser has not opened the full link yet (or the link changed): open the link again, or run `cully ui url`. If the terminal says the port is in use, a `cully ui` is probably already running: run `cully ui url` to get its link, or start another on a free port with `--addr 127.0.0.1:0`.
 
@@ -124,7 +124,7 @@ Memory: with no Cully MCP connected, Cully runs in **local mode** and keeps ever
 
 | You see | What it means | Fix |
 | --- | --- | --- |
-| "Signed out" banner | This browser has no valid sign-in | Open the full `?token=` link, or run `cully ui url`. |
+| Cully asks you to sign in | This browser needs a Cully session | Get the browser access code with `cully ui code` and enter it on the page. |
 | "No coding tool found" | None of `claude`, `codex`, `cursor-agent` runs | Install one and check it runs in a terminal (`claude --version`), then reload. |
 | Task fails with "was not found" | The tool you chose is not installed, or is updating itself | Pick another tool, or try Continue in a minute. |
 | "port ... is already in use" (terminal) | Another `cully ui` is running | `cully ui url` for its link, or `--addr 127.0.0.1:0`. |

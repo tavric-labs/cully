@@ -15,9 +15,11 @@ New here? Read [Getting started with the browser page](/getting-started-ui) firs
 cully ui --repo ~/work/myrepo --tokens ~/.cully/tokens.env
 ```
 
-It prints a URL ending in `?token=...`. Open it once; the browser keeps a cookie. The token is created on first run in `cully-logs/ui-token` (mode 0600) and stays the same across restarts.
+Open the base URL and paste the browser access code from `cully ui code`. Cully stores a session cookie for that instance. If you prefer the private sign-in link printed by `cully ui`, it still works.
 
-`tokens.env` holds one line per account, `CLAUDE_CODE_OAUTH_TOKEN_1=...`, `CLAUDE_CODE_OAUTH_TOKEN_2=...` (from `claude setup-token`). Agents take them round-robin. Without a tokens file, agents use this user's Claude login.
+Configure Claude separately. A subscription file contains numbered `CLAUDE_CODE_OAUTH_TOKEN_N` entries from `claude setup-token`. Cully skips exhausted accounts and continues a task on an available one. Without a pool, Claude uses environment credentials such as `ANTHROPIC_API_KEY` or its own CLI login. Cully asks for that CLI login only after an authentication failure.
+
+For separate frontend and task server containers, see [Run the Cully UI with Docker](/ui-docker).
 
 ## Open it from your agent
 
@@ -44,14 +46,14 @@ Keep the default bind and use a tunnel:
 ssh -L 7777:127.0.0.1:7777 you@vm
 ```
 
-Then open `http://localhost:7777/?token=...`. To listen on the VM's address, pass `--addr 0.0.0.0:7777` with `--tls-cert` and `--tls-key`; without TLS Cully warns, because the token and agent output would cross the network unencrypted.
+Then open `http://localhost:7777/` and enter the access code. To connect without a tunnel, bind the UI to the VM's address and pass `--tls-cert` and `--tls-key`, or use [HTTPS ingress for the Docker frontend](/ui-docker#use-a-stable-https-address).
 
 ## What a task does
 
 1. **Context.** The project's latest journal as a handoff, plus live git state.
 2. **Recall** (optional). The advisor reads Cully memory for prior work on the task.
 3. **Scout** (optional). The advisor searches the web for current practice and pitfalls.
-4. **Worktree and agent.** `cully/<slug>-<id>` branch under `ui-worktrees/` in the Claude config directory, then `claude` in stream-JSON mode with the next token. A failed stage is shown and skipped; it never blocks the agent.
+4. **Worktree and agent.** Cully creates a `cully/<slug>-<id>` branch and worktree, then starts the chosen coding agent. For Claude Code it uses the configured credential source. A failed preparation stage is shown and skipped.
 
 The agent shows as **needs you** when it has finished a turn and is waiting. Pick **plan only** to let it read and propose without editing.
 

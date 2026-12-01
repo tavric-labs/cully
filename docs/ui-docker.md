@@ -1,26 +1,64 @@
+---
+title: Run the Cully UI with Docker
+description: Deploy and reload the Cully browser frontend and task server independently.
+---
+
 # Run the Cully UI with Docker
 
-This Compose project builds two containers. The browser frontend serves static assets and forwards API and session events to the private Cully UI server. The server runs the worktrees, tasks, and Claude Code. Only the frontend is published, on host loopback port 7793 by default. Existing Cully MCP and memory services are configured separately.
+The Compose project runs two containers. `cully-ui` serves the browser and proxies API calls and live events. `cully-server` runs tasks, Claude Code, and Git worktrees on the private Compose network. The frontend is published at `127.0.0.1:7793` by default. Cully MCP, the data API, PostgreSQL, and Mem0 use their existing deployment.
 
-1. Copy `deploy/ui.env.example` to a private configuration file. Set the UID and GID from `id -u` and `id -g` and the absolute path to an existing directory for repositories used by Cully. For Claude subscription mode, set `CULLY_UI_TOKENS_FILE` to an existing subscription file. Cully mounts it read-only. Otherwise set `ANTHROPIC_API_KEY` in the private configuration or sign into Claude Code inside the server container. Cully reports CLI sign-in instructions if Claude requires authentication. The workspace is writable and worktrees created by the container use container paths, so use a dedicated directory for these clones.
-2. Build the Cully CLI from this checkout. Start the containers from the checkout root with `cully ui stack --env-file /path/to/ui.env up`.
-3. Open `http://127.0.0.1:7793/` and enter the access code printed by `cully ui stack --env-file /path/to/ui.env code`. For access off the Docker host, publish the frontend through your HTTPS ingress and keep the Cully UI server on its private network.
-4. If your tasks use an existing remote Cully MCP server, open Setup in the browser and connect Claude to that endpoint. The endpoint must be reachable from the `cully-server` container.
+## Start and sign in
 
-Run these actions with the same `--env-file`.
+1. Copy `deploy/ui.env.example` to a private file. Set the UID and GID from `id -u` and `id -g`, and set `CULLY_UI_WORKSPACES` to an existing directory dedicated to the repositories Cully can edit. Worktrees created by this server use container paths.
+2. Configure Claude as described below. Then build the Cully CLI from the checkout and run the stack command from the checkout root.
+
+   ```sh
+   cully ui stack --env-file /path/to/ui.env up
+   cully ui stack --env-file /path/to/ui.env status
+   ```
+
+3. Open `http://127.0.0.1:7793/` on the Docker host. Use this command in a private terminal to get the browser access code, then enter it on the page.
+
+   ```sh
+   cully ui stack --env-file /path/to/ui.env code
+   ```
+
+The code grants access to this Cully instance, including its tasks and workspaces. Cully exchanges it for a browser cookie that is separate from the cookies of other Cully instances. Keep the persistent state to preserve the code across upgrades. The browser can use the base URL for sign-in.
+
+## Configure Claude
+
+| Credential source | Configuration |
+| --- | --- |
+| Subscription file | Set `CULLY_UI_TOKENS_FILE` to an existing file with one `CLAUDE_CODE_OAUTH_TOKEN_N` entry per account. The server mounts it read-only. Cully skips exhausted accounts and resumes a blocked task on an available one. |
+| Single subscription token or API credentials | Give the server `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, or `ANTHROPIC_AUTH_TOKEN` through the private configuration. Cully passes the credentials directly to Claude Code when there is no subscription pool. |
+| Claude Code login | If there are no configured credentials, the server uses the CLI's stored login. If Claude reports an authentication failure, Cully tells you to sign into Claude Code in the environment that runs it. |
+
+The browser access code only authorizes browser access. It is separate from the credentials used by Claude Code and from any Cully MCP login. If you use an existing remote Cully MCP endpoint, connect it through Setup in the browser. The endpoint must be reachable from `cully-server`.
+
+The image installs Claude Code. Set `CULLY_UI_CLAUDE_VERSION` in the configuration to select another version.
+
+## Reload one container
+
+Use the same configuration file for each action.
 
 | Action | Result |
 | --- | --- |
-| `status` | List the frontend and server containers. |
-| `reload-ui` | Rebuild and replace the frontend. The task server continues running. Reload the browser when the new version appears. |
-| `reload-server` | Rebuild and replace the task server. Active sessions are interrupted and can be resumed through Cully. |
-| `logs` | Show recent logs from each container. |
-| `stop` | Stop both containers. The task state volume and the workspace directory are kept. |
+| `status` | View both containers and the task server's health. |
+| `reload-ui` | Replace the frontend and keep the task server running. Refresh the browser at the same address to see the changes. |
+| `reload-server` | Replace the task server and keep the frontend running. Cully marks active tasks as interrupted so you can resume them. |
+| `logs` | View recent container logs. |
+| `stop` | Stop both containers while retaining the task state and workspace. |
 
-The image installs Claude Code. Set `CULLY_UI_CLAUDE_VERSION` in the configuration to select another release. This deployment keeps its own browser sign-in code and task state in its Compose project volume.
+## Use a stable HTTPS address
 
-## Deploy prebuilt binaries
+For browser access from another machine, expose the loopback frontend port through your HTTPS ingress. Keep the same public address when you update either container. Forward the loopback host expected by the frontend, preserve Cully's cookies and its API origin checks, and leave response buffering off for live events. Ingress that terminates TLS should send the browser's Cully session cookie with the `Secure` attribute.
 
-Use `cully ui stack --prebuilt --env-file /path/to/ui.env up` to run the UI on a host where Docker image builds happen elsewhere. Build the Go binary with `CGO_ENABLED=0`. Provide executable copies named `cully-frontend` and `cully-server` in `CULLY_UI_RELEASE_DIR`, a persistent directory in `CULLY_UI_STATE_DIR`, and the path to a compatible Linux Claude Code executable in `CULLY_UI_CLAUDE_BIN`. The directories must be accessible to the UID and GID configured for the stack.
+## Deploy with prebuilt binaries
 
-To upgrade one component, replace its binary in the release directory and run the matching `reload-ui` or `reload-server` action with `--prebuilt`. The other container keeps running on its existing binary.
+Build from the revision you want to deploy with `CGO_ENABLED=0`. Place executable copies named `cully-frontend` and `cully-server` in `CULLY_UI_RELEASE_DIR`. Set `CULLY_UI_STATE_DIR` to a persistent directory and `CULLY_UI_CLAUDE_BIN` to a compatible Linux Claude Code executable. Make those paths accessible to the configured UID and GID.
+
+```sh
+cully ui stack --prebuilt --env-file /path/to/ui.env up
+```
+
+To upgrade a component, replace its executable in the release directory and run its reload action with `--prebuilt`. Use the same flag with `status`, `code`, `logs`, and `stop`.
