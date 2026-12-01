@@ -67,16 +67,21 @@
 #board .bfilters .bsearch { flex: 0 1 300px; min-width: 200px; height: 36px; padding: 0 var(--sp-3); font-size: var(--t-s); }
 
 /* lanes: four equal columns, centred in the page frame with 4px of room for the focus rings the lanes would clip */
-#board > .cols {
-  display: grid; grid-template-columns: repeat(4, minmax(232px, 1fr)); gap: var(--sp-3); align-items: stretch;
+#board .tbody > .cols {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); align-items: stretch;
   width: 100%; max-width: calc(var(--page-max) + 8px); margin: 0 auto; padding: 4px 4px var(--sp-3);
-  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-gutter: stable;
 }
 #board .bcol {
   --lane: var(--st-queue); container: lane / inline-size;
-  min-width: 232px; max-width: none; padding: var(--sp-2); border: 1px solid var(--line); border-top: 1px solid var(--line);
-  border-radius: var(--r-l); background: color-mix(in srgb, var(--surface2) 62%, var(--bg)); scroll-snap-align: start;
+  min-width: 0; max-width: none; padding: var(--sp-2); border: 1px solid var(--line);
+  border-radius: var(--r-l); background: color-mix(in srgb, var(--surface2) 62%, var(--bg));
   transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+@media (max-width: 1050px) {
+  #board .tbody > .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 580px) {
+  #board .tbody > .cols { grid-template-columns: minmax(0, 1fr); }
 }
 html #board .bcol { gap: 0; }
 #board .bcol.queued { --lane: var(--st-queue); } #board .bcol.working { --lane: var(--st-work); }
@@ -623,7 +628,5 @@ body.lpeek-open main.view:not([hidden]) { padding-right: 392px; }
 .trow-line .twhen { flex: none; white-space: nowrap; }
 .trow-line .tact { flex: none; display: inline-flex; gap: 6px; }
 .trow-line .chip { flex: none; }
-.tcaret { flex: none; padding: 2px 6px; min-height: 0; }
-.tcaret[aria-expanded="true"] .i { transform: rotate(180deg); }
 .trow-body { padding: 8px 0 4px 2px; display: flex; flex-direction: column; gap: 6px; }
 .trow-body p { margin: 0; }

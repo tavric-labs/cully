@@ -432,7 +432,8 @@
   window.addEventListener('hashchange', route);
 
   // ---------- rail ----------
-  function queuedChip(a) { const n = (a.queue || []).length; return n ? h('span', { class: 'chip', title: n + (n === 1 ? ' message is' : ' messages are') + ' waiting to be sent to this task' }, n + ' queued') : null; }
+  const waitingMessages = (a) => (a.queue || []).filter((message) => !message.sent);
+  function queuedChip(a) { const n = waitingMessages(a).length; return n ? h('span', { class: 'chip', title: n + (n === 1 ? ' message is' : ' messages are') + ' waiting to be sent to this task' }, n + ' queued') : null; }
   // A count badge is written only when it changed: the header watches its own subtree and refits on every write, and the poll repeats the same numbers.
   function setCount(el, n) { if (!el) return; const t = String(n); if (el.hidden !== (n === 0)) el.hidden = n === 0; if (el.textContent !== t) el.textContent = t; }
   // A text form of a node, only to tell whether a redraw would change anything (never written back into the page).
@@ -913,10 +914,9 @@
     const sendBtn = h('button', { class: 'btn round', title: 'Send (Enter)', 'aria-label': 'Send', disabled: true, onclick: () => doSend(taskBusy() ? 'steer' : '') }, icon('send'));
     const afterBtn = h('button', { class: 'btn ghost small afterbtn', hidden: true, disabled: true, title: 'Hold this message and send it when the current turn ends (Alt+Enter)', onclick: () => doSend('followup') }, 'After this turn');
     const hint = h('div', { class: 'composer-hint' }, 'Enter sends, Shift+Enter adds a line');
-    const msgq = h('div', { class: 'msgq', id: 'msgq', hidden: true });
     const voiceEl = voiceControls(ta, { requestSubmit: () => doSend(taskBusy() ? 'steer' : '') }, { compact: true });
     const cbar = h('div', { class: 'cbar' }, voiceEl.querySelector('.mic'), voiceEl.querySelector('.micmeter'), hint, h('span', { class: 'sp' }), h('span', { class: 'sendgroup' }, afterBtn, sendBtn));
-    const composer = h('div', { id: 'composer' }, msgq, h('div', { class: 'composer' }, h('div', { class: 'box' }, ta, cbar)));
+    const composer = h('div', { id: 'composer' }, h('div', { class: 'composer' }, h('div', { class: 'box' }, ta, cbar)));
     if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'task', repo: () => (S.agents.find((x) => x.id === a.id) || {}).repo, sendBtn, busy: taskBusy });
     const statusline = h('div', { id: 'statusline', class: 'statusline', role: 'status' });
     const side = h('div', { class: 'col sidecol' }, h('div', { class: 'tabs side', id: 'tabs-side' }), h('div', { class: 'sidehead', id: 'sidehead' }), h('div', { class: 'sidebody', id: 'sidebody' }));
@@ -937,7 +937,7 @@
       body.addEventListener('scroll', () => { atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 80; }, { passive: true });
       new ResizeObserver(() => { const hh = body.clientHeight; if (lastH && hh < lastH && atEnd) body.scrollTop = body.scrollHeight; lastH = hh; }).observe(body);
     }
-    S.feed = { body, jump, group: null, tools: 0, typing: null, lastRole: '', quick, composer, ta, sendBtn, afterBtn, hint, msgq, loaded: false, calls: [], callLast: null, permKeys: [] };
+    S.feed = { body, jump, group: null, tools: 0, typing: null, lastRole: '', quick, composer, ta, sendBtn, afterBtn, hint, loaded: false, calls: [], callLast: null, permKeys: [] };
     installPermKeys();
     setTimeout(() => { if (S.feed) { S.feed.loaded = true; S.feed.body.classList.add('smooth'); } }, 900);
     drawAgentChrome(a);
@@ -1205,7 +1205,7 @@
     // Stop says what it keeps and what it drops before it does anything. The first click arms it for a few
     // seconds (kept across redraws of this header); the second one stops the task.
     const stopArmed = !!S.stopArmed && S.stopArmed.id === a.id && Date.now() - S.stopArmed.at < 4000;
-    const nQueued = (a.queue || []).length; const nAsks = (a.permissions || []).length;
+    const nQueued = waitingMessages(a).length; const nAsks = (a.permissions || []).length;
     const stopEffect = 'Its work so far stays on its branch' + (nAsks ? '; the request waiting for you is denied' : '') + (nQueued ? '; ' + nQueued + (nQueued === 1 ? ' queued message is' : ' queued messages are') + ' dropped' : '') + '; anything it started is ended.';
     const stop = h('button', { class: 'btn danger small', title: 'Stop this task. ' + stopEffect, onkeydown: (e) => { if (e.key === 'Escape' && stopArmed) { e.preventDefault(); e.stopPropagation(); S.stopArmed = null; drawAgentChrome(a); } }, onclick: () => {
       if (stopArmed || window.CullyPrefs.get('confirmStop') === false) { S.stopArmed = null; api('/api/agents/' + a.id + '/stop', { method: 'POST' }).then(refresh).catch((x) => toast(x.message, true)); return; }
@@ -1384,17 +1384,32 @@
     f.hint.replaceChildren(...(busy ? [k('\u21e7\u21b5'), ' new line'] : [k('\u21b5'), ' send', h('i', {}, '\u00b7'), k('\u21e7\u21b5'), ' new line']));
     // Messages that have not been delivered yet sit at the end of the conversation, dimmed and labelled with
     // when they will go, until the task takes them and they become an ordinary message of yours.
-    const items = a.queue || [];
-    f.msgq.hidden = true; f.msgq.replaceChildren();
+    const items = waitingMessages(a);
     if (!f.pend) f.pend = h('div', { class: 'pend', 'aria-label': 'Messages waiting to be sent' });
     if (!f.pend.parentNode) f.body.append(f.pend);
-    const key = JSON.stringify(items.map((m) => [m.id, m.sent, m.mode, m.note]));
+    const key = JSON.stringify(items.map((m) => [m.id, m.text, m.note]));
     if (f.pend.dataset.key === key) { keepPend(); return; }
     f.pend.dataset.key = key;
     const b = f.body; const stick = b.scrollTop + b.clientHeight >= b.scrollHeight - 60;
-    const call = (path, opts) => api('/api/agents/' + a.id + path, opts).catch((x) => toast(x.message, true));
-    // a message still waiting shows as a plain, dimmed bubble: no queue labels, buttons or notes in the chat
-    f.pend.replaceChildren(...items.map((m) => h('div', { class: 'msg you pending' + (m.sent ? ' sent' : ''), title: m.note || '' }, h('span', { class: 'you-t' }, m.text))));
+    f.pend.replaceChildren(...items.map((m) => {
+      const remove = h('button', { type: 'button', class: 'btn ghost small pending-remove', title: 'Remove queued message', 'aria-label': 'Remove queued message', onclick: async () => {
+        const hadFocus = document.activeElement === remove;
+        remove.disabled = true;
+        try {
+          await api('/api/agents/' + a.id + '/queue/' + encodeURIComponent(m.id), { method: 'DELETE' });
+          const current = S.agents.find((agent) => agent.id === a.id);
+          if (current) current.queue = (current.queue || []).filter((item) => item.id !== m.id);
+          if (S.feed === f) {
+            drawAgentChrome(current || a);
+            if (hadFocus && (document.activeElement === document.body || document.activeElement === remove)) f.ta.focus();
+          }
+        } catch (error) {
+          remove.disabled = false;
+          toast(error.message, true);
+        }
+      } }, icon('x'));
+      return h('div', { class: 'msg you pending', title: m.note || '' }, h('span', { class: 'you-t', dir: 'auto' }, m.text), remove);
+    }));
     keepPend();
     if (stick) b.scrollTop = b.scrollHeight;
   }
@@ -1837,7 +1852,7 @@
     // time, or the start of the turn. It is only ever a clock, never an estimate of what is left.
     const t0 = asking ? new Date(perm0.at).getTime() : live ? ((f.running && f.callLast && f.callLast.t0) || f.turnT0 || (new Date(a.updated).getTime() > 1e11 ? new Date(a.updated).getTime() : new Date(a.created).getTime())) : 0;
     const clock = t0 && !isNaN(t0) ? callTime(Date.now() - t0) : '';
-    const nq = (a.queue || []).filter((m) => !m.sent).length;
+    const nq = waitingMessages(a).length;
     const tail = [clock, live && nq ? nq + (nq === 1 ? ' message' : ' messages') + ' queued behind this turn' : ''].filter(Boolean).join(', ');
     const key = el.className + '|' + what + '|' + (live && nq);
     if (a.stuck && !asking) {
@@ -2562,7 +2577,7 @@
     S.boardErr = '';
     try { queue = await api('/api/queue'); S.lastQueue = queue; } catch (e) { S.boardErr = e.message; }
     const prefs = boardPrefs();
-    const sigOf = JSON.stringify([S.agents.map((a) => [a.id, a.state, (a.queue || []).length, a.stuck && a.stuck.kind, a.stopReason, a.last, (a.files || []).length, a.updated, a.context && a.context.percent, a.group, a.option, a.usage && a.usage.tokens, a.harness && a.harness.status]), queue.map((x) => [x.id, x.error]), S.overlaps, prefs, S.finishedAll, S.boardErr, !!S.boardAdd, S.agentsLoaded, CullyLists.sig('board'), S.agents.map((a) => a.cost)]);
+    const sigOf = JSON.stringify([S.agents.map((a) => [a.id, a.state, waitingMessages(a).length, a.stuck && a.stuck.kind, a.stopReason, a.last, (a.files || []).length, a.updated, a.context && a.context.percent, a.group, a.option, a.usage && a.usage.tokens, a.harness && a.harness.status]), queue.map((x) => [x.id, x.error]), S.overlaps, prefs, S.finishedAll, S.boardErr, !!S.boardAdd, S.agentsLoaded, CullyLists.sig('board'), S.agents.map((a) => a.cost)]);
     if (S.boardSig === sigOf && box.childElementCount) return;
     S.boardSig = sigOf;
     const repoName = (p) => p.split('/').filter(Boolean).pop() || p;
@@ -2574,7 +2589,7 @@
     const title = (id) => (S.agents.find((a) => a.id === id) || {}).title || id;
     const COLS = [['queued', 'Up next', 'Waits for a free slot'], ['working', 'Working', 'Busy right now'], ['waiting', 'Needs you', 'Waiting for your reply'], ['finished', 'Finished', 'Review it, then carry on']];
     const listOf = (k) => (k === 'queued' ? queue.filter((x) => !q || ((x.title || '') + ' ' + (x.prompt || '')).toLowerCase().includes(q)) : shown.filter((a) => bucket(a) === k));
-    const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Search tasks, branches, files', title: 'Search words, or filter with state:failed harness:codex folder:web is:needs-you; put - in front to exclude', 'aria-label': 'Search the board', value: prefs.q, autocomplete: 'off' });
+    const search = h('input', { type: 'text', inputmode: 'search', role: 'searchbox', class: 'bsearch', placeholder: 'Search tasks, branches, files', title: 'Search words, or filter with state:failed harness:codex folder:web is:needs-you; put - in front to exclude', 'aria-label': 'Search the board', value: prefs.q, autocomplete: 'off' });
     search.addEventListener('input', () => { saveBoardPrefs({ ...boardPrefs(), q: search.value }); renderBoard().then(() => { const el = document.querySelector('.bsearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); });
     const sel = repos.length > 1 ? pickControl({ label: 'Folder', value: repoNow, options: [['', 'All folders', null], ...repos.map((r) => [r, repoName(r), r])].map(([v, t, hint]) => [v, t, hint && hint !== t ? hint : null]), onChange: (v) => { saveBoardPrefs({ ...boardPrefs(), repo: v }); renderBoard(); } }) : null;
     const filterBar = h('div', { class: 'bfilters' }, search, sel);
@@ -3329,7 +3344,22 @@
   async function mountTasks(stage) {
     const view = { period: S.taskPeriodAll || 'all', q: '', more: {}, open: new Set() };
     S.taskLaneShut = S.taskLaneShut || {};
-    const wrap = h('div', { class: 'home tasks-page' }); stage.replaceChildren(wrap);
+    let drawSequence = 0;
+    const periods = [['today', 'Today'], ['week', 'This week'], ['all', 'All time']].map(([key, label]) => {
+      const button = h('button', { type: 'button', onclick: () => {
+        view.period = key; S.taskPeriodAll = key; draw();
+      } }, label);
+      return { key, button };
+    });
+    const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Search tasks', 'aria-label': 'Search tasks', autocomplete: 'off' });
+    search.addEventListener('input', () => { view.q = search.value; draw(true); });
+    const filters = h('div', { class: 'filters task-toolbar', hidden: true },
+      h('div', { class: 'seg task-period', role: 'group', 'aria-label': 'Task date range' }, ...periods.map(({ button }) => button)),
+      h('div', { class: 'task-search' }, icon('search'), search));
+    const listControls = h('div', { class: 'task-list-controls' });
+    const results = h('div', { class: 'task-results', 'aria-busy': 'true' });
+    const wrap = h('div', { class: 'home tasks-page' }, filters, listControls, results);
+    stage.replaceChildren(wrap);
     const shortDate = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const sessionRow = (x) => {
       const st = taskPair(x);
@@ -3343,14 +3373,24 @@
         known ? h('a', { class: 'btn ghost small', href: '#/task/' + x.run }, 'Open') : null);
     };
     async function draw(keep) { // keep: typing in the search re-filters what is loaded instead of asking the server on every key
-      let all = [];
-      try { all = keep && view.cache && view.cacheKey === view.period ? view.cache : await api('/api/tasks?range=' + view.period); view.cache = all; view.cacheKey = view.period; } catch (e) { wrap.replaceChildren(h('div', { class: 'err', role: 'alert' }, 'Could not load tasks: ' + e.message + ' ', h('button', { type: 'button', class: 'btn ghost small', onclick: () => draw() }, 'Try again'))); return; }
+      const sequence = ++drawSequence, period = view.period;
+      const cached = keep && view.cache && view.cacheKey === period;
+      let all;
+      if (!cached) results.setAttribute('aria-busy', 'true');
+      try {
+        all = cached ? view.cache : await api('/api/tasks?range=' + period);
+      } catch (e) {
+        if (sequence !== drawSequence) return;
+        results.setAttribute('aria-busy', 'false');
+        results.replaceChildren(h('div', { class: 'err', role: 'alert' }, 'Could not load tasks: ' + e.message + ' ',
+          h('button', { type: 'button', class: 'btn ghost small', onclick: () => draw() }, 'Try again')));
+        return;
+      }
+      if (sequence !== drawSequence) return;
+      view.cache = all; view.cacheKey = period;
       const q = CullyLists.text('tasks', view.q).trim().toLowerCase();
       const shown = CullyLists.order('tasks', all.filter((t) => CullyLists.keep('tasks', t))).filter((t) => !q || (t.title + ' ' + (t.summary || '') + ' ' + (t.last || '')).toLowerCase().includes(q));
       const by = (k) => shown.filter((t) => t.status === k);
-      const per = ([k, l]) => h('button', { type: 'button', class: 'toggle' + (view.period === k ? ' on' : ''), onclick: () => { view.period = k; S.taskPeriodAll = k; draw(); } }, l);
-      const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Search tasks', 'aria-label': 'Search tasks', value: view.q, autocomplete: 'off' });
-      search.addEventListener('input', () => { view.q = search.value; const pos = search.selectionStart; draw(true).then(() => { const el = wrap.querySelector('.bsearch'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } }); });
       const closeTask = async (t, closed) => { try { await api('/api/tasks/' + t.id + '/close', { method: 'POST', body: JSON.stringify({ closed }) }); await refresh(); draw(); if (closed) toastAction('Closed "' + t.title + '". Nothing was deleted.', 'Reopen', () => closeTask(t, false)); } catch (e) { toast(e.message, true); } };
       const card = (t) => {
         const st = taskPair(t);
@@ -3360,26 +3400,28 @@
         const tone = st[1] === 'good' ? 'good' : st[1] === 'bad' ? 'bad' : st[1] === 'wait' ? 'wait' : st[1] === 'idle' ? 'idle' : 'info';
         const gist = plainPreview(t.why || taskBlurb(t).text);
         const opened = view.open.has(t.id);
-        const body = h('div', { class: 'trow-body', hidden: opened ? null : true },
+        const body = h('div', { id: 'task-details-' + t.id, class: 'trow-body', hidden: opened ? null : true },
           t.why ? h('p', { class: 'twhy' + (t.interrupted ? ' intr' : '') }, t.why) : null,
           h('p', { class: 'fprev' }, plainPreview(taskBlurb(t).text)),
           h('div', { class: 'row' }, t.repo ? h('span', { class: 'chip', title: t.repo }, icon('folder'), t.repo.split('/').filter(Boolean).pop()) : null, ...[...new Set(ss.map((x) => x.agent).filter(Boolean))].map((x) => harnessChip(x)),
             t.files ? h('span', { class: 'chip' }, t.files + (t.files === 1 ? ' file' : ' files')) : null, t.runs ? h('span', { class: 'chip' }, t.runs + (t.runs === 1 ? ' run' : ' runs')) : null, memChip),
           ss.length ? det : null);
-        const caret = h('button', { type: 'button', class: 'btn ghost small tcaret', 'aria-expanded': String(opened), 'aria-label': 'Show details for ' + t.title, title: 'Details', onclick: () => {
-          const o = body.hidden; body.hidden = !o; caret.setAttribute('aria-expanded', String(o)); if (o) view.open.add(t.id); else view.open.delete(t.id);
-        } }, icon('down'));
+        const title = h('button', { type: 'button', class: 'ttitle', title: t.title, 'aria-expanded': String(opened), 'aria-controls': body.id, onclick: () => {
+          const expanded = body.hidden;
+          body.hidden = !expanded;
+          title.setAttribute('aria-expanded', String(expanded));
+          if (expanded) view.open.add(t.id); else view.open.delete(t.id);
+        } }, icon('down'), h('span', {}, t.title));
         return h('article', { class: 'tcard trow' + (t.closed ? ' closed' : ''), 'data-lid': t.id },
           h('div', { class: 'trow-line' },
-            t.closed ? h('span', { class: 'chip' }, 'Closed') : h('span', { class: 'chip fs-' + tone }, st[0]),
-            h('b', { class: 'ttitle', title: t.title }, t.title),
+            title,
             h('span', { class: 'tgist faint small', title: gist }, gist),
+            h('span', { class: 'tstate chip' + (t.closed ? '' : ' fs-' + tone) }, t.closed ? 'Closed' : st[0]),
             h('span', { class: 'faint small twhen' }, ago(t.updated)),
             h('span', { class: 'tact' },
-              t.live ? h('a', { class: 'btn small', href: '#/task/' + t.live, 'aria-label': 'Open ' + t.title }, 'Open') : t.interrupted ? h('button', { class: 'btn small', title: 'Carry on in its own folder and branch, with the same checks and settings', 'aria-label': 'Resume ' + t.title, onclick: (e) => resumeTask(t, e.currentTarget) }, icon('send'), 'Resume') : h('button', { class: 'btn small', 'aria-label': (t.closed ? 'Reopen and continue ' : 'Continue ') + t.title, onclick: () => continueTaskDialog(t) }, icon('send'), t.closed ? 'Reopen and continue' : 'Continue'),
-              t.closed ? h('button', { class: 'btn ghost small', 'aria-label': 'Reopen ' + t.title, onclick: () => closeTask(t, false) }, 'Reopen')
-              : h('button', { class: 'btn ghost small', title: 'Stop any run and move it to Finished. Nothing is deleted', 'aria-label': 'Close task ' + t.title, onclick: () => closeTask(t, true) }, icon('check'), 'Close task')),
-            caret),
+              t.live ? h('a', { class: 'btn ghost small task-next', href: '#/task/' + t.live, 'aria-label': 'Open ' + t.title }, 'Open') : t.interrupted ? h('button', { type: 'button', class: 'btn ghost small task-next', title: 'Carry on in its own folder and branch, with the same checks and settings', 'aria-label': 'Resume ' + t.title, onclick: (e) => resumeTask(t, e.currentTarget) }, 'Resume') : h('button', { type: 'button', class: 'btn ghost small task-next', 'aria-label': (t.closed ? 'Reopen and continue ' : 'Continue ') + t.title, onclick: () => continueTaskDialog(t) }, t.closed ? 'Reopen and continue' : 'Continue'),
+              t.closed ? h('button', { type: 'button', class: 'btn ghost small task-action', title: 'Reopen task', 'aria-label': 'Reopen ' + t.title, onclick: () => closeTask(t, false) }, icon('refresh'))
+              : h('button', { type: 'button', class: 'btn ghost small task-action', title: 'Close task', 'aria-label': 'Close task ' + t.title, onclick: () => closeTask(t, true) }, icon('check')))),
           body);
       };
       const lane = ([k, label, hint]) => {
@@ -3391,8 +3433,16 @@
         return d;
       };
       const order = by('attention').length ? TASK_LANES : [TASK_LANES[1], TASK_LANES[0], TASK_LANES[2]];
-      wrap.replaceChildren(
-        ...(all.length || view.period !== 'all' ? [h('div', { class: 'row filters' }, ...[['today', 'Today'], ['week', 'This week'], ['all', 'All time']].map(per), h('span', { class: 'sp' }), search), CullyLists.bar('tasks', all)] : []),
+      const showFilters = !!(all.length || view.period !== 'all');
+      filters.hidden = !showFilters;
+      listControls.hidden = !showFilters;
+      for (const { key, button } of periods) {
+        button.classList.toggle('on', view.period === key);
+        button.setAttribute('aria-pressed', String(view.period === key));
+      }
+      if (showFilters && !cached) listControls.replaceChildren(CullyLists.bar('tasks', all));
+      results.setAttribute('aria-busy', 'false');
+      results.replaceChildren(
         shown.length ? h('div', { class: 'tlanes' }, ...order.filter(([k]) => by(k).length).map(lane)) : emptyCard(all.length ? 'No task matches' : 'No tasks yet', all.length ? 'Clear the search or filters to see them again.' : 'Describe what you want done and Cully starts an agent on it.', all.length ? '' : 'New task', '#/new'));
     }
     await draw();
