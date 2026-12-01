@@ -81,14 +81,24 @@ func (p *uiTokenPool) count() int {
 
 // take returns the next token and its 1-based index; (0, "") when empty.
 func (p *uiTokenPool) take() (int, string) {
+	return p.takeUnless(nil)
+}
+
+// takeUnless advances the round-robin cursor past the next eligible token.
+func (p *uiTokenPool) takeUnless(blocked func(int) bool) (int, string) {
 	if p.count() == 0 {
 		return 0, ""
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	i := p.next % len(p.vals)
-	p.next = (p.next + 1) % len(p.vals)
-	return i + 1, p.vals[i]
+	for offset := range p.vals {
+		i := (p.next + offset) % len(p.vals)
+		if blocked == nil || !blocked(i+1) {
+			p.next = (i + 1) % len(p.vals)
+			return i + 1, p.vals[i]
+		}
+	}
+	return 0, ""
 }
 
 // at returns the token with the given 1-based index, or "".

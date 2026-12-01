@@ -114,14 +114,7 @@ func uiLimitsExhausted(accounts []uiLimits, now time.Time) (time.Time, bool) {
 	}
 	var first time.Time
 	for _, l := range accounts {
-		var back time.Time
-		for _, w := range []uiWindow{l.FiveHour, l.SevenDay} {
-			if w.Known && w.Used >= 100 && w.ResetsAt > now.Unix() {
-				if t := time.Unix(w.ResetsAt, 0); t.After(back) {
-					back = t
-				}
-			}
-		}
+		back := uiClaudeWindowReset(l, now)
 		if back.IsZero() {
 			return time.Time{}, false // this account still has room
 		}
@@ -130,6 +123,21 @@ func uiLimitsExhausted(accounts []uiLimits, now time.Time) (time.Time, bool) {
 		}
 	}
 	return first, true
+}
+
+func uiClaudeWindowReset(l uiLimits, now time.Time) time.Time {
+	var back time.Time
+	if l.Status == "rejected" && l.reset > now.Unix() {
+		back = time.Unix(l.reset, 0)
+	}
+	for _, w := range []uiWindow{l.FiveHour, l.SevenDay} {
+		if (w.Status == "rejected" || w.Known && w.Used >= 100) && w.ResetsAt > now.Unix() {
+			if t := time.Unix(w.ResetsAt, 0); t.After(back) {
+				back = t
+			}
+		}
+	}
+	return back
 }
 
 // uiExhaustedAt is the stored exhaustion of a harness, if it has not expired.
@@ -156,12 +164,12 @@ func (m *uiManager) harnessExhaustion(id string, now time.Time) (time.Time, bool
 	id = uiHarnessID(id)
 	if id == "claude" {
 		m.limitMu.Lock()
-		accts := make([]uiLimits, 0, len(m.accountLimits))
-		for _, l := range m.accountLimits {
-			accts = append(accts, l)
+		defer m.limitMu.Unlock()
+		if m.cfg.Tokens.count() == 0 {
+			return uiLimitsExhausted([]uiLimits{m.accountLimits[0]}, now)
 		}
-		m.limitMu.Unlock()
-		return uiLimitsExhausted(accts, now)
+		back := m.claudePoolResetLocked(now)
+		return back, !back.IsZero()
 	}
 	return uiExhaustedAt(id, now)
 }
