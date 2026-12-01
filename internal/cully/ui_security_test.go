@@ -26,10 +26,12 @@ const requests = [];
 const window = { location: { origin }, addEventListener() {} };
 const live = { textContent: 'live', classList: { contains: () => false } };
 const document = { addEventListener() {}, getElementById: (id) => id === 'live' ? live : { hidden: true } };
-vm.runInNewContext(source.replace(/\n  boot\(\);\n/, '\n'), {
+vm.runInNewContext(source.replace(/\n  boot\(\);\n/, '\n  window.dropOn = dropOn;\n'), {
   window, document, Element: class {}, URL, setInterval() {},
   fetch: async (url, opts) => {
     requests.push({ href: url.href, method: opts.method, marker: opts.headers['X-Cully-UI'] });
+    // Leave queue starts in flight so the test only exercises request dispatch.
+    if (url.pathname.startsWith('/api/queue/')) return new Promise(() => {});
     return { ok: true, status: 204, headers: { get: () => null } };
   },
 });
@@ -39,7 +41,13 @@ vm.runInNewContext(source.replace(/\n  boot\(\);\n/, '\n'), {
   await assert.rejects(api('https://other.example/api/info'), /Invalid Cully API path/);
   await assert.rejects(api('/assets/app.js'), /Invalid Cully API path/);
   await assert.rejects(api('/api/../assets/app.js'), /Invalid Cully API path/);
-  assert.deepEqual(requests, [{ href: origin + '/api/agents/task-1?tail=20', method: 'GET', marker: '1' }]);
+  const drop = (data) => window.dropOn('working', { preventDefault() {}, dataTransfer: { getData: () => data } });
+  await drop('queue:invalid/path');
+  drop('queue:abc12345');
+  assert.deepEqual(requests, [
+    { href: origin + '/api/agents/task-1?tail=20', method: 'GET', marker: '1' },
+    { href: origin + '/api/queue/abc12345/start', method: 'POST', marker: '1' },
+  ]);
 })().catch((err) => { console.error(err); process.exitCode = 1; });
 `)
 	if out, err := cmd.CombinedOutput(); err != nil {

@@ -2519,10 +2519,11 @@
   }
   const starting = new Set();
   async function startQueued(id, btn) {
+    if (!/^[a-z0-9_-]+$/i.test(id || '')) return;
     if (starting.has(id)) return; // a double click, or a drop on top of a click, starts it once
     starting.add(id);
     const back = btn ? busy(btn, 'Starting…') : null;
-    try { await api('/api/queue/' + id + '/start', { method: 'POST' }); await refresh(); S.boardSig = ''; renderBoard(); toast('Started. It is in the Working column now.'); } catch (e) { toast(e.message, true); if (back) back(); }
+    try { await api('/api/queue/' + encodeURIComponent(id) + '/start', { method: 'POST' }); await refresh(); S.boardSig = ''; renderBoard(); toast('Started. It is in the Working column now.'); } catch (e) { toast(e.message, true); if (back) back(); }
     starting.delete(id);
   }
   // Stopping asks first, from the button and from a drop on Finished alike, and says what it did.
