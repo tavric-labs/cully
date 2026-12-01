@@ -224,7 +224,7 @@
       }, 'external'));
     T.bar = h('div', { class: 'thread-bar', role: 'toolbar', 'aria-label': 'Conversation tools' },
       h('div', { class: 'tb-row' }, T.turnsBtn, findBtn, h('span', { class: 'sp' }), T.fBtn, T.mBtn, T.live), T.fPop, T.mPop);
-    T.strip = h('div', { class: 'thread-strip', role: 'group', 'aria-label': 'Timeline of turns', hidden: true });
+    T.strip = h('div', { class: 'thread-strip', title: 'One segment per turn. Hover for what it did, click to jump to it.', role: 'group', 'aria-label': 'Timeline of turns', hidden: true });
     T.findBar = h('div', { class: 'thread-find', role: 'search', hidden: true });
     f.before(T.bar, T.strip, T.findBar);
   }
