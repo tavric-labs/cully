@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show sent messages only once in task chat and let users remove a message that is still queued.
+
 - Make Tasks, its buttons, and the surrounding workspace adapt to narrower windows. Keep task search focused while filtering, show task details inline, and make the task sidebar available on small screens.
 
 - Make the Tasks list and the task rail compact. Each task in the Tasks list is one row (state, title, one line of what happened, time, the same buttons) with a caret that opens the details, and a group shows 8 rows at a time. The rail beside an open task shows only the state dot, the title and a time.

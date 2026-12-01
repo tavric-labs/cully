@@ -520,8 +520,12 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 /* messages not yet delivered: dashed, with when they will go and what you can do with them */
 #view-agents .agent-stage .pend { display: flex; flex-direction: column; gap: 6px; max-width: var(--tk-col); width: 100%; margin: 10px auto 0; }
 #view-agents .agent-stage .pend:empty { display: none; }
-#view-agents .agent-stage .msg.you.pending { margin: 0 auto; width: 100%; max-width: 100%; padding: 8px 12px; background: transparent; border: 1px dashed var(--line2); border-radius: var(--r-l); box-shadow: none; color: var(--soft); }
-#view-agents .agent-stage .msg.you.pending.sent { border-style: solid; border-color: var(--line2); }
+#view-agents .agent-stage .msg.you.pending {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0 auto; width: 100%; max-width: 100%; padding: 8px 12px;
+  background: transparent; border: 1px dashed var(--line2); border-radius: var(--r-l); box-shadow: none; color: var(--soft);
+}
+#view-agents .agent-stage .pending .you-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#view-agents .agent-stage .pending-remove { flex: none; width: var(--d-ctl-s); padding: 0; }
 
 /* ---------- 6b long-conversation tools (thread.js): turn outline, timeline, tool filter, find, summary, reading aids ---------- */
 #view-agents .thread-bar { position: relative; flex: none; padding: 3px var(--tk-pad); border-bottom: 1px solid var(--line); background: var(--bg); container-type: inline-size; }
