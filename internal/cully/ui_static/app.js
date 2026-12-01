@@ -248,11 +248,35 @@
   const EXPIRED_MSG = 'Your session expired. Sign in again to continue.';
   let expiredAt = 0, expiredTry = 0;
   function showExpired() {
-    const b = $('banner');
     if (expiredAt) return;
     expiredAt = Date.now();
-    setBanner('warn expired', [h('strong', {}, 'Signed out. '), 'Cully does not accept this browser, so nothing here will update. Open the full link that ', h('code', {}, 'cully ui'), ' printed (it ends in ', h('code', {}, '?token=...'), ') in this browser. If you lost it, run ', h('code', {}, 'cully ui url'), ' in a terminal.'],
-      h('button', { type: 'button', class: 'btn small', onclick: () => location.reload() }, 'Sign in again'), h('button', { type: 'button', class: 'btn small ghost', onclick: () => { expiredTry = 0; api('/api/info').catch(() => { /* still expired */ }); } }, 'Try again'));
+    const code = h('input', { type: 'password', name: 'code', required: true, autocomplete: 'current-password', placeholder: 'Cully access code', 'aria-label': 'Cully access code' });
+    const submit = h('button', { type: 'submit', class: 'btn small' }, 'Sign in');
+    const status = h('span', { role: 'status' });
+    const form = h('form', { class: 'ui-sign-in', onsubmit: async (event) => {
+      event.preventDefault();
+      status.textContent = '';
+      submit.disabled = true;
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'X-Cully-UI': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: code.value }),
+        });
+        if (!res.ok) {
+          status.textContent = res.status === 401 ? 'That code did not match.' : 'Sign-in failed. Try again.';
+          return;
+        }
+        code.value = '';
+        expiredTry = 0;
+        await api('/api/info');
+      } catch (_) {
+        status.textContent = 'Cannot reach Cully. Try again.';
+      } finally {
+        submit.disabled = false;
+      }
+    } }, code, submit, status);
+    setBanner('warn expired', [h('strong', {}, 'Sign in to Cully. '), 'Use the access code from ', h('code', {}, 'cully ui code'), '.', form]);
   }
   function clearExpired() {
     if (!expiredAt) return;

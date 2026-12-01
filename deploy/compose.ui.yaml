@@ -1,0 +1,48 @@
+services:
+  cully-server:
+    build:
+      context: ..
+      dockerfile: Dockerfile.ui
+      target: server
+      args:
+        CULLY_UID: ${CULLY_UI_UID:-1000}
+        CULLY_GID: ${CULLY_UI_GID:-1000}
+        CLAUDE_CODE_VERSION: ${CULLY_UI_CLAUDE_VERSION:-2.1.332}
+    command: ["--addr", "0.0.0.0:7777", "--quiet", "--agent", "claude", "--tokens", "/run/cully/tokens.env"]
+    restart: unless-stopped
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    volumes:
+      - ui-state:/state
+      - type: bind
+        source: ${CULLY_UI_WORKSPACES:?set CULLY_UI_WORKSPACES}
+        target: /workspaces
+      - type: bind
+        source: ${CULLY_UI_TOKENS_FILE:?set CULLY_UI_TOKENS_FILE}
+        target: /run/cully/tokens.env
+        read_only: true
+    healthcheck:
+      test: [CMD, cully, ui, status]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  cully-ui:
+    build:
+      context: ..
+      dockerfile: Dockerfile.ui
+      target: frontend
+    command: ["--addr", "0.0.0.0:7777", "--backend", "http://cully-server:7777", "--loopback-host"]
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${CULLY_UI_PORT:-7793}:7777"
+    depends_on:
+      cully-server:
+        condition: service_healthy
+
+volumes:
+  ui-state:

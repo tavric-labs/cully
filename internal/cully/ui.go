@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--tokens FILE] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status"
+const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--tokens FILE] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code"
 
 type uiOptions struct {
 	Addr      string
@@ -155,6 +155,17 @@ func loadOrCreateUIToken() (string, error) {
 func RunUI(w io.Writer, args []string) error {
 	if len(args) > 0 && args[0] == "frontend" {
 		return runUIFrontend(w, args[1:])
+	}
+	if len(args) > 0 && args[0] == "code" {
+		if len(args) != 1 {
+			return errors.New(uiUsage)
+		}
+		code, err := loadOrCreateUIToken()
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(w, code)
+		return err
 	}
 	if len(args) > 0 && args[0] == "status" {
 		if len(args) != 1 {

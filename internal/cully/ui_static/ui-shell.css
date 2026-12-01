@@ -680,6 +680,8 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 .banner.bad { background: var(--bad-bg); color: var(--bad-text); border-color: var(--bad-line); }
 .banner.warn, .banner.expired { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-line); }
 .banner .btn.ghost { color: var(--ink); }
+.ui-sign-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.ui-sign-in input { max-width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--raised); color: var(--ink); }
 
 /* ---- toasts: one stack under the header, centred, at most three; it never sits over the rail, the dashboard panels or the composer ---- */
 #toasts.toasts { position: fixed; top: calc(var(--header-h) + 8px); right: var(--sp-4); left: auto; bottom: auto; transform: none; width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; align-items: stretch; gap: 8px; pointer-events: none; }

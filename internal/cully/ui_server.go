@@ -87,6 +87,7 @@ func uiStripANSI(s string) string { return uiANSI.ReplaceAllString(s, "") }
 type uiServer struct {
 	m        *uiManager
 	token    string
+	cookie   string
 	loopback bool
 	apps     *uiAppStore
 }
@@ -95,7 +96,10 @@ type uiServer struct {
 // bound to a loopback address, so requests with any other Host are refused
 // (DNS rebinding); the token is required either way.
 func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
-	s := &uiServer{m: m, token: token, loopback: loopback, apps: newUIAppStore()}
+	// Browsers share cookies across ports on the same host. Keep Cully
+	// instances with distinct login tokens from overwriting each other.
+	digest := sha256.Sum256([]byte(token))
+	s := &uiServer{m: m, token: token, cookie: uiCookieName + "_" + hex.EncodeToString(digest[:8]), loopback: loopback, apps: newUIAppStore()}
 	static, _ := fs.Sub(uiStaticFS, "ui_static")
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/info", s.api(s.info))
@@ -273,12 +277,13 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 		}
 		if r.URL.Path == "/" && r.URL.Query().Has("token") {
 			if s.tokenOK(r.URL.Query().Get("token")) {
-				http.SetCookie(w, &http.Cookie{
-					Name: uiCookieName, Value: s.token, Path: "/", MaxAge: 30 * 24 * 3600,
-					HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
-				})
+				s.setSignInCookie(w, r)
 			}
 			http.Redirect(w, r, "/", http.StatusFound)
+			return
+		}
+		if r.URL.Path == "/api/login" && r.Method == http.MethodPost {
+			s.signIn(w, r)
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -348,17 +353,47 @@ func (s *uiServer) tokenOK(got string) bool {
 	return len(got) > 0 && subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) == 1
 }
 
+func (s *uiServer) setSignInCookie(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name: s.cookie, Value: s.token, Path: "/", MaxAge: 30 * 24 * 3600,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
+	})
+}
+
+func (s *uiServer) signIn(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("X-Cully-UI") != "1" || !uiRequestOriginOK(r, true) {
+		uiError(w, http.StatusForbidden, "cross-site sign-in refused")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	var form struct {
+		Code string `json:"code"`
+	}
+	if !uiDecode(w, r, &form) {
+		return
+	}
+	if !s.tokenOK(strings.TrimSpace(form.Code)) {
+		uiError(w, http.StatusUnauthorized, "incorrect access code")
+		return
+	}
+	s.setSignInCookie(w, r)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // api wraps a handler with authentication and the mutation header check.
 func (s *uiServer) api(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got := ""
 		if auth, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 			got = auth
+		} else if c, err := r.Cookie(s.cookie); err == nil {
+			got = c.Value
 		} else if c, err := r.Cookie(uiCookieName); err == nil {
+			// Keep browser sessions issued before cookies became instance-specific.
 			got = c.Value
 		}
 		if !s.tokenOK(got) {
-			uiError(w, http.StatusUnauthorized, "unauthorized: open the URL printed by `cully ui`")
+			uiError(w, http.StatusUnauthorized, "sign in to Cully")
 			return
 		}
 		if r.Method != http.MethodGet && r.Header.Get("X-Cully-UI") != "1" {

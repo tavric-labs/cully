@@ -66,6 +66,8 @@ Usage:
                                          Browser UI: give a task, spawn agents, talk to them, plus the Cully dashboard
   cully ui url                           Print this repository's UI link, starting the UI in the background if needed
   cully ui status                        Print the URLs of running UI servers
+  cully ui code                          Print the private browser sign-in code
+  cully ui stack --help                  Manage the independent Docker UI and server
   cully apply <n> [--dry-run] [--yes] [--cwd DIR]
   cully mcp add --url URL [--agent claude|codex|cursor] [--oauth]
   cully version
@@ -187,6 +189,9 @@ func run(args []string) error {
 		cully.MaybeAnnounceUI(ui, args[0], rest, os.Stdin, os.Stdout)
 		return cully.RunAgentOptions(args[0], rest, os.Stdin, os.Stdout, os.Stderr, sidebar)
 	case "ui":
+		if len(args) > 1 && args[1] == "stack" {
+			return runUIStack(args[2:])
+		}
 		return cully.RunUI(os.Stdout, args[1:])
 	case "curator":
 		return cully.RunCurator(os.Stdout, args[1:])

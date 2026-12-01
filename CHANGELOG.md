@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give the browser UI a sign-in form and keep sessions independent across Cully servers sharing the same host. Add a Docker UI stack with separately reloadable frontend and task server containers.
+
 - Give task chat and its composer the full workspace beside the left rail. Open the full graph, summary, checkpoints, and changes from Task details. Delivered messages disappear from the queue immediately and stay visible in chat.
 
 - Prevent simultaneous slot releases from starting the same queued task twice and leaving another task waiting.

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -96,7 +97,7 @@ func TestTokenQueryLoginSetsCookie(t *testing.T) {
 	}
 	var c *http.Cookie
 	for _, ck := range res.Cookies() {
-		if ck.Name == "cully_ui" {
+		if strings.HasPrefix(ck.Name, uiCookieName+"_") {
 			c = ck
 		}
 	}
@@ -107,6 +108,63 @@ func TestTokenQueryLoginSetsCookie(t *testing.T) {
 	if len(bad.Cookies()) != 0 {
 		t.Fatal("cookie set for a wrong token")
 	}
+}
+
+func TestBrowserSignsInWithoutURLToken(t *testing.T) {
+	srv, _, _ := uiTestServer(t, false)
+	browser := func(req *http.Request) { req.Header.Set("X-Cully-UI", "1") }
+	post := func(code string, header func(*http.Request)) *http.Response {
+		return uiDo(t, http.MethodPost, srv.URL+"/api/login", map[string]string{"code": code}, header)
+	}
+	if r := post(uiTestToken, nil); r.StatusCode != http.StatusForbidden {
+		t.Fatalf("missing UI header got %d", r.StatusCode)
+	}
+	foreign := func(req *http.Request) {
+		browser(req)
+		req.Header.Set("Origin", "http://other.example")
+	}
+	if r := post(uiTestToken, foreign); r.StatusCode != http.StatusForbidden {
+		t.Fatalf("foreign origin got %d", r.StatusCode)
+	}
+	if r := post("wrong", browser); r.StatusCode != http.StatusUnauthorized || len(r.Cookies()) != 0 {
+		t.Fatalf("wrong code got %d and %d cookies", r.StatusCode, len(r.Cookies()))
+	}
+	r := post(uiTestToken, browser)
+	if r.StatusCode != http.StatusNoContent || len(r.Cookies()) != 1 || !r.Cookies()[0].HttpOnly {
+		t.Fatalf("sign-in got %d and %d cookies", r.StatusCode, len(r.Cookies()))
+	}
+	withCookie := func(req *http.Request) { req.AddCookie(r.Cookies()[0]) }
+	if res := uiDo(t, http.MethodGet, srv.URL+"/api/info", nil, withCookie); res.StatusCode != http.StatusOK {
+		t.Fatalf("signed-in request got %d", res.StatusCode)
+	}
+}
+
+func TestBrowserCookiesDoNotCollideAcrossCullyPorts(t *testing.T) {
+	first, manager, _ := uiTestServer(t, false)
+	const otherToken = "other-test-ui-token-0123456789abcdef"
+	second := httptest.NewServer(newUIServer(manager, otherToken, false))
+	t.Cleanup(second.Close)
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Jar: jar, Timeout: 3 * time.Second}
+	get := func(address string, want int) {
+		t.Helper()
+		res, err := client.Get(address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Fatalf("status %d, want %d", res.StatusCode, want)
+		}
+	}
+	get(first.URL+"/?token="+uiTestToken, http.StatusOK)
+	get(second.URL+"/api/agents", http.StatusUnauthorized)
+	get(second.URL+"/?token="+otherToken, http.StatusOK)
+	get(first.URL+"/api/agents", http.StatusOK)
+	get(second.URL+"/api/agents", http.StatusOK)
 }
 
 func TestServerStartRejectsRepoOutsideAllowList(t *testing.T) {

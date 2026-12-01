@@ -87,7 +87,12 @@ func newUIFrontend(backend *url.URL, loopback bool) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", proxy)
 	mux.Handle("GET /mcpapp/{id}", proxy)
-	mux.Handle("GET /", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		if r.URL.Path == "/" && r.URL.Query().Has("token") {
 			proxy.ServeHTTP(w, r)
 			return
