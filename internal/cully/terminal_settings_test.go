@@ -24,6 +24,9 @@ func TestRequiredShellSetupPreservesConfigAndIsRepeatable(t *testing.T) {
 	if err := os.WriteFile(rc, before, 0640); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(rc, 0640); err != nil { // WriteFile honours the umask
+		t.Fatal(err)
+	}
 	profile := terminalProfile{OS: "linux", Shell: "bash"}
 	plan, err := planShellSetup(home, dotdir, root, profile, shellTestLookup)
 	if err != nil {

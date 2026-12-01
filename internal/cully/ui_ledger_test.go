@@ -3,6 +3,7 @@ package cully
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -167,7 +168,11 @@ func TestLedgerRecordsAndRollsBackJobs(t *testing.T) {
 
 func TestLedgerIsCappedAndRedactsTokens(t *testing.T) {
 	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
-	for i := 0; i < uiLedgerMax+5; i++ {
+	for i := 0; i < uiLedgerMax-2; i++ { // seed straight into the store: ledgerAdd rereads the ledger per write
+		id := fmt.Sprintf("%016x-seed%d", i+1, i)
+		uiDB().put("ledger", id, uiLedgerEntry{ID: id, Kind: "policy", Subject: "Tool policy", Time: time.Unix(int64(i+1), 0).UTC()})
+	}
+	for i := uiLedgerMax - 2; i < uiLedgerMax+5; i++ {
 		m.ledgerRecord("policy", "Tool policy", "policy", "update", "user", []byte(`{"n":`+uiItoa(i)+`}`), []byte(`{"n":`+uiItoa(i+1)+`}`))
 	}
 	if n := len(uiLedgerAll()); n != uiLedgerMax {

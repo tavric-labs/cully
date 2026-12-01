@@ -106,13 +106,9 @@ Preferences live in one versioned value (`cully:prefs:v1`) in the browser. A val
 
 ## Long conversations
 
-A bar above the chat helps with a task that has run for many turns. It works the same for Claude, Codex and Cursor; what a harness did not record (Cursor keeps no times and no results) shows as "not recorded".
+Task chat links to individual messages and shows a summary of longer conversations.
 
-- **Turns** lists every turn (your ask, the agent's reply line, tool calls, files edited, time, status) and jumps to it. A strip under the bar shows the turns as coloured segments, and follows where you are reading.
-- **Find** (Ctrl+F or Cmd+F while focus is in the chat) searches every message, including folded tool groups and long replies, and opens what holds the match. Elsewhere on the page the browser's own find is left alone.
-- **Filter chips** (All, Edits, Commands, Reads, Failed) dim the other tool groups; **Hide others** removes them. **Expand all** and **Collapse all** open or fold every tool group.
 - **Link** on a message copies `#/task/<id>/m/<n>`; opening it scrolls to and marks that message.
-- **Export** builds a Markdown copy of the conversation (turns, tool summaries, files changed, final result) or a self-contained HTML report (`/api/agents/<id>/report?transcript=1`). Before anything leaves the page you see how many items were redacted and by which rule: private key blocks, `Authorization` and similar headers, bearer tokens, tokens and keys by shape (`sk-`, `ghp_`, `AKIA`, JWTs and more), passwords inside web addresses, secret-looking `.env` lines (`NAME_TOKEN=...`), and `password`, `secret`, `token` or `api_key` assignments, plus your own account tokens and project paths. The rules only catch common shapes, so read the preview. **Copy as prompt for another agent** copies the task handoff through the same rules.
 - Past 30 messages, **Summary so far** at the top of the chat shows what was asked, where it stands, files changed, the last check and whether the agent is waiting on a question, all from the task's recorded data.
 - Replies with more than six headings get a sticky **Sections** list and a **Next section** button. Code blocks get Wrap and Collapse, and tables get Copy CSV.
 

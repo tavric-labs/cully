@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give task chat more room by removing the conversation toolbar and streamline the job and ledger test fixtures.
+
 - Add opt-in cross-machine sync for reduced session records, agent drafts and workflow rules through the configured Cully MCP.
 
 - Give the browser UI a sign-in form and keep sessions independent across Cully servers sharing the same host. Add a Docker UI stack with separately reloadable frontend and task server containers.

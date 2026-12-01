@@ -200,7 +200,7 @@ func TestStartJobRecordsFailureWithoutSuccess(t *testing.T) {
 func TestStartJobRefusesOverlap(t *testing.T) {
 	jobsHome(t)
 	j := testJob()
-	j.Command = []string{"/bin/sh", "-c", "sleep 3"}
+	j.Command = []string{"/bin/sh", "-c", "sleep 1"}
 	done, err := startJob(j, time.Now(), false, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -215,7 +215,7 @@ func TestStartJobKillsTheWholeProcessGroupOnTimeout(t *testing.T) {
 	home := jobsHome(t)
 	marker := filepath.Join(home, "child-survived")
 	j := testJob()
-	j.Command = []string{"/bin/sh", "-c", "(sleep 4; touch " + marker + ") & wait"}
+	j.Command = []string{"/bin/sh", "-c", "(sleep 1; touch " + marker + ") & wait"}
 	old := jobKillGrace
 	jobKillGrace = 200 * time.Millisecond
 	defer func() { jobKillGrace = old }()
@@ -228,7 +228,7 @@ func TestStartJobKillsTheWholeProcessGroupOnTimeout(t *testing.T) {
 	if !r.TimedOut {
 		t.Fatalf("result = %+v, want timed out", r)
 	}
-	time.Sleep(4500 * time.Millisecond)
+	time.Sleep(1400 * time.Millisecond)
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("a grandchild outlived the timeout; the process group was not killed")
 	}
@@ -365,7 +365,7 @@ func TestStartJobKillsDescendantsThatIgnoreSIGTERM(t *testing.T) {
 	home := jobsHome(t)
 	marker := filepath.Join(home, "stubborn-survived")
 	j := testJob()
-	j.Command = []string{"/bin/sh", "-c", "(trap '' TERM; sleep 3; touch " + marker + ") & wait"}
+	j.Command = []string{"/bin/sh", "-c", "(trap '' TERM; sleep 1; touch " + marker + ") & wait"}
 	old := jobKillGrace
 	jobKillGrace = 300 * time.Millisecond
 	defer func() { jobKillGrace = old }()
@@ -377,7 +377,7 @@ func TestStartJobKillsDescendantsThatIgnoreSIGTERM(t *testing.T) {
 	if r := waitJob(t, done); !r.TimedOut {
 		t.Fatalf("result = %+v", r)
 	}
-	time.Sleep(3500 * time.Millisecond)
+	time.Sleep(1400 * time.Millisecond)
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("a descendant that ignores SIGTERM survived the timeout")
 	}
