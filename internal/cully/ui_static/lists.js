@@ -133,7 +133,7 @@
   }
 
   // ---------- hash parameters: #/board?q=state:failed&g=folder&s=cost ----------
-  const route = () => { const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/'); return p[0] === 'board' ? 'board' : p[0] === 'tasks' ? 'tasks' : p[0] === 'sessions' && !p[1] ? 'sessions' : ''; };
+  const route = () => { const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/'); return p[0] === '' ? (localStorage.getItem('cully-tasks-view') === 'board' ? 'board' : 'tasks') : p[0] === 'sessions' && !p[1] ? 'sessions' : ''; };
   const readUrl = () => { const q = location.hash.split('?')[1]; return q ? new URLSearchParams(q) : null; };
   function syncUrl(s) {
     if (route() !== s) return;
@@ -142,7 +142,7 @@
     if (p.g !== DEF[s].g) u.set('g', p.g);
     if (p.s !== DEF[s].s) u.set('s', p.s);
     if (p.view) u.set('v', p.view);
-    const want = '#/' + (s === 'board' ? 'board' : s === 'tasks' ? 'tasks' : 'sessions') + (u.toString() ? '?' + u.toString().replace(/%3A/gi, ':').replace(/\+/g, '%20').replace(/%2C/gi, ',') : '');
+    const want = '#/' + (s === 'sessions' ? 'sessions' : '') + (u.toString() ? '?' + u.toString().replace(/%3A/gi, ':').replace(/\+/g, '%20').replace(/%2C/gi, ',') : '');
     if (location.hash !== want) history.replaceState(null, '', want);
   }
   const nativeInput = (s) => document.querySelector(s === 'board' ? '#board .bsearch' : s === 'tasks' ? '.tasks-page .bsearch' : '#session-search');
@@ -286,7 +286,7 @@
     const tabs = h('div', { class: 'ltabs', role: 'tablist', 'aria-label': 'Saved views' },
       tab('All ' + NOUN[s][1], '', items.length, !p.view && !ops.length && !text),
       ...V(s).map((v) => tab(v.name, v.q, matching(s, v.q), p.view === v.name, p.view === v.name && !current(s, v.name))));
-    const rowTabs = [tabs];
+    const rowTabs = V(s).length || p.view || ui[s].mode ? [tabs] : [];
     if (frm.mode) {
       const inp = h('input', { type: 'text', class: 'lname', 'aria-label': frm.mode === 'rename' ? 'New name for this view' : 'Name for this view', placeholder: 'Name this view', maxlength: '40', autocomplete: 'off', value: frm.mode === 'rename' ? p.view : '' });
       const done = () => { if (saveView(s, inp.value)) { ui[s] = {}; paint(s); } else inp.focus(); };
@@ -311,14 +311,14 @@
       select('Sort', p.s, SORTS[s], (v) => { p.s = v; savePrefs(); syncUrl(s); poke(s); paint(s); }),
       s === 'sessions' ? h('button', { type: 'button', class: 'btn ghost small ltoggle' + (p.compact ? ' on' : ''), 'aria-pressed': String(!!p.compact), title: 'One line per session', onclick: () => { p.compact = !p.compact; savePrefs(); paint(s); decorate(); } }, 'Compact') : null);
     const count = h('span', { class: 'lcount faint small', role: 'status' }, kept.length === items.length ? items.length + ' ' + plural(s, items.length) : kept.length + ' of ' + items.length);
-    const note = s === 'sessions' ? 'Session logs record no cost, changes or recipe, so those filters are left out. All three harnesses are listed alike.' : s === 'board' ? 'Filters apply to tasks. Waiting items in Up next are always shown.' : '';
+    const note = '';
     const zero = items.length && !kept.length ? h('div', { class: 'lzero card', role: 'status' },
       h('b', {}, 'Nothing matches ' + ops.map(chipText).join(', ')),
       h('p', { class: 'faint small' }, 'The filters leave no ' + NOUN[s][0] + ' out of ' + items.length + '. Remove one to see more.'),
       h('div', { class: 'row' }, ...ops.slice(0, 4).map((o) => h('button', { type: 'button', class: 'btn small', onclick: () => { const rest = parse(queryNow(s)); setQuery(s, tokenQ(s, rest.ops.filter((x) => x.raw !== o.raw), rest.text)); } }, 'Remove ' + chipText(o))),
         h('button', { type: 'button', class: 'btn ghost small', onclick: () => { P(s).view = ''; savePrefs(); setQuery(s, ''); } }, 'Clear filters'))) : null;
-    const hint = h('p', { class: 'lhint faint small', id: 'lhint-' + s }, hintText(s, queryNow(s)));
-    node.replaceChildren(h('div', { class: 'lrow lrow-tabs' }, ...rowTabs), h('div', { class: 'lrow lrow-chips' }, filterMenu(s), ...chips, clear, h('span', { class: 'sp' }), count, controls),
+    const hint = h('p', { class: 'lhint faint small', id: 'lhint-' + s, hidden: !hintText(s, queryNow(s)) }, hintText(s, queryNow(s)));
+    node.replaceChildren(...(rowTabs.length ? [h('div', { class: 'lrow lrow-tabs' }, ...rowTabs)] : []), h('div', { class: 'lrow lrow-chips' }, filterMenu(s), ...chips, clear, h('span', { class: 'sp' }), count, controls),
       hint, note ? h('p', { class: 'faint small lnote' }, note) : null, zero);
     node.dataset.painted = '1';
   }
@@ -338,14 +338,14 @@
   function hintText(s, val) {
     const sg = suggestFor(s, val || '');
     if (sg) return 'Press Tab to complete ' + sg.show;
-    return 'Try ' + (s === 'sessions' ? 'state:finished harness:codex folder:web age:<7d' : 'state:failed harness:codex folder:web is:needs-you') + ', - to exclude, / to search.';
+    return '';
   }
   function attachInput(s) {
     const i = nativeInput(s); if (!i || i.dataset.lq) return;
     i.dataset.lq = '1';
     i.addEventListener('input', () => {
       const p = P(s); p.last = i.value.trim(); cur[s] = parse(i.value); savePrefs(); syncUrl(s);
-      const hnt = document.getElementById('lhint-' + s); if (hnt) hnt.textContent = hintText(s, i.value);
+      const hnt = document.getElementById('lhint-' + s); if (hnt) { hnt.textContent = hintText(s, i.value); hnt.hidden = !hnt.textContent; }
       clearTimeout(i._lt); i._lt = setTimeout(() => paint(s), 150);
     });
     i.addEventListener('keydown', (e) => {
@@ -683,7 +683,7 @@
     let note = lane.querySelector('.lwip');
     if (maxAgents && n > maxAgents) {
       const txt = 'Over the limit: ' + n + ' working, and Cully is set to run ' + maxAgents + ' at once (the max-agents setting). Tasks that need a free slot wait in Up next, and starting another is refused until one finishes or you stop one.';
-      if (!note) { note = h('p', { class: 'lwip', role: 'status' }, icon('alert'), h('span', {})); lane.querySelector('.bhint').after(note); }
+      if (!note) { note = h('p', { class: 'lwip', role: 'status' }, icon('alert'), h('span', {})); lane.querySelector('.bcol-h').after(note); }
       if (note.lastChild.textContent !== txt) note.lastChild.textContent = txt;
     } else if (note) note.remove();
     if (!maxAgents && Date.now() - maxAt > 30000) { maxAt = Date.now(); K().api('/api/info').then((i) => { if (i && i.maxAgents) { maxAgents = i.maxAgents; decorate(); } }).catch(() => {}); }

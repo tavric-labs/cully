@@ -396,7 +396,7 @@
     k.toastAction(msg, 'Undo', async () => {
       try { await k.api('/api/queue/' + encodeURIComponent(res.id), { method: 'DELETE' }); } catch (e) { k.toast('Too late to undo: ' + e.message, true); return; }
       k.toast('Queue entry removed. Your prompt is back in the box.');
-      location.hash = '#/';
+      location.hash = '#/new';
       let tries = 0;
       const put = () => { const t = document.getElementById('prompt'); if (t && !t.value) { t.value = text; fire(t); t.focus(); } else if (!t && tries++ < 20) setTimeout(put, 100); };
       setTimeout(put, 150);

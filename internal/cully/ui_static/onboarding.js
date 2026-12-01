@@ -102,7 +102,7 @@
     if (state) draw();
     load().then(draw);
   }
-  function show() { put(K.dismissed, null); put(K.collapsed, null); if (card) { card.remove(); card = null; } if (!/^#?\/?$/.test(location.hash)) location.hash = '#/'; setTimeout(() => { mount(); if (card) card.scrollIntoView({ block: 'nearest' }); }, 60); }
+  function show() { put(K.dismissed, null); put(K.collapsed, null); if (card) { card.remove(); card = null; } if (!/^#?\/new$/.test(location.hash)) location.hash = '#/new'; setTimeout(() => { mount(); if (card) card.scrollIntoView({ block: 'nearest' }); }, 60); }
 
   // ---------- the tour ----------
   const STEPS = [
@@ -132,7 +132,7 @@
   function stepTo(i) {
     if (!T) return;
     T.i = i; const s = STEPS[i];
-    if (s.home && !/^#?\/?$/.test(location.hash)) { location.hash = '#/'; setTimeout(() => stepTo(i), 250); return; }
+    if (s.home && !/^#?\/new$/.test(location.hash)) { location.hash = '#/new'; setTimeout(() => stepTo(i), 250); return; }
     const target = document.querySelector(s.sel);
     if (target && target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
     const last = i === STEPS.length - 1;
