@@ -2,6 +2,7 @@ package cully
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"os"
 	"regexp"
@@ -118,4 +119,17 @@ func (p *uiTokenPool) redact(s string) string {
 		s = strings.ReplaceAll(s, v, "[redacted]")
 	}
 	return s
+}
+
+// Redact before parsing so the display length cap cannot expose a fragment.
+func (p *uiTokenPool) redactLine(line []byte) []byte {
+	if p == nil {
+		return line
+	}
+	for _, v := range p.vals {
+		if token := []byte(v); bytes.Contains(line, token) {
+			line = bytes.ReplaceAll(line, token, []byte("[redacted]"))
+		}
+	}
+	return line
 }

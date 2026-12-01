@@ -2,6 +2,7 @@ package cully
 
 import (
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -142,6 +143,7 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 		a.fail("stdout: " + err.Error())
 		return false, false
 	}
+	defer stdout.Close()
 	stderr := &uiTail{}
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
@@ -159,18 +161,28 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 		a.kill()
 	}
 	a.journal(journalEvent{Agent: "claude", Class: journalStart})
-	if err := a.write(prompt); err != nil {
-		a.add(uiEvent{Kind: "error", Text: "could not send the task: " + err.Error()})
-	}
+	// Claude can emit output before reading stdin. Drain it while sending the
+	// first message so a large continuation cannot block both pipes.
+	sent := make(chan struct{})
+	go func() {
+		defer close(sent)
+		if err := a.write(prompt); err != nil && !a.isStopped() {
+			a.add(uiEvent{Kind: "error", Text: "could not send the task: " + err.Error()})
+		}
+	}()
 
 	var rejected bool
 	var retryAt time.Time
 	var retire *time.Timer
+	var failedResult bool
 	_ = uiScanLines(stdout, 4*1024*1024, func(line []byte) {
 		if !retryAt.IsZero() {
 			return
 		}
-		p := parseStreamLine(line)
+		p := parseStreamLine(a.tokens.redactLine(line))
+		if p.TurnDone {
+			failedResult = p.Events[0].Failed || p.QuotaError
+		}
 		if len(p.Uses) > 0 || p.Cost > 0 {
 			hasHistory = true
 		}
@@ -180,9 +192,9 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 			}
 			rejected = rejected || p.QuotaError
 			if p.TurnDone {
-				if p.Events[0].Failed || p.QuotaError {
-					hit, reset := uiClassifyLimit(p.Final, time.Now())
-					if hit || rejected {
+				if failedResult {
+					reset := uiClaudeQuotaReset(p.Final, time.Now())
+					if !reset.IsZero() || rejected {
 						retryAt = m.claudeRetryTime(index, reset)
 						m.markClaudeQuotaRejected(index, retryAt)
 						p.TurnDone = false // keep the outstanding input and follow-ups for resumption
@@ -206,10 +218,14 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 		a.add(uiEvent{Kind: "note", Text: "Skipped one line of output from the agent: it was " + uiItoa(n/1024/1024) + " MB, too large to show."})
 	})
 	waitErr := cmd.Wait()
+	<-sent
 	if retire != nil {
 		retire.Stop()
 	}
 	a.journal(journalEvent{Agent: "claude", Class: journalEnd})
+	a.mu.Lock()
+	a.cmd, a.stdin = nil, nil
+	a.mu.Unlock()
 
 	if a.isStopped() {
 		a.setState(uiStopped)
@@ -217,29 +233,40 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 	}
 	tail := stderr.String()
 	if index > 0 && retryAt.IsZero() && (waitErr != nil || rejected) {
-		hit, reset := uiClassifyLimit(tail, time.Now())
-		if hit || rejected {
+		reset := uiClaudeQuotaReset(tail, time.Now())
+		if !reset.IsZero() || rejected {
 			retryAt = m.claudeRetryTime(index, reset)
 			m.markClaudeQuotaRejected(index, retryAt)
 			a.setState(uiPreparing)
 		}
 	}
 	if !retryAt.IsZero() {
-		a.mu.Lock()
-		a.cmd, a.stdin = nil, nil
-		a.mu.Unlock()
 		return true, hasHistory
 	}
-	if waitErr == nil {
-		a.setState(uiDone)
-	} else {
+	if waitErr != nil {
 		msg := "claude exited: " + waitErr.Error()
 		if tail != "" {
 			msg += "\n" + tail
 		}
 		a.fail(msg)
+	} else if failedResult {
+		a.setState(uiFailed)
+	} else {
+		a.setState(uiDone)
 	}
 	return false, false
+}
+
+// Match CLI and provider quota errors without treating an unrelated error such
+// as a full disk quota as a reason to switch accounts.
+var uiClaudeQuota = regexp.MustCompile(`(?im)^(?:API Error:\s*429\b|(?:API Error:\s*)?(?:usage limit\b|rate[_ -]limit(?:_error)?\b|too many requests\b|insufficient credits\b|(?:you(?:'ve| have)? (?:hit|reached)|you exceeded) (?:your |the )?[^\n]{0,48}\b(?:limit|quota)\b))`)
+
+func uiClaudeQuotaReset(message string, now time.Time) time.Time {
+	if uiClaudeQuota.MatchString(message) {
+		_, reset := uiClassifyLimit(message, now)
+		return reset
+	}
+	return time.Time{}
 }
 
 func (m *uiManager) claudeRetryTime(index int, fallback time.Time) time.Time {

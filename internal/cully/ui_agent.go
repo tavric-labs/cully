@@ -547,8 +547,9 @@ type uiAgent struct {
 	}
 	stopped       bool
 	stopSignal    chan struct{}
-	claudeInput   []string // in-flight messages on the subscription Claude process
-	pending       int      // turns sent and not yet answered by a result
+	claudeWrite   sync.Mutex // keep in-flight messages in the same order as the wire
+	claudeInput   []string   // in-flight messages on the subscription Claude process
+	pending       int        // turns sent and not yet answered by a result
 	harness       *uiHarness
 	runInfo       *uiRunInfo
 	model         string  // reported by the agent when it starts
@@ -754,6 +755,7 @@ func uiAgentEnv(token string) []string {
 		k, _, _ := strings.Cut(kv, "=")
 		switch {
 		case k == "ANTHROPIC_API_KEY", k == "ANTHROPIC_AUTH_TOKEN", k == "CLAUDE_CODE_OAUTH_TOKEN",
+			uiTokenKey.MatchString(k),
 			strings.HasPrefix(k, "CULLY_PANE"), k == "CULLY_SESSION", k == "CULLY_AGENT", k == "MODEL_HINT_GUARD":
 			continue
 		}
@@ -1089,6 +1091,10 @@ func (a *uiAgent) write(text string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if !uiOwnRunner(a.req.Harness) {
+		a.claudeWrite.Lock()
+		defer a.claudeWrite.Unlock()
 	}
 	a.mu.Lock()
 	stdin := a.stdin
