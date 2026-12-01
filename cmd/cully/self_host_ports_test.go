@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -27,7 +28,14 @@ func TestChoosePortFallsBackWhenBusy(t *testing.T) {
 
 func TestEnsureSelfHostPortsPersistsDistinctPorts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(path, []byte("CULLY_MCP_HOST=mcp.example.com\nCULLY_MCP_PORT=1\n"), 0o600); err != nil {
+	// Hold a port open so the saved value is unusable on any host, including ones that allow binding low ports.
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	busyPort := busy.Addr().(*net.TCPAddr).Port
+	if err := os.WriteFile(path, []byte(fmt.Sprintf("CULLY_MCP_HOST=mcp.example.com\nCULLY_MCP_PORT=%d\n", busyPort)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:3393")
@@ -45,7 +53,7 @@ func TestEnsureSelfHostPortsPersistsDistinctPorts(t *testing.T) {
 		}
 		seen[chosen[entry.key]] = true
 	}
-	if chosen["CULLY_MCP_PORT"] == 1 {
+	if chosen["CULLY_MCP_PORT"] == busyPort {
 		t.Fatal("kept unusable port")
 	}
 	contents, _ := os.ReadFile(path)

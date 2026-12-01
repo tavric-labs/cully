@@ -1021,6 +1021,12 @@ func uiUsername() string {
 	if u, err := user.Current(); err == nil {
 		return u.Username
 	}
+	// A container running as a bare UID has no passwd entry.
+	for _, key := range []string{"USER", "LOGNAME"} {
+		if name := os.Getenv(key); name != "" {
+			return name
+		}
+	}
 	return ""
 }
 

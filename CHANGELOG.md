@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show the signed-in account name in the browser UI even when the server runs under a UID with no system account, as in the Docker task server.
+
 - Document Docker task SSH access, live rollout checks, and host-side Git handoffs for agent worktrees.
 
 - Make buttons, icon buttons and tabs the same height across the board, team, task views, modals and composer, including compact density, by using the shared control sizes.
