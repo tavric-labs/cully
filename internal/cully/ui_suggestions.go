@@ -43,10 +43,10 @@ func (m *uiManager) suggestionsRaw() []uiSuggestion {
 	m.proposalsCurate()
 	out := []uiSuggestion{}
 	for _, s := range m.agentSuggestionsList() {
-		out = append(out, uiSuggestion{ID: s.ID, Kind: "agent", Title: "Agent: " + s.Name, Why: s.Why, Detail: s.Role, At: s.Created, Href: "#/dashboard/agents", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.agentPreview(s), Pinned: s.Pinned, Lifecycle: "active", Gate: s.Gate})
+		out = append(out, uiSuggestion{ID: s.ID, Kind: "agent", Title: "Agent: " + s.Name, Why: s.Why, Detail: s.Role, At: s.Created, Href: "#/agents", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.agentPreview(s), Pinned: s.Pinned, Lifecycle: "active", Gate: s.Gate})
 	}
 	for _, s := range m.jobSuggestionsList() {
-		out = append(out, uiSuggestion{ID: s.ID, Kind: "job", Title: "Background job: " + s.Name, Why: s.Why, Command: uiShowArgv(s.Command), After: s.After, At: s.Created, Href: "#/dashboard/jobs", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.jobPreview(s), Pinned: s.Pinned, Lifecycle: "active"})
+		out = append(out, uiSuggestion{ID: s.ID, Kind: "job", Title: "Background job: " + s.Name, Why: s.Why, Command: uiShowArgv(s.Command), After: s.After, At: s.Created, Href: "#/insights/background", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.jobPreview(s), Pinned: s.Pinned, Lifecycle: "active"})
 	}
 	if c := m.coachGet(); !c.At.IsZero() {
 		for i, it := range c.Items {
@@ -61,7 +61,7 @@ func (m *uiManager) suggestionsRaw() []uiSuggestion {
 		out = append(out, uiSuggestion{ID: v.Proposal.ID, Kind: "rules", Title: "Update your workflow rules", Why: why, At: v.Proposal.Created, Href: "#/improve/rules", Preview: m.rulesPreview(v.Proposal, v.Current)})
 	}
 	for _, r := range m.researchList("digest", 1) {
-		out = append(out, uiSuggestion{ID: r.ID, Kind: "digest", Title: "Suggestions from the scouts", Detail: strings.ReplaceAll(r.Text, "**", ""), At: r.Time, Href: "#/dashboard/scout"})
+		out = append(out, uiSuggestion{ID: r.ID, Kind: "digest", Title: "Suggestions from the scouts", Detail: strings.ReplaceAll(r.Text, "**", ""), At: r.Time, Href: "#/insights/advisor/scout"})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].At.After(out[j].At) })
 	return out
@@ -126,11 +126,11 @@ func uiShowArgv(cmd []string) string {
 func uiCoachHref(kind string) string {
 	switch kind {
 	case "job":
-		return "#/dashboard/jobs"
+		return "#/insights/background"
 	case "workflow":
 		return "#/improve/rules"
 	case "eval":
-		return "#/dashboard/evals"
+		return "#/insights/library/evals"
 	case "mcp", "skill":
 		return "#/harness"
 	}

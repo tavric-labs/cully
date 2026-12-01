@@ -175,14 +175,14 @@ func (m *uiManager) archivedSuggestions() []uiSuggestion {
 	uiSuggestMu.Lock()
 	for _, s := range uiReadAgentSuggestions() {
 		if s.State == "archived" {
-			out = append(out, uiSuggestion{ID: s.ID, Kind: "agent", Title: "Agent: " + s.Name, Why: s.Why, Detail: s.Role, At: s.Created, Href: "#/dashboard/agents", Evidence: s.Evidence, Lifecycle: "archived"})
+			out = append(out, uiSuggestion{ID: s.ID, Kind: "agent", Title: "Agent: " + s.Name, Why: s.Why, Detail: s.Role, At: s.Created, Href: "#/agents", Evidence: s.Evidence, Lifecycle: "archived"})
 		}
 	}
 	uiSuggestMu.Unlock()
 	uiJobSuggestMu.Lock()
 	for _, s := range uiReadJobSuggestions() {
 		if s.State == "archived" {
-			out = append(out, uiSuggestion{ID: s.ID, Kind: "job", Title: "Background job: " + s.Name, Why: s.Why, Command: uiShowArgv(s.Command), After: s.After, At: s.Created, Href: "#/dashboard/jobs", Evidence: s.Evidence, Lifecycle: "archived"})
+			out = append(out, uiSuggestion{ID: s.ID, Kind: "job", Title: "Background job: " + s.Name, Why: s.Why, Command: uiShowArgv(s.Command), After: s.After, At: s.Created, Href: "#/insights/background", Evidence: s.Evidence, Lifecycle: "archived"})
 		}
 	}
 	uiJobSuggestMu.Unlock()

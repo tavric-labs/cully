@@ -135,10 +135,10 @@
   // stay y and n on purpose: they decide whether an agent may act, so they must never move under your fingers).
   const SHORTCUTS = [
     { id: 'palette', name: 'Command palette', group: 'Go anywhere', kind: 'fixed', show: 'Ctrl+K or Cmd+K', label: 'Open the command palette. Type > for commands only, # for tasks, / for pages' },
-    { id: 'go-tasks', group: 'Go anywhere', kind: 'chord', key: 't', hash: '#/tasks', label: 'Tasks' },
+    { id: 'go-tasks', group: 'Go anywhere', kind: 'chord', key: 't', hash: '#/', label: 'Tasks' },
     { id: 'go-new', group: 'Go anywhere', kind: 'chord', key: 'n', hash: '#/new', label: 'New task' },
     { id: 'go-sessions', group: 'Go anywhere', kind: 'chord', key: 's', hash: '#/sessions', label: 'Sessions' },
-    { id: 'go-dashboard', group: 'Go anywhere', kind: 'chord', key: 'd', hash: '#/dashboard', label: 'Insights' },
+    { id: 'go-dashboard', group: 'Go anywhere', kind: 'chord', key: 'd', hash: '#/insights', label: 'Insights' },
     { id: 'go-agents', group: 'Go anywhere', kind: 'chord', key: 'a', hash: '#/agents', label: 'Agents' },
     { id: 'go-harness', group: 'Go anywhere', kind: 'chord', key: 'h', hash: '#/harness', label: 'Harness' },
     { id: 'go-improve', group: 'Go anywhere', kind: 'chord', key: 'i', hash: '#/improve', label: 'Improve Cully' },
@@ -197,7 +197,7 @@
   function resetKey(id) { const sc = SHORTCUTS.find((x) => x.id === id); return sc && sc.key ? setKey(id, sc.key) : { ok: true }; }
   function resetKeys() { const o = Object.assign({}, stored()); delete o.keys; write(o); document.dispatchEvent(new CustomEvent('cully-prefs', { detail: { id: 'keys' } })); }
   const keyChanged = (id) => { const sc = SHORTCUTS.find((x) => x.id === id); return !!sc && sc.key !== undefined && keyOf(id) !== sc.key; };
-  // for the palette: { t: ['#/tasks', 'Tasks'], ... }
+  // for the palette: { t: ['#/', 'Tasks'], ... }
   function chords() { const out = {}; for (const sc of SHORTCUTS) if (sc.kind === 'chord') out[keyOf(sc.id)] = [sc.hash, sc.label]; return out; }
   const singleKeys = () => ['g', 'y', 'n', '/'].concat(SHORTCUTS.filter((x) => x.kind === 'single').map((x) => keyOf(x.id)));
   const keyText = (sc) => (sc.kind === 'fixed' ? sc.show : sc.kind === 'chord' ? 'g then ' + keyOf(sc.id) : keyOf(sc.id));

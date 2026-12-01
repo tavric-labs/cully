@@ -338,7 +338,7 @@
   // ---------- routing ----------
   function parseHash() {
     const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/'); // "#/board?q=..." is the same page with its saved filters
-    if ((p[0] === 'task' || p[0] === 'agent') && p[1]) return { name: 'agent', id: p[1], m: p[2] === 'm' && /^\d+$/.test(p[3] || '') ? +p[3] : 0 }; // #/agent/ is the old address; #/task/<id>/m/<n> opens at message n (thread.js)
+    if (p[0] === 'task' && p[1]) return { name: 'agent', id: p[1], m: p[2] === 'm' && /^\d+$/.test(p[3] || '') ? +p[3] : 0 }; // #/agent/ is the old address; #/task/<id>/m/<n> opens at message n (thread.js)
     if (p[0] === 'mcp') return { name: 'home', mcp: p[1] || 'claude' };
     if (p[0] === 'tasks') return { name: 'tasks' }; // old address: routeNow sends it to #/ in List view
     if (p[0] === 'sessions') {
@@ -354,11 +354,10 @@
     if (p[0] === 'harness') return { name: 'harness', tab: p[1] || '' };
     if (p[0] === 'setup') return { name: 'setup' };
     if (p[0] === 'improve') return { name: 'improve', tab: p[1] || 'ideas' };
-    if (p[0] === 'dashboard') return { name: 'dashboard', panel: p[1] || 'overview', kind: p[2] || '', sub: p[3] || '' }; // panel/tab/sub-filter
+    if (p[0] === 'insights') return { name: 'dashboard', panel: p[1] || 'overview', kind: p[2] || '', sub: p[3] || '' }; // panel/tab/sub-filter
     if (p[0] === '') return { name: 'tasks' };
     return { name: 'notfound', path: p.join('/') };
   }
-  const REDIRECT = { status: 'overview/savings', timeline: 'activity', replay: 'activity', handoff: 'activity/folder', suggestions: 'advisor', impact: 'overview/savings', rescue: 'overview', savings: 'overview/savings', health: 'library', jobs: 'background', evals: 'library/evals', scout: 'advisor/scout', history: 'activity/history' };
   // The last line of defence: a view that throws while it draws (an odd answer, a bug) must not blank the page.
   // The shell stays, and a card at the top of the visible view says so, with one button to draw it again.
   function clearBoundary() { const c = document.getElementById('boundary'); if (c) c.remove(); }
@@ -384,16 +383,9 @@
   window.addEventListener('error', (e) => { try { if (e.error) stray(e.error); } catch (_) { /* never loop */ } });
   function route() { clearBoundary(); try { routeNow(); } catch (e) { boundary(e); } }
   function routeNow() {
-    if (location.hash === '#/dashboard/setup' || location.hash === '#/dashboard/status') { location.replace('#/setup'); return; }
-    if (location.hash === '#/dashboard/rules') { location.replace('#/improve/rules'); return; }
-    if (location.hash === '#/dashboard/permissions') { location.replace('#/harness/permissions'); return; }
-    if (location.hash === '#/improve/skills') { location.replace('#/harness/skills'); return; }
-    if (location.hash === '#/background') { location.replace('#/dashboard/background'); return; }
-    { const old = /^#\/(board|tasks)(\?.*)?$/.exec(location.hash); if (old) { setTasksView(old[1] === 'board' ? 'board' : 'list'); location.replace('#/' + (old[2] || '')); return; } } // Board and the task list are one page now
-    if (/^#\/agent\//.test(location.hash)) { location.replace(location.hash.replace('#/agent/', '#/task/')); return; }
+    if (location.hash === '#/insights/background') { location.replace('#/insights/background'); return; }
     S.route = parseHash();
     { const nb = document.querySelector('.newbtn'); if (nb && nb.getAttribute('href') !== '#/new') nb.setAttribute('href', '#/new'); } // the rail's New task opens the composer; #/ is the tasks page
-    if (S.route.name === 'dashboard' && REDIRECT[S.route.panel]) { location.replace('#/dashboard/' + REDIRECT[S.route.panel] + (S.route.panel === 'history' && S.route.kind ? '/' + S.route.kind : '')); return; }
     const section = ['harness', 'improve', 'prefs'].includes(S.route.name) ? 'setup' : S.route.name === 'team' ? 'team' : ['board', 'tasks'].includes(S.route.name) ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
     const navKey = { agents: 'tasks', board: 'tasks' }[section] || section; // Board is a Tasks view; Harness and Improve Cully already map to the Setup page
     for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('active', a.dataset.route === navKey);
@@ -423,7 +415,7 @@
     $('board').replaceChildren(toolbar('Page not found', ''), h('div', { class: 'emptycard' },
       h('h3', {}, 'There is no page called "' + shown + '"'),
       h('p', {}, 'The address may be out of date or mistyped. Go to one of these instead.'),
-      h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/tasks' }, 'Tasks'), h('a', { class: 'btn small ghost', href: '#/board' }, 'Board'), h('a', { class: 'btn small ghost', href: '#/sessions' }, 'Sessions'))));
+      h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/' }, 'Tasks'), h('a', { class: 'btn small ghost', href: '#/' }, 'Board'), h('a', { class: 'btn small ghost', href: '#/sessions' }, 'Sessions'))));
   }
   window.CullyKit = { h, api, toast, toastAction, icon, toolbar, emptyCard, confirmDialog, ago, refresh, writeClip, agents: () => S.agents, renderRail: () => renderRail(), drawAgentChrome: (a) => drawAgentChrome(a) };
   window.addEventListener('hashchange', route);
@@ -492,10 +484,10 @@
           h('div', { class: 'intr-sum' }, t.summary || t.last || 'It was running when the server restarted.'),
           h('div', { class: 'intr-meta' }, h('span', { class: 'chip intr-chip' }, 'Interrupted by a restart'), t.branch ? h('span', { class: 'chip', title: t.branch }, t.branch) : null,
             files ? h('span', { class: 'chip', title: (t.fileList || []).join('\n') }, files + (files === 1 ? ' file' : ' files')) : null, h('span', { class: 'chip' }, ago(t.updated))),
-          h('div', { class: 'intr-act' }, btn, h('a', { class: 'linkbtn', href: '#/tasks' }, 'All tasks'))));
+          h('div', { class: 'intr-act' }, btn, h('a', { class: 'linkbtn', href: '#/' }, 'All tasks'))));
       }
     }
-    if (!kids.some((k) => k.tagName === 'A' || (k.classList && k.classList.contains('intr')))) kids.push(h('div', { class: 'hint', style: null }, q ? 'No task matches "' + S.railFilter.trim() + '". Esc clears the filter.' : S.agentsLoaded ? h('span', {}, 'No tasks running. Start one with New task, or look under ', h('a', { href: '#/tasks' }, 'Tasks'), ' for earlier ones.') : 'Loading tasks…'));
+    if (!kids.some((k) => k.tagName === 'A' || (k.classList && k.classList.contains('intr')))) kids.push(h('div', { class: 'hint', style: null }, q ? 'No task matches "' + S.railFilter.trim() + '". Esc clears the filter.' : S.agentsLoaded ? h('span', {}, 'No tasks running. Start one with New task, or look under ', h('a', { href: '#/' }, 'Tasks'), ' for earlier ones.') : 'Loading tasks…'));
     // the list is rebuilt on every refresh: a focused row and the scroll position are carried over, so arrow-key walking never drops to the page top
     const ae = document.activeElement; const keepHref = ae && ae.matches && ae.matches('a.item') && rail.contains(ae) ? ae.getAttribute('href') : null;
     const keepGroup = ae && ae.matches && ae.matches('button.grp') && rail.contains(ae) ? ae.getAttribute('data-gkey') : null;
@@ -686,7 +678,7 @@
       $('stage').className = 'stage';
       $('stage').replaceChildren(h('div', { class: 'home' }, h('h1', {}, 'Your ' + name + ' sessions'),
         h('p', { class: 'sub' }, 'This page was opened from ' + name + ". Starting new agents from the page supports Claude only so far, so here you see your " + name + ' sessions, setup and history.'),
-        h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/sessions' }, 'See sessions'), h('a', { class: 'btn ghost', href: '#/dashboard' }, 'Open the dashboard'))));
+        h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/sessions' }, 'See sessions'), h('a', { class: 'btn ghost', href: '#/insights' }, 'Open the dashboard'))));
       return;
     }
     const ta = h('textarea', { id: 'prompt', placeholder: 'Describe the task… (Ctrl+Enter to start)', 'aria-label': 'Task' });
@@ -832,7 +824,7 @@
       { const r = recipeOf(); if (r && !r.canQueue) { err.textContent = r.label + ' tasks start now; they cannot be queued yet.'; err.hidden = false; return; } }
       try {
         const qres = await api('/api/queue', { method: 'POST', body: JSON.stringify({ prompt: ta.value, recipe: S.opts.recipe || undefined, repo: S.opts.repo || (repo ? repo.value : ''), mode: S.opts.mode, harness: S.opts.harness && S.opts.harness !== 'claude' ? S.opts.harness : '', context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needDone(), doneWhen: (S.opts.loop || needDone()) && (!S.opts.recipe || needDone()) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needDone()) && S.opts.holdout) }) });
-        S.draft = ''; ta.value = ''; if (window.CullyComposer) window.CullyComposer.queued(qres); else toast('Queued. It starts when a slot is free.'); location.hash = '#/board';
+        S.draft = ''; ta.value = ''; if (window.CullyComposer) window.CullyComposer.queued(qres); else toast('Queued. It starts when a slot is free.'); location.hash = '#/';
       } catch (x) { err.textContent = x.message; err.hidden = false; }
     });
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) form.requestSubmit(); });
@@ -849,7 +841,7 @@
         const body = { prompt: ta.value, recipe: rc ? rc.id : undefined, ...(factory ? { factory } : {}), repo: S.opts.repo || (repo ? repo.value : ''), mode: rc ? (rc.forcesMode || 'edit') : S.opts.mode, harness: S.opts.harness && S.opts.harness !== 'claude' ? S.opts.harness : '', context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needs, doneWhen: (S.opts.loop || needs) && (!rc || needs) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needs) && S.opts.holdout), helpers: S.opts.loop ? (S.opts.helpers || []) : [] };
         if (fan) {
           const res = await api('/api/fanout', { method: 'POST', body: JSON.stringify({ ...body, count: S.opts.fanout }) });
-          S.draft = ''; await refresh(); toast('Started ' + S.opts.fanout + ' options' + (res && res.queued ? ' (' + res.queued + ' waiting for a free slot)' : '') + '. Compare them on the board when they finish.'); location.hash = '#/board';
+          S.draft = ''; await refresh(); toast('Started ' + S.opts.fanout + ' options' + (res && res.queued ? ' (' + res.queued + ' waiting for a free slot)' : '') + '. Compare them on the board when they finish.'); location.hash = '#/';
           return;
         }
         const view = await api('/api/agents', { method: 'POST', body: JSON.stringify(body) });
@@ -888,7 +880,7 @@
   // ---------- agent view ----------
   function mountAgent(id) {
     const a = S.agents.find((x) => x.id === id);
-    if (!a) { $('stage').replaceChildren(h('div', { class: 'empty gone' }, S.agentsLoaded ? h('div', {}, h('p', {}, 'This task is not running any more. It may have ended when Cully restarted, or been removed.'), h('p', {}, h('a', { class: 'btn small', href: '#/tasks' }, 'See earlier tasks'), ' ', h('a', { class: 'btn ghost small', href: '#/' }, 'New task'))) : 'Loading task…')); return; }
+    if (!a) { $('stage').replaceChildren(h('div', { class: 'empty gone' }, S.agentsLoaded ? h('div', {}, h('p', {}, 'This task is not running any more. It may have ended when Cully restarted, or been removed.'), h('p', {}, h('a', { class: 'btn small', href: '#/' }, 'See earlier tasks'), ' ', h('a', { class: 'btn ghost small', href: '#/' }, 'New task'))) : 'Loading task…')); return; }
     S.tab = ['chat', 'changes', 'handoff', 'calls', 'graph'].includes(S.tab) ? S.tab : 'chat';
     const ahead = h('div', { class: 'ahead', id: 'ahead' });
     const sub = h('div', { class: 'sub2', id: 'sub2' });
@@ -1267,7 +1259,7 @@
       recipeChip(a),
       a.harness ? h('span', { class: 'chip ' + (a.harness.status === 'done' ? 'ok' : a.harness.status === 'stopped' ? 'warn' : ''), title: 'Cully is checking this task\'s work' }, icon('check'), 'Checking: round ' + a.harness.round + ' of ' + a.harness.max + ', ' + ({ working: 'working', verifying: 'asking it to verify', steering: 'steering it', judging: 'judging the work', done: 'checks done', stopped: 'stopped' }[a.harness.status] || a.harness.status)) : null,
       X(a.files && a.files.length ? h('span', { class: 'chip' }, a.files.length + (a.files.length === 1 ? ' file changed' : ' files changed')) : null),
-      openAdviceFor(a.id) ? h('button', { class: 'chip warn', title: 'See and send the advisor\'s advice', onclick: () => { location.hash = '#/dashboard/advisor'; } }, icon('spark'), openAdviceFor(a.id) + (openAdviceFor(a.id) === 1 ? ' piece of advice' : ' pieces of advice')) : null,
+      openAdviceFor(a.id) ? h('button', { class: 'chip warn', title: 'See and send the advisor\'s advice', onclick: () => { location.hash = '#/insights/advisor'; } }, icon('spark'), openAdviceFor(a.id) + (openAdviceFor(a.id) === 1 ? ' piece of advice' : ' pieces of advice')) : null,
       (a.mcp || []).some((m) => m.name === 'cully' && needsAuthStatus(m.status)) ? h('button', { class: 'chip warn', title: 'This task started without Cully MCP access', onclick: () => openMCP('claude') }, icon('alert'), 'Cully MCP needs sign-in') : null];
     const subMain = subChips.filter((c) => c && !c.xtra); const subXtra = subChips.filter((c) => c && c.xtra);
     $('sub2').replaceChildren(...subMain, subXtra.length ? h('details', Object.assign({ class: 'menu detailspop', ontoggle: (e) => { S.detailsOpen = e.currentTarget.open; } }, S.detailsOpen ? { open: true } : {}), h('summary', { class: 'chip', title: 'Token, timing, harness setup and usage for this task' }, 'Details', icon('down')), h('div', { class: 'menu-pop detail-card' }, ...subXtra)) : null);
@@ -1278,7 +1270,7 @@
       const label = (({ ok: '✓ ', failed: '✗ ', skipped: '– ', running: '● ' })[s.status] || '') + s.name;
       const look = s.name === 'scout' || s.name === 'recall';
       return look && s.status !== 'skipped'
-        ? h('button', { class: 'step ' + s.status, title: 'See what the ' + s.name + ' searched and found', onclick: () => { location.hash = '#/dashboard/advisor/scout'; } }, label)
+        ? h('button', { class: 'step ' + s.status, title: 'See what the ' + s.name + ' searched and found', onclick: () => { location.hash = '#/insights/advisor/scout'; } }, label)
         : h('span', { class: 'step ' + s.status, title: s.detail || '' }, label);
     }));
     const tabLabel = (k, label) => label + (k === 'changes' && a.files && a.files.length ? ' (' + a.files.length + (a.files.length >= 50 ? '+' : '') + ')' : k === 'calls' && S.feed && S.feed.calls.length ? ' (' + S.feed.calls.length + ')' : '');
@@ -2820,7 +2812,7 @@
   async function evalFactsCard() {
     const f = await api('/api/evals/facts').catch(() => null);
     if (!f || !f.lines.length) return null;
-    return h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Eval results'), h('a', { class: 'linkbtn sp', href: '#/dashboard/library/evals' }, 'Evals')),
+    return h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Eval results'), h('a', { class: 'linkbtn sp', href: '#/insights/library/evals' }, 'Evals')),
       h('ul', { class: 'attn-list' }, ...f.lines.map((l) => h('li', {}, icon(f.regressed ? 'alert' : 'check'), h('div', {}, l)))),
       h('p', { class: 'faint small' }, 'Counted from the stored runs of ' + cnt(f.graded, 'eval') + '. Nothing was asked of a model.'));
   }
@@ -2902,7 +2894,7 @@
           c.criteria.length ? h('ul', { class: 'files' }, ...c.criteria.map((x) => h('li', {}, x))) : null,
           suggestRows(c, again),
           h('div', { class: 'row' }, h('span', { class: 'chip' }, icon('folder'), c.folder), h('span', { class: 'chip' }, 'made ' + ago(c.created)))), h('div', { class: 'row hact' }, btn)); }))
-        : emptyCard('No eval cases yet', 'Open the Session library, pick a session that finished its job and choose Make an eval.', 'Open Session library', '#/dashboard/library'));
+        : emptyCard('No eval cases yet', 'Open the Session library, pick a session that finished its job and choose Make an eval.', 'Open Session library', '#/insights/library'));
     if (active || agentBusy) setTimeout(() => { if (live()) again(); }, 4000);
   }
 
@@ -3876,7 +3868,7 @@
   // ----- advisor -----
   const LEVEL = { warn: 'Warning', caution: 'Caution', advice: 'Suggestion' };
   async function askAdvisor(a) {
-    try { await api('/api/agents/' + a.id + '/advise', { method: 'POST' }); toast('The advisor is reviewing ' + a.title); location.hash = '#/dashboard/advisor'; } catch (e) { toast(e.message, true); }
+    try { await api('/api/agents/' + a.id + '/advise', { method: 'POST' }); toast('The advisor is reviewing ' + a.title); location.hash = '#/insights/advisor'; } catch (e) { toast(e.message, true); }
   }
   const openAdviceFor = (id) => ((S.advice || []).find((g) => g.agentId === id) || { advice: [] }).advice.filter((x) => !x.applied && !x.dismissed).length;
 
@@ -3906,7 +3898,7 @@
     const card = (x) => {
       const acts = [];
       if (x.kind === 'job' || x.kind === 'agent') acts.push(h('a', { class: 'btn small', href: x.href }, icon('check'), x.kind === 'job' ? 'Review in Background work' : 'Review in Agents'));
-      else if (x.href && x.href !== '#/dashboard/advisor') acts.push(h('a', { class: 'btn ghost small', href: x.href }, 'Open ' + ({ coach: 'the page', rules: 'Workflow rules', digest: 'Scout history' }[x.kind] || '')));
+      else if (x.href && x.href !== '#/insights/advisor') acts.push(h('a', { class: 'btn ghost small', href: x.href }, 'Open ' + ({ coach: 'the page', rules: 'Workflow rules', digest: 'Scout history' }[x.kind] || '')));
       return h('li', { class: 'hrow' }, h('div', { class: 'hmain' }, h('div', { class: 'ht' }, h('span', { class: 'chip' }, SUG_LABEL[x.kind] || x.kind), ' ' + x.title),
         x.why ? h('p', { class: 'hdesc' }, x.why) : null, evidenceBlock(x),
         x.detail ? h('p', { class: 'faint small' }, x.detail) : null,
@@ -3939,14 +3931,14 @@
         h('button', { type: 'button', class: 'folderrow', onclick: (e) => run(e.currentTarget, '/api/coach/run', () => 'The coach has new suggestions') }, icon('refresh'), h('span', { class: 'fr-main' }, h('b', {}, 'Ask the coach again'), h('small', { class: 'faint' }, ago(c.at) ? 'Last read ' + c.based + (c.based === 1 ? ' session, ' : ' sessions, ') + ago(c.at) : 'Reads your analysed sessions'))),
         h('button', { type: 'button', class: 'folderrow', onclick: (e) => run(e.currentTarget, '/api/job-suggestions/run', (r) => (r.added ? r.added + ' background job ' + (r.added === 1 ? 'proposal' : 'proposals') : 'Nothing repeats enough to need a background job yet.')) }, icon('spark'), h('span', { class: 'fr-main' }, h('b', {}, 'Look for jobs'), h('small', { class: 'faint' }, 'Chores one fixed command can do'))),
         h('button', { type: 'button', class: 'folderrow', onclick: () => { S.inboxArchived = !archived; again(); } }, icon('folder'), h('span', { class: 'fr-main' }, h('b', {}, archived ? 'Show waiting' : 'Show archived')),),
-        h('a', { class: 'folderrow', href: '#/dashboard/activity/history' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'History of changes'), h('small', { class: 'faint' }, 'Every change, with undo'))))));
+        h('a', { class: 'folderrow', href: '#/insights/activity/history' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'History of changes'), h('small', { class: 'faint' }, 'Every change, with undo'))))));
     const chip = (v, label, n) => h('button', { type: 'button', class: 'ssf' + (filter === v ? ' on' : ''), 'aria-pressed': String(filter === v), onclick: () => { S.adviceFilter = v; again(); } }, label, h('span', { class: 'ssn' }, String(n)));
     const row = (x) => {
       const it = coachOf(x);
       const acts = [];
       if (x.kind === 'job' || x.kind === 'agent') acts.push(h('a', { class: 'btn small', href: x.href }, icon('check'), x.kind === 'job' ? 'Review job' : 'Review agent'));
       else if (it) acts.push(h('button', { class: 'btn small', onclick: () => pushSuggestion(it) }, icon('send'), 'Apply'));
-      else if (x.href && x.href !== '#/dashboard/advisor') acts.push(h('a', { class: 'btn small', href: x.href }, x.kind === 'rules' ? 'Review rules' : 'Open'));
+      else if (x.href && x.href !== '#/insights/advisor') acts.push(h('a', { class: 'btn small', href: x.href }, x.kind === 'rules' ? 'Review rules' : 'Open'));
       const extra = [];
       if (it) extra.push(h('button', { class: 'btn ghost small', onclick: () => writeClip('Suggestion from Cully: ' + it.title + '. ' + it.how).then(() => toast('Copied. Paste it into a session.')).catch(() => showCommand('Suggestion from Cully: ' + it.title + '. ' + it.how)) }, icon('copy'), 'Copy'));
       const proposalBtns = x.kind === 'job' || x.kind === 'agent' ? window.CullyLedger.proposalButtons(x, again, archived) : [];
@@ -4106,7 +4098,7 @@
     const count = (st) => jobs.filter((j) => j.state === st).length;
     const stat = (n, label, tone) => h('div', { class: 'astat' + (tone ? ' ' + tone : '') }, h('b', {}, String(n)), h('span', {}, label));
     const failing = jobs.filter((j) => j.streak > 0).length;
-    out.replaceChildren(head(h('a', { class: 'btn ghost small', href: '#/dashboard/background', title: 'Everything Cully runs by itself, with its cost' }, 'Background work'), window.CullyLedger.link('job'), refreshBtn(again)), describe, props,
+    out.replaceChildren(head(h('a', { class: 'btn ghost small', href: '#/insights/background', title: 'Everything Cully runs by itself, with its cost' }, 'Background work'), window.CullyLedger.link('job'), refreshBtn(again)), describe, props,
       jobs.length ? h('div', { class: 'astats' }, stat(jobs.length, jobs.length === 1 ? 'job' : 'jobs'), stat(count('running'), 'running now', count('running') ? 'hot' : ''), stat(count('paused'), 'paused'), stat(failing, 'failing')) : null,
       jobs.length ? h('div', { class: 'agentgrid' }, ...jobs.map(card)) : emptyCard(EMPTY_TEXT.jobs[0], EMPTY_TEXT.jobs[1], null, null));
   }
@@ -4232,7 +4224,7 @@
   const DASH = [
     [null, [['overview', 'Overview', 'What needs you, and what Cully saved'], ['advisor', 'Advisor', 'Advice for your tasks, and Scout'], ['library', 'Session library', 'Past sessions, how they ended, and evals'], ['activity', 'Activity', 'What was done, and every change with undo'], ['background', 'Background work', 'What runs by itself, on a schedule, and what it costs']]],
   ];
-  // Tabs inside a page: the first has no suffix in the address, the others are #/dashboard/<page>/<tab>.
+  // Tabs inside a page: the first has no suffix in the address, the others are #/insights/<page>/<tab>.
   const DASH_TABS = { overview: [['', 'Overview'], ['savings', 'Savings']], advisor: [['', 'For your tasks'], ['terminal', 'From terminals'], ['scout', 'Scout']], library: [['', 'Sessions'], ['evals', 'Evals']], activity: [['', 'Feed'], ['folder', 'This folder'], ['history', 'History of changes']] };
   const DASH_TITLES = Object.fromEntries(DASH.flatMap(([, items]) => items.map(([k, t, d]) => [k, [t, d]])));
   const fmtTokens = (n) => {
@@ -4303,10 +4295,10 @@
     for (const a of S.agents.filter((x) => x.state === 'waiting')) rows.push({ icon: 'alert', text: a.title + ' is waiting for you', label: 'Open', href: '#/task/' + a.id });
     for (const g of S.advice || []) {
       const n = g.advice.filter((x) => !x.applied && !x.dismissed).length;
-      if (n) rows.push({ icon: 'spark', text: n + (n === 1 ? ' piece of advice' : ' pieces of advice') + ' for ' + g.agentTitle, label: 'Review', href: '#/dashboard/advisor' });
+      if (n) rows.push({ icon: 'spark', text: n + (n === 1 ? ' piece of advice' : ' pieces of advice') + ' for ' + g.agentTitle, label: 'Review', href: '#/insights/advisor' });
     }
     if (memoryMode() === 'mcp') for (const m of mcpNeeding()) rows.push({ icon: 'lock', text: 'Cully MCP needs sign-in for ' + AGENT_NAMES[m.agent], label: 'Sign in', onclick: () => openMCP(m.agent) });
-    if (S.overview && S.overview.activity && S.overview.activity.facts.loops > 0) rows.push({ icon: 'alert', text: 'A recent session repeated a failing command', label: 'Look', href: '#/dashboard/activity' });
+    if (S.overview && S.overview.activity && S.overview.activity.facts.loops > 0) rows.push({ icon: 'alert', text: 'A recent session repeated a failing command', label: 'Look', href: '#/insights/activity' });
     if (S.overview && S.overview.setup && !S.overview.setup.allReady) rows.push({ icon: 'alert', text: 'Cully setup needs attention', label: 'See what', href: '#/setup' });
     return rows;
   }
@@ -4340,7 +4332,7 @@
     const drafts = agents.filter((x) => !x.approved);
     if (drafts.length) extra.push({ icon: 'check', text: drafts.length + (drafts.length === 1 ? ' agent is a draft waiting for your approval' : ' agents are drafts waiting for your approval'), label: 'Review', href: '#/agents' });
     if (proposals.length) extra.push({ icon: 'spark', text: 'Cully noticed work you repeat and proposed ' + proposals.length + (proposals.length === 1 ? ' agent' : ' agents'), label: 'Look', href: '#/agents' });
-    if (evalFacts && evalFacts.regressed) extra.push({ icon: 'alert', text: evalFacts.lines[0], label: 'Look', href: '#/dashboard/library/evals' });
+    if (evalFacts && evalFacts.regressed) extra.push({ icon: 'alert', text: evalFacts.lines[0], label: 'Look', href: '#/insights/library/evals' });
     // The harness compacts its own history near the limit, so a full window is not a problem. Many compactions are: detail from early on is gone.
     const worn = S.agents.filter((x) => x.context && x.context.compactions >= 3 && ['working', 'waiting'].includes(x.state));
     for (const x of worn) extra.push({ icon: 'alert', text: '"' + x.title + '" has been compacted ' + x.context.compactions + ' times, so early details may be lost', label: 'Look', href: '#/task/' + x.id });
@@ -4366,7 +4358,7 @@
     const taskRow = (x) => h('li', {}, dot(x), h('a', { class: 'rt', href: '#/task/' + x.id }, x.title),
       x.context ? h('span', { class: 'chip ' + (x.context.near ? 'warn' : ''), title: 'How full this task\'s context window is' }, x.context.percent + '% of context') : null, h('span', { class: 'faint small' }, stateLabel(x)));
     const open = running ? running.sessions.filter((x) => !x.detached) : [];
-    const nowCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Right now'), h('a', { class: 'linkbtn sp', href: '#/board' }, 'Open the board')),
+    const nowCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Right now'), h('a', { class: 'linkbtn sp', href: '#/' }, 'Open the board')),
       h('ul', { class: 'rn-list' },
         ...live.slice(0, 5).map(taskRow),
         ...(running ? running.agents.map((a) => h('li', {}, h('span', { class: 'dot working' }), h('a', { class: 'rt', href: '#/task/' + a.taskId }, a.name), h('span', { class: 'chip' }, 'Agent at work'))) : []),
@@ -4374,10 +4366,10 @@
       !live.length && !open.length && !(running && running.agents.length) ? h('p', { class: 'faint small' }, (waitingN ? waitingN + (waitingN === 1 ? ' task is' : ' tasks are') + ' waiting for you, listed above. Nothing else is running.' : 'Nothing is running. Start a task, or open Claude, Codex or Cursor in a terminal and it shows here.')) : null);
     const attention = judged.filter((x) => x.health < 70).sort((x, y) => x.health - y.health).slice(0, 3);
     const failedTasks = S.agents.filter((x) => x.state === 'failed').slice(0, 3); // tasks that ended in an error, before any analysis
-    const lookCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Worth a look'), h('a', { class: 'linkbtn sp', href: '#/dashboard/library' }, 'Session library')),
+    const lookCard = h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Worth a look'), h('a', { class: 'linkbtn sp', href: '#/insights/library' }, 'Session library')),
       attention.length || failedTasks.length ? h('ul', { class: 'attn-list' }, ...failedTasks.map((x) => h('li', {}, dot(x), h('div', {}, h('a', { class: 'rt', href: '#/task/' + x.id }, x.title), h('div', { class: 'faint small' }, 'Failed' + (x.last ? ': ' + uiClipText(x.last, 90) : ''))))), ...attention.map((x) => h('li', {}, ring(x.health, 34), h('div', {}, sessionLink(x), harnessChip(x.agent), h('div', { class: 'faint small' }, (x.signals || []).join('. ') || 'Low health')))))
         : h('p', { class: 'faint small' }, judged.length ? 'Every session this week looks healthy.' : 'Once your sessions are analysed, the ones that went wrong show here.'),
-      evalFacts && evalFacts.lines.length ? h('ul', { class: 'attn-list' }, ...evalFacts.lines.map((l) => h('li', {}, icon(evalFacts.regressed ? 'alert' : 'check'), h('div', {}, h('a', { class: 'rt', href: '#/dashboard/library/evals' }, 'Evals'), h('div', { class: 'faint small' }, l))))) : null,
+      evalFacts && evalFacts.lines.length ? h('ul', { class: 'attn-list' }, ...evalFacts.lines.map((l) => h('li', {}, icon(evalFacts.regressed ? 'alert' : 'check'), h('div', {}, h('a', { class: 'rt', href: '#/insights/library/evals' }, 'Evals'), h('div', { class: 'faint small' }, l))))) : null,
       coach && coach.items.length ? h('div', { class: 'coachline' }, h('span', { class: 'kind' }, COACH_KIND[coach.items[0].kind] || coach.items[0].kind), h('div', {}, h('b', {}, coach.items[0].title), h('div', { class: 'faint small' }, coach.items[0].how)), h('button', { class: 'btn small', onclick: () => pushSuggestion(coach.items[0]) }, 'Apply')) : null);
     const limitsCard = h('section', { class: 'lib-card' }, h('b', {}, 'Usage limits'),
       ...((limitsAll && limitsAll.claude.length) ? limitsAll.claude.map((l) => h('div', { class: 'lim-acct' }, h('span', { class: 'chip harness h-claude' }, 'Claude'), h('span', { class: 'faint small' }, l.account), limitBar('Last 5 hours', l.limits.fiveHour), limitBar('Last 7 days', l.limits.sevenDay), limitsCheckBtn(l.limits.seen))) : [h('p', { class: 'faint small' }, 'Claude reports its limits when a task runs; none has run since this page started.'), limitsCheckBtn(0)]),
@@ -4847,13 +4839,13 @@
   // ----- the drawing switch -----
   async function drawPanel(name, force, arg) {
     const out = $('panel');
-    if (!DASH_TITLES[name]) { out.replaceChildren(toolbar('Page not found', ''), h('div', { class: 'emptycard' }, h('h3', {}, 'There is no dashboard page called "' + name + '"'), h('p', {}, 'The address may be out of date. Pick a page from the list on the left.'), h('a', { class: 'btn small', href: '#/dashboard/overview' }, 'Go to Overview'))); return; }
+    if (!DASH_TITLES[name]) { out.replaceChildren(toolbar('Page not found', ''), h('div', { class: 'emptycard' }, h('h3', {}, 'There is no dashboard page called "' + name + '"'), h('p', {}, 'The address may be out of date. Pick a page from the list on the left.'), h('a', { class: 'btn small', href: '#/insights/overview' }, 'Go to Overview'))); return; }
     const [title, sub] = DASH_TITLES[name];
     const tab = S.route.kind || '';
     const tabs = DASH_TABS[name];
     const view = tabs && tabs.some(([k]) => k === tab) && tab !== '' && !(name === 'advisor' && tab === 'terminal') && !(name === 'activity' && tab === 'folder') ? tab : name;
     const head = (...actions) => !tabs ? toolbar(title, sub, ...actions) : h('div', { class: 'dashhead' }, toolbar(title, sub, ...actions),
-      h('nav', { class: 'dtabs', 'aria-label': title + ' sections' }, ...tabs.map(([k, l]) => h('a', { class: k === tab ? 'on' : '', href: '#/dashboard/' + name + (k ? '/' + k : ''), 'aria-current': k === tab ? 'page' : null }, l))));
+      h('nav', { class: 'dtabs', 'aria-label': title + ' sections' }, ...tabs.map(([k, l]) => h('a', { class: k === tab ? 'on' : '', href: '#/insights/' + name + (k ? '/' + k : ''), 'aria-current': k === tab ? 'page' : null }, l))));
     const again = () => drawPanel(name, true);
     const live = () => S.route.name === 'dashboard' && S.route.panel === name;
     try {
@@ -4887,7 +4879,7 @@
         // the scheduled jobs are one more thing that runs by itself, so they sit under the workers instead of on a page of their own
         const jobsBox = h('section', { class: 'bg-jobs', 'aria-label': 'Scheduled jobs' });
         out.replaceChildren(head(), window.CullyBackground.page(live), jobsBox);
-        const jobsHead = (...acts) => h('div', { class: 'row bg-jobs-h' }, h('h3', { class: 'section-h' }, 'Scheduled jobs'), h('span', { class: 'faint small' }, 'One fixed command at a time you choose. No model, no tokens.'), h('span', { class: 'sp' }), ...acts.filter((x) => !(x && x.getAttribute && x.getAttribute('href') === '#/dashboard/background')));
+        const jobsHead = (...acts) => h('div', { class: 'row bg-jobs-h' }, h('h3', { class: 'section-h' }, 'Scheduled jobs'), h('span', { class: 'faint small' }, 'One fixed command at a time you choose. No model, no tokens.'), h('span', { class: 'sp' }), ...acts.filter((x) => !(x && x.getAttribute && x.getAttribute('href') === '#/insights/background')));
         await renderJobs(jobsBox, jobsHead, again, live);
         return;
       }
@@ -4902,7 +4894,7 @@
   function mountDashboard(name) {
     $('panels').replaceChildren(...DASH.flatMap(([group, items]) => [
       group ? h('div', { class: 'navgroup' }, group) : null,
-      ...items.map(([k, t, d]) => h('a', { class: k === name ? 'on' : '', href: '#/dashboard/' + k, title: d, 'aria-current': k === name ? 'page' : null }, h('b', {}, t))),
+      ...items.map(([k, t, d]) => h('a', { class: k === name ? 'on' : '', href: '#/insights/' + k, title: d, 'aria-current': k === name ? 'page' : null }, h('b', {}, t))),
     ]).filter(Boolean));
     S.dashSig = '';
     drawPanel(name, true);
@@ -5838,7 +5830,7 @@
     const keys = new Map();
     for (const a of S.agents.filter((x) => x.state === 'waiting')) keys.set('wait:' + a.id, [a.title + ' needs you', '', '#/task/' + a.id]);
     for (const { a, p } of pendingAsks()) keys.set('perm:' + p.id, [a.title + ' asks to use ' + p.tool, (p.risk === 'high' ? 'High risk: ' : '') + (p.summary || '').slice(0, 120), '#/task/' + a.id]);
-    for (const g of S.advice || []) for (const x of g.advice) if (!x.applied && !x.dismissed) keys.set('adv:' + x.id, ['New advice for ' + g.agentTitle, x.text, '#/dashboard/advisor']);
+    for (const g of S.advice || []) for (const x of g.advice) if (!x.applied && !x.dismissed) keys.set('adv:' + x.id, ['New advice for ' + g.agentTitle, x.text, '#/insights/advisor']);
     if (memoryMode() === 'mcp') for (const m of mcpNeeding()) keys.set('auth:' + m.agent, ['Cully MCP needs sign-in', 'for ' + AGENT_NAMES[m.agent], '#/setup']);
     if (S.rules && S.rules.proposal) keys.set('rules:' + S.rules.proposal.id, ['Review your workflow rules', 'Cully drafted an update to dev-workflow-rules from your recent sessions. Nothing is saved until you approve it.', '#/improve/rules']);
     return keys;
