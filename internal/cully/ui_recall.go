@@ -24,6 +24,7 @@ func (m *uiManager) refreshRecall() {
 	if !st.ok() || !st.fts {
 		return
 	}
+	remote := remoteRecallRows(m) // read before the transaction: the store has one connection
 	tx, err := st.db.Begin()
 	if err != nil {
 		return
@@ -38,6 +39,11 @@ func (m *uiManager) refreshRecall() {
 		}
 		text := strings.Join([]string{s.Title, s.Task, s.Description, s.Different, strings.Join(s.Criteria, " "), strings.Join(s.Signals, " ")}, " ")
 		if _, err := tx.Exec(`INSERT INTO recall(id, text) VALUES(?, ?)`, s.ID, m.cfg.Tokens.redact(text)); err != nil {
+			return
+		}
+	}
+	for _, row := range remote {
+		if _, err := tx.Exec(`INSERT INTO recall(id, text) VALUES(?, ?)`, row[0], row[1]); err != nil {
 			return
 		}
 	}
@@ -82,6 +88,9 @@ func (m *uiManager) localRecall(task string) string {
 	for _, id := range ids {
 		s, ok := byID[id]
 		if !ok {
+			if l := remoteRecallLine(id); l != "" {
+				lines = append(lines, l)
+			}
 			continue
 		}
 		line := fmt.Sprintf("- %s (%s, %s)", uiClipWords(s.Title, 80), s.Name, s.Updated.Format(time.DateOnly))

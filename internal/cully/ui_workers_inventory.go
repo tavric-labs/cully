@@ -507,6 +507,7 @@ func (m *uiManager) backgroundTick(rounds int) (analysed int) {
 		m.syncMu.Lock()
 		a, t := m.syncAt, m.taskSyncAt
 		m.syncMu.Unlock()
+		m.mcpSyncIfDue()
 		m.syncAgentsIfDue()
 		m.syncTasksIfDue()
 		m.syncMu.Lock()

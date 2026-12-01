@@ -4339,6 +4339,7 @@
     out.replaceChildren(head(refreshBtn(() => drawPanel('overview', true))),
       h('div', { id: 'needs', class: 'overview-needs' }),
       kpis,
+      memoryMode() === 'mcp' ? h('section', { class: 'lib-card' }, window.CullySync.card()) : null,
       h('div', { class: 'insight-grid' }, nowCard, lookCard, limitsCard));
     renderNeeds();
   }
@@ -4353,6 +4354,7 @@
   const SETUP_DOCS = 'https://docs.cully.net/choose-a-mode';
     const SETUP_HARNESS = ['claude', 'codex', 'cursor'];
   const SU = { step: '', state: null, interview: null, ans: {}, qi: 0, proposal: null, approved: null, sugg: null, mcpUrl: '', busy: '', err: '', added: [] };
+  window.CullySync.init({ h, api, toast, icon, openAgentForm, goTask: (a) => { location.hash = '#/task/' + a.id; } });
   const suPost = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
 
   function copyBox(text) {
@@ -4381,7 +4383,7 @@
     if (!box || S.route.name !== 'setup') return;
     const st = SU.state || {};
     if (SU.step) { // one step open: the checklist is a click away
-      const body = { mode: suMode, rules: suRules, review: suReview, plan: suPlan }[SU.step]();
+      const body = { mode: suMode, rules: suRules, review: suReview, plan: suPlan, sync: () => window.CullySync.step() }[SU.step]();
       box.replaceChildren(h('div', { class: 'su' }, h('button', { class: 'btn ghost small', onclick: () => goStep('') }, 'Back to checklist'), SU.err ? h('div', { class: 'err' }, SU.err) : null, body));
       return;
     }
@@ -4391,6 +4393,7 @@
     const row = (ok, title, sub, ...act) => h('li', { class: 'sx-row' + (ok ? ' ok' : '') }, h('span', { class: 'sx-tick' }, ok ? icon('check') : null), h('div', { class: 'sx-main' }, h('b', {}, title), sub ? h('span', { class: 'faint small' }, sub) : null), h('div', { class: 'row' }, ...act));
     const go = (label, step, primary) => h('button', { class: primary ? 'btn small' : 'btn ghost small', onclick: () => goStep(step) }, label);
     const todo = [];
+    if (st.mode === 'mcp') todo.push(row(window.CullySync.synced(), 'Sync from your Cully memory', 'Find session summaries and settings from your other machines.', go('Open sync', 'sync')));
     if (!st.mode) todo.push(row(false, 'Choose where memory lives', 'This computer, or a shared Cully server.', go('Choose', 'mode', true)));
     if (pending) todo.push(row(false, 'Review your drafted rules', 'Nothing is saved until you approve.', go('Review', 'review', true)));
     else if (!rules.exists) todo.push(row(false, 'Write your workflow rules', 'A short interview; you approve the result.', go('Start', 'rules', true)));
@@ -5188,6 +5191,7 @@
     const toggles = [];
     if (hiddenClosed || S.showClosedSessions) toggles.push(h('button', { class: 'linkbtn', onclick: () => { S.showClosedSessions = !S.showClosedSessions; S.sessSig = ''; renderSessions(); } }, S.showClosedSessions ? 'Hide sessions whose terminal was closed' : 'Show ' + hiddenClosed + (hiddenClosed === 1 ? ' session' : ' sessions') + ' whose terminal was closed'));
     if (toggles.length) kids.push(h('div', { class: 'row' }, ...toggles));
+    if (memoryMode() === 'mcp') kids.push(window.CullySync.sessionsPanel());
     kids.push(sessionSearchBar(), h('div', { id: 'history' }));
     keepView(box, () => { box.replaceChildren(...kids); drawActive(); drawHistoryNow(); });
     if (!S.hist) loadHistory(0);

@@ -260,6 +260,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/mcpapp", s.api(s.mcpAppOpen))
 	mux.HandleFunc("GET /mcpapp/{id}", s.mcpAppFrame)
 	mux.Handle("GET /api/panel/{name}", s.api(s.panel))
+	s.registerSyncRoutes(mux)
 	mux.Handle("GET /", uiStaticCache(http.FileServerFS(static), uiBuildID))
 
 	// Compression wraps the conditional layer, which hashes and answers 304 on the plain JSON before it is compressed.
