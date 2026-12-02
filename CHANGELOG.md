@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show toasts at the top centre instead of the top-right corner, where they covered the page's main action (New task, Refresh, New agent, Watching and More) for as long as they stayed up.
+
 - Show "Open now" on Sessions as soon as the sessions answer arrives instead of waiting behind the rest of the page's first refresh (it stayed on "Looking for open sessions…" for seconds on a slow load).
 
 - Hold the place of the task graph steps in the left rail while they load, so the cards below no longer drop about 120px when they arrive.
