@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clear the "Running …" line above the chat box (and the spinning tool row) when the agent moves on without an answer for a call, such as a denied or timed-out approval, instead of leaving it on a command that is no longer running.
+
 - Stop the task header from shifting when you click Stop: the button keeps the width of "Stop now", so Watching, Task details and More stay where they are.
 
 - Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.

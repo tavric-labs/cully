@@ -1837,7 +1837,9 @@
     if (ev.kind === 'user' && !f.turnT0) f.turnT0 = Date.parse(ev.t) || Date.now(); // start of the turn, for the clock in the status line
     if (ev.kind === 'result') f.turnT0 = 0;
     if (ev.kind === 'plan') { if (!f.hist) renderPlan(ev.text); return; } // only the latest plan is the plan
-    if (ev.kind === 'result' && f.group) settleToolRows(f.group); // the turn is over: a call nobody answered is not still running
+    // A call is answered before the agent says anything else, so a later message, error or the end of the turn means any
+    // call still open lost its answer (a denied or timed-out approval, an interrupted tool): it is not still running.
+    if ((ev.kind === 'result' || ev.kind === 'text' || ev.kind === 'error' || ev.kind === 'user') && f.group) settleToolRows(f.group);
     if (ev.kind === 'tool' || ev.kind === 'tool_result') addToolRow(ev);
     else {
       f.group = null;
