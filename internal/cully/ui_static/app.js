@@ -6240,8 +6240,6 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   }
 
-  // The Options popover opens under a button whose height on the page varies, so a fixed CSS limit can push its lower half
-  // past the window. Size it to the room that is actually below it, whenever it opens and when the window is resized.
   // A composer popover (Options, the tool menu, How should it work?, More ways to start) is sized to the room under its button;
   // when that is too little and there is more room above, it opens upward instead of running off the window.
   function fitPop(pop) {
@@ -6253,6 +6251,7 @@
     else pop.style.maxHeight = Math.max(160, below) + 'px';
   }
   window.CullyFitPop = fitPop;
+  // Sized when it opens and when the window is resized.
   function fitOptionsPop() {
     const pop = document.querySelector('.hero-composer details[open] > .menu-pop, details[open] > .options-pop');
     if (pop) fitPop(pop);
