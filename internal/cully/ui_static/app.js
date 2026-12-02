@@ -125,7 +125,7 @@
   const TOAST_MAX = 3; const TOAST_Q = [];
   function showToast(t, life) {
     let timer = 0; let left = life; let began = 0; let over = false;
-    const gone = () => { if (over) return; over = true; clearTimeout(timer); t.remove(); const next = TOAST_Q.shift(); if (next) showToast(next.t, next.life); };
+    const gone = () => { if (over) return; over = true; clearTimeout(timer); t.remove(); drainToasts(); };
     // auto-dismiss, but not while the pointer is over the message or it has focus, so it can be read
     const start = () => { began = Date.now(); clearTimeout(timer); timer = setTimeout(gone, left); };
     const stop = () => { clearTimeout(timer); left = Math.max(1500, left - (Date.now() - began)); };
@@ -150,9 +150,14 @@
   function pushToast(t, life) {
     const same = (x) => x.textContent === t.textContent;
     if ([...$('toasts').children].some(same) || TOAST_Q.some((q) => same(q.t))) return;
-    if ($('toasts').children.length >= TOAST_MAX) { if (TOAST_Q.length >= 6) TOAST_Q.shift(); TOAST_Q.push({ t, life }); return; }
+    if (!toastRoom(t)) { if (TOAST_Q.length >= 6) TOAST_Q.shift(); TOAST_Q.push({ t, life }); return; }
     showToast(t, life);
   }
+  // A plain confirmation shows one at a time, so the stack stays short and never reaches the page's top-right action
+  // (New task); an error or a message with a button may sit under it. Each starts its clock when it appears.
+  const plainToast = (t) => !t.classList.contains('bad') && !t.classList.contains('has-action') && !t.classList.contains('urgent');
+  function toastRoom(t) { const kids = [...$('toasts').children]; return kids.length < TOAST_MAX && !(plainToast(t) && kids.some(plainToast)); }
+  function drainToasts() { const i = TOAST_Q.findIndex((q) => toastRoom(q.t)); if (i >= 0) { const [next] = TOAST_Q.splice(i, 1); showToast(next.t, next.life); } }
   // The clipboard API only exists on secure pages (https or localhost); the page is
   // often opened over plain http on a VM, so fall back to a hidden selection.
   async function writeClip(text) {
@@ -5944,7 +5949,8 @@
     const paintBell = () => { dot.hidden = !unread; dot.textContent = unread > 9 ? '9+' : String(unread); btn.setAttribute('aria-label', unread ? 'Notifications, ' + unread + ' new' : 'Notifications'); };
     document.addEventListener('cully-notes', () => { if (!menu) { unread += 1; paintBell(); } });
     const outside = (e) => { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) close(); };
-    function close() { if (menu) { menu.remove(); menu = null; document.removeEventListener('click', outside, true); } }
+    btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
+    function close() { if (menu) { menu.remove(); menu = null; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', outside, true); } }
     function draw() {
       const p = notifyPrefs();
       const problem = desktopProblem();
@@ -5972,7 +5978,7 @@
           h('time', { datetime: new Date(n.at).toISOString(), title: new Date(n.at).toLocaleString() }, ago(n.at)),
           h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Dismiss: ' + n.text.slice(0, 60), onclick: () => { const i = NOTE_HISTORY.indexOf(n); if (i >= 0) NOTE_HISTORY.splice(i, 1); draw(); } }, icon('x'))))) : h('div', { class: 'menu-note faint' }, 'Nothing yet. Messages that pop up at the top of the page are kept here.'));
       if (menu) menu.replaceWith(el);
-      menu = el;
+      menu = el; btn.setAttribute('aria-expanded', 'true');
       if (!el.isConnected) $('notifywrap').append(el);
     }
     btn.addEventListener('click', () => { if (menu) { close(); return; } unread = 0; paintBell(); draw(); document.addEventListener('click', outside, true); });
@@ -6131,9 +6137,10 @@
   function mountThemeMenu() {
     const btn = $('themebtn');
     btn.replaceChildren(icon('palette'));
+    btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
     let menu = null;
     const outside = (e) => { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) close(); };
-    function close() { if (menu) { menu.remove(); menu = null; document.removeEventListener('click', outside, true); } }
+    function close() { if (menu) { menu.remove(); menu = null; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', outside, true); } }
     btn.addEventListener('click', () => {
       if (menu) { close(); return; }
       menu = h('div', { class: 'thememenu', role: 'menu' }, ...THEMES.map(([id, name, desc]) => {
@@ -6151,7 +6158,7 @@
       }), h('div', { class: 'menu-note menu-sep', role: 'presentation' }, 'More'),
       h('button', { role: 'menuitem', onclick: () => { close(); location.hash = '#/preferences'; } }, icon('sliders'), h('span', {}, h('b', {}, 'Preferences'), h('small', {}, 'Accent, text size, motion, shortcuts'))),
       h('button', { role: 'menuitem', onclick: () => { close(); window.CullyPrefs.showAbout(); } }, icon('spark'), h('span', {}, h('b', {}, 'About Cully'), h('small', {}, 'Version and diagnostics'))));
-      $('themewrap').append(menu);
+      $('themewrap').append(menu); btn.setAttribute('aria-expanded', 'true');
       document.addEventListener('click', outside, true);
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });

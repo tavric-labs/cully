@@ -12,6 +12,8 @@
 
 - Fix Start a scout turning the Advisor page into "Page not found"; refreshing Overview, Savings or scheduled jobs (Refresh, period buttons, Run now, Pause) now keeps the page on screen instead of flashing a skeleton, and keyboard focus and a half-typed scout question stay put through any redraw, including Background work. A usage limit above 60% or 80% now shows amber or red instead of green, and the account chip no longer stretches across the card.
 
+- Polish the shell overlays: closing the command palette with Esc returns focus to the Search button instead of the page body, Enter on an empty result list no longer closes it, Esc in a palette opened over the About dialog closes only the palette, the Inbox popover's Esc listener no longer lingers after it closes, the bell and theme buttons announce expanded or collapsed, and plain toasts show one at a time so they stop covering the Tasks page's New task button.
+
 - Stop the task header from shifting when you click Stop: the button keeps the width of "Stop now", so Watching, Task details and More stay where they are.
 
 - Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.

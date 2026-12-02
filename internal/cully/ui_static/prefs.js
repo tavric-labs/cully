@@ -482,7 +482,7 @@
     let info = {}; try { info = await api('/api/info'); } catch (_) { /* server away */ }
     const b = info.build || {};
     const close = () => { if (aboutOpen) { aboutOpen.remove(); aboutOpen = null; document.removeEventListener('keydown', onKey, true); if (opener && opener.focus && document.contains(opener)) opener.focus(); } };
-    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+    const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.cmdk-bg')) { e.preventDefault(); e.stopPropagation(); close(); } }; // the palette opened over this dialog takes its own Escape first
     const dl = h('dl', { class: 'pf-about-dl' }, h('dt', {}, 'Version'), h('dd', {}, b.version || 'unknown'),
       b.commit ? [h('dt', {}, 'Commit'), h('dd', {}, h('code', {}, b.commit))] : null, b.built ? [h('dt', {}, 'Built'), h('dd', {}, String(b.built).slice(0, 10))] : null,
       h('dt', {}, 'Platform'), h('dd', {}, (b.os || '?') + ' ' + (b.arch || '') + (b.go ? ', ' + b.go : '')));

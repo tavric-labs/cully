@@ -32,7 +32,8 @@
     const { bg, restore, onKey } = open;
     document.removeEventListener('keydown', onKey, true);
     bg.remove(); open = null;
-    if (restore && restore.focus && document.contains(restore)) restore.focus();
+    if (restore && restore !== document.body && restore.focus && document.contains(restore)) restore.focus();
+    else { const back = document.getElementById('cmdkbtn'); if (back) back.focus({ preventScroll: true }); } // opened from the page itself (Ctrl+K): land on the Search button, not <body>
   }
 
   function setTheme(name) {
@@ -195,7 +196,7 @@
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); if (shown.length) { sel = (sel + 1) % shown.length; mark(); } }
       else if (e.key === 'ArrowUp') { e.preventDefault(); if (shown.length) { sel = (sel - 1 + shown.length) % shown.length; mark(); } }
-      else if (e.key === 'Enter') { e.preventDefault(); choose(shown[sel]); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (shown[sel]) choose(shown[sel]); } // nothing to choose: stay open so the search can be fixed
       else tabs(e);
     };
     open = { bg, restore: document.activeElement, onKey };

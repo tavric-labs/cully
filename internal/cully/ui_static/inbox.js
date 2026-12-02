@@ -123,7 +123,8 @@
     btn.replaceChildren(dndOn() ? svg(BELLOFF) : svg(TRAY), h('span', { class: 'lbl' }, 'Inbox'), n ? h('span', { class: 'n' }, String(n)) : null);
     btn.setAttribute('aria-label', 'Inbox, ' + (c.needs ? c.needs + (c.needs === 1 ? ' needs you' : ' need you') : 'nothing needs you') + (c.fresh ? ', ' + c.fresh + ' new' : '') + (dndOn() ? ', do not disturb is on' : ''));
   }
-  function closePop() { if (pop) { views.delete(pop.view); pop.el.remove(); pop = null; const b = $('inboxbtn'); if (b) { b.setAttribute('aria-expanded', 'false'); b.sigOfState = ''; drawButton(); } document.removeEventListener('click', outside, true); } }
+  function popEsc(e) { if (e.key === 'Escape' && !e.defaultPrevented) { closePop(); const b = $('inboxbtn'); if (b) b.focus(); } } // removed on close: a one-shot listener fired on the next key of any kind, and later stole focus on an unrelated Escape
+  function closePop() { if (pop) { document.removeEventListener('keydown', popEsc); views.delete(pop.view); pop.el.remove(); pop = null; const b = $('inboxbtn'); if (b) { b.setAttribute('aria-expanded', 'false'); b.sigOfState = ''; drawButton(); } document.removeEventListener('click', outside, true); } }
   function outside(e) { if (pop && !pop.el.contains(e.target) && !$('inboxbtn').contains(e.target)) closePop(); }
   function mountButton() {
     const btn = $('inboxbtn'); if (!btn || btn.dataset.ready) return; btn.dataset.ready = '1';
@@ -133,7 +134,7 @@
       pop = { el, view: { el, mode: 'quick', sig: '' } }; views.add(pop.view);
       document.body.append(el); btn.setAttribute('aria-expanded', 'true');
       document.addEventListener('click', outside, true);
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { closePop(); btn.focus(); } }, { once: true });
+      document.addEventListener('keydown', popEsc);
       redraw(true);
       const first = el.querySelector('.ib-item'); if (first) select(first.dataset.key, el);
     });
