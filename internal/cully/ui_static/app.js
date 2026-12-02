@@ -3507,7 +3507,7 @@
           ...drift(a).filter((d) => d.cap === label).map((d) => h('span', { class: 'cap cap-drift', title: 'The installed program no longer lists ' + d.flag + ', which Cully uses to ' + d.for }, 'Drift: ' + d.flag)),
           why ? h('div', { class: 'faint small' }, why) : null);
         const probeBar = h('div', { class: 'row probebar' }, h('span', { class: 'faint small' }, pr ? 'Checked' + (unixAgo(pr.at) ? ' ' + unixAgo(pr.at) : '') + '. ' + ((pr.harnesses || []).some((x) => x.drift.length) ? 'Some installed programs have dropped a flag Cully relies on.' : 'Every flag Cully relies on is still there.') : 'Not checked yet.'),
-          h('button', { class: 'btn ghost small', onclick: (e) => { e.target.disabled = true; e.target.textContent = 'Checking'; api('/api/harness/probe/refresh', { method: 'POST' }).then(() => route(), () => { e.target.disabled = false; e.target.textContent = 'Check now'; toast('The check failed', true); }); } }, 'Check now'));
+          h('button', { class: 'btn ghost small', onclick: (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Checking…'; api('/api/harness/probe/refresh', { method: 'POST' }).then(() => route(), (x) => { b.disabled = false; b.textContent = 'Check now'; probeFailed(x); }); } }, 'Check now'));
         body.append(card('What Cully can do with each harness', 'Each feature works through what the harness offers, so it is checked against the installed program, not assumed.',
           cv.missing.length ? h('div', { class: 'ctxnote' }, icon('alert'), h('div', {}, h('b', {}, 'Your Claude Code is missing ' + (cv.missing.length === 1 ? 'a flag' : cv.missing.length + ' flags') + ' Cully relies on'), h('div', { class: 'faint small' }, cv.missing.join('; ') + '. The features that need them are switched off until it is updated.'))) : (cv.flagsChecked ? h('p', { class: 'faint small' }, 'Every flag Cully uses is present in this Claude Code' + (cv.version ? ' (' + cv.version + ')' : '') + '.') : null),
           probeBar,
@@ -3732,7 +3732,7 @@
       const tabs = h('div', { class: 'seg tabs-seg', role: 'tablist' }, ...[['tools', 'Tools ' + d.tools.length], ['prompts', 'Prompts ' + d.prompts.length], ['resources', 'Resources']].map(([k, l]) => h('button', { type: 'button', role: 'tab', class: k === tab ? 'on' : '', 'aria-selected': String(k === tab), onclick: () => { tab = k; draw(d); } }, l)));
       const loadBtn = d.canLoad && !d.detailsFrom ? h('button', { class: 'btn small' }, icon('spark'), 'Load descriptions and parameters') : null;
       if (loadBtn) loadBtn.addEventListener('click', async () => { loadBtn.disabled = true; loadBtn.textContent = 'Reading the server…'; try { draw(await api('/api/harness/server/details', { method: 'POST', body: JSON.stringify({ agent, name: m.name }) })); } catch (e) { toast(e.message, true); loadBtn.disabled = false; loadBtn.textContent = 'Load descriptions and parameters'; } });
-      const checkBtn = st === 'unchecked' || st === 'bad' ? h('button', { class: 'btn small', onclick: async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Checking…'; try { await api('/api/harness/probe', { method: 'POST' }); closeMCP(); renderHarness(); toast('Checked the servers'); } catch (x) { probeFailed(x); } } }, icon('refresh'), 'Check now') : null;
+      const checkBtn = st === 'unchecked' || st === 'bad' ? h('button', { class: 'btn small', onclick: async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Checking…'; try { await api('/api/harness/probe', { method: 'POST' }); closeMCP(); renderHarness(); toast('Checked the servers'); } catch (x) { probeFailed(x); e.currentTarget.disabled = false; e.currentTarget.textContent = 'Check now'; } } }, icon('refresh'), 'Check now') : null;
       body.replaceChildren(
         h('div', { class: 'row' }, h('span', { class: 'chip' }, d.kind === 'http' ? 'Web address' : 'Program'), h('code', { class: 'srvaddr' }, d.target || ''), d.target ? copyBtn('Copy', () => d.target) : null),
         SRV_FIX[st] ? h('div', { class: 'ctxnote' }, icon('alert'), h('div', {}, h('b', {}, SRV_WORD[st]), h('div', { class: 'faint small' }, SRV_FIX[st])), checkBtn) : (checkBtn ? h('div', { class: 'ctxnote' }, icon('alert'), h('div', {}, h('b', {}, 'Not checked yet'), h('div', { class: 'faint small' }, 'Claude reports a server\'s state when it starts. Cully can start it once to find out.')), checkBtn) : null),
@@ -4407,7 +4407,7 @@
     if (!SU.interview) loadInterview();
   }
   async function loadInterview(path, post) {
-    try { SU.interview = post ? await suPost(path, {}) : await api('/api/setup/interview'); } catch (_) { SU.interview = SU.interview || { questions: [], answers: {} }; }
+    try { SU.interview = post ? await suPost(path, {}) : await api('/api/setup/interview'); } catch (e) { if (post) toast('Could not analyse your sessions: ' + e.message, true); SU.interview = SU.interview || { questions: [], answers: {} }; }
     if (S.route.name === 'setup') drawSetupPage();
   }
   function goStep(id) { SU.step = id; SU.err = ''; drawSetupPage(); window.scrollTo(0, 0); if (id === 'plan' && !SU.sugg) loadSuggestions(); }
@@ -4468,7 +4468,11 @@
     const st = SU.state || {}; const modes = st.modes || {};
     const url = h('input', { type: 'text', 'aria-label': 'MCP URL', placeholder: 'https://your-cully-server/mcp', autocomplete: 'off', spellcheck: 'false' });
     url.value = SU.mcpUrl; url.addEventListener('input', () => { SU.mcpUrl = url.value; });
-    const pick = async (mode) => {
+    const pick = async (mode, btn) => {
+      if (SU.busy) return;
+      if (mode === 'mcp' && !SU.mcpUrl.trim()) { SU.err = 'Enter the MCP URL of your shared Cully server first, for example https://your-cully-server/mcp.'; drawSetupPage(); return; }
+      if (mode === 'mcp' && !/^https?:\/\/\S+$/i.test(SU.mcpUrl.trim())) { SU.err = 'The MCP URL must start with http:// or https:// and have no spaces.'; drawSetupPage(); return; }
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
       SU.busy = mode; SU.err = '';
       try { SU.state = await suPost('/api/setup/mode', mode === 'mcp' ? { mode, mcpUrl: SU.mcpUrl.trim() } : { mode }); toast(mode === 'mcp' ? 'MCP mode saved' : 'Local mode saved'); } catch (e) { SU.err = e.message; }
       SU.busy = ''; drawSetupPage();
@@ -4477,7 +4481,7 @@
       h('div', { class: 'row' }, h('b', {}, title), st.mode === mode ? h('span', { class: 'pill done' }, 'Chosen') : null, tag ? h('span', { class: 'pill' }, tag) : null),
       h('p', {}, { local: 'Cully keeps your session history and what it remembers in a database file on this computer. There is nothing to install or sign in to. Recall works by keyword only, so agents may be given more context than they need.',
         mcp: 'Every computer connects to one shared Cully memory server by its URL. Recall is smarter and uses fewer tokens, but you have to deploy the server (the Cully MCP, a Postgres database and Mem0).' }[mode] || modes[mode] || ''), extra,
-      h('div', { class: 'row' }, h('button', { class: mode === 'local' ? 'btn' : 'btn ghost', disabled: SU.busy === mode, onclick: () => pick(mode) }, mode === 'local' ? 'Use local mode' : 'Use MCP mode')));
+      h('div', { class: 'row' }, h('button', { class: mode === 'local' ? 'btn' : 'btn ghost', disabled: SU.busy === mode, onclick: (e) => pick(mode, e.currentTarget) }, mode === 'local' ? 'Use local mode' : 'Use MCP mode')));
     return h('div', {}, h('h2', {}, 'Choose a mode'), h('p', { class: 'su-lead' }, 'You can change this later.'),
       h('div', { class: 'su-modes' },
         card('local', 'One machine: Local mode', 'Recommended for one computer', null),
@@ -4497,7 +4501,7 @@
     const W = window.CullySetup; const qs = suQs();
     if (!SU.interview) return h('p', { class: 'faint' }, 'Loading the questions…');
     const analyse = h('button', { class: 'btn ghost', title: 'Look through your recent sessions on this computer and fill in suggested answers', onclick: async () => {
-      analyse.disabled = true; toast('Reading your sessions…');
+      analyse.disabled = true; analyse.textContent = 'Reading your sessions…';
       await loadInterview('/api/setup/interview/analyse', true);
     } }, icon('spark'), 'Analyse my sessions');
     if (!qs.length) return h('div', {}, h('h2', {}, 'Rules interview'), h('p', { class: 'faint' }, 'There are no questions yet. You can skip this step.'), h('div', { class: 'row' }, analyse));
@@ -4508,7 +4512,7 @@
     if (q.kind === 'choice' && (q.choices || []).length) { field = h('select', { 'aria-label': q.text }, ...q.choices.map((c) => h('option', { value: c }, c))); }
     else field = h('textarea', { rows: q.kind === 'list' ? '5' : '3', 'aria-label': q.text, placeholder: q.kind === 'list' ? 'One per line' : 'Type your answer, or skip this question' });
     field.value = suValue(q);
-    const go = (v) => { if (v !== undefined) SU.ans[q.id] = v; if (SU.qi < qs.length - 1) { SU.qi++; drawSetupPage(); } else drawSetupPage(); };
+    const go = (v) => { if (v !== undefined) SU.ans[q.id] = v; if (SU.qi < qs.length - 1) { SU.qi++; drawSetupPage(); const nf = document.querySelector('.su-q textarea, .su-q select'); if (nf) nf.focus({ preventScroll: true }); } else drawSetupPage(); };
     const last = SU.qi === qs.length - 1;
     return h('div', {}, h('h2', {}, 'Rules interview'),
       h('p', { class: 'su-lead' }, 'Answer, edit or skip each question. Cully turns the answers into a short rules file that tells your coding tools how you like to work, for example how to test and commit. You review it before anything is saved.'),
@@ -4527,7 +4531,7 @@
           h('span', { class: 'sp' }),
           h('button', { class: 'btn ghost', disabled: SU.qi === 0, onclick: () => { SU.qi--; drawSetupPage(); } }, 'Back'))),
       h('div', { class: 'su-dots' }, ...qs.map((x, i) => { const a = SU.ans[x.id]; const b = h('button', { class: 'su-dot' + (i === SU.qi ? ' on' : '') + (a === null ? ' skip' : typeof a === 'string' ? ' got' : ''), title: x.text, 'aria-label': 'Question ' + (i + 1), onclick: () => { SU.qi = i; drawSetupPage(); } }); return b; })),
-      h('div', { class: 'row' }, h('button', { class: last ? 'btn' : 'btn ghost', disabled: SU.busy === 'propose', onclick: suPropose }, 'Build my rules from these answers')));
+      h('div', { class: 'row' }, h('button', { class: last ? 'btn' : 'btn ghost', disabled: SU.busy === 'propose', onclick: (e) => { if (SU.busy) return; e.currentTarget.disabled = true; e.currentTarget.textContent = 'Building your rules…'; suPropose(); } }, 'Build my rules from these answers')));
   }
   async function suPropose() {
     SU.busy = 'propose'; SU.err = '';
@@ -4557,7 +4561,7 @@
       approve.disabled = true;
       try { SU.approved = await suPost('/api/setup/rules/approve', { id: p.id }); SU.state = await api('/api/setup/state').catch(() => SU.state); drawSetupPage(); } catch (e) { SU.err = e.message; drawSetupPage(); }
     } }, icon('check'), 'Approve and link to my coding tools');
-    const discard = h('button', { class: 'btn ghost', onclick: async () => { try { await suPost('/api/setup/rules/discard', { id: p.id }); } catch (_) { /* nothing saved either way */ } SU.proposal = null; toast('Discarded. Nothing was changed.'); drawSetupPage(); } }, 'Discard');
+    const discard = h('button', { class: 'btn ghost', onclick: async () => { discard.disabled = true; try { await suPost('/api/setup/rules/discard', { id: p.id }); } catch (_) { /* nothing saved either way */ } SU.proposal = null; toast('Discarded. Nothing was changed.'); drawSetupPage(); } }, 'Discard');
     return h('div', {}, h('h2', {}, 'Review and approve'),
       h('p', { class: 'su-lead' }, p.summary || W.diffSentence(p.diff)), h('p', { class: 'faint small' }, W.diffSentence(p.diff) + '. Nothing is saved until you approve.'),
       view, h('div', { class: 'row' }, approve, discard));

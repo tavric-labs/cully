@@ -6,6 +6,8 @@
 
 - Make the UI read as one system: Tasks, Setup and Inbox page titles now match the other pages, the Agents header buttons share one height, number fields in forms follow the standard control height, and "Tasks tab" is now "Tasks page".
 
+- Setup: choosing MCP mode now checks the MCP URL and says what is wrong instead of saving a blank or malformed address; Build my rules, Use MCP mode and the Check now buttons show progress and cannot be double-clicked, a failed Check now re-enables its button and names the cause, a failed Analyse my sessions says so, and keyboard focus moves to the next interview answer.
+
 - Stop the task header from shifting when you click Stop: the button keeps the width of "Stop now", so Watching, Task details and More stay where they are.
 
 - Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.
