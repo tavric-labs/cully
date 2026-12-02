@@ -511,7 +511,10 @@ html #team .astat.hot b { color: var(--link); }
 .bcol-body > .lgh { border-radius: var(--r-s); border: 1px solid var(--line); }
 .lgh .lshow { margin-left: auto; font-weight: 500; }
 #sessions .sx-rows { overflow: clip; }
-#sessions .sx-row { grid-template-columns: minmax(0, 1fr) auto; }
+/* an open row menu hangs below the last row: let it out instead of cutting it at the list edge */
+#sessions .sx-rows:has(.sx-menu[open]) { overflow: visible; }
+/* a fixed action column: the time and the peek eye line up on every row whatever the button says (Resume in Claude, Continue in Cursor) */
+#sessions .sx-row { grid-template-columns: minmax(0, 1fr) 224px; }
 #sessions .sx-act > .btn { white-space: nowrap; }
 #board .bcol.lcollapsed { min-width: 0; align-self: start; }
 #board .bcol.lcollapsed :is(.bcol-body, .bhint, .lwip) { display: none; }

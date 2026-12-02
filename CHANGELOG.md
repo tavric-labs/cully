@@ -8,6 +8,8 @@
 
 - Setup: choosing MCP mode now checks the MCP URL and says what is wrong instead of saving a blank or malformed address; Build my rules, Use MCP mode and the Check now buttons show progress and cannot be double-clicked, a failed Check now re-enables its button and names the cause, a failed Analyse my sessions says so, and keyboard focus moves to the next interview answer.
 
+- Sessions list: the three-dot menu on the last row is no longer cut off at the list edge, the time and quick-look eye line up on every row, "Show more" keeps keyboard focus on the first new row, and Summarize in the Resume dialog no longer fails with a script error. The Sync progress bar now shows its real width, a failed fetch of other machines' sessions says so with Try again, and choosing "Other machines" keeps this machine's list hidden after a redraw.
+
 - Stop the task header from shifting when you click Stop: the button keeps the width of "Stop now", so Watching, Task details and More stay where they are.
 
 - Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.

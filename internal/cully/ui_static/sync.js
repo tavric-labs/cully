@@ -73,7 +73,9 @@
     }
     const left = (st.pending || {}).push || 0;
     const pct = run.kind === 'push' && S.base ? Math.max(5, Math.min(95, Math.round(100 * (S.base - left) / S.base))) : 40;
-    return X.h('div', { class: 'sy-prog', role: 'progressbar', 'aria-label': 'Sync progress', 'aria-valuenow': String(pct) }, X.h('div', { class: 'sy-bar' + (run.kind === 'push' ? '' : ' sy-indet'), style: 'width:' + pct + '%' }),
+    const fill = X.h('div', { class: 'sy-bar' + (run.kind === 'push' ? '' : ' sy-indet') });
+    fill.style.width = pct + '%'; // the page's CSP forbids a style attribute, so the width goes through the CSSOM (it used to be ignored and the bar always looked full)
+    return X.h('div', { class: 'sy-prog', role: 'progressbar', 'aria-label': 'Sync progress', 'aria-valuenow': String(pct) }, fill,
       X.h('span', { class: 'faint small' }, (run.kind === 'push' ? 'Sharing this machine\'s sessions' : 'Bringing your sessions here') + '. Each call takes up to a minute.'));
   }
 
@@ -168,7 +170,7 @@
   const FILTERS = [['all', 'All'], ['here', 'This machine'], ['others', 'Other machines']];
 
   async function loadRemote() {
-    try { S.remote = await X.api('/api/sync/remote/sessions?limit=100' + (S.machine ? '&machine=' + encodeURIComponent(S.machine) : '') + (S.q ? '&q=' + encodeURIComponent(S.q) : '')); } catch (_) { S.remote = { sessions: [], total: 0 }; }
+    try { S.remote = await X.api('/api/sync/remote/sessions?limit=100' + (S.machine ? '&machine=' + encodeURIComponent(S.machine) : '') + (S.q ? '&q=' + encodeURIComponent(S.q) : '')); } catch (_) { S.remote = { sessions: [], total: 0, failed: true }; }
   }
 
   function continueDialog(r, done) {
@@ -226,9 +228,11 @@
         const list = (S.remote && S.remote.sessions) || [];
         kids.push(...list.map(remoteRow));
         if (S.remote && S.remote.total > list.length) kids.push(X.h('p', { class: 'faint small' }, 'Showing ' + list.length + ' of ' + S.remote.total + '. Search to narrow them.'));
-        if (!list.length) kids.push(X.h('p', { class: 'faint' }, 'Nothing matches.'));
+        if (S.remote && S.remote.failed) kids.push(X.h('p', { class: 'err', role: 'alert' }, 'Could not load the sessions from other machines. ', X.h('button', { type: 'button', class: 'btn ghost small', onclick: () => { S.remote = null; draw(); } }, 'Try again')));
+        else if (!list.length) kids.push(X.h('p', { class: 'faint' }, 'Nothing matches.'));
       }
       root.replaceChildren(...kids);
+      showHistory(); // a redrawn page list must not come back while only other machines are chosen
     };
     root.redraw = () => draw();
     draw();

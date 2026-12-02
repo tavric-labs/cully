@@ -5171,7 +5171,7 @@
     return h('div', { class: 'tsessions' }, h('h3', { class: 'section-h' }, 'Sessions in this task (' + sess.length + (harnesses.size > 1 ? ', ' + harnesses.size + ' harnesses' : '') + ')'), h('ol', { class: 'taskstories' }, ...cards));
   }
   // What this session did, shown before it is resumed.
-  function sessionSummary(x) {
+  function sessionSummary(x, fork) {
     const lib = x.library; const kids = [];
     if (lib && lib.task) kids.push(h('p', {}, h('b', {}, 'Goal: '), lib.task));
     if (x.description) kids.push(h('p', {}, h('b', {}, 'What it did: '), x.description));
@@ -5240,7 +5240,7 @@
       h('div', { class: 'mbody' },
         h('p', {}, h('b', {}, x.title || x.name)),
         h('p', { class: 'faint small path' }, x.cwd),
-        sessionSummary(x),
+        sessionSummary(x, fork),
         h('p', { class: 'faint' }, fork ? 'The agent starts with the history of this session and works as a new session. The original is left as it is.' : 'The agent carries on this same session.'),
         h('p', { class: 'faint' }, 'It works in this folder directly, not in a separate branch, so changes land in your files.'),
         ta, err, h('div', { class: 'row' }, go)));
@@ -5360,7 +5360,7 @@
         return li;
       };
       parts.push(h('ul', { class: 'sx-rows', 'data-all': items.map((x) => x.id).join(' ') }, ...items.slice(0, shown).map(row)));
-      if (items.length > shown) parts.push(h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { S.histShown = { ...(S.histShown || {}), [bucket]: shown + 20 }; drawHistory(); } }, 'Show ' + Math.min(20, items.length - shown) + ' more of ' + (items.length - shown))));
+      if (items.length > shown) parts.push(h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { S.histShown = { ...(S.histShown || {}), [bucket]: shown + 20 }; drawHistory(); const nl = document.querySelectorAll('#history .sx-row .session-link')[shown]; if (nl) nl.focus({ preventScroll: true }); /* the button is gone: keep the keyboard on the first new row */ } }, 'Show ' + Math.min(20, items.length - shown) + ' more of ' + (items.length - shown))));
     }
     if (hist.older) parts.push(h('p', { class: 'faint small' }, 'Showing the most recent sessions of each harness. Older ones are kept by the agents themselves.'));
     box.replaceChildren(...parts);
