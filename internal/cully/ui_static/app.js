@@ -1116,15 +1116,8 @@
       sec('Usage limits', lim ? [lim.fiveHour && lim.fiveHour.known ? '5h ' + lim.fiveHour.used + '%' : null, lim.sevenDay && lim.sevenDay.known ? '7d ' + lim.sevenDay.used + '%' : null].filter(Boolean).join(', ') || 'not reported' : 'not reported', lim ? [limitBar('Last 5 hours', lim.fiveHour), limitBar('Last 7 days', lim.sevenDay), limitsCheckBtn(lim.seen), h('small', { class: 'faint' }, 'Account: ' + (a.token ? 'token ' + a.token : 'ambient login') + (lim.status && lim.status !== 'allowed' ? '. ' + lim.status.replace(/_/g, ' ') : ''))] : h('p', { class: 'faint small' }, 'The harness reports these after its first reply.')),
       sec('Tokens', u ? fmtTokens(u.tokens) : 'counting', u ? [kv('This task', fmtTokens(u.tokens)), kv('From cache', u.cachedShare + '%'), kv('Saved by cache', '~' + fmtTokens(u.saved))] : h('p', { class: 'faint small' }, 'Counted after each turn.'),
         d.day ? kv('Tasks today', fmtTokens(d.day.tokens)) : null, d.week ? kv('Tasks this week', fmtTokens(d.week.tokens)) : null, a.cost ? kv('List price so far', '$' + a.cost.toFixed(a.cost < 1 ? 3 : 2)) : null),
-      sec('Harness', (AGENT_LABEL[a.agent || 'claude'] || 'Claude') + (run ? (run.permission === 'plan' ? ', read only' : ', can edit') : ''), h('div', { class: 'row' }, harnessChip(a.agent || 'claude'), run ? h('button', { class: 'linkbtn', onclick: () => openRunInfo(a) }, 'How it is set up') : null),
-        run ? h('div', { class: 'faint small' }, (run.permission === 'plan' ? 'Read only' : 'Can edit') + ', ' + (run.mcpMode === 'chosen' ? cnt(run.mcpChosen.length, 'server') : 'all servers') + ', ' + (run.isolation === 'worktree' ? 'own worktree' : 'in place')) : null),
       ...(a.run && a.run.loop ? [sec('Tool budget', String(a.run.toolBudget) + ' calls', kv('Tool budget', String(a.run.toolBudget)), kv('Used so far', String(a.events || 0)))] : []),
     ];
-    // Other harnesses: Codex limits when its plan reports them, and what Cursor cannot record.
-    const other = [];
-    if (d.limits && d.limits.codex && d.limits.codex.limits) other.push(h('div', {}, h('span', { class: 'chip harness h-codex' }, 'Codex'), limitBar('Primary window', d.limits.codex.limits.fiveHour), limitBar('Secondary window', d.limits.codex.limits.sevenDay)));
-    other.push(h('p', { class: 'faint small' }, 'Cursor does not record usage limits or tokens.'));
-    parts.push(sec('Other harnesses', '', ...other));
     // Each section folds on its own and says its figure in the header (context %, tokens, limits), so no wrapper row.
     box.replaceChildren(h('div', { class: 'tp-body' }, ...parts.flat()));
   }
