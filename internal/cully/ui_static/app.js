@@ -490,6 +490,8 @@
   function setCount(el, n) { if (!el) return; const t = String(n); if (el.hidden !== (n === 0)) el.hidden = n === 0; if (el.textContent !== t) el.textContent = t; }
   // A text form of a node, only to tell whether a redraw would change anything (never written back into the page).
   function nodeSig(k) { return k ? new XMLSerializer().serializeToString(k) : ''; }
+  // Redraw a container only when what it would show changed: the 2-second poll then leaves a pressed or hovered button, a running pulse and a focus ring alone.
+  function swapKids(box, kids) { const sig = kids.map(nodeSig).join(''); if (box.sigOfKids === sig && box.firstChild) return; box.sigOfKids = sig; box.replaceChildren(...kids.filter(Boolean)); }
   function dot(a) { const word = stateLabel(a); return h('span', { class: 'dot ' + (typeof a === 'string' ? a : phaseCls(a)), role: 'img', 'aria-label': word || null, title: word || null }); }
   function renderRail() {
     const rail = $('rail');
@@ -553,7 +555,7 @@
     const keepGroup = ae && ae.matches && ae.matches('button.grp') && rail.contains(ae) ? ae.getAttribute('data-gkey') : null;
     const scroller = rail.closest('.railwrap, .rail-col, aside') || rail.parentElement; const keepTop = scroller ? scroller.scrollTop : 0;
     // identical markup (the usual poll) leaves the list alone: no rebuild, no restyle, no lost hover or focus
-    const railSig = kids.map(nodeSig).join('');
+    const kidSigs = kids.map(nodeSig); const railSig = kidSigs.join('');
     if (rail.sigOfKids !== railSig || rail.childElementCount !== kids.length) {
       rail.sigOfKids = railSig;
       syncKids(rail, kids, (n) => n.getAttribute('href') || n.dataset.gkey || n.tagName + n.className + (n.textContent || '').slice(0, 60)); // only the rows that changed are replaced: a hovered or focused row stays
@@ -1324,8 +1326,8 @@
     const aheadKeep = keepAt($('ahead')); const subKeep = keepAt($('sub2'));
     const inChat = S.route.tab === 'chat';
     const taskLink = h('a', { class: 'btn ghost small', href: taskHref(a.id, inChat ? 'graph' : 'chat') }, icon(inChat ? 'branch' : 'send'), inChat ? 'Task details' : 'Back to chat');
-    $('ahead').replaceChildren(railBtn, h('h2', { title: a.title }, a.title), h('span', { class: 'pill ' + phaseCls(a) }, dot(a), stateLabel(a)),
-      h('span', { class: 'sp' }, finished ? null : stopNote, ...(window.CullyInbox ? window.CullyInbox.taskTools(a) : []), taskLink, more, finished && S.stopSlot !== a.id ? null : stop)); // a task that finishes while you watch keeps Stop's place (hidden), so More and the rest do not jump
+    swapKids($('ahead'), [railBtn, h('h2', { title: a.title }, a.title), h('span', { class: 'pill ' + phaseCls(a) }, dot(a), stateLabel(a)),
+      h('span', { class: 'sp' }, finished ? null : stopNote, ...(window.CullyInbox ? window.CullyInbox.taskTools(a) : []), taskLink, more, finished && S.stopSlot !== a.id ? null : stop)]); // a task that finishes while you watch keeps Stop's place (hidden), so More and the rest do not jump
     keepBack($('ahead'), aheadKeep);
     drawContextNote(a);
     drawTaskPanel(a);
@@ -1345,7 +1347,7 @@
       openAdviceFor(a.id) ? h('button', { class: 'chip warn', title: 'See and send the advisor\'s advice', onclick: () => { location.hash = '#/insights/advisor'; } }, icon('spark'), openAdviceFor(a.id) + (openAdviceFor(a.id) === 1 ? ' piece of advice' : ' pieces of advice')) : null,
       (a.mcp || []).some((m) => m.name === 'cully' && needsAuthStatus(m.status)) ? h('button', { class: 'chip warn', title: 'This task started without Cully MCP access', onclick: () => openMCP('claude') }, icon('alert'), 'Cully MCP needs sign-in') : null];
     const subMain = subChips.filter((c) => c && !c.xtra); const subXtra = subChips.filter((c) => c && c.xtra);
-    $('sub2').replaceChildren(...subMain, subXtra.length ? h('details', Object.assign({ class: 'menu detailspop', ontoggle: (e) => { S.detailsOpen = e.currentTarget.open; } }, S.detailsOpen ? { open: true } : {}), h('summary', { class: 'chip', title: 'Token, timing, harness setup and usage for this task' }, 'Details', icon('down')), h('div', { class: 'menu-pop detail-card' }, ...subXtra)) : null);
+    swapKids($('sub2'), [...subMain, subXtra.length ? h('details', Object.assign({ class: 'menu detailspop', ontoggle: (e) => { S.detailsOpen = e.currentTarget.open; } }, S.detailsOpen ? { open: true } : {}), h('summary', { class: 'chip', title: 'Token, timing, harness setup and usage for this task' }, 'Details', icon('down')), h('div', { class: 'menu-pop detail-card' }, ...subXtra)) : null]);
     keepBack($('sub2'), subKeep);
     const stagesMatter = (a.stages || []).some((s) => s.status === 'running' || s.status === 'failed') || a.state === 'preparing';
     $('stepper').hidden = !stagesMatter;
