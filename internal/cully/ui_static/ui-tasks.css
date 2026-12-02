@@ -1182,3 +1182,8 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 /* changes: copy and open buttons keep full contrast; fading them to half opacity dropped their text below 4.5:1 */
 #view-agents .sidebody .file .fhead { justify-content: flex-end; padding: 2px 8px; background: transparent; }
 #view-agents .sidebody .file .fhead .btn { height: var(--target); min-height: 0; font-size: var(--t-xs); padding: 0 8px; }
+
+/* The Stop button reserves room for "Stop now": arming it must not move the buttons beside it. */
+.stoplabel { display: inline-grid; }
+.stoplabel > span { grid-area: 1 / 1; text-align: center; }
+.stoplabel > .off { visibility: hidden; }

@@ -1290,7 +1290,7 @@
       if (stopArmed || window.CullyPrefs.get('confirmStop') === false) { S.stopArmed = null; api('/api/agents/' + a.id + '/stop', { method: 'POST' }).then(refresh).catch((x) => toast(x.message, true)); return; }
       S.stopArmed = { id: a.id, at: Date.now() }; drawAgentChrome(a);
       setTimeout(() => { if (S.stopArmed && Date.now() - S.stopArmed.at >= 3900) { S.stopArmed = null; const cur = S.agents.find((x) => x.id === a.id); if (cur && S.route && S.route.id === a.id) drawAgentChrome(cur); } }, 4000);
-    } }, icon('stop'), stopArmed ? 'Stop now' : 'Stop');
+    } }, icon('stop'), h('span', { class: 'stoplabel' }, h('span', { class: stopArmed ? 'off' : '' }, 'Stop'), h('span', { class: stopArmed ? '' : 'off' }, 'Stop now'))); // both labels share one cell, so the button keeps the longer one's width and the header does not move
     const stopNote = stopArmed ? h('span', { class: 'stopnote', role: 'status' }, 'Work stays on its branch' + (nQueued ? ', drops ' + nQueued + ' queued' : '') + (nAsks ? ', denies the open request' : '')) : null;
     const item = (ic, label, title, fn) => h('button', { type: 'button', class: 'menuitem', title, onclick: (e) => { const d = e.currentTarget.closest('details'); if (d) d.open = false; fn(); } }, icon(ic), label);
     // the header is redrawn whenever the task changes, so an open menu and the focused control are carried across
