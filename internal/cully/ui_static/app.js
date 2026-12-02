@@ -1082,8 +1082,6 @@
     return S.panelData;
   }
   async function drawTaskPanel(a) {
-    // The left rail no longer shows the "This task" panel (state, context, usage, harness).
-    return;
     const box = $('taskpanel');
     if (!box) return;
     if (!a) { box.replaceChildren(); return; }
@@ -1111,10 +1109,6 @@
     const nowHint = ['done', 'failed', 'stopped', 'limit', 'closed'].includes(a.phase) ? stateLabel(a)
       : (tool ? 'Running ' + tool : stateLabel(a)) + (quietS >= 300 ? ', no activity for ' + quiet : '');
     const parts = [
-      sec('Now', nowHint, h('div', { class: 'row' }, h('span', { class: 'pill ' + phaseCls(a) }, dot(a), stateLabel(a)), h('span', { class: 'faint small' }, quiet ? 'Last activity ' + quiet + ' ago' : 'Active just now')),
-        h('p', { class: 'faint small' }, 'Task started ' + dur(elapsedS) + ' ago'),
-        a.last ? h('pre', { class: 'tp-lastfull' }, a.last) : h('p', { class: 'tp-last' }, a.state === 'preparing' ? 'Gathering context…' : 'No activity yet'),
-        a.harness ? h('div', { class: 'chip ' + (a.harness.status === 'done' ? 'ok' : a.harness.status === 'stopped' ? 'warn' : '') }, icon('check'), 'Checking: round ' + a.harness.round + ' of ' + a.harness.max + ', ' + a.harness.status) : null),
       sec('Context window', c ? c.percent + '% used' : 'not yet', c ? h('div', { class: 'tp-gauge' }, gauge(c.percent, 68, 'Context'), h('div', {}, kv('Used', fmtTokens(c.used)), kv('Left', fmtTokens(c.left)), kv('Window', fmtTokens(c.window)))) : h('p', { class: 'faint small' }, 'Shows after its first reply.'),
         c && c.model ? h('div', { class: 'faint small' }, c.model) : null,
         c ? h('div', { class: 'faint small' }, c.compactions ? 'Compacted ' + c.compactions + (c.compactions === 1 ? ' time' : ' times') + ' by the harness.' : 'The harness compacts the history by itself before this fills.') : null,
@@ -1131,13 +1125,8 @@
     if (d.limits && d.limits.codex && d.limits.codex.limits) other.push(h('div', {}, h('span', { class: 'chip harness h-codex' }, 'Codex'), limitBar('Primary window', d.limits.codex.limits.fiveHour), limitBar('Secondary window', d.limits.codex.limits.sevenDay)));
     other.push(h('p', { class: 'faint small' }, 'Cursor does not record usage limits or tokens.'));
     parts.push(sec('Other harnesses', '', ...other));
-    // The sections are folded under one row, so the task list keeps the room. The row says the state and the context in one line.
-    const wrapOpen = (() => { try { return localStorage.getItem('cully-tp-wrap') === '1'; } catch (_) { return false; } })();
-    const wrap = h('details', { class: 'tp-wrap', ...(wrapOpen ? { open: true } : {}) },
-      h('summary', { class: 'tp-wrap-h' }, h('span', {}, 'This task'), h('span', { class: 'tp-hint' }, stateLabel(a) + (c ? ', context ' + c.percent + '%' : ''))),
-      h('div', { class: 'tp-body' }, ...parts.flat()));
-    wrap.addEventListener('toggle', () => { try { localStorage.setItem('cully-tp-wrap', wrap.open ? '1' : '0'); } catch (_) { /* optional */ } });
-    box.replaceChildren(wrap);
+    // Each section folds on its own and says its figure in the header (context %, tokens, limits), so no wrapper row.
+    box.replaceChildren(h('div', { class: 'tp-body' }, ...parts.flat()));
   }
 
   // Out of tokens: a clear card in the task window with the time to retry (when it is known) and what to do next.
