@@ -1191,3 +1191,8 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 
 /* a task that finished while its page is open keeps the width of Stop, hidden, so the header buttons stay where they were */
 #ahead .btn.stop-gone { visibility: hidden; pointer-events: none; }
+
+/* Placeholder rows while the task graph steps load: same row height as the steps, so nothing below moves. */
+.taskgraph-wait .tg-bar { display: block; flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
+.taskgraph-wait .gf-node { opacity: .5; }
+.taskgraph-wait .tg-line { width: 0; overflow: hidden; visibility: hidden; } /* a line of text, so a placeholder row is as tall as a real one */

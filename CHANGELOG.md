@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show "Open now" on Sessions as soon as the sessions answer arrives instead of waiting behind the rest of the page's first refresh (it stayed on "Looking for open sessions…" for seconds on a slow load).
+
+- Hold the place of the task graph steps in the left rail while they load, so the cards below no longer drop about 120px when they arrive.
+
 - Clear the "Running …" line above the chat box (and the spinning tool row) when the agent moves on without an answer for a call, such as a denied or timed-out approval, instead of leaving it on a command that is no longer running.
 
 - Make the UI read as one system: Tasks, Setup and Inbox page titles now match the other pages, the Agents header buttons share one height, number fields in forms follow the standard control height, and "Tasks tab" is now "Tasks page".

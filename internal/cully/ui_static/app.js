@@ -467,7 +467,14 @@
     else if (S.route.name === 'improve') renderImprove();
     else if (S.route.name === 'sessions') {
       if (S.route.kind) mountSessionAnalysis(S.route.kind);
-      else { S.sessSig = ''; renderSessions(); }
+      else {
+        S.sessSig = ''; renderSessions();
+        // Open now should not wait for the whole poll (it asks for tasks, advice and more first): ask for the sessions straight away.
+        if (!S.sessions && !S.sessionsFetching) {
+          S.sessionsFetching = true;
+          api('/api/sessions').then((l) => { if (!S.sessions) { S.sessions = Array.isArray(l) ? l : []; S.sessionsAt = Date.now(); if (S.route.name === 'sessions' && !S.route.kind) renderSessions(); } }).catch(() => {}).finally(() => { S.sessionsFetching = false; });
+        }
+      }
     }
     else if (S.route.name === 'session') renderSessionDetail(S.route.id);
     else if (S.route.name === 'session-live') renderLiveSession(S.route.id);
@@ -1027,11 +1034,13 @@
     box.dataset.key = key;
     if (box.dataset.task !== a.id) {
       box.dataset.task = a.id;
-      box.replaceChildren(h('a', { class: 'taskgraph-link', href: taskHref(a.id, 'graph') }, icon('branch'), 'Open task graph'));
+      // the steps arrive a moment later: hold their place so the cards below do not drop when they do
+      box.replaceChildren(h('a', { class: 'taskgraph-link', href: taskHref(a.id, 'graph') }, icon('branch'), 'Open task graph'),
+        h('ol', { class: 'taskgraph-steps taskgraph-wait', 'aria-hidden': 'true' }, ...[0, 1, 2, 3, 4].map(() => h('li', {}, h('span', { class: 'gf-node' }), h('i', { class: 'tg-bar' }), h('span', { class: 'tg-line' }, '\u00a0')))));
     }
     let view;
     try { view = await api('/api/agents/' + a.id + '/graph'); }
-    catch (_) { if (box.dataset.key === key) delete box.dataset.key; return; }
+    catch (_) { if (box.dataset.key === key) delete box.dataset.key; const w = box.querySelector('.taskgraph-wait'); if (w) w.remove(); return; } // no steps to show: drop the placeholder
     if (box.hidden || box.dataset.key !== key || S.route.id !== a.id) {
       if (box.dataset.key === key) delete box.dataset.key;
       return;
