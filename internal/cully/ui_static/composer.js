@@ -143,6 +143,11 @@
       pop.style.setProperty('--cx-w', w + 'px'); pop.style.setProperty('--cx-l', Math.max(0, dx + ta.offsetLeft) + 'px');
       if (c.kind === 'home') pop.style.setProperty('--cx-t', (tools.offsetTop + tools.offsetHeight + 6) + 'px');
       else pop.style.setProperty('--cx-b', (popHost.clientHeight - dy - ta.offsetTop + 6) + 'px');
+      // keep the menu inside the window: below the box it may not run past the bottom edge, above the follow-up box it may not run past the top
+      pop.style.maxHeight = '';
+      const pr = pop.getBoundingClientRect();
+      const room = c.kind === 'home' ? window.innerHeight - pr.top - 12 : pr.bottom - 12;
+      if (pr.height > room) pop.style.maxHeight = Math.max(140, room) + 'px';
     };
     const closeMenu = (keepText) => {
       if (c.menu) { c.menu = null; if (!keepText) c.dismissed = ta.value; }

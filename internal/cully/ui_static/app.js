@@ -742,10 +742,11 @@
       return;
     }
     const ta = h('textarea', { id: 'prompt', placeholder: 'Describe the task… (Ctrl+Enter to start)', 'aria-label': 'Task' });
+    try { if (!S.draft) S.draft = localStorage.getItem('cully-draft-new') || ''; } catch (_) { /* optional */ }
     ta.value = S.draft;
     // the prompt grows with what is typed or pasted, up to about half the window, then scrolls
     const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, Math.round(window.innerHeight * 0.45)) + 'px'; };
-    ta.addEventListener('input', () => { S.draft = ta.value; grow(); });
+    ta.addEventListener('input', () => { S.draft = ta.value; grow(); try { if (S.draft) localStorage.setItem('cully-draft-new', S.draft); else localStorage.removeItem('cully-draft-new'); } catch (_) { /* optional */ } });
     setTimeout(grow, 0);
     const err = h('div', { class: 'err', hidden: true });
     const start = h('button', { class: 'btn', type: 'submit' }, 'Start task', icon('send'));
@@ -879,17 +880,20 @@
     // composer.js adds @ mentions, the / menu, history, templates and paste chips to this box
     if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'home', repo: () => S.opts.repo, sendBtn: start, queueBtn: later, queue: () => later.click(), setMode: (v) => { if (v !== 'edit' && v !== 'plan' && !recipes.some((r) => r.id === v)) return false; pickHow(v); drawHow(); return true; } });
     later.addEventListener('click', async () => {
+      if (later.disabled) return;
       err.hidden = true;
       if (!ta.value.trim()) { err.textContent = 'Describe the task first: say what you want done.'; err.hidden = false; ta.focus(); return; }
       { const r = recipeOf(); if (r && !r.canQueue) { err.textContent = r.label + ' tasks start now; they cannot be queued yet.'; err.hidden = false; return; } }
+      later.disabled = true; start.disabled = true;
       try {
         const qres = await api('/api/queue', { method: 'POST', body: JSON.stringify({ prompt: ta.value, recipe: S.opts.recipe || undefined, repo: S.opts.repo || (repo ? repo.value : ''), mode: S.opts.mode, harness: S.opts.harness && S.opts.harness !== 'claude' ? S.opts.harness : '', context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needDone(), doneWhen: (S.opts.loop || needDone()) && (!S.opts.recipe || needDone()) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needDone()) && S.opts.holdout) }) });
-        S.draft = ''; ta.value = ''; if (window.CullyComposer) window.CullyComposer.queued(qres); else toast('Queued. It starts when a slot is free.'); location.hash = '#/';
-      } catch (x) { err.textContent = x.message; err.hidden = false; }
+        S.draft = ''; ta.value = ''; try { localStorage.removeItem('cully-draft-new'); } catch (_) { /* optional */ } if (window.CullyComposer) window.CullyComposer.queued(qres); else toast('Queued. It starts when a slot is free.'); location.hash = '#/';
+      } catch (x) { err.textContent = x.message; err.hidden = false; } finally { later.disabled = false; start.disabled = false; }
     });
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) form.requestSubmit(); });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (start.disabled) return; // Ctrl+Enter during a start in flight must not start the task twice
       err.hidden = true;
       if (!ta.value.trim()) { err.textContent = 'Describe the task first: say what you want done.'; err.hidden = false; ta.focus(); return; }
       start.disabled = true;
@@ -897,24 +901,25 @@
       if (needs && !doneIn.value.trim()) { err.textContent = factory ? 'Factory mode needs at least one acceptance scenario: something a person could observe that shows the work is done.' : rc.label + ' needs at least one line under "' + doneLabel.textContent.replace(/ \(.*$/, '') + '" before it can start. Write one line, something a person could check.'; err.hidden = false; start.disabled = false; doneIn.focus(); return; }
       const fan = !!rc && !!rc.needsFanout;
       if (fan && !(Number.isInteger(S.opts.fanout) && S.opts.fanout >= 2 && S.opts.fanout <= 4)) { err.textContent = rc.label + ' needs 2 to 4 options to compare. Choose how many.'; err.hidden = false; start.disabled = false; return; }
+      start.classList.add('spin'); start.setAttribute('aria-busy', 'true'); start.title = 'Starting the task…'; start.replaceChildren(icon('refresh'));
       try {
         const body = { prompt: ta.value, recipe: rc ? rc.id : undefined, ...(factory ? { factory } : {}), repo: S.opts.repo || (repo ? repo.value : ''), mode: rc ? (rc.forcesMode || 'edit') : S.opts.mode, harness: S.opts.harness && S.opts.harness !== 'claude' ? S.opts.harness : '', context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needs, doneWhen: (S.opts.loop || needs) && (!rc || needs) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needs) && S.opts.holdout), helpers: S.opts.loop ? (S.opts.helpers || []) : [] };
         if (fan) {
           const res = await api('/api/fanout', { method: 'POST', body: JSON.stringify({ ...body, count: S.opts.fanout }) });
-          S.draft = ''; await refresh(); toast('Started ' + S.opts.fanout + ' options' + (res && res.queued ? ' (' + res.queued + ' waiting for a free slot)' : '') + '. Compare them on the board when they finish.'); location.hash = '#/';
+          S.draft = ''; try { localStorage.removeItem('cully-draft-new'); } catch (_) { /* optional */ } await refresh(); toast('Started ' + S.opts.fanout + ' options' + (res && res.queued ? ' (' + res.queued + ' waiting for a free slot)' : '') + '. Compare them on the board when they finish.'); location.hash = '#/';
           return;
         }
         const view = await api('/api/agents', { method: 'POST', body: JSON.stringify(body) });
-        S.draft = '';
+        S.draft = ''; try { localStorage.removeItem('cully-draft-new'); } catch (_) { /* optional */ }
         await refresh();
         location.hash = '#/task/' + view.id;
       } catch (x) {
         const full = /already running \d+ agents/.test(x.message || '');
-        err.textContent = full ? x.message + '. You can queue this task instead and it will start when a slot is free.' : x.message;
+        err.textContent = full ? x.message + '. Use the arrow beside Start to queue it instead; it starts when a slot is free.' : x.message;
         err.hidden = false; toast(full ? 'All agent slots are busy. Queue the task or stop one.' : x.message, true);
         if (err.scrollIntoView) err.scrollIntoView({ block: 'nearest' });
         ta.focus();
-      } finally { start.disabled = false; }
+      } finally { start.disabled = false; start.classList.remove('spin'); start.removeAttribute('aria-busy'); start.title = 'Start the task (Ctrl+Enter)'; start.replaceChildren(icon('send')); }
     });
     // Quick starts come only from tasks that exist: ones that failed or were stopped first, then finished ones that
     // changed files. Each fills the box with a plain instruction to pick the work up; nothing is invented.
@@ -951,7 +956,7 @@
     const quick = h('div', { class: 'quick', 'aria-label': 'Suggested replies' });
     const ta = h('textarea', { rows: '1', placeholder: 'Message this task…', 'aria-label': 'Message' });
     const syncSend = () => { const empty = !ta.value.trim(); if (S.feed) { S.feed.sendBtn.disabled = empty; S.feed.afterBtn.disabled = empty; } };
-    ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; ta.style.overflowY = ta.scrollHeight > 220 ? 'auto' : 'hidden'; syncSend(); });
+    ta.addEventListener('input', () => { const cap = Math.min(220, Math.round(window.innerHeight * 0.3)); /* a short window keeps room for the conversation */ ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, cap) + 'px'; ta.style.overflowY = ta.scrollHeight > cap ? 'auto' : 'hidden'; syncSend(); });
     const taskBusy = () => { const cur = S.agents.find((x) => x.id === a.id); return !!cur && (cur.state === 'working' || cur.state === 'preparing'); };
     const saveDraft = composerExtras(ta, a.id);
     const doSend = (mode) => {
@@ -4641,7 +4646,7 @@
     if (off) return null;
     const box = h('div', { class: 'su-banner', role: 'note' }, icon('spark'), h('span', {}, 'Setup is not finished. Set it up in the UI or run ', h('code', {}, 'cully setup'), ' in a terminal.'),
       h('a', { class: 'btn small', href: '#/setup' }, 'Open setup'),
-      h('button', { class: 'btn ghost small', 'aria-label': 'Dismiss', onclick: () => { try { sessionStorage.setItem('cully-setup-banner-off', '1'); } catch (_) { /* optional */ } box.remove(); } }, 'Dismiss'));
+      h('button', { class: 'btn ghost small', 'aria-label': 'Dismiss', onclick: () => { try { sessionStorage.setItem('cully-setup-banner-off', '1'); } catch (_) { /* optional */ } const ta0 = $('prompt'); box.remove(); if (ta0) ta0.focus(); } }, 'Dismiss'));
     return box;
   }
 
@@ -5858,6 +5863,7 @@
       pop = h('ul', { class: 'pickpop', role: 'listbox', tabindex: '-1', 'aria-label': opts.label },
         ...list.map(([v, t, hint], i) => h('li', { role: 'option', id: id + '-' + i, 'aria-selected': String(v === value), title: t.length > 28 ? t : null, onmousedown: (e) => e.preventDefault(), onclick: () => choose(v) }, h('span', { class: 'po-t' }, t), hint ? h('small', { class: 'faint' }, hint) : null)));
       wrap.append(pop); wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+      if (window.CullyFitPop) window.CullyFitPop(pop);
       document.addEventListener('mousedown', outside, true);
       pop.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); return; }
@@ -6166,9 +6172,20 @@
 
   // The Options popover opens under a button whose height on the page varies, so a fixed CSS limit can push its lower half
   // past the window. Size it to the room that is actually below it, whenever it opens and when the window is resized.
+  // A composer popover (Options, the tool menu, How should it work?, More ways to start) is sized to the room under its button;
+  // when that is too little and there is more room above, it opens upward instead of running off the window.
+  function fitPop(pop) {
+    pop.style.maxHeight = ''; pop.style.top = ''; pop.style.bottom = ''; pop.style.transformOrigin = ''; // CSSOM: the page policy forbids inline style attributes
+    const op = pop.offsetParent; const below = window.innerHeight - pop.getBoundingClientRect().top - 12;
+    const above = op ? op.getBoundingClientRect().top - 18 : 0;
+    const need = pop.scrollHeight + 2;
+    if (need > below && above > below + 40) { pop.style.top = 'auto'; pop.style.bottom = 'calc(100% + 6px)'; pop.style.transformOrigin = 'bottom'; pop.style.maxHeight = Math.max(160, above) + 'px'; }
+    else pop.style.maxHeight = Math.max(160, below) + 'px';
+  }
+  window.CullyFitPop = fitPop;
   function fitOptionsPop() {
-    const pop = document.querySelector('details[open] > .options-pop');
-    if (pop) pop.style.maxHeight = Math.max(200, window.innerHeight - pop.getBoundingClientRect().top - 16) + 'px'; // CSSOM: the page policy forbids inline style attributes
+    const pop = document.querySelector('.hero-composer details[open] > .menu-pop, details[open] > .options-pop');
+    if (pop) fitPop(pop);
   }
   document.addEventListener('toggle', (e) => { if (e.target.open) fitOptionsPop(); }, true);
   window.addEventListener('resize', fitOptionsPop);

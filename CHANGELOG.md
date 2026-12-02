@@ -14,6 +14,8 @@
 
 - Polish the shell overlays: closing the command palette with Esc returns focus to the Search button instead of the page body, Enter on an empty result list no longer closes it, Esc in a palette opened over the About dialog closes only the palette, the Inbox popover's Esc listener no longer lingers after it closes, the bell and theme buttons announce expanded or collapsed, and plain toasts show one at a time so they stop covering the Tasks page's New task button.
 
+- New task composer: the Options, tool, "How should it work?" and Templates/Recent/slash menus now stay inside the window at any height (opening upward or scrolling when there is no room below), Start shows a spinner while it starts and ignores a second Ctrl+Enter, the busy-slots message says where to queue, the unsent prompt survives a page reload, the follow-up box leaves more of the conversation visible in a short window, and dismissing the setup banner returns focus to the prompt.
+
 - Stop the task header from shifting when you click Stop: the button keeps the width of "Stop now", so Watching, Task details and More stay where they are.
 
 - Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.
