@@ -19,6 +19,9 @@ type uiEvent struct {
 	Text   string    `json:"text,omitempty"`
 	Tool   string    `json:"tool,omitempty"`
 	Failed bool      `json:"failed,omitempty"`
+	// ID ties a tool_result to its tool call when the harness reports one, so a result closes the right row
+	// when several calls run at once.
+	ID string `json:"id,omitempty"`
 }
 
 type uiToolUse struct {
@@ -299,12 +302,12 @@ func parseStreamLine(line []byte) uiParsed {
 						continue
 					}
 				}
-				out.Events = append(out.Events, uiEvent{Kind: "tool", Tool: name, Text: clipUIText(strings.TrimSpace(summary))})
+				out.Events = append(out.Events, uiEvent{Kind: "tool", Tool: name, Text: clipUIText(strings.TrimSpace(summary)), ID: id})
 			case "tool_result":
 				id, _ := block["tool_use_id"].(string)
 				failed, _ := block["is_error"].(bool)
 				out.Results = append(out.Results, uiToolResult{ID: id, Failed: failed})
-				out.Events = append(out.Events, uiEvent{Kind: "tool_result", Text: clipUIText(uiToolResultText(block["content"])), Failed: failed})
+				out.Events = append(out.Events, uiEvent{Kind: "tool_result", Text: clipUIText(uiToolResultText(block["content"])), Failed: failed, ID: id})
 			}
 		}
 	}

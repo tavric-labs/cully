@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Mark a tool call finished in the task chat as soon as its own result arrives, even when several calls run at once or the turn ends without an answer, so rows no longer spin forever and the group no longer says "Running" after everything is done.
+
+- Show the Cully mark and the name "Cully" on the agent's messages in the task chat instead of the harness name; the harness stays in the tooltip.
+
 - Make the large numbers on Session insights and the tab hover colour readable in dark mode.
 
 - Keep the New task Options popover inside the window, scrolling within itself, instead of letting its lower half run off the bottom of the screen.

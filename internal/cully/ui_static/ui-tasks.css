@@ -360,14 +360,10 @@
 #view-agents .agent-stage .feed > .msg.bot.lead { margin-top: 14px; padding-top: 0; }
 #view-agents .agent-stage .msg.bot:not(.lead)::before, #view-agents .agent-stage .msg.bot.asks:not(.lead)::before { content: none !important; display: none; }
 #view-agents .agent-stage .msg.bot.lead::before {
-  content: "" !important; display: block; position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
-  background: linear-gradient(180deg, var(--forest-hi), var(--forest)); box-shadow: var(--tk-hi), var(--tk-shadow);
+  content: "" !important; display: block; position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 8px;
+  background: url("/favicon.svg") center / contain no-repeat; box-shadow: var(--tk-shadow);
 }
-#view-agents .agent-stage .msg.bot.lead::after {
-  content: ""; position: absolute; left: 7px; top: 7px; width: 14px; height: 14px; background: var(--on-primary);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z'/%3E%3C/svg%3E") center / contain no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z'/%3E%3C/svg%3E") center / contain no-repeat;
-}
+#view-agents .agent-stage .msg.bot.lead::after { content: none; }
 #view-agents .agent-stage .msg-head { display: flex; align-items: baseline; gap: 8px; height: 28px; line-height: 28px; margin: 0 0 1px; }
 #view-agents .agent-stage .msg-head b { font: 650 var(--t-b)/28px var(--sans); letter-spacing: -.005em; color: var(--ink); }
 #view-agents .agent-stage .msg-t { font: 500 var(--t-xs) var(--sans); color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity var(--dur-base) var(--ease); }

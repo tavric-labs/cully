@@ -1835,6 +1835,7 @@
     if (ev.kind === 'user' && !f.turnT0) f.turnT0 = Date.parse(ev.t) || Date.now(); // start of the turn, for the clock in the status line
     if (ev.kind === 'result') f.turnT0 = 0;
     if (ev.kind === 'plan') { if (!f.hist) renderPlan(ev.text); return; } // only the latest plan is the plan
+    if (ev.kind === 'result' && f.group) settleToolRows(f.group); // the turn is over: a call nobody answered is not still running
     if (ev.kind === 'tool' || ev.kind === 'tool_result') addToolRow(ev);
     else {
       f.group = null;
@@ -1845,7 +1846,7 @@
         const rendered = markdown(ev.text);
         for (const blk of rendered.querySelectorAll('.md-p, .md-h, li, .md-quote')) blk.setAttribute('dir', 'auto'); // each paragraph reads in its own direction (Arabic, Hebrew)
         const node = clampLong(h('div', { class: 'msg bot' + (lead ? ' lead' : '') + (/\?\s*$/.test(ev.text.trim()) ? ' asks' : '') },
-          lead ? h('div', { class: 'msg-head' }, h('b', {}, (ag && AGENT_LABEL[ag.agent]) || 'Agent'), when) : when, rendered), ev.text);
+          lead ? h('div', { class: 'msg-head' }, h('b', { class: 'msg-who', title: 'Cully, running on ' + ((ag && AGENT_LABEL[ag.agent]) || 'your agent') }, 'Cully'), when) : when, rendered), ev.text);
         node.append(msgActions([['Copy', 'copy', () => copy((rendered.innerText || rendered.textContent || '').trim(), 'message')], ['Markdown', 'copy', () => copy(ev.text, 'markdown')]]));
         b.append(node); attachSessionActions(node, ev.text);
       }
@@ -1870,37 +1871,55 @@
   const TOOL_ICON = { Bash: 'term', Read: 'eye', Edit: 'pencil', Write: 'pencil', MultiEdit: 'pencil', NotebookEdit: 'pencil', Grep: 'search', Glob: 'search', WebSearch: 'globe', WebFetch: 'globe', Task: 'spark', Agent: 'spark', ToolSearch: 'search' };
   const toolIcon = (name) => TOOL_ICON[name] || (/^mcp__/.test(name) ? 'plug' : 'spark');
   const toolLabel = (name) => (/^mcp__([^_]+(?:_[^_]+)*?)__(.+)$/.exec(name) || []).slice(1).reverse().join(' on ') || name;
+  // Closes every call of a group that never got an answer (a turn that ended, a stopped task): no spinner, "Ran" not "Running".
+  function settleToolRows(g) {
+    if (!g.open || !g.open.size) return;
+    for (const row of g.open.keys()) row.classList.remove('run');
+    g.open.clear(); g.byId.clear(); g.last = null;
+    if (S.feed) S.feed.running = '';
+    g.el.classList.remove('running');
+    const m = g.sum.querySelector('.ts-main');
+    if (m) m.textContent = 'Ran ' + g.n + (g.n === 1 ? ' tool' : ' tools');
+  }
   function addToolRow(ev) {
     const f = S.feed;
     if (!f.group) {
       const rows = h('div', { class: 'rows' });
       const sum = h('summary', {});
-      f.group = { el: h('details', { class: 'tools' }, sum, rows), rows, sum, names: {}, n: 0, bad: false, last: null };
+      f.group = { el: h('details', { class: 'tools' }, sum, rows), rows, sum, names: {}, n: 0, bad: false, last: null, open: new Map(), byId: new Map() };
       f.body.append(f.group.el);
     }
     const g = f.group;
+    // g.open holds every call that has not been answered (calls can run in parallel); g.last is the newest of them.
+    const reopen = () => { const k = [...g.open.keys()]; g.last = k.length ? k[k.length - 1] : null; f.running = g.last ? g.open.get(g.last) : ''; };
     if (ev.kind === 'tool') {
       g.n += 1; g.names[ev.tool] = (g.names[ev.tool] || 0) + 1;
       const row = h('div', { class: 'trow2 run' }, h('span', { class: 'tspin' }, icon(toolIcon(ev.tool))), h('b', {}, toolLabel(ev.tool)), h('span', { class: 'tsum' }, ev.text || ''));
-      g.rows.append(row); g.last = row; f.running = ev.tool + (ev.text ? ' ' + ev.text : '');
-      f.callLast = { tool: ev.tool, input: ev.text || '', t0: new Date(ev.t).getTime() || Date.now(), status: 'run' };
+      g.rows.append(row); g.open.set(row, ev.tool + (ev.text ? ' ' + ev.text : '')); if (ev.id) g.byId.set(ev.id, row); reopen();
+      f.callLast = { tool: ev.tool, input: ev.text || '', t0: new Date(ev.t).getTime() || Date.now(), status: 'run', id: ev.id || '' };
     } else {
-      f.running = '';
-      const row = g.last; g.last = null;
-      if (row) { row.classList.remove('run'); row.classList.add(ev.failed ? 'bad' : 'ok'); }
+      // The answer belongs to the call with its id; a harness that sends no id answers the newest open call.
+      const byId = ev.id ? g.byId.get(ev.id) : null;
+      const row = byId || g.last;
+      if (row) { g.open.delete(row); if (ev.id) g.byId.delete(ev.id); row.classList.remove('run'); row.classList.add(ev.failed ? 'bad' : 'ok'); }
+      reopen();
       if (ev.failed) { g.bad = true; g.el.classList.add('bad'); if (g.n <= 3) g.el.open = true; /* a long run stays folded: its summary already says it had a failure */ }
-      g.rows.append(h('div', { class: 'tres' + (ev.failed ? ' f' : '') }, (ev.text || 'ok').slice(0, 240)));
-      const c = f.callLast; f.callLast = null;
-      if (c && S.mcpApps && /^mcp__/.test(c.tool)) {
-        c.status = ev.failed ? 'failed' : 'ok';
-        c.result = ev.text || 'ok';
-        g.rows.append(appBox(c));
+      const res = h('div', { class: 'tres' + (ev.failed ? ' f' : '') }, (ev.text || 'ok').slice(0, 240));
+      if (byId && byId.isConnected) byId.after(res); else g.rows.append(res);
+      const c = f.callLast;
+      if (c && (!ev.id || !c.id || c.id === ev.id)) {
+        f.callLast = null;
+        if (S.mcpApps && /^mcp__/.test(c.tool)) {
+          c.status = ev.failed ? 'failed' : 'ok';
+          c.result = ev.text || 'ok';
+          (byId && byId.isConnected ? res : g.rows.lastElementChild).after(appBox(c));
+        }
       }
     }
-    while (g.rows.childElementCount > FEED_KEEP_ROWS && g.rows.firstElementChild !== g.last) g.rows.firstElementChild.remove(); // g.n still counts every call
+    while (g.rows.childElementCount > FEED_KEEP_ROWS && !g.open.has(g.rows.firstElementChild)) g.rows.firstElementChild.remove(); // g.n still counts every call
     const parts = Object.entries(g.names).map(([k, v]) => toolLabel(k) + (v > 1 ? ' ×' + v : '')).join(', ');
-    g.el.classList.toggle('running', !!g.last);
-    g.sum.replaceChildren(h('span', { class: 'ts-state' }), h('b', { class: 'ts-main' }, (g.last ? 'Running ' : 'Ran ') + g.n + (g.n === 1 ? ' tool' : ' tools')), parts ? h('span', { class: 'ts-names' }, parts) : null, g.bad ? h('span', { class: 'ts-bad' }, 'with a failure') : null);
+    g.el.classList.toggle('running', g.open.size > 0);
+    g.sum.replaceChildren(h('span', { class: 'ts-state' }), h('b', { class: 'ts-main' }, (g.open.size ? 'Running ' : 'Ran ') + g.n + (g.n === 1 ? ' tool' : ' tools')), parts ? h('span', { class: 'ts-names' }, parts) : null, g.bad ? h('span', { class: 'ts-bad' }, 'with a failure') : null);
     if (!f.batch) updateActivity();
   }
   // The agent's own plan, pinned above the chat and ticked off as it goes (the way Kiro shows its task
