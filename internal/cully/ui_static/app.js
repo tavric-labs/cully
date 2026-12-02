@@ -4162,7 +4162,7 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       go.disabled = true;
-      try { await api('/api/scout/run', { method: 'POST', body: JSON.stringify({ query: input.value }) }); input.value = ''; S.dashSig = ''; drawPanel('scout', true); } catch (x) { toast(x.message, true); } finally { go.disabled = false; }
+      try { await api('/api/scout/run', { method: 'POST', body: JSON.stringify({ query: input.value }) }); input.value = ''; S.dashSig = ''; drawPanel('advisor', true); } catch (x) { toast(x.message, true); } finally { go.disabled = false; }
     });
     return form;
   }
@@ -4721,6 +4721,9 @@
       h('nav', { class: 'dtabs', 'aria-label': title + ' sections' }, ...tabs.map(([k, l]) => h('a', { class: k === tab ? 'on' : '', href: '#/insights/' + name + (k ? '/' + k : ''), 'aria-current': k === tab ? 'page' : null }, l))));
     const live = () => S.route === route;
     const again = () => { if (live()) drawPanel(name, true); };
+    // A redraw replaces the buttons, so keyboard focus (and text typed in a field) would drop to the page: put it back on the same control.
+    const fpath = (() => { const a = document.activeElement; if (!a || a === document.body || !out.contains(a)) return null; const p = []; for (let n = a; n !== out; n = n.parentNode) p.unshift([...n.parentNode.children].indexOf(n)); return { p, v: 'value' in a && a.tagName !== 'BUTTON' ? a.value : null }; })();
+    const refocus = () => { if (!fpath || !out.isConnected || (document.activeElement && document.activeElement !== document.body)) return; let n = out; for (const i of fpath.p) n = n && n.children[i]; if (n && n.focus) { if (fpath.v != null && !n.value) n.value = fpath.v; n.focus({ preventScroll: true }); } };
     try {
       if (name === 'advisor' && view === 'changes') {
         if (!force) return;
@@ -4750,7 +4753,16 @@
         }
         return;
       }
-      out.replaceChildren(head(), loadingCard());
+      // Refresh, a period change or a job action on the page already showing keeps it on screen until the new data lands (no skeleton flash, no scroll jump)
+      const jobsHead = (...acts) => h('div', { class: 'row bg-jobs-h' }, h('h3', { class: 'section-h' }, 'Scheduled jobs'), h('span', { class: 'faint small' }, 'One fixed command at a time you choose. No model, no tokens.'), h('span', { class: 'sp' }), ...acts.filter((x) => !(x && x.getAttribute && x.getAttribute('href') === '#/insights/background')));
+      const pageKey = name + '/' + view; const keep = out.dataset.page === pageKey && out.childElementCount > 1 && !out.querySelector(':scope > .skeleton');
+      out.dataset.page = pageKey;
+      if (keep && name === 'background' && out.querySelector('.bg-jobs')) {
+        const jb = out.querySelector('.bg-jobs');
+        await renderJobs(jb, jobsHead, again, live);
+        return;
+      }
+      if (!keep) out.replaceChildren(head(), loadingCard());
       if (view === 'savings') { const d = arg || S.savingsDays || 14; S.savingsDays = d; if (live()) await renderSavings(out, head, d, live); return; }
       if (name === 'overview') { await renderOverview(out, head, live); return; }
       if (name === 'permissions') { if (live()) await renderPermissions(out, head); return; }
@@ -4759,7 +4771,6 @@
         // the scheduled jobs are one more thing that runs by itself, so they sit under the workers instead of on a page of their own
         const jobsBox = h('section', { class: 'bg-jobs', 'aria-label': 'Scheduled jobs' });
         out.replaceChildren(head(), window.CullyBackground.page(live), jobsBox);
-        const jobsHead = (...acts) => h('div', { class: 'row bg-jobs-h' }, h('h3', { class: 'section-h' }, 'Scheduled jobs'), h('span', { class: 'faint small' }, 'One fixed command at a time you choose. No model, no tokens.'), h('span', { class: 'sp' }), ...acts.filter((x) => !(x && x.getAttribute && x.getAttribute('href') === '#/insights/background')));
         await renderJobs(jobsBox, jobsHead, again, live);
         return;
       }
@@ -4769,10 +4780,12 @@
       // a programming error (data in a shape the page did not expect) is not shown as raw engine text
       const odd = e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError;
       if (odd) console.error('Cully: could not draw the ' + name + ' page', e); // the page shows a plain sentence; the cause stays in the console
+      if (live()) out.dataset.page = '';
       if (live()) out.replaceChildren(head(), failCard(odd ? new Error('Could not draw the ' + title + ' page: ' + ((e && e.message) || String(e)) + '. The server sent data in a shape this page does not handle. Reload to try again; if it keeps happening, report this message.') : e, again));
-    }
+    } finally { refocus(); }
   }
   function mountDashboard(name) {
+    $('panel').dataset.page = '';
     $('panels').replaceChildren(...DASH.map(([key, title, description, glyph]) => h('a', {
       class: key === name ? 'on' : '', href: '#/insights/' + key, 'aria-current': key === name ? 'page' : null,
     }, h('span', { class: 'ins-nav-icon' }, icon(glyph)), h('span', { class: 'ins-nav-label' }, h('b', {}, title), h('small', {}, description)))));

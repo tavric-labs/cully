@@ -96,6 +96,9 @@
 #view-dashboard .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--t-s) var(--mono); color: var(--ink); }
 #view-dashboard .fbar { display: block; height: 8px; border-radius: var(--r-pill); background: var(--surface2); overflow: hidden; box-shadow: inset 0 0 0 1px var(--ins-ring); }
 #view-dashboard .fbar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--forest-hi); transition: width var(--dur-slow) var(--ease); }
+/* the generic fill above outranks .lim .fbar.mid/.hot, so a limit near its cap stayed green */
+.lim-acct > .chip { justify-self: start; }
+#view-dashboard .lim .fbar.mid i { background: var(--state-waiting); } #view-dashboard .lim .fbar.hot i { background: var(--state-failed); }
 #view-dashboard .gbars { max-width: none; gap: 10px; }
 #view-dashboard .gbars li { grid-template-columns: minmax(120px, 200px) 1fr 40px; gap: 14px; }
 #view-dashboard .gbars .gb { height: 8px; border-radius: var(--r-pill); background: var(--surface2); box-shadow: inset 0 0 0 1px var(--ins-ring); }

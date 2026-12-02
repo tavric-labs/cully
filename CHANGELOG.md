@@ -10,6 +10,8 @@
 
 - Sessions list: the three-dot menu on the last row is no longer cut off at the list edge, the time and quick-look eye line up on every row, "Show more" keeps keyboard focus on the first new row, and Summarize in the Resume dialog no longer fails with a script error. The Sync progress bar now shows its real width, a failed fetch of other machines' sessions says so with Try again, and choosing "Other machines" keeps this machine's list hidden after a redraw.
 
+- Fix Start a scout turning the Advisor page into "Page not found"; refreshing Overview, Savings or scheduled jobs (Refresh, period buttons, Run now, Pause) now keeps the page on screen instead of flashing a skeleton, and keyboard focus and a half-typed scout question stay put through any redraw, including Background work. A usage limit above 60% or 80% now shows amber or red instead of green, and the account chip no longer stretches across the card.
+
 - Stop the task header from shifting when you click Stop: the button keeps the width of "Stop now", so Watching, Task details and More stay where they are.
 
 - Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.
