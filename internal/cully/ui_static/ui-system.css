@@ -1,0 +1,17 @@
+/* Design-system consistency fixes. Loaded last so each rule only evens out a pattern that drifted between pages. */
+
+/* page titles: one weight and rhythm on every route (Tasks and Setup used 700 and 600; Inbox used the 20px card-title size) */
+#board .tphead h1 { font-weight: 650; line-height: 1.2; }
+#setup .sfhead h1 { font: 650 var(--h1)/1.2 var(--sans); letter-spacing: -.02em; }
+#inbox .toolbar {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-3) var(--sp-5);
+  margin-bottom: var(--sp-5); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--line);
+}
+#inbox .toolbar h2 { font: 650 var(--h1)/1.2 var(--sans); letter-spacing: -.02em; margin: 0 0 var(--sp-1); color: var(--ink); }
+#inbox .toolbar .sub { font-size: var(--t-b); line-height: 1.5; color: var(--soft); max-width: 68ch; margin: 0; }
+
+/* a toolbar's buttons share one height: the Agents header mixed 34px and 28px buttons side by side */
+#team .toolbar .actions .btn.small { min-height: var(--d-ctl); padding: 6px 14px; font-size: var(--t-b); border-radius: var(--r-m); }
+
+/* number fields in forms follow the control height and the same field colours as every other input */
+.jnum, .limitin { min-height: var(--d-ctl); box-sizing: border-box; border-color: var(--field-line); background-color: var(--raised); font-size: var(--t-b); }

@@ -2937,10 +2937,10 @@
     const runBars = (a) => { const rs = a.runs.slice(0, 12).reverse(); if (!rs.length) return h('div', { class: 'runbars empty' }, 'No runs yet'); return h('div', { class: 'runbars', role: 'img', 'aria-label': 'The last ' + rs.length + ' runs, oldest first' }, ...rs.map((r) => { const b = h('i', { class: 'rb rb-' + r.status, title: r.status + ', ' + ago(r.started) }); b.style.height = (r.status === 'running' ? 60 : 40 + Math.min(60, Math.round((r.seconds || 0) / 6))) + '%'; return b; })); };
     const streak = (a) => { let n = 0; for (const r of a.runs) { if (r.status === 'failed') n++; else if (r.status !== 'running') break; } return n; };
     const okRate = (a) => { const done = a.runs.filter((r) => r.status !== 'running'); return done.length ? Math.round((100 * done.filter((r) => r.status === 'done').length) / done.length) : null; };
-    const runNow = async (a, btn) => { const back = btn ? busy(btn, 'Starting…') : null; try { await api('/api/identities/' + a.id + '/run', { method: 'POST' }); toast(a.name + ' is running. See it on the Tasks tab.'); again(); } catch (e) { toast(e.message, true); if (back) back(); } };
+    const runNow = async (a, btn) => { const back = btn ? busy(btn, 'Starting…') : null; try { await api('/api/identities/' + a.id + '/run', { method: 'POST' }); toast(a.name + ' is running. See it on the Tasks page.'); again(); } catch (e) { toast(e.message, true); if (back) back(); } };
     const togglePause = async (a, btn) => { const back = btn ? busy(btn, a.enabled ? 'Pausing…' : 'Resuming…') : null; try { await api('/api/identities/' + a.id, { method: 'PUT', body: JSON.stringify({ name: a.name, role: a.role, instructions: a.instructions, scope: a.scope, folder: a.folder, groups: a.groups, mode: a.mode, schedule: a.schedule, enabled: !a.enabled, approve: a.approved }) }); toast(a.enabled ? a.name + ' is paused' : a.name + ' will run ' + a.schedule); again(); } catch (e) { toast(e.message, true); if (back) back(); } };
     const approve = async (a, btn) => { const back = btn ? busy(btn, 'Approving…') : null; try { await api('/api/identities/' + a.id + '/approve', { method: 'POST' }); toast(a.name + ' is now one of your agents'); again(); } catch (e) { toast(e.message, true); if (back) back(); } };
-    const remove = (a) => confirmDialog({ title: 'Remove ' + a.name + '?', body: ['Its notes and run history are deleted. Tasks it already ran stay on the Tasks tab.'], confirmLabel: 'Remove agent', cancelLabel: 'Keep agent', onConfirm: async () => { await api('/api/identities/' + a.id, { method: 'DELETE' }); again(); } });
+    const remove = (a) => confirmDialog({ title: 'Remove ' + a.name + '?', body: ['Its notes and run history are deleted. Tasks it already ran stay on the Tasks page.'], confirmLabel: 'Remove agent', cancelLabel: 'Keep agent', onConfirm: async () => { await api('/api/identities/' + a.id, { method: 'DELETE' }); again(); } });
     const card = (a) => {
       const last = a.runs[0]; const groups = tools.presets.filter((p) => a.groups[p.id]).map((p) => p.label); const st = stateOf(a); const rate = okRate(a);
       const card = h('section', { class: 'agentcard2 st-' + st },
@@ -3877,7 +3877,7 @@
     kids.push(h('section', {}, h('h3', {}, o.agent ? 'What changed' : 'Changes in ' + (sum.branch || 'this repository')), ...changed));
     if (sum.activity || o.agent) kids.push(h('section', {}, h('h3', {}, 'Checks'), h('p', {}, checksSentence(sum.checks, sum.editsSinceCheck))));
     if (sum.loops > 0) kids.push(h('div', { class: 'callout' }, h('b', {}, 'Heads up. '), 'The same command failed several times in a row. Look at it before continuing.'));
-    if (!o.agent && !sum.activity) kids.push(h('div', { class: 'callout' }, 'Cully has no session recorded for this project yet. Start a task from the Tasks tab and what it does shows up here.'));
+    if (!o.agent && !sum.activity) kids.push(h('div', { class: 'callout' }, 'Cully has no session recorded for this project yet. Start a task from the Tasks page and what it does shows up here.'));
     return h('div', { class: 'summary' }, ...kids);
   }
 
@@ -4192,7 +4192,7 @@
   const HEADINGS = { Evidence: 'What Cully saw', 'Recovery steps': 'What to try next' };
   const EMPTY_RE = /nothing recorded|nothing to show|no cully suggestions|no sessions|no scheduled jobs|no jobs/i;
   const EMPTY_TEXT = {
-    status: ['No sessions yet', 'Cully has not recorded a session for this project. Start a task from the Tasks tab and its health shows up here.'],
+    status: ['No sessions yet', 'Cully has not recorded a session for this project. Start a task from the Tasks page and its health shows up here.'],
     rescue: ['Nothing to check yet', 'There is no session history for this project, so there is nothing to diagnose. If a task gets stuck, the check appears here.'],
     suggestions: ['No tips right now', 'Cully has no suggestions from your terminal sessions.'],
     impact: ['Nothing to measure yet', 'Savings appear once Cully has recorded some sessions.'],
@@ -4329,7 +4329,7 @@
       ...asks.map(({ a, p }) => askCard(a, p)),
       rows.length ? h('ul', { class: 'needs' }, ...rows.map((r) => h('li', {}, icon(r.icon), h('span', {}, r.text),
         r.href ? h('a', { class: 'btn small', href: r.href }, r.label) : h('button', { class: 'btn small', onclick: r.onclick }, r.label))))
-        : h('p', { class: 'faint' }, 'Tasks are running smoothly, or none are running. Start one from the Tasks tab.')];
+        : h('p', { class: 'faint' }, 'Tasks are running smoothly, or none are running. Start one from the Tasks page.')];
     // identical text with nothing to click through a handler (links only) is left in place on a poll
     const sig = !asks.length && rows.every((r) => r.href) ? kids.map(nodeSig).join('') : '';
     if (sig && box.sigOfKids === sig && box.firstChild) return;
