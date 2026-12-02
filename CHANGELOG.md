@@ -6,6 +6,8 @@
 
 - Show the Cully mark and the name "Cully" on the agent's messages in the task chat instead of the harness name; the harness stays in the tooltip.
 
+- Sessions screens: draw the trend lines and the meter on the Session insights tiles (they were solid black blocks), give the filter menu plain rows instead of default button chrome, line up compact session rows, keep closed-terminal rows readable instead of faded, keep keyboard focus on the show/hide closed sessions link, align the session page's back link with the page, and fix unclear copy on the tiles, empty Evals and unsummarised sessions.
+
 - Make the large numbers on Session insights and the tab hover colour readable in dark mode.
 
 - Keep the New task Options popover inside the window, scrolling within itself, instead of letting its lower half run off the bottom of the screen.

@@ -2865,7 +2865,7 @@
           c.criteria.length ? h('ul', { class: 'files' }, ...c.criteria.map((x) => h('li', {}, x))) : null,
           suggestRows(c, again),
           h('div', { class: 'row' }, h('span', { class: 'chip' }, icon('folder'), c.folder), h('span', { class: 'chip' }, 'made ' + ago(c.created)))), h('div', { class: 'row hact' }, btn)); }))
-        : emptyCard('No eval cases yet', 'Open the Sessions, pick a session that finished its job and choose Make an eval.', 'Open Sessions', '#/sessions'));
+        : emptyCard('No eval cases yet', 'Open a session in History, pick a session that finished its job and choose Make an eval.', 'Open Sessions', '#/sessions'));
     if (active || agentBusy) setTimeout(() => { if (live()) again(); }, 4000);
   }
 
@@ -3241,7 +3241,7 @@
     if (!live()) return;
     const content = [head(refreshBtn(again)), analysis,
       lib.sessions.length ? h('div', { class: 'kpis' },
-        statTile(String(t.sessions), 'Sessions', 'a day over the last 14 days', { series: insights.perDay.n }),
+        statTile(String(t.sessions), 'Sessions', 'Per day, last 14 days', { series: insights.perDay.n }),
         statTile(dur(t.activeSec), 'Time worked', dur(insights.week) + ' this week', { delta: insights.trend, series: insights.perDay.sec }),
         statTile(t.analyzed + ' of ' + total, 'Analysed', null, { meter: total ? pct : null }),
         ...insights.kpis.map(([k, v, sub]) => statTile(v, k, sub || null))) : null,
@@ -5115,7 +5115,7 @@
     const kids = [sessionHeading('', refreshBtn(async () => { S.sessions = await api('/api/sessions'); S.sessSig = ''; S.hist = null; S.libMapAt = 0; renderSessions(); }))];
     kids.push(h('div', { id: 'active' }));
     const toggles = [];
-    if (hiddenClosed || S.showClosedSessions) toggles.push(h('button', { class: 'linkbtn', onclick: () => { S.showClosedSessions = !S.showClosedSessions; S.sessSig = ''; renderSessions(); } }, S.showClosedSessions ? 'Hide sessions whose terminal was closed' : 'Show ' + hiddenClosed + (hiddenClosed === 1 ? ' session' : ' sessions') + ' whose terminal was closed'));
+    if (hiddenClosed || S.showClosedSessions) toggles.push(h('button', { class: 'linkbtn', id: 'closed-toggle', onclick: () => { S.showClosedSessions = !S.showClosedSessions; S.sessSig = ''; renderSessions(); const t = document.getElementById('closed-toggle'); if (t) t.focus(); } }, S.showClosedSessions ? 'Hide sessions whose terminal was closed' : 'Show ' + hiddenClosed + (hiddenClosed === 1 ? ' session' : ' sessions') + ' whose terminal was closed'));
     if (toggles.length) kids.push(h('div', { class: 'row' }, ...toggles));
     if (window.CullySync && memoryMode() === 'mcp') kids.push(window.CullySync.sessionsPanel());
     kids.push(sessionSearchBar(), h('div', { id: 'history' }));
@@ -5156,7 +5156,7 @@
       return h('li', {}, h('div', { class: 'row' }, h('span', { class: 'faint small' }, (i + 1) + '.'), harnessChip(x.agent), h('b', {}, (k && (k.title || k.name)) || 'Session ' + x.id.slice(0, 8)),
           k && k.completed ? (stateChip(k) || h('span', { class: 'chip ' + (k.completed === 'yes' ? 'ok' : k.completed === 'no' ? 'warn' : '') }, DONE_LABEL[k.completed] || k.completed)) : stateChip(k),
           x.reason ? h('span', { class: 'chip' }, 'Switched: ' + x.reason) : null),
-        h('p', { class: 'hdesc' }, named && k.description ? k.description : 'Not summarised yet. Open the session and use Summarize.'),
+        h('p', { class: 'hdesc' }, named && k.description ? k.description : 'Not summarised yet. Open the session and use Generate summary.'),
         k && k.steps && k.steps.length ? h('details', {}, h('summary', {}, k.steps.length + (k.steps.length === 1 ? ' step' : ' steps')), taskStories(k.steps)) : null,
         h('a', { class: 'btn ghost small', href: '#/sessions/' + x.id }, 'Open session')); });
     return h('div', { class: 'tsessions' }, h('h3', { class: 'section-h' }, 'Sessions in this task (' + sess.length + (harnesses.size > 1 ? ', ' + harnesses.size + ' harnesses' : '') + ')'), h('ol', { class: 'taskstories' }, ...cards));
@@ -5345,7 +5345,7 @@
               x.branch && x.branch !== 'HEAD' ? h('span', { class: 'chip mono', title: x.branch }, icon('branch'), x.branch) : null,
               x.activeSec ? h('span', { class: 'faint small', title: 'Time spent working in this session' }, dur(x.activeSec) + ' worked') : null,
               x.origin ? h('span', { class: 'faint small', title: 'Where this session was started' }, x.origin) : null,
-              x.description ? null : h('span', { class: 'faint small', title: 'Open it and use Summarize to add a summary' }, 'Not summarised'))),
+              x.description ? null : h('span', { class: 'faint small', title: 'Open it and use Generate summary to add a summary' }, 'Not summarised'))),
           h('div', { class: 'sx-act' }, primary, x.indexedOnly ? null : menu));
         li.addEventListener('click', (e) => { if (e.target.closest('a, button, summary, details, input, select')) return; location.hash = sessionHref(x.id); });
         return li;
@@ -5600,7 +5600,7 @@
           x.criteria && x.criteria.length ? h('details', {}, h('summary', {}, 'How to verify the goal'), h('ul', {}, ...x.criteria.map((v) => h('li', {}, v)))) : null,
           h('div', { class: 'row' }, summary)),
         sessionSection('Steps in this session' + (x.steps && x.steps.length ? ' (' + x.steps.length + ')' : ''),
-          taskStories(x.steps, 'No step breakdown yet. Use Summarize or let background analysis name this session again.')),
+          taskStories(x.steps, 'No step breakdown yet. Use Generate summary or let background analysis name this session again.')),
         sessionSection('Session health',
           h('div', { class: 'row' }, x.turns || x.tools ? ring(x.health, 48) : null,
             stateChip(x) || h('b', {}, DONE_LABEL[x.completed] || 'Outcome unassessed'),

@@ -324,6 +324,8 @@
 }
 #sessions > *, #team > *, #harness > *, #board > *, #improve > *, #setup > *,
 #board .bhead2, #harness .bhead2 { max-width: var(--page-max); margin-left: auto; margin-right: auto; }
+/* the back link is inline, so auto margins left it at the page edge, outside the frame its siblings sit in */
+#sessions > a.linkbtn { display: flex; width: fit-content; margin: 0 0 var(--sp-2) max(0px, calc((100% - var(--page-max)) / 2)); }
 #view-dashboard .panelout {
   padding: clamp(1rem, 3vw, 2.5rem) var(--ins-pad) var(--sp-7);
   background: var(--bg);
@@ -456,6 +458,12 @@
 #view-dashboard .spark { display: block; width: 100%; height: 100%; overflow: visible; }
 #view-dashboard .spark-area { fill: currentColor; opacity: .13; }
 #view-dashboard .spark-line { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+#sessions .kpi-spark { order: 4; margin: auto -14px -12px; padding-top: var(--sp-2); height: 40px; color: var(--forest-hi); }
+#sessions .spark { display: block; width: 100%; height: 100%; overflow: visible; }
+#sessions .spark-area { fill: currentColor; opacity: .13; }
+#sessions .spark-line { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+.session-analysis .kpi-meter { order: 4; height: 6px; margin-top: auto; border-radius: var(--r-pill); background: var(--surface2); box-shadow: inset 0 0 0 1px var(--ins-ring); overflow: hidden; }
+.session-analysis .kpi-meter i { display: block; height: 100%; border-radius: inherit; background: var(--forest-hi); transition: width var(--dur-slow) var(--ease); }
 #view-dashboard .kpi-meter { order: 4; height: 6px; margin-top: auto; border-radius: var(--r-pill); background: var(--surface2); box-shadow: inset 0 0 0 1px var(--ins-ring); overflow: hidden; }
 #view-dashboard .kpi-meter i { display: block; height: 100%; border-radius: inherit; background: var(--forest-hi); transition: width var(--dur-slow) var(--ease); }
 #view-dashboard .kpi.tile:has(.kpi-meter) small { margin-bottom: var(--sp-2); }

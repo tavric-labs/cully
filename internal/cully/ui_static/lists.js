@@ -559,7 +559,7 @@
       h('div', { class: 'lp-top' }, h('h2', { class: 'lp-title', id: 'lpeek-t' }, it.title)),
       h('div', { class: 'row' }, state, ...it.harness.filter(Boolean).map((x) => h('span', { class: 'chip harness h-' + x }, HARNESS[x] || x)), it.needs ? h('span', { class: 'chip warn' }, 'Needs you') : null, it.closed ? h('span', { class: 'chip' }, 'Closed') : null),
       h('h3', { class: 'lp-h' }, s === 'sessions' ? 'Summary' : 'Latest reply'),
-      h('p', { class: 'lp-last' }, clip(it.text) || (s === 'sessions' ? 'Not summarised yet. Open it and use Summarize.' : 'No activity yet.')),
+      h('p', { class: 'lp-last' }, clip(it.text) || (s === 'sessions' ? 'Not summarised yet. Open it and use Generate summary.' : 'No activity yet.')),
       h('dl', { class: 'lp-dl' },
         dl('Updated', it.updated ? K().ago(new Date(it.updated).toISOString()) : ''),
         dl('Folder', it.folder), dl('Branch', it.branch ? h('code', {}, it.branch.replace(/^cully\//, '')) : ''),

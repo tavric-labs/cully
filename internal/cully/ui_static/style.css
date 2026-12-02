@@ -534,7 +534,7 @@ code.ic.copied { background: var(--add-bg); }
 .dl-add { color: var(--diff-add-ink); background: var(--diff-add-bg); display: inline-block; width: 100%; } .dl-del { color: var(--diff-del-ink); background: var(--diff-del-bg); display: inline-block; width: 100%; } .dl-hunk { color: var(--diff-hunk-ink); }
 
 .hrows.active { border-color: var(--forest-hi); }
-.hrow.detached { opacity: .7; }
+.hrow.detached { background: color-mix(in srgb, var(--surface2) 55%, var(--raised)); } /* tinted, not faded: opacity dropped the text below 4.5:1 */
 .chip.ok { background: var(--add-bg); color: var(--add-ink); }
 
 /* session health */

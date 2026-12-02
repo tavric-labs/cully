@@ -480,7 +480,7 @@ html #team .astat.hot b { color: var(--link); }
 
 .lpop { position: fixed; z-index: var(--z-menu); min-width: 220px; max-width: 320px; max-height: min(420px, 60vh); overflow-y: auto; padding: 4px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--overlay); box-shadow: var(--e2); }
 .lpop-h { padding: var(--sp-2) var(--sp-3) 2px; font-size: var(--t-xs); font-weight: 600; color: var(--soft); }
-.lpop-i { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: var(--sp-3); min-height: 28px; padding: 3px var(--sp-3); border-radius: var(--r-s); font-size: var(--t-s); text-align: left; color: var(--ink); }
+.lpop-i { display: flex; background: transparent; border: 0; font-family: inherit; cursor: pointer; width: 100%; justify-content: space-between; align-items: center; gap: var(--sp-3); min-height: 28px; padding: 3px var(--sp-3); border-radius: var(--r-s); font-size: var(--t-s); text-align: left; color: var(--ink); }
 .lpop-i:hover { background: var(--surface2); }
 .lpop-i.on span::after { content: " \2713"; color: var(--forest-hi); }
 
@@ -524,7 +524,7 @@ html #team .astat.hot b { color: var(--link); }
 
 /* compact sessions: one line each, tighter when the page density is compact */
 #sessions .sx-rows.lcompact .sx-row { min-height: 0; padding-block: var(--sp-1); }
-#sessions .sx-rows.lcompact .sx-main { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); align-items: center; gap: var(--sp-3); }
+#sessions .sx-rows.lcompact .sx-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 48%); align-items: center; gap: var(--sp-3); }
 #sessions .sx-rows.lcompact :is(.sx-desc, .hsnip) { display: none; }
 #sessions .sx-rows.lcompact .sx-meta { margin: 0; flex-wrap: nowrap; white-space: nowrap; min-width: 0; overflow: hidden; }
 #sessions .lcount { display: none; } /* the search count beside the box already says it, with the filters applied */
