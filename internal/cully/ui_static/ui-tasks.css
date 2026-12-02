@@ -157,7 +157,7 @@
   font-weight: 500; color: var(--soft); transition: background var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 #view-agents .hero-composer .cbar .seg button:hover { color: var(--ink); }
-#view-agents .hero-composer .cbar .seg button.on { background: var(--forest); color: var(--on-primary); font-weight: 600; box-shadow: var(--tk-hi), var(--tk-shadow); }
+#view-agents .hero-composer .cbar .seg button.on { background: var(--forest); color: var(--on-primary); box-shadow: var(--tk-hi), var(--tk-shadow); }
 #view-agents .hero-composer .cbar > .btn.ghost:not(.round) { height: var(--d-ctl); min-height: 0; border-radius: var(--r-pill); font-size: var(--t-s); padding: 0 14px; }
 #view-agents .round.mic { width: 34px; height: 34px; border-radius: 50%; border-color: var(--line); background: var(--surface); color: var(--soft); }
 #view-agents .round.mic:hover { background: var(--surface2); color: var(--ink); border-color: var(--line2); }

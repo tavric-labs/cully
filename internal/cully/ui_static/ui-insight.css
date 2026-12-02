@@ -73,7 +73,7 @@
 #view-dashboard .seg, #improve .seg { background: var(--surface2); border: 1px solid var(--line); border-radius: var(--r-m); padding: 3px; gap: 2px; overflow: visible; }
 #view-dashboard .seg button, #improve .seg button { border-radius: var(--r-s); padding: 5px 13px; font-weight: 500; color: var(--soft); transition: background var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
 #view-dashboard .seg button:hover, #improve .seg button:hover { background: transparent; color: var(--ink); }
-#view-dashboard .seg button.on, #improve .seg button.on { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: var(--ins-e1), 0 0 0 1px var(--line); }
+#view-dashboard .seg button.on, #improve .seg button.on { background: var(--raised); color: var(--ink); box-shadow: var(--ins-e1), 0 0 0 1px var(--line); }
 #improve > .seg { margin: 2px 0 12px; }
 
 /* ---------- Savings: hero, balance bar, chart, stat tiles ---------- */
@@ -319,10 +319,10 @@
    ===================================================================================== */
 
 /* ---- page frame: same width, padding and header on every route ---- */
-#sessions.boardwrap, #board.boardwrap, #team.boardwrap, #harness.boardwrap, #improve.boardwrap {
+#sessions.boardwrap, #board.boardwrap, #team.boardwrap, #harness.boardwrap, #improve.boardwrap, #setup.boardwrap {
   padding: var(--sp-5) var(--page-pad) var(--sp-7);
 }
-#sessions > *, #team > *, #harness > *, #board > *, #improve > *,
+#sessions > *, #team > *, #harness > *, #board > *, #improve > *, #setup > *,
 #board .bhead2, #harness .bhead2 { max-width: var(--page-max); margin-left: auto; margin-right: auto; }
 #view-dashboard .panelout {
   padding: clamp(1rem, 3vw, 2.5rem) var(--ins-pad) var(--sp-7);

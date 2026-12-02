@@ -156,10 +156,10 @@ html[data-motion="reduce"]::view-transition-group(*), html[data-motion="reduce"]
 html[data-motion="reduce"] .toast-check path, html[data-motion="reduce"] .ob-check path { animation: none; stroke-dashoffset: 0; }
 
 /* ================= Setup page: checklist, Harness and Improve tabs ================= */
-#setup .sfhead { display: flex; align-items: center; gap: var(--sp-4); margin: 0 0 var(--sp-4); }
+#setup .sfhead { display: flex; align-items: center; gap: var(--sp-4); margin: 0 auto var(--sp-4); }
 #setup .sfhead h1 { margin: 0; font: 600 var(--h1) var(--serif); }
 #setup .sfhead .seg a { display: inline-flex; align-items: center; min-height: var(--d-ctl-s); padding: 2px 14px; border-radius: var(--r-s); color: var(--soft); text-decoration: none; }
-#setup .sfhead .seg a.on { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: var(--e1), 0 0 0 1px var(--line2); }
+#setup .sfhead .seg a.on { background: var(--raised); color: var(--ink); box-shadow: var(--e1), 0 0 0 1px var(--line2); }
 #setup .su { max-width: 880px; margin: 0; }
 .sx-sec { margin-bottom: var(--sp-5); }
 .sx-sec > h2 { margin: 0 0 var(--sp-2); font-size: var(--h3); }

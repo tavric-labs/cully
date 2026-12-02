@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Line the Setup pages up with the other pages' left margin and width, and keep tab and segmented-control widths from changing when you pick a different one.
+
 - Stop the top navigation from shifting sideways when you switch pages by keeping the active tab at the same text weight.
 
 - Keep the Go test suites independent of a `CULLY_STATE_DIR` set in the developer's environment, so fixtures no longer write to live Cully state.

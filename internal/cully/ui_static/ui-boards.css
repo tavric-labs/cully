@@ -33,7 +33,7 @@
 .pickseg { flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--surface2); border: 1px solid var(--line); overflow: visible; max-width: 100%; }
 .pickseg button { border-radius: var(--r-pill); padding: 4px 12px; font-size: var(--t-s); font-weight: 500; white-space: nowrap; color: var(--soft); }
 .pickseg button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.pickseg button.on { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: var(--lift), 0 0 0 1px var(--line2); }
+.pickseg button.on { background: var(--raised); color: var(--ink); box-shadow: var(--lift), 0 0 0 1px var(--line2); }
 .pickseg button:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 1px; }
 .pick { position: relative; display: inline-block; }
 .pickbtn { display: inline-flex; align-items: center; gap: var(--sp-2); height: 36px; padding: 0 var(--sp-3); border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--raised); color: var(--ink); font: inherit; font-size: var(--t-s); cursor: pointer; max-width: 240px; }
@@ -242,7 +242,7 @@ html #team .astat.hot b { color: var(--link); }
 #team .pills .pill { border: 0; background: transparent; color: var(--soft); font-weight: 500; padding: 3px 12px; transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
 #team .pills .pill::before { display: none; }
 #team .pills .pill:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
-#team .pills .pill[aria-selected="true"] { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: var(--lift), 0 0 0 1px var(--line2); }
+#team .pills .pill[aria-selected="true"] { background: var(--raised); color: var(--ink); box-shadow: var(--lift), 0 0 0 1px var(--line2); }
 #team .pills .pill:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 1px; }
 #team .agentgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--sp-4); align-items: start; }
 #team .agentcard2 {
@@ -451,7 +451,7 @@ html #team .astat.hot b { color: var(--link); }
 .ltabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface2); }
 .ltab { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 28px; padding: 2px 12px; border-radius: var(--r-pill); font-size: var(--t-s); font-weight: 500; color: var(--soft); white-space: nowrap; }
 .ltab:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.ltab.on { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: var(--e1), 0 0 0 1px var(--line2); }
+.ltab.on { background: var(--raised); color: var(--ink); box-shadow: var(--e1), 0 0 0 1px var(--line2); }
 .ltab:focus-visible, .lchip-x:focus-visible, .lpop-i:focus-visible, .lchk input:focus-visible + .lchk-box, .lpeekbtn:focus-visible, .lfold:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 1px; }
 .lcnt { display: inline-block; min-width: 2.2ch; text-align: center; font: 600 var(--t-xs) var(--mono); font-variant-numeric: tabular-nums; color: var(--soft); }
 .ltab-e { font-size: var(--t-xs); color: var(--soft); font-style: italic; }

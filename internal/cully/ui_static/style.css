@@ -105,7 +105,7 @@ button.chip:hover { background: var(--surface); border-color: var(--line2); }
 .seg { display: inline-flex; border: 1px solid var(--line2); overflow: hidden; }
 .seg button { border: 0; background: transparent; padding: 5px 14px; color: var(--soft); font-size: var(--t-s); }
 .seg button:hover { background: var(--surface2); }
-.seg button.on { background: var(--forest); color: var(--on-primary); font-weight: 600; }
+.seg button.on { background: var(--forest); color: var(--on-primary); }
 select { appearance: none; -webkit-appearance: none; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237f9488' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center / 14px; padding: 5px 30px 5px 13px; cursor: pointer; }
 .section-h { font: 600 var(--t-m) var(--serif); color: var(--ink); margin: 40px 2px 14px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
