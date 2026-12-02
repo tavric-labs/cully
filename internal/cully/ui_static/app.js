@@ -952,7 +952,7 @@
     const stepper = h('div', { class: 'stepper', id: 'stepper' });
     const tabs = h('nav', { class: 'tabs task-detail-nav', id: 'tabs', 'aria-label': 'Task details', hidden: true });
     const body = h('div', { class: 'feed', id: 'feed', role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions', 'aria-label': 'Conversation' });
-    const jump = h('button', { class: 'btn small jump', hidden: true, onclick: () => { S.feed.unseen = 0; body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' }); } }, icon('down'), 'Latest');
+    const jump = h('button', { class: 'btn small jump', hidden: true, onclick: () => { S.feed.unseen = 0; glide(body, body.scrollHeight); } }, icon('down'), 'Latest');
     const quick = h('div', { class: 'quick', 'aria-label': 'Suggested replies' });
     const ta = h('textarea', { rows: '1', placeholder: 'Message this task…', 'aria-label': 'Message' });
     const syncSend = () => { const empty = !ta.value.trim(); if (S.feed) { S.feed.sendBtn.disabled = empty; S.feed.afterBtn.disabled = empty; } };
@@ -985,14 +985,14 @@
     installRailResizer(); applyPanelWidths();
     body.after(jump);
     body.addEventListener('scroll', () => { const atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 60; if (atEnd && S.feed) S.feed.unseen = 0; paintJump(); });
-    body.addEventListener('keydown', (e) => { if (e.key === 'End') { e.preventDefault(); body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' }); } else if (e.key === 'Home') { e.preventDefault(); body.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    body.addEventListener('keydown', (e) => { if (e.key === 'End') { e.preventDefault(); glide(body, body.scrollHeight); } else if (e.key === 'Home') { e.preventDefault(); glide(body, 0); } });
     body.tabIndex = 0;
     // The strips under the chat (suggestions, edits, approvals, queued messages) come and go and change how tall the conversation is.
     // A reader who was at the end stays at the end, instead of finding the last lines pushed under the composer.
     if (window.ResizeObserver) {
       let atEnd = true; let lastH = 0;
       body.addEventListener('scroll', () => { atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 80; }, { passive: true });
-      new ResizeObserver(() => { const hh = body.clientHeight; if (lastH && hh < lastH && atEnd) body.scrollTop = body.scrollHeight; lastH = hh; }).observe(body);
+      new ResizeObserver(() => { const hh = body.clientHeight; if (lastH && hh < lastH && atEnd) body.scrollTo({ top: body.scrollHeight, behavior: 'instant' }); lastH = hh; }).observe(body);
     }
     S.feed = { body, jump, group: null, tools: 0, typing: null, lastRole: '', quick, composer, ta, sendBtn, afterBtn, hint, loaded: false, callLast: null, permKeys: [], queueRevision: 0 };
     installPermKeys();
@@ -1368,9 +1368,11 @@
       if (endbar) {
         endbar.hidden = !finished;
         const stopped = a.state === 'stopped';
+        // redrawn only when it changes: the poll must not swap the Resume button under a click, or reset it while it says "Resuming"
+        const barKey = a.id + '|' + a.state; const same = endbar.dataset.key === barKey; endbar.dataset.key = barKey;
         const resumeBtn = h('button', { type: 'button', class: 'btn small', title: 'Carry on this same task where it stopped', onclick: () => resumeTask(a, resumeBtn) }, icon('send'), 'Resume');
         endbar.classList.toggle('stopped', stopped);
-        endbar.replaceChildren(...(finished ? [h('span', { class: 'end-msg' }, a.state === 'failed' ? 'This task failed. Read what happened above, then carry on from here.' : stopped ? 'Carry on where it stopped.' : 'This task is done.'),
+        if (!same) endbar.replaceChildren(...(finished ? [h('span', { class: 'end-msg' }, a.state === 'failed' ? 'This task failed. Read what happened above, then carry on from here.' : stopped ? 'Carry on where it stopped.' : 'This task is done.'),
           stopped ? resumeBtn : null,
           stopped ? h('button', { type: 'button', class: 'linkbtn', onclick: () => continueFrom(a) }, 'or start a new task from it') : h('button', { type: 'button', class: 'btn small', onclick: () => continueFrom(a) }, icon('plus'), 'Continue in a new task')] : []));
       }
@@ -1439,16 +1441,20 @@
     const f = S.feed;
     if (!f || !f.sendBtn) return;
     const busy = a.state === 'working' || a.state === 'preparing';
-    f.afterBtn.hidden = !busy;
-    f.afterBtn.replaceChildren('Queue', h('kbd', {}, '\u2325\u21b5'));
-    f.composer.classList.toggle('busy', busy);
-    f.ta.placeholder = busy ? 'Steer the task now, or queue a message for after this turn\u2026' : 'Message this task\u2026';
-    f.sendBtn.className = busy ? 'btn small steerbtn' : 'btn round';
-    f.sendBtn.title = busy ? 'Deliver this message as soon as it is safe (Enter)' : 'Send';
-    f.sendBtn.setAttribute('aria-label', busy ? 'Steer now' : 'Send');
-    f.sendBtn.replaceChildren(...(busy ? ['Steer', h('kbd', {}, '\u21b5')] : [icon('send')]));
-    const k = (t) => h('kbd', {}, t);
-    f.hint.replaceChildren(...(busy ? [k('\u21e7\u21b5'), ' new line'] : [k('\u21b5'), ' send', h('i', {}, '\u00b7'), k('\u21e7\u21b5'), ' new line']));
+    // The poll calls this again and again: the buttons are rewritten only when the mode changes, so a click that is in flight is not lost to a redraw.
+    if (f.steerBusy !== busy) {
+      f.steerBusy = busy;
+      f.afterBtn.hidden = !busy;
+      f.afterBtn.replaceChildren('Queue', h('kbd', {}, '\u2325\u21b5'));
+      f.composer.classList.toggle('busy', busy);
+      f.ta.placeholder = busy ? 'Steer the task now, or queue a message for after this turn\u2026' : 'Message this task\u2026';
+      f.sendBtn.className = busy ? 'btn small steerbtn' : 'btn round';
+      f.sendBtn.title = busy ? 'Deliver this message as soon as it is safe (Enter)' : 'Send';
+      f.sendBtn.setAttribute('aria-label', busy ? 'Steer now' : 'Send');
+      f.sendBtn.replaceChildren(...(busy ? ['Steer', h('kbd', {}, '\u21b5')] : [icon('send')]));
+      const k = (t) => h('kbd', {}, t);
+      f.hint.replaceChildren(...(busy ? [k('\u21e7\u21b5'), ' new line'] : [k('\u21b5'), ' send', h('i', {}, '\u00b7'), k('\u21e7\u21b5'), ' new line']));
+    }
     // A pending bubble exists only until delivery. The conversation event renders the delivered message.
     const items = waitingMessages(a);
     if (!items.length) {
@@ -1484,7 +1490,7 @@
       return h('div', { class: 'msg you pending', title: m.note || '' }, h('span', { class: 'you-t', dir: 'auto' }, m.text), remove);
     }));
     keepPend();
-    if (stick) b.scrollTop = b.scrollHeight;
+    if (stick) b.scrollTo({ top: b.scrollHeight, behavior: 'instant' });
   }
   // ---- MCP Apps (read-only viewer): a tool's interactive app runs in a sandboxed frame with no access to this page ----
   // The frame has no same-origin rights, so the cookie and token are out of its reach. This page is the host: it
@@ -1678,7 +1684,7 @@
     }
     const first = [...b.children].find((n) => n.dataset && n.dataset.seq);
     if (first) { f.firstSeq = Number(first.dataset.seq); f.more = true; paintEarlier(f); }
-    b.scrollTop = Math.max(0, t0 - (h0 - b.scrollHeight));
+    b.scrollTo({ top: Math.max(0, t0 - (h0 - b.scrollHeight)), behavior: 'instant' });
   }
   function openFeed(id) {
     const es = new EventSource('/api/agents/' + id + '/events?tail=' + FEED_TAIL);
@@ -1698,7 +1704,7 @@
           drawEvent(ev, false);
         }
       } finally { f.batch = false; }
-      if (stick || f.forceStick) { b.scrollTop = b.scrollHeight; f.forceStick = false; f.unseen = 0; } else f.unseen = (f.unseen || 0) + f.batchSeen;
+      if (stick || f.forceStick) { b.scrollTo({ top: b.scrollHeight, behavior: 'instant' }); f.forceStick = false; f.unseen = 0; } else f.unseen = (f.unseen || 0) + f.batchSeen;
       if (stick || f.forceStick) trimFeed(f); // never while you read older messages above
       paintEarlier(f);
       paintJump(); updateActivity();
@@ -1712,6 +1718,8 @@
     if (!f.typing) f.typing = h('div', { class: 'typing', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('span', { class: 'typing-l' }, 'Working'));
     f.body.append(f.typing); keepPend();
   }
+  // Smooth scrolling to a place, unless the person asked for less motion (an explicit smooth ignores the CSS rule).
+  function glide(b, top) { b.scrollTo({ top, behavior: window.CullyPrefs && window.CullyPrefs.reduced() ? 'instant' : 'smooth' }); }
   // The "Latest" button appears when you have scrolled up, and counts what arrived since.
   function paintJump() {
     const f = S.feed; if (!f || !f.jump) return;
@@ -1757,7 +1765,7 @@
         d.files.length > 3 ? h('span', { class: 'faint small' }, '+' + (d.files.length - 3) + ' more') : null);
       const stick = f.body.scrollTop + f.body.clientHeight >= f.body.scrollHeight - 80;
       last.after(bar);
-      if (stick) f.body.scrollTop = f.body.scrollHeight;
+      if (stick) f.body.scrollTo({ top: f.body.scrollHeight, behavior: 'instant' });
     }, 600);
   }
   // A stopped task gets a marker at the end of its conversation: what was kept, and the way to carry on. Resume uses
@@ -1816,8 +1824,9 @@
     if (f.stopEl && f.stopEl.isConnected) return;
     // The marker only records the moment; the one way to carry on is the Resume button in the bar under the conversation.
     f.stopEl = h('div', { class: 'rule turnend stopped' }, h('span', { class: 'tglyph' }, '■'), 'Stopped', h('span', { class: 'faint' }, 'its work so far is kept on the branch'));
+    const nearEnd = f.body.scrollTop + f.body.clientHeight >= f.body.scrollHeight - 60; // someone reading older messages is not pulled down
     f.body.append(f.stopEl); keepPend();
-    f.body.scrollTop = f.body.scrollHeight;
+    if (nearEnd) f.body.scrollTo({ top: f.body.scrollHeight, behavior: 'instant' });
   }
   // Messages waiting to be sent sit at the end of the conversation, after the typing dots.
   const keepPend = () => { const f = S.feed; if (f && f.stopEl && f.stopEl.parentNode === f.body && f.body.lastElementChild !== f.stopEl) f.body.append(f.stopEl); if (f && f.pend && f.pend.parentNode === f.body && f.body.lastElementChild !== f.pend) f.body.append(f.pend); };
@@ -1878,7 +1887,7 @@
     if (ev.kind === 'result' && !ev.failed) summariseTurn();
     keepPend();
     if (f.batch) { if (f.loaded && (ev.kind === 'text' || ev.kind === 'error')) f.batchSeen += 1; return; } // the batch scrolls and counts once
-    if (stick || f.forceStick) { b.scrollTop = b.scrollHeight; f.forceStick = false; f.unseen = 0; } else if (f.loaded && (ev.kind === 'text' || ev.kind === 'error')) f.unseen = (f.unseen || 0) + 1;
+    if (stick || f.forceStick) { b.scrollTo({ top: b.scrollHeight, behavior: 'instant' }); f.forceStick = false; f.unseen = 0; } else if (f.loaded && (ev.kind === 'text' || ev.kind === 'error')) f.unseen = (f.unseen || 0) + 1;
     paintJump();
   }
   // Tool calls as typed rows: an icon for what kind of thing it did, a spinner while it runs, a tick or a
@@ -1934,7 +1943,10 @@
     while (g.rows.childElementCount > FEED_KEEP_ROWS && !g.open.has(g.rows.firstElementChild)) g.rows.firstElementChild.remove(); // g.n still counts every call
     const parts = Object.entries(g.names).map(([k, v]) => toolLabel(k) + (v > 1 ? ' ×' + v : '')).join(', ');
     g.el.classList.toggle('running', g.open.size > 0);
-    g.sum.replaceChildren(h('span', { class: 'ts-state' }), h('b', { class: 'ts-main' }, (g.open.size ? 'Running ' : 'Ran ') + g.n + (g.n === 1 ? ' tool' : ' tools')), parts ? h('span', { class: 'ts-names' }, parts) : null, g.bad ? h('span', { class: 'ts-bad' }, 'with a failure') : null);
+    // the state dot stays in place, so its pulse does not restart (and blink) on every call and answer
+    let dot = g.sum.firstElementChild; if (!dot || !dot.classList.contains('ts-state')) { dot = h('span', { class: 'ts-state' }); g.sum.replaceChildren(dot); }
+    while (dot.nextSibling) dot.nextSibling.remove();
+    g.sum.append(h('b', { class: 'ts-main' }, (g.open.size ? 'Running ' : 'Ran ') + g.n + (g.n === 1 ? ' tool' : ' tools')), ...[parts ? h('span', { class: 'ts-names' }, parts) : null, g.bad ? h('span', { class: 'ts-bad' }, 'with a failure') : null].filter(Boolean));
     if (!f.batch) updateActivity();
   }
   // The agent's own plan, pinned above the chat and ticked off as it goes (the way Kiro shows its task
