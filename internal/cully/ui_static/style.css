@@ -573,7 +573,7 @@ details.rl .rbody { padding: 8px 4px 2px; }
 
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 14px 0; }
 .kpis .kpi { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--raised); }
-.kpis .kpi b { display: block; font: 600 var(--h1) var(--serif); color: var(--forest); }
+.kpis .kpi b { display: block; font: 600 var(--h1) var(--serif); color: var(--a-text); }
 .kpis .kpi span { color: var(--soft); font-size: var(--t-s); }
 
 /* library insights */

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make the large numbers on Session insights and the tab hover colour readable in dark mode.
+
 - Keep the New task Options popover inside the window, scrolling within itself, instead of letting its lower half run off the bottom of the screen.
 
 - Make the selected tab label (Sessions and Insights) and the counts on the Harness cards readable in dark mode and in the Graphite theme.

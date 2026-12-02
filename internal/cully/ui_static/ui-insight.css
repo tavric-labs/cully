@@ -630,6 +630,6 @@ html #view-dashboard .astat.hot b { color: var(--link); }
 /* Section tabs under a dashboard page title */
 .dtabs { display: flex; gap: 4px; margin: 2px 0 18px; border-bottom: 1px solid var(--line); }
 .dtabs a { padding: 8px 14px; margin-bottom: -1px; color: var(--soft); border-bottom: 2px solid transparent; font-weight: 500; }
-.dtabs a:hover { color: var(--forest); }
+.dtabs a:hover { color: var(--a-text); }
 .dtabs a.on { color: var(--a-text); border-bottom-color: var(--forest-hi); }
 .dashhead .toolbar { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
