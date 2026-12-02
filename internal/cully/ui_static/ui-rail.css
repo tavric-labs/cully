@@ -1,0 +1,77 @@
+/* Left rail, redesigned: a calm column of task cards. Loaded last so it wins over the older rail rules.
+   Status reads from a dot and a thin accent bar, groups carry a colour and a count, and the figures
+   (context, limits, tokens) sit in one compact card above the list. */
+#view-agents .rail { background: var(--surface); padding-bottom: 8px; }
+
+/* New task and filter */
+#view-agents .newbtn {
+  margin: 14px 14px 2px; height: 40px; border-radius: 12px; font-size: var(--t-s); font-weight: 600; gap: 8px;
+  background: linear-gradient(180deg, var(--forest-hi), var(--forest)); color: var(--on-primary); border: 0;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--forest-deep) 40%, transparent), inset 0 1px 0 rgb(255 255 255 / .16),
+    0 -14px 0 0 var(--surface), 0 6px 0 0 var(--surface);
+}
+#view-agents .newbtn:hover { filter: brightness(1.07); background: linear-gradient(180deg, var(--forest-hi), var(--forest)); }
+#view-agents .newbtn .i { color: inherit; width: 16px; height: 16px; }
+#view-agents .railfilter {
+  margin: 10px 14px 0; height: 34px; border-radius: 10px; padding: 0 12px; border: 1px solid transparent;
+  background: var(--surface2); box-shadow: none; transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+#view-agents .railfilter:hover { background: color-mix(in srgb, var(--surface2) 80%, var(--raised)); }
+#view-agents .railfilter:focus { background: var(--raised); border-color: var(--line2); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest-hi) 22%, transparent); }
+
+/* Figures card: context, limits, tokens as one grouped list */
+#view-agents #taskpanel { margin: 12px 14px 0; padding: 0; }
+#view-agents #taskpanel .tp-body { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); overflow: hidden; box-shadow: 0 1px 0 rgb(0 0 0 / .02); }
+#view-agents #taskpanel .tp-body > .tp-sec { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; padding: 0 12px; }
+#view-agents #taskpanel .tp-body > .tp-sec:first-child { border-top: 0; }
+#view-agents #taskpanel .tp-body > .tp-sec[open] { padding-bottom: 12px; background: color-mix(in srgb, var(--surface2) 45%, transparent); }
+#view-agents #taskpanel .tp-sec > summary { min-height: 38px; border-radius: 0; gap: 8px; }
+#view-agents #taskpanel .tp-h { white-space: nowrap; font: 600 var(--t-xs) var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+#view-agents #taskpanel .tp-sec:hover > summary .tp-h { color: var(--ink); }
+#view-agents #taskpanel .tp-hint { text-transform: none; letter-spacing: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--t-s) var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); }
+#view-agents #taskpanel .tp-sec > summary::before { order: 3; margin-left: 4px; }
+
+/* Groups */
+#view-agents #rail { padding: 4px 10px 24px; }
+#view-agents .grp { margin: 18px 6px 6px; gap: 8px; font-size: 11px; letter-spacing: .08em; }
+#view-agents .grp::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+#view-agents button.grp[data-gkey="waiting"]::before { background: var(--amber); }
+#view-agents button.grp[data-gkey="working"]::before { background: var(--state-working); }
+#view-agents button.grp[data-gkey="finished"]::before { background: var(--state-done); }
+#view-agents .grp .n { height: 18px; min-width: 20px; border-radius: var(--r-pill); background: var(--surface2); color: var(--soft); font-variant-numeric: tabular-nums; }
+#view-agents .grp.attn { color: var(--ink); }
+#view-agents .grp.attn .n { background: var(--amber); color: var(--warn-on); }
+
+/* Task cards */
+#view-agents #rail .item {
+  position: relative; margin: 0 0 4px; padding: 10px 12px 10px 14px; row-gap: 4px; border-radius: 12px; border: 1px solid transparent;
+  background: transparent;
+}
+#view-agents #rail .item::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: transparent; transition: background var(--dur) var(--ease); }
+#view-agents #rail .item:hover { background: var(--surface2); }
+#view-agents #rail .item.sel, #view-agents #rail .item.sel:hover { background: var(--raised); border-color: var(--line2); box-shadow: 0 1px 3px rgb(0 0 0 / .06), 0 0 0 1px color-mix(in srgb, var(--forest-hi) 10%, transparent); }
+#view-agents #rail .item.sel::before { background: var(--forest-hi); }
+#view-agents #rail .item.attn.sel::before, #view-agents #rail .item.ask::before { background: var(--amber); }
+#view-agents #rail .item.attn.sel { box-shadow: 0 1px 3px rgb(0 0 0 / .06); }
+#view-agents #rail .item.ask { background: color-mix(in srgb, var(--peach) 55%, var(--surface)); box-shadow: none; }
+#view-agents #rail .item .r1 { gap: 10px; align-items: flex-start; font-size: var(--t-s); font-weight: 550; line-height: 1.35; }
+#view-agents #rail .item .r1 .dot { width: 9px; height: 9px; margin-top: 5px; }
+#view-agents #rail .item .r1 .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; text-wrap: pretty; }
+#view-agents #rail .item .r2 { margin-left: 19px; font-size: var(--t-xs); color: var(--soft); }
+#view-agents #rail .item .r3 { grid-column: 1 / -1; justify-content: flex-start; margin: 0 0 0 19px; }
+#view-agents #rail .item .chip { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--faint); padding: 0; }
+#view-agents #rail .item.sel .r1 { font-weight: 650; }
+
+/* Interrupted-by-restart cards keep the same shape */
+#view-agents #rail .item.intr { padding: 12px 14px; background: var(--raised); border-color: var(--line); }
+#view-agents #rail .item.intr::before { background: var(--state-stopped); }
+#view-agents #rail .hint { margin: 8px 6px; padding: 14px; border: 1px dashed var(--line2); border-radius: 12px; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) { #view-agents #rail .item, #view-agents #rail .item::before, #view-agents .railfilter { transition: none; } }
+
+/* The older fluid rule paints the selected row solid green; keep the green but as a soft wash with the accent bar */
+#view-agents #rail .item.sel:not(.ask) {
+  background: color-mix(in srgb, var(--green) 38%, var(--raised)); border-color: color-mix(in srgb, var(--forest-hi) 22%, transparent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / .05);
+}
+#view-agents #rail .item.sel:not(.ask) .r3, #view-agents #rail .item.sel:not(.ask) .r3 .chip { color: var(--soft); }
