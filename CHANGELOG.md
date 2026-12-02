@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update the task panel snapshot test for the rail sections that were removed, so it no longer expects "Other harnesses".
+
 - Show toasts at the top centre instead of the top-right corner, where they covered the page's main action (New task, Refresh, New agent, Watching and More) for as long as they stayed up.
 
 - Show "Open now" on Sessions as soon as the sessions answer arrives instead of waiting behind the rest of the page's first refresh (it stayed on "Looking for open sessions…" for seconds on a slow load).

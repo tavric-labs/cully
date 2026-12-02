@@ -76,7 +76,7 @@ func TestOpenSessionsCarryTheirSnapshotAndLimitsAreGatheredAcrossHarnesses(t *te
 
 func TestTaskPanelShowsContextLimitsTokensAndEveryHarness(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"function drawTaskPanel", "Context window", "Usage limits", "Last 5 hours", "Last 7 days", "Tasks today", "Tasks this week", "Other harnesses", "Cursor does not record usage limits", "function snapChip", "'#/task/'", "/details/", "/api/limits"} {
+	for _, want := range []string{"function drawTaskPanel", "Context window", "Usage limits", "Last 5 hours", "Last 7 days", "Tasks today", "Tasks this week", "Cursor does not record usage limits", "function snapChip", "'#/task/'", "/details/", "/api/limits"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}
