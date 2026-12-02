@@ -556,7 +556,7 @@
     const railSig = kids.map(nodeSig).join('');
     if (rail.sigOfKids !== railSig || rail.childElementCount !== kids.length) {
       rail.sigOfKids = railSig;
-      rail.replaceChildren(...kids);
+      syncKids(rail, kids, (n) => n.getAttribute('href') || n.dataset.gkey || n.tagName + n.className + (n.textContent || '').slice(0, 60)); // only the rows that changed are replaced: a hovered or focused row stays
       if (scroller && scroller.scrollTop !== keepTop) scroller.scrollTop = keepTop;
       if (keepHref) { const el = [...rail.querySelectorAll('a.item')].find((x) => x.getAttribute('href') === keepHref); if (el) el.focus({ preventScroll: true }); }
       if (keepGroup) { const el = rail.querySelector('button.grp[data-gkey="' + keepGroup + '"]'); if (el) el.focus({ preventScroll: true }); }
@@ -2621,7 +2621,7 @@
       const head = [...(S.agents.length || queue.length ? [filterBar, CullyLists.bar('board', S.agents)] : []), errBanner, ...overlapBanner, noMatch];
       const oldCols = box.querySelector(':scope > .cols');
       // A poll that changes one card leaves the other lanes and cards as they are: no lost hover or text selection, no restarted transitions.
-      if (!empty && oldCols) { syncKids(oldCols, [...board.children], laneKey, patchLane); for (const n of [...box.childNodes]) if (n !== oldCols) n.remove(); oldCols.before(...head); } else { box.replaceChildren(...head, empty || board); if (!empty) for (const l of board.children) stamp(l); }
+      if (!empty && oldCols) { syncKids(oldCols, [...board.children], laneKey, patchLane); for (const n of [...box.childNodes]) if (n !== oldCols) n.remove(); oldCols.before(...head.filter(Boolean)); } else { box.replaceChildren(...head, empty || board); if (!empty) for (const l of board.children) stamp(l); }
     });
     CullyLists.refresh(); // decorate now: waiting for the next frame painted the board once without its checkboxes and over-limit note
   }

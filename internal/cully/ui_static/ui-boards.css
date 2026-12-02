@@ -121,6 +121,7 @@ html #board .bcol { gap: 0; }
 #board .bcard .bcard-link::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
 #board .bcard .bcard-link:focus-visible { outline: none; }
 #board .bcard .bcard-link { display: inline-block; padding-block: 4px; margin-block: -4px; } /* a 24px tall target for the card title */
+#board .bcard .bcard-link { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } /* the link is the title text: clamping the wrapper alone left a long title at seven lines */
 #board .bcard:has(.bcard-link:focus-visible) { outline: 2px solid var(--forest-hi); outline-offset: -3px; }
 #board .bcard:hover .bcard-link { text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
 #board .bcard :is(.bactions, .chip[title]) { position: relative; z-index: 1; }
