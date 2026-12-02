@@ -1028,6 +1028,8 @@
     }
   }
   async function drawTaskGraphPreview(a) {
+    // The left rail no longer shows the graph preview; the full graph stays under Task details.
+    return;
     const box = $('taskgraph');
     const key = [a.id, a.state, a.events, a.updated].join('|');
     if (box.hidden || box.dataset.key === key) return;
@@ -1080,6 +1082,8 @@
     return S.panelData;
   }
   async function drawTaskPanel(a) {
+    // The left rail no longer shows the "This task" panel (state, context, usage, harness).
+    return;
     const box = $('taskpanel');
     if (!box) return;
     if (!a) { box.replaceChildren(); return; }
