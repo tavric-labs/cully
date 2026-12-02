@@ -20,6 +20,8 @@
 #view-agents .sr, #view-agents .railtoggle .btnlbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* toasts: one global stack under the header (ui-shell.css), so they never cover the composer, the rail or the dashboard panels */
+/* With a task open the stack starts below the task header, so a toast never covers Stop, More or Details */
+body:has(#view-agents:not([hidden]) .agent-stage #ahead) #toasts.toasts { top: calc(var(--header-h) + 108px); }
 
 /* ---------- 2 left rail ---------- */
 #view-agents .rail { background: var(--surface); border-right: 1px solid var(--line); }
@@ -97,6 +99,7 @@
   background: var(--raised); cursor: pointer; font: 600 var(--t-s) var(--sans); color: var(--ink); list-style: none; box-shadow: var(--tk-shadow);
 }
 #view-agents .tp-wrap > summary::-webkit-details-marker { display: none; }
+#view-agents .tp-wrap-h { flex: none; white-space: nowrap; }
 #view-agents .tp-wrap > summary::before {
   content: ""; flex: none; width: 5px; height: 5px; border: solid var(--faint); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); margin: 0 4px 0 1px; transition: transform var(--dur) var(--ease);
 }
@@ -462,7 +465,7 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 #view-agents .agent-stage .msg .md-hr { margin: 18px 0; }
 
 /* message actions: quiet until hover or focus */
-#view-agents .agent-stage .msg-acts { position: absolute; top: 4px; right: 4px; display: flex; gap: 2px; padding: 1px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: var(--tk-shadow); opacity: 0; pointer-events: none; transition: opacity var(--dur-fast); font-family: var(--sans); }
+#view-agents .agent-stage .msg-acts { position: absolute; top: -15px; right: 4px; z-index: 1; display: flex; gap: 2px; padding: 1px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: var(--tk-shadow); opacity: 0; pointer-events: none; transition: opacity var(--dur-fast); font-family: var(--sans); }
 #view-agents .agent-stage .msg:hover .msg-acts, #view-agents .agent-stage .msg:focus-within .msg-acts, #view-agents .agent-stage .msg:focus .msg-acts { opacity: 1; pointer-events: auto; }
 #view-agents .agent-stage .macts { display: inline-flex; align-items: center; gap: 5px; min-height: var(--target); border: 0; background: transparent; color: var(--soft); font: var(--t-xs) var(--sans); padding: 2px 8px; border-radius: var(--r-s); cursor: pointer; }
 #view-agents .agent-stage .macts:hover { background: var(--surface2); color: var(--ink); }
@@ -745,7 +748,7 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 #view-agents .agent-stage .quick button:hover { background: var(--surface2); color: var(--ink); border-color: var(--line2); }
 /* one card: text on top, a quiet bar underneath with voice and key hints left, actions right. The card draws the ring. */
 #view-agents .agent-stage .composer { padding: 6px 0 0; max-width: none; margin: 0; display: block; }
-#view-agents .agent-stage .composer:focus-within { box-shadow: none; border-color: transparent; }
+#view-agents .agent-stage .composer:focus-within { box-shadow: none; border-color: transparent; outline: none; }
 #view-agents .agent-stage .composer .box {
   position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 12px 12px 8px 16px; border-radius: var(--r-xl);
   background: var(--raised); border: 1px solid var(--line2); box-shadow: var(--tk-shadow-up);
@@ -846,7 +849,7 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 .task-detail-nav[hidden] { display: none; }
 .task-detail-nav a { padding: 8px 12px; color: var(--soft); border-bottom: 2px solid transparent; font-weight: 600; text-decoration: none; }
 .task-detail-nav a[aria-current="page"] { color: var(--ink); border-color: var(--forest-hi); }
-#taskgraph { margin: 0 8px 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-m); }
+#taskgraph { margin: 0 14px 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-m); }
 .taskgraph-link { display: flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; font-size: var(--t-s); }
 .taskgraph-steps { display: grid; gap: 5px; margin: 8px 0 0; padding: 0; list-style: none; }
 .taskgraph-steps li { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: var(--t-xs); color: var(--soft); }
@@ -1176,7 +1179,6 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 #view-agents .gf-card { padding: 6px 10px; box-shadow: none; }
 #view-agents .gf-card .gf-line { margin: 2px 0; }
 #view-agents .gf-head .gf-show { opacity: 0; } #view-agents .gf-card:hover .gf-show, #view-agents .gf-show:focus-visible { opacity: 1; }
-/* changes: copy and open buttons stay out of the way until the file is hovered */
-#view-agents .sidebody .file .fhead { justify-content: flex-end; padding: 2px 8px; background: transparent; opacity: .5; transition: opacity var(--dur) var(--ease); }
-#view-agents .sidebody .file:hover .fhead, #view-agents .sidebody .file .fhead:focus-within { opacity: 1; }
+/* changes: copy and open buttons keep full contrast; fading them to half opacity dropped their text below 4.5:1 */
+#view-agents .sidebody .file .fhead { justify-content: flex-end; padding: 2px 8px; background: transparent; }
 #view-agents .sidebody .file .fhead .btn { height: var(--target); min-height: 0; font-size: var(--t-xs); padding: 0 8px; }

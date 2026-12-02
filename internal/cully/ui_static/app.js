@@ -933,7 +933,7 @@
   // ---------- agent view ----------
   function mountAgent(id) {
     const a = S.agents.find((x) => x.id === id);
-    if (!a) { $('taskgraph').hidden = true; drawTaskPanel(null); $('stage').replaceChildren(h('div', { class: 'empty gone' }, S.agentsLoaded ? h('div', {}, h('p', {}, 'This task is not running any more. It may have ended when Cully restarted, or been removed.'), h('p', {}, h('a', { class: 'btn small', href: '#/' }, 'See earlier tasks'), ' ', h('a', { class: 'btn ghost small', href: '#/' }, 'New task'))) : 'Loading task…')); return; }
+    if (!a) { $('taskgraph').hidden = true; drawTaskPanel(null); $('stage').replaceChildren(h('div', { class: 'empty gone' }, S.agentsLoaded ? h('div', {}, h('p', {}, 'This task is not running any more. It may have ended when Cully restarted, or been removed.'), h('p', {}, h('a', { class: 'btn small', href: '#/' }, 'See earlier tasks'), ' ', h('a', { class: 'btn ghost small', href: '#/new' }, 'New task'))) : 'Loading task…')); return; }
     const ahead = h('div', { class: 'ahead', id: 'ahead' });
     const sub = h('div', { class: 'sub2', id: 'sub2' });
     const ctxnote = h('div', { id: 'ctxnote' });
@@ -3358,7 +3358,7 @@
           h('div', { class: 'trow-line' },
             title,
             h('span', { class: 'tgist faint small', title: gist }, gist),
-            h('span', { class: 'tstate chip' + (t.closed ? '' : ' fs-' + tone) }, t.closed ? 'Closed' : st[0]),
+            h('span', { class: 'tstate chip' + (t.closed ? '' : ' fs-' + tone), title: t.closed ? 'Closed' : st[0] }, t.closed ? 'Closed' : st[0]),
             h('span', { class: 'faint small twhen' }, ago(t.updated)),
             h('span', { class: 'tact' },
               t.live ? h('a', { class: 'btn ghost small task-next', href: '#/task/' + t.live, 'aria-label': 'Open ' + t.title }, 'Open') : t.interrupted ? h('button', { type: 'button', class: 'btn ghost small task-next', title: 'Carry on in its own folder and branch, with the same checks and settings', 'aria-label': 'Resume ' + t.title, onclick: (e) => resumeTask(t, e.currentTarget) }, 'Resume') : h('button', { type: 'button', class: 'btn ghost small task-next', 'aria-label': (t.closed ? 'Reopen and continue ' : 'Continue ') + t.title, onclick: () => continueTaskDialog(t) }, t.closed ? 'Reopen and continue' : 'Continue'),

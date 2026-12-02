@@ -8,6 +8,20 @@
 
 - Sessions screens: draw the trend lines and the meter on the Session insights tiles (they were solid black blocks), give the filter menu plain rows instead of default button chrome, line up compact session rows, keep closed-terminal rows readable instead of faded, keep keyboard focus on the show/hide closed sessions link, align the session page's back link with the page, and fix unclear copy on the tiles, empty Evals and unsummarised sessions.
 
+- Stop a long state chip such as "Waiting on a tool: Bash" from running over the time in the Tasks list; it now truncates with the full text on hover.
+
+- Keep the "This task" label in the task rail on one line, and line the task graph card up with the rail's other cards.
+
+- Show the Copy path, Copy diff and editor buttons in the Changes view at full contrast instead of half faded.
+
+- Make the time on the selected task in the rail readable in light and dark mode.
+
+- Keep the message actions (Copy, Link) from covering the first line of a message, and drop the doubled focus outline around the follow-up composer.
+
+- Show toasts below the task header while a task is open so they no longer cover Stop, More and Details, and drop the success check from approval requests.
+
+- Make the "New task" link on the "task is not running any more" page open the New task composer instead of the task list.
+
 - Make the large numbers on Session insights and the tab hover colour readable in dark mode.
 
 - Keep the New task Options popover inside the window, scrolling within itself, instead of letting its lower half run off the bottom of the screen.

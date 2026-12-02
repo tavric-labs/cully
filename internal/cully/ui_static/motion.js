@@ -84,7 +84,7 @@
   const toasts = document.getElementById('toasts');
   if (toasts) new MutationObserver((muts) => {
     for (const m of muts) for (const n of m.addedNodes) {
-      if (n.nodeType !== 1 || !n.classList.contains('toast') || n.classList.contains('bad') || n.querySelector('.toast-check')) continue;
+      if (n.nodeType !== 1 || !n.classList.contains('toast') || n.classList.contains('bad') || n.classList.contains('urgent') || n.querySelector('.toast-check')) continue;
       const svg = document.createElementNS(NS, 'svg');
       svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'toast-check'); svg.setAttribute('aria-hidden', 'true');
       const p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5'); p.setAttribute('pathLength', '1');

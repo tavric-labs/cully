@@ -70,6 +70,8 @@
   border-color: transparent;
   box-shadow: inset 3px 0 var(--forest);
 }
+/* the soft grey of the time on a green row read below 4.5:1 in both themes */
+#view-agents #rail .item.sel:not(.ask) .r3, #view-agents #rail .item.sel:not(.ask) .r3 .chip { color: var(--green-ink); }
 #view-agents .compact-rail-toggle { display: none; }
 
 #board .tphead {
@@ -166,7 +168,7 @@
 .tasks-page .trow-line {
   display: grid;
   min-height: 52px;
-  grid-template-columns: minmax(140px, 1.15fr) minmax(90px, 1fr) minmax(105px, 11ch) 8ch minmax(110px, max-content);
+  grid-template-columns: minmax(140px, 1.15fr) minmax(90px, 1fr) minmax(120px, 13ch) 8ch minmax(110px, max-content);
   align-items: center;
   gap: var(--workspace-gap);
 }
@@ -191,7 +193,7 @@
 }
 .tasks-page .ttitle[aria-expanded="true"] .i { transform: none; }
 .tasks-page .ttitle:hover span { color: var(--link); }
-.tasks-page .trow-line .tstate { justify-self: start; max-width: 100%; }
+.tasks-page .trow-line .tstate { justify-self: start; max-width: 100%; display: block; overflow: hidden; text-overflow: ellipsis; }
 .tasks-page .trow-line .twhen { font-variant-numeric: tabular-nums; }
 .tasks-page .trow-line .tact { justify-content: flex-end; }
 .tasks-page .task-next.btn.ghost {
