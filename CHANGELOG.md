@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep the New task Options popover inside the window, scrolling within itself, instead of letting its lower half run off the bottom of the screen.
+
+- Make the selected tab label (Sessions and Insights) and the counts on the Harness cards readable in dark mode and in the Graphite theme.
+
 - Line the Setup pages up with the other pages' left margin and width, and keep tab and segmented-control widths from changing when you pick a different one.
 
 - Stop the top navigation from shifting sideways when you switch pages by keeping the active tab at the same text weight.

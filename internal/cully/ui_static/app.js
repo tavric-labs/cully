@@ -6116,6 +6116,15 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   }
 
+  // The Options popover opens under a button whose height on the page varies, so a fixed CSS limit can push its lower half
+  // past the window. Size it to the room that is actually below it, whenever it opens and when the window is resized.
+  function fitOptionsPop() {
+    const pop = document.querySelector('details[open] > .options-pop');
+    if (pop) pop.style.maxHeight = Math.max(200, window.innerHeight - pop.getBoundingClientRect().top - 16) + 'px'; // CSSOM: the page policy forbids inline style attributes
+  }
+  document.addEventListener('toggle', (e) => { if (e.target.open) fitOptionsPop(); }, true);
+  window.addEventListener('resize', fitOptionsPop);
+
   // ---------- polling ----------
   let lastStates = '';
   // One poll at a time. A slow server must not pile up requests every two seconds, and an older answer must not land

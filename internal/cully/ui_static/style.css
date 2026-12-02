@@ -652,7 +652,7 @@ a.rt { color: var(--ink); font-weight: 600; text-decoration: none; }
 .bhead2 h2 { margin: 0 0 2px; font: 600 var(--t-l, 24px) var(--serif); } .bhead2 p { margin: 0; max-width: 62ch; }
 .btiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .btile { padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--raised); display: grid; gap: 2px; }
-.btile b { font: 600 var(--t-xl) var(--serif); color: var(--forest); } .btile span { color: var(--soft); font-size: var(--t-s); }
+.btile b { font: 600 var(--t-xl) var(--serif); color: var(--a-text); } .btile span { color: var(--soft); font-size: var(--t-s); }
 .btile.waiting { background: var(--state-waiting-bg); border-color: transparent; } .btile.waiting b { color: var(--state-waiting-ink); }
 .bsec { margin-top: 26px; }
 .bsec-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 8px; }
