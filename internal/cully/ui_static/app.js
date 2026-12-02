@@ -171,6 +171,8 @@
   const STATE_WORDS = { preparing: 'Getting ready', working: 'Working', waiting: 'Needs you', done: 'Done', failed: 'Failed', stopped: 'Stopped', queued: 'Queued' };
   const stateLabel = (a) => (a && typeof a === 'object' ? a.phaseLabel || STATE_WORDS[a.state] || a.state || '' : STATE_WORDS[a] || a || '');
   const phaseCls = (a) => (a && typeof a === 'object' ? a.state + ' ph-' + (a.phase || a.state) : a + ' ph-' + a);
+  // A task for display: the live one when the page has it, else the state the advice carried (an archived or finished task is not in the list).
+  const agentOr = (id, state) => S.agents.find((x) => x.id === id) || state;
   // What to say a task was about, in one place so every list agrees. The summary comes first, then what you asked;
   // a last line such as "turn done" says nothing, and a raw error is clipped (the full text stays in the tooltip).
   const LOW_SIGNAL = /^(turn done|done|ok|okay|finished|complete|completed|stopped|started)\.?$/i;
@@ -4734,7 +4736,7 @@
           const tab = S.route.kind === 'terminal' ? 'terminal' : 'agents';
           let body;
           if (tab === 'terminal') { const text = await api('/api/panel/suggestions?repo=' + encodeURIComponent(S.opts.repo || '')); body = renderText('suggestions', text); } else body = renderAdvisor(data);
-          const extras = tab === 'agents' ? await Promise.all([evalFactsCard(), adviceBoard(again)]) : [];
+          const extras = tab === 'agents' ? await Promise.all([evalFactsCard().catch((e) => { console.error('Cully: the eval facts card failed', e); return null; }), adviceBoard(again)]) : [];
           if (live()) out.replaceChildren(head(refreshBtn(again)), ...extras.filter(Boolean), ...(tab === 'agents' && !data.length ? [] : [body]));
         } else {
           const [auto, history] = await Promise.all([scoutAuto(again), scoutHistory()]);
@@ -4760,7 +4762,8 @@
     } catch (e) {
       // a programming error (data in a shape the page did not expect) is not shown as raw engine text
       const odd = e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError;
-      if (live()) out.replaceChildren(head(), failCard(odd ? new Error('The server sent data this page did not expect, so it could not be drawn. Try again; if it keeps happening, reload the page.') : e, again));
+      if (odd) console.error('Cully: could not draw the ' + name + ' page', e); // the page shows a plain sentence; the cause stays in the console
+      if (live()) out.replaceChildren(head(), failCard(odd ? new Error('Could not draw the ' + title + ' page: ' + ((e && e.message) || String(e)) + '. The server sent data in a shape this page does not handle. Reload to try again; if it keeps happening, report this message.') : e, again));
     }
   }
   function mountDashboard(name) {

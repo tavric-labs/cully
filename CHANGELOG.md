@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.
+
 - Mark a tool call finished in the task chat as soon as its own result arrives, even when several calls run at once or the turn ends without an answer, so rows no longer spin forever and the group no longer says "Running" after everything is done.
 
 - Show the Cully mark and the name "Cully" on the agent's messages in the task chat instead of the harness name; the harness stays in the tooltip.
