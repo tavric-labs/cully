@@ -24,6 +24,8 @@
 
 - Keep the Tasks board and list steady while they update: a refresh now changes only the lanes and rows that changed, so hover, focus, an open row and selections stay put, and the Working lane no longer jumps for a moment as its over-limit note is redrawn. The list also refreshes itself every few seconds, relative times stay current, and its columns line up from row to row.
 
+- Make page changes feel immediate and steady: following a nav link no longer freezes the page for most of a second before it cross-fades, the new page no longer dips to blank during the fade, hover and press feedback lands inside 100ms, and the 2-second refresh no longer rebuilds the whole task list or the task header (so a click or hover on Stop and More is not lost mid-press). The Home and End jump in a task honours reduced motion.
+
 - Stop the task header from shifting when you click Stop: the button keeps the width of "Stop now", so Watching, Task details and More stay where they are.
 
 - Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.

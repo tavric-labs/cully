@@ -27,7 +27,7 @@
      prefers-reduced-motion zeroes the durations (below), so anything built on these tokens stops moving. */
   --dur-fast: 100ms; --dur-base: 160ms; --dur-slow: 240ms;
   --ease-out: cubic-bezier(.2, 0, 0, 1); --ease-in: cubic-bezier(.4, 0, 1, 1); --ease-in-out: cubic-bezier(.4, 0, .2, 1);
-  --ease: var(--ease-out); --dur: var(--dur-base);
+  --ease: var(--ease-out); --dur: var(--dur-fast); /* --dur is the hover, press and focus transition: feedback inside 100ms */
 
   /* density: Comfortable is the default, html[data-density="compact"] (below) shrinks rows, paddings and the type step */
   --d-ctl: 34px;        /* primary control height */

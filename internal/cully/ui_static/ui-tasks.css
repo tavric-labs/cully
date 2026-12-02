@@ -133,7 +133,7 @@ body:has(#view-agents:not([hidden]) .agent-stage #ahead) #toasts.toasts { top: c
 #view-agents .hero-composer {
   background: var(--raised); border: 1px solid var(--line2); border-radius: var(--r-xl); padding: 16px 18px 12px;
   box-shadow: var(--tk-shadow-up);
-  transition: border-color var(--dur) var(--ease), box-shadow 220ms var(--ease);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur-slow) var(--ease);
 }
 #view-agents .hero-composer:hover { border-color: var(--faint); }
 #view-agents .hero-composer:focus-within { border-color: var(--forest-hi); box-shadow: var(--tk-shadow-up), 0 0 0 4px var(--focus); }
@@ -244,7 +244,7 @@ body:has(#view-agents:not([hidden]) .agent-stage #ahead) #toasts.toasts { top: c
 .cx-field { display: flex; flex-direction: column; gap: 3px; font: var(--t-xs) var(--sans); color: var(--soft); }
 .cx-in { min-height: 30px; padding: 4px 8px; color: var(--ink); background: var(--surface); border: 1px solid var(--line2); border-radius: var(--r-s); font: var(--t-s) var(--sans); }
 .cx-in:focus-visible, .cx-btn:focus-visible, .cx-x:focus-visible, .cx-link:focus-visible, .cx-use:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 1px; }
-@media (prefers-reduced-motion: no-preference) { .cx-pop { animation: cx-in .12s ease-out; } }
+@media (prefers-reduced-motion: no-preference) { .cx-pop { animation: cx-in var(--dur-base) var(--ease); } }
 @keyframes cx-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* section headings on the new-task page */

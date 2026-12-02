@@ -4,7 +4,7 @@
 .sy-name { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sy-name input { min-width: 160px; }
 .sy-prog { display: grid; gap: 4px; }
-.sy-bar { height: 8px; border-radius: 4px; background: var(--accent, #174c38); transition: width 0.4s ease; }
+.sy-bar { height: 8px; border-radius: 4px; background: var(--accent, #174c38); transition: width var(--dur-slow) var(--ease); }
 .sy-prog { background: var(--line, rgba(127, 127, 127, 0.2)); border-radius: 4px; padding: 0 0 4px; }
 .sy-prog > span { padding: 0 2px; }
 .sy-indet { animation: sy-pulse 1.4s ease-in-out infinite; }

@@ -57,6 +57,6 @@
 .bgw-runlog { max-height: 420px; overflow: auto; }
 .bgw-group > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; padding: 6px 0; text-transform: none; letter-spacing: 0; margin: 18px 2px 8px; font: 650 var(--t-m) var(--font-ui, inherit); }
 .bgw-group > summary::-webkit-details-marker { display: none; }
-.bgw-group > summary::before { content: '\25B8'; color: var(--soft); font-size: 12px; transition: transform .12s; }
+.bgw-group > summary::before { content: '\25B8'; color: var(--soft); font-size: 12px; transition: transform var(--dur-base) var(--ease); }
 .bgw-group[open] > summary::before { transform: rotate(90deg); }
 .bgw-blurb { font-weight: 400; }
