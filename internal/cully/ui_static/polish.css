@@ -21,6 +21,8 @@ kbd { font-size: var(--t-xs); }
 @keyframes polish-in { from { opacity: 0; } to { opacity: 1; } }
 .view:not([hidden]) > *, .stage > * { animation: polish-in 200ms var(--ease) both; }
 .feed > *, .fresh { animation-duration: 200ms; }
+/* a page change that cross-fades through the View Transitions API (motion.js sets .has-vt) must not also fade its content in from nothing: that dipped to a blank page, and again when the transition ended */
+html.has-vt .view:not([hidden]) > * { animation: none; }
 
 /* shell: top bar */
 

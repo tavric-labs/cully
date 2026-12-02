@@ -12,6 +12,7 @@
   const EASE = 'cubic-bezier(.2, 0, 0, 1)';
 
   // ---------- page transitions ----------
+  if (document.startViewTransition) document.documentElement.classList.add('has-vt');
   let vt = false;
   document.addEventListener('click', (e) => {
     if (vt || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || reduced() || !document.startViewTransition) return;
@@ -19,12 +20,13 @@
     if (!a || a.target || a.hasAttribute('download') || a.getAttribute('href') === location.hash) return;
     vt = true;
     try {
-      const t = document.startViewTransition(() => new Promise((res) => {
-        // the app draws the new page inside its own hashchange handler; resolve once that has run and the frame is ready
-        const fin = () => raf(() => raf(res));
-        window.addEventListener('hashchange', fin, { once: true });
-        setTimeout(res, 700); // never hold the old picture: a link that does not change the hash resolves anyway
-      }));
+      // The listener is added now, not inside the callback: the link's hashchange can fire before the callback runs, and the page then sat frozen for the whole 700ms fallback.
+      const drawn = new Promise((res) => {
+        // the app draws the new page inside its own hashchange handler, added earlier, so it has run by now. No rAF here: frames are held back until this promise settles, so waiting on one only ever hit the fallback.
+        window.addEventListener('hashchange', () => res(), { once: true });
+        setTimeout(res, 400); // never hold the old picture: a link that does not change the hash resolves anyway
+      });
+      const t = document.startViewTransition(() => drawn);
       const clear = () => { vt = false; };
       t.finished.then(clear, clear);
       t.ready.catch(() => { /* skipped: the page is already updated */ });
