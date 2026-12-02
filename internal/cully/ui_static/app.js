@@ -2557,7 +2557,7 @@
     S.boardErr = '';
     try { queue = await api('/api/queue'); S.lastQueue = queue; } catch (e) { S.boardErr = e.message; }
     const prefs = boardPrefs();
-    const sigOf = JSON.stringify([S.agents.map((a) => [a.id, a.state, waitingMessages(a).length, a.stuck && a.stuck.kind, a.stopReason, a.last, (a.files || []).length, a.updated, a.context && a.context.percent, a.group, a.option, a.usage && a.usage.tokens, a.harness && a.harness.status]), queue.map((x) => [x.id, x.error]), S.overlaps, prefs, S.finishedAll, S.boardErr, !!S.boardAdd, S.agentsLoaded, CullyLists.sig('board'), S.agents.map((a) => a.cost)]);
+    const sigOf = JSON.stringify([S.agents.map((a) => [a.id, a.state, waitingMessages(a).length, a.stuck && a.stuck.kind, a.stopReason, a.last, (a.files || []).length, a.updated, a.context && a.context.percent, a.group, a.option, a.usage && a.usage.tokens, a.harness && a.harness.status]), queue.map((x) => [x.id, x.error]), S.overlaps, prefs, S.finishedAll, S.boardErr, !!S.boardAdd, S.agentsLoaded, CullyLists.sig('board'), S.agents.map((a) => a.cost), Math.floor(Date.now() / 60000)]); // the minute keeps "7h 0m" and "2m ago" from going stale on a quiet board
     if (S.boardSig === sigOf && box.childElementCount) return;
     S.boardSig = sigOf;
     const repoName = (p) => p.split('/').filter(Boolean).pop() || p;
@@ -2617,7 +2617,49 @@
       box.addEventListener('dragstart', (e) => { const c = e.target.closest && e.target.closest('.bcard'); if (!c) return; S.dragging = c.dataset.drag || 'other'; box.dataset.drag = S.dragging; c.classList.add('dragging'); });
       box.addEventListener('dragend', () => { S.dragging = ''; delete box.dataset.drag; for (const c of box.querySelectorAll('.dragging, .bcol.over')) c.classList.remove('dragging', 'over'); });
     }
-    keepView(box, () => box.replaceChildren(...(S.agents.length || queue.length ? [filterBar, CullyLists.bar('board', S.agents)] : []), errBanner, ...overlapBanner, noMatch, empty || board));
+    keepView(box, () => {
+      const head = [...(S.agents.length || queue.length ? [filterBar, CullyLists.bar('board', S.agents)] : []), errBanner, ...overlapBanner, noMatch];
+      const oldCols = box.querySelector(':scope > .cols');
+      // A poll that changes one card leaves the other lanes and cards as they are: no lost hover or text selection, no restarted transitions.
+      if (!empty && oldCols) { syncKids(oldCols, [...board.children], laneKey, patchLane); for (const n of [...box.childNodes]) if (n !== oldCols) n.remove(); oldCols.before(...head); } else { box.replaceChildren(...head, empty || board); if (!empty) for (const l of board.children) stamp(l); }
+    });
+    CullyLists.refresh(); // decorate now: waiting for the next frame painted the board once without its checkboxes and over-limit note
+  }
+
+  // Makes the children of an on-screen container match a freshly built list, touching only what changed. A node whose markup is
+  // what it was when drawn stays where it is, so a poll never drops its hover, focus, open state or text selection. patch(old, fresh)
+  // may update a changed node in place (and say so); otherwise the new node replaces it. The text form is taken before lists.js
+  // decorates a node and is remembered on it, so the two stay comparable.
+  function stamp(n) { n.__sig = nodeSig(n); for (const c of n.querySelectorAll('.bcard, .tcard, .bcol-h')) c.__sig = nodeSig(c); }
+  function syncKids(parent, fresh, keyOf, patch) {
+    const keys = fresh.map(keyOf); const sigs = fresh.map(nodeSig); const want = new Set(keys); const have = new Map();
+    for (const n of [...parent.children]) { const k = keyOf(n); if (want.has(k) && !have.has(k)) have.set(k, n); else n.remove(); }
+    fresh.forEach((f, i) => {
+      const o = have.get(keys[i]); have.delete(keys[i]);
+      let use = f;
+      if (o && o.__sig === sigs[i]) use = o;
+      else if (o && patch && patch(o, f)) { use = o; use.__sig = sigs[i]; } else if (o) { o.replaceWith(f); stamp(f); } else stamp(f);
+      if (use.parentNode !== parent || parent.children[i] !== use) parent.insertBefore(use, parent.children[i] || null);
+    });
+  }
+  const cardKey = (n) => { const link = n.querySelector('a.bcard-link'); return n.dataset.qid || (link && link.getAttribute('href')) || n.dataset.lid || n.tagName + n.className + (n.textContent || '').slice(0, 60); }; // decorated cards gain a data-lid, so the link is the key both sides share
+  const laneKey = (n) => n.className.split(' ')[1];
+  // A changed lane keeps its own node and its folded state; only its heading and its cards are brought up to date.
+  function patchLane(o, f) {
+    const ob = o.querySelector(':scope > .bcol-body'); const fb = f.querySelector(':scope > .bcol-body'); const oh = o.querySelector(':scope > .bcol-h'); const fh = f.querySelector(':scope > .bcol-h');
+    if (!ob || !fb || !oh || !fh) return false;
+    if (f.dataset.all != null) o.dataset.all = f.dataset.all; else delete o.dataset.all;
+    const hs = nodeSig(fh); if (oh.__sig !== hs) { oh.replaceWith(fh); fh.__sig = hs; }
+    syncKids(ob, [...fb.children], cardKey);
+    return true;
+  }
+  function patchTaskLane(o, f) {
+    const ol = o.querySelector(':scope > .tlist'); const fl = f.querySelector(':scope > .tlist'); const oc = o.querySelector(':scope > summary .chip'); const fc = f.querySelector(':scope > summary .chip');
+    if (!ol || !fl || !oc || !fc) return false;
+    if (oc.textContent !== fc.textContent) oc.textContent = fc.textContent;
+    o.dataset.all = f.dataset.all;
+    syncKids(ol, [...fl.children], cardKey);
+    return true;
   }
 
   // A small score ring. Colour comes from classes, the arc from stroke-dasharray.
@@ -3314,7 +3356,11 @@
     body.replaceChildren();
     if (v === 'board') { S.boardSig = ''; renderBoard(); } else mountTasks(body);
   }
-  function refreshTasksPage() { if (tasksView() === 'board' && $('tbody')) renderBoard(); }
+  function refreshTasksPage() {
+    if (!$('tbody')) return;
+    if (tasksView() === 'board') renderBoard();
+    else if (S.tasksPoll && !document.hidden && Date.now() - (S.tasksPollAt || 0) > 5000) { S.tasksPollAt = Date.now(); S.tasksPoll(); } // the list is its own answer from the server: asked every 5 seconds, redrawn only when it changed
+  }
   async function mountTasks(stage) {
     const view = { period: S.taskPeriodAll || 'all', q: '', more: {}, open: new Set() };
     S.taskLaneShut = S.taskLaneShut || {};
@@ -3346,21 +3392,22 @@
         x.reason ? h('span', { class: 'faint small' }, 'Ended: ' + x.reason) : null,
         known ? h('a', { class: 'btn ghost small', href: '#/task/' + x.run }, 'Open') : null);
     };
-    async function draw(keep) { // keep: typing in the search re-filters what is loaded instead of asking the server on every key
+    async function draw(keep, poll) { // keep: typing in the search re-filters what is loaded instead of asking the server on every key; poll: a quiet refresh that changes nothing unless the answer changed
       const sequence = ++drawSequence, period = view.period;
       const cached = keep && view.cache && view.cacheKey === period;
       let all;
-      if (!cached) results.setAttribute('aria-busy', 'true');
+      if (!cached && !poll) results.setAttribute('aria-busy', 'true');
       try {
         all = cached ? view.cache : await api('/api/tasks?range=' + period);
       } catch (e) {
-        if (sequence !== drawSequence) return;
+        if (poll || sequence !== drawSequence) return;
         results.setAttribute('aria-busy', 'false');
         results.replaceChildren(h('div', { class: 'err', role: 'alert' }, 'Could not load tasks: ' + e.message + ' ',
           h('button', { type: 'button', class: 'btn ghost small', onclick: () => draw() }, 'Try again')));
         return;
       }
       if (sequence !== drawSequence) return;
+      if (!cached) { const sg = JSON.stringify(all) + '|' + period + '|' + Math.floor(Date.now() / 60000); if (poll && sg === view.pollSig) return; view.pollSig = sg; } // the minute keeps "5h ago" current
       view.cache = all; view.cacheKey = period;
       const q = CullyLists.text('tasks', view.q).trim().toLowerCase();
       const shown = CullyLists.order('tasks', all.filter((t) => CullyLists.keep('tasks', t))).filter((t) => !q || (t.title + ' ' + (t.summary || '') + ' ' + (t.last || '')).toLowerCase().includes(q));
@@ -3416,9 +3463,12 @@
       }
       if (showFilters && !cached) listControls.replaceChildren(CullyLists.bar('tasks', all));
       results.setAttribute('aria-busy', 'false');
-      results.replaceChildren(
-        shown.length ? h('div', { class: 'tlanes' }, ...order.filter(([k]) => by(k).length).map(lane)) : emptyCard(all.length ? 'No task matches' : 'No tasks yet', all.length ? 'Clear the search or filters to see them again.' : 'Describe what you want done and Cully starts an agent on it.', '', '#/new'));
+      const drawn = shown.length ? h('div', { class: 'tlanes' }, ...order.filter(([k]) => by(k).length).map(lane)) : emptyCard(all.length ? 'No task matches' : 'No tasks yet', all.length ? 'Clear the search or filters to see them again.' : 'Describe what you want done and Cully starts an agent on it.', '', '#/new');
+      const onScreen = results.querySelector(':scope > .tlanes');
+      // rows and groups that did not change stay as they are, so a refresh never drops hover, focus, an open row or the scroll position
+      keepView(results, () => { if (onScreen && shown.length) syncKids(onScreen, [...drawn.children], laneKey, patchTaskLane); else { results.replaceChildren(drawn); if (shown.length) for (const l of drawn.children) stamp(l); } });
     }
+    S.tasksPoll = () => draw(false, true);
     await draw();
   }
 

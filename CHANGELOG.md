@@ -20,6 +20,8 @@
 
 - Make the task chat follow a streaming answer exactly: new messages now land at the bottom at once instead of gliding there, which left the view up to 60 px short and one step from losing its place; the running-tools dot no longer restarts its pulse on every call, Latest, Home and End respect reduced motion, the Stop and Resume bars are not redrawn under a click, and a stopped marker no longer pulls you away from older messages.
 
+- Keep the Tasks board and list steady while they update: a refresh now changes only the lanes and rows that changed, so hover, focus, an open row and selections stay put, and the Working lane no longer jumps for a moment as its over-limit note is redrawn. The list also refreshes itself every few seconds, relative times stay current, and its columns line up from row to row.
+
 - Stop the task header from shifting when you click Stop: the button keeps the width of "Stop now", so Watching, Task details and More stay where they are.
 
 - Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.

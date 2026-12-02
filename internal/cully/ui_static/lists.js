@@ -788,5 +788,6 @@
     active(s) { return cur[s].ops.length > 0; },
     sig(s) { const p = P(s); return [p.g, p.s, p.view, cur[s].ops.map((o) => o.raw).join(' ')].join('|'); },
     order, bar,
+    refresh() { decorate(); }, // a redraw calls this at once, so the checkboxes, notes and headers are back before the next paint
   };
 })();
