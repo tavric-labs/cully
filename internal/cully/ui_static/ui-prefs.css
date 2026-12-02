@@ -174,5 +174,5 @@ html[data-motion="reduce"] .toast-check path, html[data-motion="reduce"] .ob-che
 
 /* ================= Preferences: compact rows ================= */
 .pf-root .pf-row { padding-top: 6px; padding-bottom: 6px; }
-.pf-root .pf-desc { margin: 0; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-root .pf-desc { margin: 0; max-width: none; }
 .pf-root .pf-sec { margin-bottom: var(--sp-4); }

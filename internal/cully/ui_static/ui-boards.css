@@ -140,7 +140,7 @@ html #board .bcol { gap: 0; }
 #board .bcard .bactions .btn:hover { background: var(--surface2); color: var(--ink); border-color: transparent; }
 #board .bcard .bactions .btn:not(.ghost) { font-weight: 600; }
 #board .bcard.queued .bactions .btn:first-child { background: var(--forest); color: var(--on-primary); padding: 2px 10px; }
-#board .bcard.queued .bactions .btn:first-child:hover { background: var(--forest-hi); }
+#board .bcard.queued .bactions .btn:first-child:hover { background: var(--btn-hi); }
 /* Board lanes are containers. When the actions would not fit on one line, the quiet buttons keep their icon only (a card
    with four or more actions under 340px, any card under 262px). The label stays the button's accessible name and its
    tooltip; the main action keeps its words. */
@@ -338,7 +338,7 @@ html #team .astat.hot b { color: var(--link); }
 #harness table.ptable th { border-bottom: 1px solid var(--line); }
 #harness table.ptable th:first-child { border-top-left-radius: var(--r-s); } #harness table.ptable th:last-child { border-top-right-radius: var(--r-s); }
 #harness table.ptable th.on, #harness table.ptable td.on { background: color-mix(in srgb, var(--forest-hi) 7%, var(--raised)); }
-#harness table.ptable th.on { color: var(--forest-hi); background: color-mix(in srgb, var(--forest-hi) 12%, var(--surface2)); }
+#harness table.ptable th.on { color: var(--link); background: color-mix(in srgb, var(--forest-hi) 12%, var(--surface2)); }
 #harness table.cmp td:first-child { color: var(--soft); white-space: nowrap; }
 #harness .cap { font-size: var(--t-xs); letter-spacing: .02em; padding: 1px 10px; }
 #harness .btiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }

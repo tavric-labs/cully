@@ -22,6 +22,12 @@
 
 - Make the "New task" link on the "task is not running any more" page open the New task composer instead of the task list.
 
+- Make links in task messages, the sorted Harness column heading, the share-link box, the numbered steps and the small accent links in task details readable in dark mode, Graphite and Harbor.
+
+- Keep white labels on buttons and badges readable when you point at them, in dark mode, Graphite, Harbor and every accent colour.
+
+- Show the full description under each Preference instead of cutting it off with an ellipsis.
+
 - Make the large numbers on Session insights and the tab hover colour readable in dark mode.
 
 - Keep the New task Options popover inside the window, scrolling within itself, instead of letting its lower half run off the bottom of the screen.
