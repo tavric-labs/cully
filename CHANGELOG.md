@@ -16,6 +16,8 @@
 
 - New task composer: the Options, tool, "How should it work?" and Templates/Recent/slash menus now stay inside the window at any height (opening upward or scrolling when there is no room below), Start shows a spinner while it starts and ignores a second Ctrl+Enter, the busy-slots message says where to queue, the unsent prompt survives a page reload, the follow-up box leaves more of the conversation visible in a short window, and dismissing the setup banner returns focus to the prompt.
 
+- Polish the task detail pages: the Summary, Checkpoints, Changes and Graph tabs show a loading state instead of a blank panel while they load; the header buttons stay put when a task finishes while you watch; the Changes match count no longer pushes Hand off and More left as you type a filter; the diff refreshes at most every two seconds while a task works; the plan head and an opening checkpoint show where focus and loading are.
+
 - Stop the task header from shifting when you click Stop: the button keeps the width of "Stop now", so Watching, Task details and More stay where they are.
 
 - Fix the Advisor page failing to load ("The server sent data this page did not expect") whenever there was advice to show: a helper that a refactor had removed is back. A page that still cannot be drawn now says what went wrong and logs the cause to the browser console instead of a vague sentence, and a failing eval-facts card no longer takes the whole Advisor page down.

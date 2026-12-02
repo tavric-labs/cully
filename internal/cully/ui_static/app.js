@@ -1296,7 +1296,8 @@
     const stopArmed = !!S.stopArmed && S.stopArmed.id === a.id && Date.now() - S.stopArmed.at < 4000;
     const nQueued = waitingMessages(a).length; const nAsks = (a.permissions || []).length;
     const stopEffect = 'Its work so far stays on its branch' + (nAsks ? '; the request waiting for you is denied' : '') + (nQueued ? '; ' + nQueued + (nQueued === 1 ? ' queued message is' : ' queued messages are') + ' dropped' : '') + '; anything it started is ended.';
-    const stop = h('button', { class: 'btn danger small', title: 'Stop this task. ' + stopEffect, onkeydown: (e) => { if (e.key === 'Escape' && stopArmed) { e.preventDefault(); e.stopPropagation(); S.stopArmed = null; drawAgentChrome(a); } }, onclick: () => {
+    if (!finished) S.stopSlot = a.id;
+    const stop = h('button', { class: 'btn danger small' + (finished ? ' stop-gone' : ''), title: 'Stop this task. ' + stopEffect, onkeydown: (e) => { if (e.key === 'Escape' && stopArmed) { e.preventDefault(); e.stopPropagation(); S.stopArmed = null; drawAgentChrome(a); } }, onclick: () => {
       if (stopArmed || window.CullyPrefs.get('confirmStop') === false) { S.stopArmed = null; api('/api/agents/' + a.id + '/stop', { method: 'POST' }).then(refresh).catch((x) => toast(x.message, true)); return; }
       S.stopArmed = { id: a.id, at: Date.now() }; drawAgentChrome(a);
       setTimeout(() => { if (S.stopArmed && Date.now() - S.stopArmed.at >= 3900) { S.stopArmed = null; const cur = S.agents.find((x) => x.id === a.id); if (cur && S.route && S.route.id === a.id) drawAgentChrome(cur); } }, 4000);
@@ -1324,7 +1325,7 @@
     const inChat = S.route.tab === 'chat';
     const taskLink = h('a', { class: 'btn ghost small', href: taskHref(a.id, inChat ? 'graph' : 'chat') }, icon(inChat ? 'branch' : 'send'), inChat ? 'Task details' : 'Back to chat');
     $('ahead').replaceChildren(railBtn, h('h2', { title: a.title }, a.title), h('span', { class: 'pill ' + phaseCls(a) }, dot(a), stateLabel(a)),
-      h('span', { class: 'sp' }, finished ? null : stopNote, ...(window.CullyInbox ? window.CullyInbox.taskTools(a) : []), taskLink, more, finished ? null : stop));
+      h('span', { class: 'sp' }, finished ? null : stopNote, ...(window.CullyInbox ? window.CullyInbox.taskTools(a) : []), taskLink, more, finished && S.stopSlot !== a.id ? null : stop)); // a task that finishes while you watch keeps Stop's place (hidden), so More and the rest do not jump
     keepBack($('ahead'), aheadKeep);
     drawContextNote(a);
     drawTaskPanel(a);
@@ -1950,9 +1951,11 @@
     const now = items.find((x) => x.s === 'in_progress');
     const open = f.planOpen != null ? f.planOpen : done < items.length;
     const bar = h('span', { class: 'fbar' }, fill(Math.round((done * 100) / items.length)));
+    const hadFocus = f.planEl.contains(document.activeElement); // the head is redrawn on every plan update: keep the keyboard where it was
     f.planEl.replaceChildren(h('button', { type: 'button', class: 'planhead', 'aria-expanded': String(open), onclick: () => { f.planOpen = !open; renderPlan(text); } },
       icon('check'), h('b', {}, 'Plan'), h('span', { class: 'faint small' }, done + ' of ' + items.length + ' done' + (now ? ', now: ' + now.c : '')), bar, h('span', { class: 'chev faint' }, open ? '⌄' : '›')),
       open ? h('ul', { class: 'planlist' }, ...items.map((x) => h('li', { class: 'p-' + x.s }, h('span', { class: 'pdot' }, x.s === 'completed' ? '✓' : x.s === 'in_progress' ? '●' : '○'), h('span', {}, x.c)))) : null);
+    if (hadFocus) { const ph = f.planEl.querySelector('.planhead'); if (ph) ph.focus({ preventScroll: true }); }
     updateActivity();
   }
   // One line that always says what the task is doing right now, or that it is your turn.
@@ -2272,6 +2275,7 @@
       st.view = next; if (sig === st.sig && st.L) { headline.textContent = G.headline(next, Date.now()); return; } st.sig = sig;
       draw();
     };
+    canvas.replaceChildren(h('div', { class: 'empty inline-busy', role: 'status' }, 'Loading the graph…')); // shown only if the wait passes ~350ms (ui-shell.css); draw() replaces it
     load();
     let version = a.state + '|' + a.events;
     const timer = setInterval(() => {
@@ -2303,6 +2307,7 @@
     S.diffKey = key;
     const refreshBtn = h('button', { class: 'btn ghost small sp', onclick: () => loadTaskDetails(a, true) }, icon('refresh'), 'Refresh');
     head.replaceChildren(h('span', {}, kind === 'changes' ? 'Changed since the task started' : kind === 'checkpoints' ? 'Saved versions of task files' : 'Where this task left off'), refreshBtn);
+    if (!body.firstElementChild) body.replaceChildren(h('div', { class: 'skeleton', 'aria-busy': 'true', role: 'status', 'aria-label': 'Loading' }, h('i'), h('i'), h('i'))); // a wait over ~350ms shows this (ui-shell.css); a quick load never flashes it
     try {
       if (kind === 'checkpoints') {
         const section = await checkpointSection(a);
@@ -2365,6 +2370,7 @@
       row.addEventListener('toggle', async () => {
         if (!row.open || diffBox.dataset.loaded) return;
         diffBox.dataset.loaded = '1';
+        diffBox.textContent = 'Loading the changes…'; diffBox.hidden = false; // the row opens at once; the text arrives when it has loaded
         try { diffBox.textContent = await api('/api/agents/' + a.id + '/checkpoints/' + c.n + '/diff'); diffBox.hidden = false; } catch (e) { diffBox.textContent = e.message; diffBox.hidden = false; }
       });
       list.append(row);
@@ -6247,7 +6253,14 @@
         drawAgentChrome(a);
         const sig = a.id + a.state + a.events;
         if (S.route.tab === 'chat') drawTaskGraphPreview(a);
-        else if (sig !== lastStates && S.route.tab === 'changes') loadTaskDetails(a, false);
+        else if (sig !== lastStates && S.route.tab === 'changes') { // a working task changes this every moment: the diff is rebuilt at most every 2s, the first change at once and the last one after the pause
+          if (S.diffTimer) S.diffPend = true;
+          else {
+            const id = a.id;
+            const cool = () => { S.diffTimer = setTimeout(() => { S.diffTimer = 0; const c = S.agents.find((x) => x.id === id); if (S.diffPend && c && S.route.name === 'agent' && S.route.id === id && S.route.tab === 'changes') { S.diffPend = false; loadTaskDetails(c, false); cool(); } }, 2000); };
+            S.diffPend = false; loadTaskDetails(a, false); cool();
+          }
+        }
         lastStates = sig;
       } else if (!$('stage').querySelector('.empty')) route();
     }

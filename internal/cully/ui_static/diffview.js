@@ -441,7 +441,7 @@
       const more = h('details', { class: 'menu rmore' }, h('summary', { title: 'File list, collapse all, review keys' }, 'More'),
         h('div', { class: 'menu-pop rmore-pop' }, treeBtn, toggleAll, keysBtn));
       more.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button.rm-item')) more.open = false; });
-      bar.append(stats, h('span', { class: 'sp' }), progressTxt, progress, h('span', { class: 'dbreak' }), modeBtns, q, h('span', { class: 'sp' }), handoff, more, status, pendingTxt);
+      bar.append(stats, h('span', { class: 'sp' }), progressTxt, progress, h('span', { class: 'dbreak' }), modeBtns, q, status, pendingTxt, h('span', { class: 'sp' }), handoff, more); // the match count sits beside the filter: after Hand off it pushed the buttons left as you typed
       syncAll(); syncViewed();
     }
     barDraw();

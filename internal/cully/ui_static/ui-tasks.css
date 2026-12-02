@@ -1188,3 +1188,6 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 .stoplabel { display: inline-grid; }
 .stoplabel > span { grid-area: 1 / 1; text-align: center; }
 .stoplabel > .off { visibility: hidden; }
+
+/* a task that finished while its page is open keeps the width of Stop, hidden, so the header buttons stay where they were */
+#ahead .btn.stop-gone { visibility: hidden; pointer-events: none; }
