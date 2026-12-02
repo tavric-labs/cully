@@ -3377,7 +3377,7 @@
       h('div', { class: 'seg task-period', role: 'group', 'aria-label': 'Task date range' }, ...periods.map(({ button }) => button)),
       h('div', { class: 'task-search' }, icon('search'), search));
     const listControls = h('div', { class: 'task-list-controls' });
-    const results = h('div', { class: 'task-results', 'aria-busy': 'true' });
+    const results = h('div', { class: 'task-results', 'aria-busy': 'true' }, h('div', { class: 'skeleton', 'aria-label': 'Loading tasks' }, h('i'), h('i'), h('i'))); // the first answer replaces it
     const wrap = h('div', { class: 'home tasks-page' }, filters, listControls, results);
     stage.replaceChildren(wrap);
     const shortDate = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -3463,7 +3463,7 @@
       }
       if (showFilters && !cached) listControls.replaceChildren(CullyLists.bar('tasks', all));
       results.setAttribute('aria-busy', 'false');
-      const drawn = shown.length ? h('div', { class: 'tlanes' }, ...order.filter(([k]) => by(k).length).map(lane)) : emptyCard(all.length ? 'No task matches' : 'No tasks yet', all.length ? 'Clear the search or filters to see them again.' : 'Describe what you want done and Cully starts an agent on it.', '', '#/new');
+      const drawn = shown.length ? h('div', { class: 'tlanes' }, ...order.filter(([k]) => by(k).length).map(lane)) : emptyCard(all.length ? 'No task matches' : 'No tasks yet', all.length ? 'Clear the search or filters to see them again.' : 'Describe what you want done and Cully starts an agent on it.', all.length ? '' : 'New task', '#/new');
       const onScreen = results.querySelector(':scope > .tlanes');
       // rows and groups that did not change stay as they are, so a refresh never drops hover, focus, an open row or the scroll position
       keepView(results, () => { if (onScreen && shown.length) syncKids(onScreen, [...drawn.children], laneKey, patchTaskLane); else { results.replaceChildren(drawn); if (shown.length) for (const l of drawn.children) stamp(l); } });
