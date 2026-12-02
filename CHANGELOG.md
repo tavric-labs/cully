@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop the top navigation from shifting sideways when you switch pages by keeping the active tab at the same text weight.
+
 - Keep the Go test suites independent of a `CULLY_STATE_DIR` set in the developer's environment, so fixtures no longer write to live Cully state.
 
 - Drop the duplicate "New task" button from the empty task list; the header already has one.

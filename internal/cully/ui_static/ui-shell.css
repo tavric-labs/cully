@@ -268,7 +268,7 @@ nav#nav > a, .navmore > summary {
   color: var(--hd-soft); display: flex; align-items: center; gap: 7px; cursor: pointer;
 }
 nav#nav > a:hover, .navmore > summary:hover { background: color-mix(in srgb, var(--hd-ink) 7%, transparent); color: var(--hd-ink); }
-nav#nav > a.active, .navmore.active > summary { background: color-mix(in srgb, var(--hd-ink) 10%, transparent); color: var(--hd-ink); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hd-ink) 6%, transparent); }
+nav#nav > a.active, .navmore.active > summary { background: color-mix(in srgb, var(--hd-ink) 10%, transparent); color: var(--hd-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hd-ink) 6%, transparent); }
 nav#nav > a.active::before, .navmore.active > summary::before {
   left: 14px; right: 14px; bottom: -11px; height: 2px; background: var(--amber);
   border-radius: 2px 2px 0 0; box-shadow: 0 -2px 10px color-mix(in srgb, var(--amber) 55%, transparent);
