@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tidy the Advisor page: style the suggestion filter chips (they were unstyled grey square buttons with the count glued to the label), keep each suggestion's buttons on one line so every row stacks the same way, and make the task groups and the list of quiet tasks panels like the Suggestions card, with the advice cards nested inside them without a second shadow.
+
 - Give every panel, stat tile and worker card on the Insights, Sessions, Harness, Setup, Improve, Agents and Inbox pages one design (same border, radius, shadow, padding, title and stat-number size). Lay the Insights Overview out as two equal columns instead of three boxes of three different heights, make the Usage limits card one short block per account, line up the three harness tiles, and use one padding for empty-state boxes.
 
 - Stop cutting the agent's messages off at 2000 characters in the task chat: a long answer is now shown whole (up to 30,000 characters, and a longer one says it was shortened). Tool calls and results keep their short previews.

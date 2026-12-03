@@ -72,3 +72,31 @@ html #view-dashboard .panelout .overview-grid > :first-child { grid-row: span 2;
 
 /* the Setup checklist boxes carry the same elevation as every other panel */
 html #setup .sx-list { box-shadow: var(--e1); }
+
+/* ===== Advisor ===== */
+/* The suggestion filter chips (All, Agent, Background job ...) had no style at all: raw grey square buttons with the count glued to the label. */
+.ssgroup { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-2) 0 0; }
+.ssf {
+  display: inline-flex; align-items: center; gap: 7px; min-height: var(--d-ctl-s, 28px); padding: 2px 12px;
+  border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--soft);
+  font: 500 var(--t-s)/1.2 var(--sans); cursor: pointer;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.ssf:hover { background: var(--surface2); color: var(--ink); }
+.ssf.on, .ssf[aria-pressed="true"] { background: var(--raised); border-color: var(--forest-hi); color: var(--ink); box-shadow: 0 0 0 1px var(--forest-hi) inset; } /* selected: colour and ring, never a heavier weight */
+.ssn { font-variant-numeric: tabular-nums; font-size: var(--t-xs); color: var(--soft); }
+
+/* A suggestion's buttons stay on one line: capped at 240px they wrapped, so "Archive" dropped under the others on rows with three
+   buttons and every row stacked differently. */
+.advact { flex-wrap: nowrap; max-width: none; align-items: center; }
+.advact > * { flex: none; white-space: nowrap; }
+
+/* The task groups, and the list of tasks with no advice, are panels like the Suggestions card above them. */
+html :is(#view-dashboard, #improve) :is(.group, .group.advquiet):not(.lib-card .group) {
+  padding: calc(var(--d-card-y) + 2px) var(--box-pad-x);
+  border: 1px solid var(--line); border-radius: var(--r-l); background: var(--raised); box-shadow: var(--e1);
+}
+/* an advice card sits inside its panel, so it is bordered (with its colour bar) but not shadowed again */
+html :is(#view-dashboard, #improve) .advcard { border-radius: var(--r-m); box-shadow: none; padding: var(--d-card-y) var(--sp-4); background: var(--raised); }
+/* an error line in a group spans the group, like everything else in it, instead of stopping short of the panel's edge */
+html :is(#view-dashboard, #improve) .group > p.err { max-width: none; }
