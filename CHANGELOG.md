@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Give Insights, the Inbox and Setup the same left and right page margins as Tasks, Sessions and the other pages: Insights ended 43px (144px on a 1920px screen) closer to the right edge, the Inbox applied its padding twice, and the Setup checklist was an 880px column on the left. The Insights content now ends at the shared right edge on every screen width.
+
+- Play the soft two-note chime for notifications by default (it was off), and always chime for a request to approve a tool call, even with Play a sound switched off (quiet hours, a muted task, or switching approval alerts off still silence it). Settings you have already saved are kept.
+
 - Stop the New task box ignoring a pasted image and a dropped file: a pasted image now says images cannot be sent from this page yet, a small dropped text file is added to the prompt as a fenced block, and an image, an over-large or a binary file is refused with a message naming it (before, the box did nothing and the browser could open the dropped file in place of the page).
 
 - Speaking into the follow-up box of a running task no longer sends what was heard by itself: the words go into the box to read first, because that box has no visible "Start as soon as I stop talking" setting. The microphone button's tooltip also goes back to "Speak the task" after a recording instead of keeping "Turning it into text…" or "Listening".
@@ -13,8 +17,6 @@
 - Stop cutting the agent's messages off at 2000 characters in the task chat: a long answer is now shown whole (up to 30,000 characters, and a longer one says it was shortened). Tool calls and results keep their short previews.
 
 - Update the task panel snapshot test for the rail sections that were removed, so it no longer expects "Other harnesses".
-
-- Show toasts at the top centre instead of the top-right corner, where they covered the page's main action (New task, Refresh, New agent, Watching and More) for as long as they stayed up.
 
 - Show "Open now" on Sessions as soon as the sessions answer arrives instead of waiting behind the rest of the page's first refresh (it stayed on "Looking for open sessions…" for seconds on a slow load).
 

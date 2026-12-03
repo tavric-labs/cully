@@ -28,7 +28,7 @@
   }
   const prefs = () => { try { return Object.assign({ needs: true, failed: true, finished: true, volume: 4 }, JSON.parse(localStorage.getItem(PKEY) || '{}')); } catch (_) { return { needs: true, failed: true, finished: true, volume: 4 }; } };
   const setPrefs = (p) => { try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch (_) { /* storage blocked */ } };
-  const nprefs = () => { try { return Object.assign({ desktop: false, sound: false, flash: true, approvals: true }, JSON.parse(localStorage.getItem(NKEY) || '{}')); } catch (_) { return { desktop: false, sound: false, flash: true, approvals: true }; } };
+  const nprefs = () => { try { return Object.assign({ desktop: false, sound: true, flash: true, approvals: true }, JSON.parse(localStorage.getItem(NKEY) || '{}')); } catch (_) { return { desktop: false, sound: false, flash: true, approvals: true }; } };
   const setN = (k, v) => { try { localStorage.setItem(NKEY, JSON.stringify({ ...nprefs(), [k]: v })); } catch (_) { /* storage blocked */ } };
   const keysOff = () => { try { return localStorage.getItem('cully-keys') === 'off'; } catch (_) { return false; } };
   window.addEventListener('storage', (e) => { if (e.key === KEY) { st = load(); changed(); } });
@@ -385,7 +385,7 @@
     else desktop('other', null, false, clip(title, 80));
   }
   let audio = null;
-  // A soft two-note chime made with WebAudio, quiet by default and off until you turn it on.
+  // A soft two-note chime made with WebAudio, quiet and on by default; the Sound setting turns it off.
   function chime(kind, force) {
     if (!force && !nprefs().sound) return;
     try {
@@ -439,7 +439,7 @@
         h('div', { class: 'row ib-dnd-btns' }, ...dndOptions.map(([l, ms]) => h('button', { type: 'button', class: 'btn ghost small', onclick: () => setDnd(typeof ms === 'function' ? ms() : ms) }, l)), dndOn() ? h('button', { type: 'button', class: 'btn small', onclick: () => setDnd(0) }, 'Turn off') : null)),
       h('div', { class: 'ib-block' }, h('b', {}, 'Desktop'), permissionBlock(), ...kinds),
       h('div', { class: 'ib-block' }, h('b', {}, 'Sound'),
-        sw('Play a soft chime', n.sound, (v) => { setN('sound', v); if (v) chime('finished', true); redraw(true); }, 'Off by default. Two quiet notes, no sound files.'),
+        sw('Play a soft chime', n.sound, (v) => { setN('sound', v); if (v) chime('finished', true); redraw(true); }, 'On by default. Two quiet notes, no sound files.'),
         h('label', { class: 'ib-vol' }, h('span', {}, 'Volume'), h('input', { type: 'range', min: '1', max: '10', step: '1', value: String(p.volume), 'aria-label': 'Chime volume', onchange: (e) => { setPrefs({ ...prefs(), volume: Number(e.target.value) }); chime('finished', true); } }))),
       h('div', { class: 'ib-block' }, h('b', {}, 'Other'),
         sw('Alert for approval requests', n.approvals, (v) => { setN('approvals', v); redraw(true); }, 'A message that stays until you answer, even with this tab open'),

@@ -684,8 +684,7 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 .ui-sign-in input { max-width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--raised); color: var(--ink); }
 
 /* ---- toasts: one stack under the header, centred, at most three; it never sits over the rail, the dashboard panels or the composer ---- */
-/* Toasts sit top-centre: in a corner they covered the page's main action (New task, Refresh, Stop, Watching) for their whole life. */
-#toasts.toasts { position: fixed; top: calc(var(--header-h) + 8px); right: auto; left: 50%; bottom: auto; transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; align-items: stretch; gap: 8px; pointer-events: none; }
+#toasts.toasts { position: fixed; top: calc(var(--header-h) + 8px); right: var(--sp-4); left: auto; bottom: auto; transform: none; width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; align-items: stretch; gap: 8px; pointer-events: none; }
 #toasts .toast { pointer-events: auto; max-width: none; overflow-wrap: anywhere; display: flex; align-items: center; gap: 12px; justify-content: space-between; cursor: default; animation: shell-toast var(--dur-slow) var(--ease-out) both; }
 #toasts .toast.has-action .btn { flex: none; }
 #toasts .toast:not(.has-action) { cursor: pointer; }

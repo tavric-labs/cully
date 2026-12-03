@@ -100,3 +100,21 @@ html :is(#view-dashboard, #improve) :is(.group, .group.advquiet):not(.lib-card .
 html :is(#view-dashboard, #improve) .advcard { border-radius: var(--r-m); box-shadow: none; padding: var(--d-card-y) var(--sp-4); background: var(--raised); }
 /* an error line in a group spans the group, like everything else in it, instead of stopping short of the panel's edge */
 html :is(#view-dashboard, #improve) .group > p.err { max-width: none; }
+
+/* ===== One horizontal frame for every page =====
+   Tasks, Sessions, Agents, Setup, Harness, Improve and Preferences share a centred frame: --page-max wide, --page-pad from the edges.
+   Three pages had drifted from it, so their content started or ended somewhere else than the rest of the app:
+   Insights ended 43px from the right edge (144px at 1920 wide, where the others end 300px in), the Inbox added its padding a second
+   time inside the frame (content at 96px instead of 60), and the Setup checklist was capped at 880px and hugged the left. */
+
+/* Insights keeps its left menu; its content now ends where every other page's content ends, and is as wide as the frame at most. */
+html #view-dashboard .panelout { padding-right: max(var(--page-pad), calc((100% - var(--page-max)) / 2)); }
+html #view-dashboard .panelout > * { max-width: var(--page-max); margin-left: auto; margin-right: 0; }
+html #view-dashboard .panelout > .overview-grid { margin-left: auto; margin-right: 0; } /* the Overview grid centred itself with a more specific rule of its own */
+
+/* Inbox: the page supplies the gutter once, like the other pages, instead of again inside the layout. */
+html #inbox.boardwrap { padding-inline: var(--page-pad); }
+html #inbox .ib-layout { padding-inline: 0; }
+
+/* Setup: the checklist spans the frame like its heading and tabs, not an 880px column on the left. */
+html #setup .su { max-width: none; }

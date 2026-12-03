@@ -5801,7 +5801,7 @@
   // ---------- notifications ----------
   const NOTIFY_KEY = 'cully-notify';
   function notifyPrefs() {
-    const base = { desktop: false, sound: false, flash: true, approvals: true };
+    const base = { desktop: false, sound: true, flash: true, approvals: true };
     try { return { ...base, ...JSON.parse(localStorage.getItem(NOTIFY_KEY) || '{}') }; } catch (_) { return base; }
   }
   function saveNotifyPrefs(p) { try { localStorage.setItem(NOTIFY_KEY, JSON.stringify(p)); } catch (_) { /* storage blocked */ } }
@@ -5812,8 +5812,8 @@
     if (Notification.permission === 'denied') return 'Desktop notifications are blocked for this site in your browser settings.';
     return '';
   }
-  function beep() {
-    if (window.CullyInbox) { window.CullyInbox.chime('ask'); return; } // a soft chime that follows the Sound setting
+  function beep(force) {
+    if (window.CullyInbox) { window.CullyInbox.chime('ask', force); return; } // a soft chime that follows the Sound setting; an approval request passes force
     try {
       const ctx = S.audio || (S.audio = new (window.AudioContext || window.webkitAudioContext)());
       const o = ctx.createOscillator(); const g = ctx.createGain();
@@ -5838,7 +5838,7 @@
         h('button', { class: 'btn small', onclick: () => { if (href) location.hash = href; t.remove(); } }, 'Review'),
         h('button', { class: 'btn ghost small', onclick: () => t.remove() }, 'Later'));
       t.dataset.urgent = '1'; $('toasts').append(t); noteEvent(body ? title + ': ' + body : title, false, href);
-      beep();
+      beep(true); // a request to approve a tool call is always told with a tone (unless approval alerts are off, quiet hours or a mute apply above)
     } else toast(body ? title + ': ' + body : title);
     if (p.sound && !(urgent && p.approvals)) beep();
     if (window.CullyInbox) window.CullyInbox.notifyDesktop(title, href); // only while the tab is hidden, one per task, never the command
