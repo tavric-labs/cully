@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Stop the New task box ignoring a pasted image and a dropped file: a pasted image now says images cannot be sent from this page yet, a small dropped text file is added to the prompt as a fenced block, and an image, an over-large or a binary file is refused with a message naming it (before, the box did nothing and the browser could open the dropped file in place of the page).
+
+- Speaking into the follow-up box of a running task no longer sends what was heard by itself: the words go into the box to read first, because that box has no visible "Start as soon as I stop talking" setting. The microphone button's tooltip also goes back to "Speak the task" after a recording instead of keeping "Turning it into text…" or "Listening".
+
 - Tidy the Advisor page: style the suggestion filter chips (they were unstyled grey square buttons with the count glued to the label), keep each suggestion's buttons on one line so every row stacks the same way, and make the task groups and the list of quiet tasks panels like the Suggestions card, with the advice cards nested inside them without a second shadow.
 
 - Give every panel, stat tile and worker card on the Insights, Sessions, Harness, Setup, Improve, Agents and Inbox pages one design (same border, radius, shadow, padding, title and stat-number size). Lay the Insights Overview out as two equal columns instead of three boxes of three different heights, make the Usage limits card one short block per account, line up the three harness tiles, and use one padding for empty-state boxes.

@@ -696,13 +696,17 @@
   // The microphone button and its "start straight away" switch, for a text box and its form.
   function voiceControls(ta, form, opts) {
     const compact = !!(opts && opts.compact);
+    // A composer with no way to see or change "Start as soon as I stop talking" (the follow-up box on a task) never sends by itself:
+    // what was heard goes into the box to read first, so a misheard word is not injected into a running task.
+    const reviewFirst = !!(opts && opts.reviewFirst);
+    const speakTitle = 'Speak the task. It stops when you go quiet.'; // the idle tooltip, restored after every recording
     const word = (t) => (compact ? null : t);
-    const btn = h('button', { type: 'button', class: compact ? 'btn ghost round mic' : 'btn ghost mic', title: 'Speak the task. It stops when you go quiet.', 'aria-label': 'Speak the task' }, icon('mic'), word('Speak'));
+    const btn = h('button', { type: 'button', class: compact ? 'btn ghost round mic' : 'btn ghost mic', title: speakTitle, 'aria-label': 'Speak the task' }, icon('mic'), word('Speak'));
     const meter = h('span', { class: 'micmeter' }); const fillBar = h('i'); meter.append(fillBar);
     const auto = h('input', Object.assign({ type: 'checkbox', 'aria-label': 'Start as soon as I stop talking' }, voiceAuto() ? { checked: true } : {}));
     auto.addEventListener('change', () => voiceAutoSet(auto.checked));
     const base = compact ? 'btn ghost round mic' : 'btn ghost mic';
-    const rest = () => { btn.className = base; btn.replaceChildren(icon('mic'), word('Speak')); btn.disabled = false; btn.onclick = begin; fillBar.style.width = '0%'; };
+    const rest = () => { btn.className = base; btn.title = speakTitle; btn.replaceChildren(icon('mic'), word('Speak')); btn.disabled = false; btn.onclick = begin; fillBar.style.width = '0%'; };
     async function begin() {
       const blocked = voiceBlocked();
       if (blocked) { confirmDialog({ title: blocked[0], body: [blocked[1]], confirmLabel: 'Close', cancelLabel: 'Dismiss', onConfirm: () => {} }); return; }
@@ -728,7 +732,7 @@
         if (!j.text) { toast('I did not catch anything. Try again.'); rest(); return; }
         ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + j.text; ta.dispatchEvent(new Event('input'));
         rest();
-        if (auto.checked) form.requestSubmit(); else { ta.focus(); toast('Check it, then start the task'); }
+        if (auto.checked && !reviewFirst) form.requestSubmit(); else { ta.focus(); toast(reviewFirst ? 'Check it, then send it' : 'Check it, then start the task'); }
       } catch (e) { toast(e.message, true); rest(); }
     }
     btn.onclick = begin;
@@ -887,6 +891,9 @@
     voiceRef.form = form;
     drawHow(); syncRecipe();
     // composer.js adds @ mentions, the / menu, history, templates and paste chips to this box
+    // Pasted images get an explanation and dropped files are read or refused with a reason (as in a task's follow-up box), instead of
+    // the box ignoring them and the browser opening the dropped file in place of the page.
+    composerFiles(ta);
     if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'home', repo: () => S.opts.repo, sendBtn: start, queueBtn: later, queue: () => later.click(), setMode: (v) => { if (v !== 'edit' && v !== 'plan' && !recipes.some((r) => r.id === v)) return false; pickHow(v); drawHow(); return true; } });
     later.addEventListener('click', async () => {
       if (later.disabled) return;
@@ -979,7 +986,7 @@
     const sendBtn = h('button', { class: 'btn round', title: 'Send (Enter)', 'aria-label': 'Send', disabled: true, onclick: () => doSend(taskBusy() ? 'steer' : '') }, icon('send'));
     const afterBtn = h('button', { class: 'btn ghost small afterbtn', hidden: true, disabled: true, title: 'Hold this message and send it when the current turn ends (Alt+Enter)', onclick: () => doSend('followup') }, 'After this turn');
     const hint = h('div', { class: 'composer-hint' }, 'Enter sends, Shift+Enter adds a line');
-    const voiceEl = voiceControls(ta, { requestSubmit: () => doSend(taskBusy() ? 'steer' : '') }, { compact: true });
+    const voiceEl = voiceControls(ta, { requestSubmit: () => doSend(taskBusy() ? 'steer' : '') }, { compact: true, reviewFirst: true });
     const cbar = h('div', { class: 'cbar' }, voiceEl.querySelector('.mic'), voiceEl.querySelector('.micmeter'), hint, h('span', { class: 'sp' }), h('span', { class: 'sendgroup' }, afterBtn, sendBtn));
     const composer = h('div', { id: 'composer' }, h('div', { class: 'composer' }, h('div', { class: 'box' }, ta, cbar)));
     if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'task', repo: () => (S.agents.find((x) => x.id === a.id) || {}).repo, sendBtn, busy: taskBusy });
