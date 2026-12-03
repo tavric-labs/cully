@@ -159,7 +159,9 @@
       const list = h('div', { class: 'cx-list', role: 'listbox', id: 'cx-lb-' + id, 'aria-label': m.type === 'file' ? 'Files and folders' : 'Commands' });
       m.items.forEach((it, i) => {
         const on = i === m.i;
-        const row = m.type === 'file'
+        const row = it.agent
+          ? h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, kit().agentBadge(it.name), h('span', { class: 'cx-cmd' }, '@' + it.name), h('span', { class: 'cx-opt-p' }, 'Ask this agent. ' + (it.role || '')))
+          : m.type === 'file'
           ? h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, fileIcon(it.dir), h('span', { class: 'cx-opt-n' }, it.path.replace(/\/$/, '').split('/').pop() + (it.dir ? '/' : '')), h('span', { class: 'cx-opt-p' }, it.path.includes('/') ? it.path.replace(/[^/]*\/?$/, '') : ''))
           : h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, h('span', { class: 'cx-cmd' }, '/' + it.id), h('span', { class: 'cx-opt-p' }, it.hint));
         row.addEventListener('mousedown', (e) => { e.preventDefault(); m.i = i; accept(); });
@@ -171,6 +173,11 @@
       ta.setAttribute('aria-expanded', String(!!m.items.length)); ta.setAttribute('aria-controls', list.id);
       if (m.items.length) { ta.setAttribute('aria-activedescendant', 'cx-o-' + id + '-' + m.i); const cur = list.children[m.i]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' }); } else ta.removeAttribute('aria-activedescendant');
     };
+    // Your agents, offered first when the message starts with @ in a task: "@reviewer is this safe?" asks that agent, in this task's chat.
+    const agentItems = async (q) => {
+      try { const list = await kit().api('/api/identities'); const lq = q.toLowerCase();
+        return list.filter((x) => x.approved !== false && !x.archived && x.name.toLowerCase().includes(lq)).slice(0, 6).map((x) => ({ agent: true, name: x.name, role: x.role })); } catch (_) { return []; }
+    };
     let fetchTimer = 0; let fetchCtl = null;
     const loadFiles = (q, from, to) => {
       clearTimeout(fetchTimer);
@@ -180,7 +187,7 @@
         try {
           const r = await kit().api('/api/files?repo=' + encodeURIComponent(repo) + '&q=' + encodeURIComponent(q), { signal: fetchCtl.signal });
           if (!c.menu || c.menu.type !== 'file' || c.menu.q !== q) return;
-          c.menu.items = r.files || []; c.menu.i = 0; c.menu.msg = q ? 'No file or folder matches "' + q + '"' : 'This project has no files yet';
+          c.menu.items = (from === 0 && c.kind === 'task' ? await agentItems(q) : []).concat(r.files || []); c.menu.i = 0; c.menu.msg = q ? 'No file or folder matches "' + q + '"' : 'This project has no files yet';
           drawMenu(); say(c.menu.items.length ? c.menu.items.length + ' matches. Use the arrow keys.' : 'No matches');
         } catch (e) { if (e && e.name === 'AbortError') return; if (c.menu) { c.menu.items = []; c.menu.msg = 'Could not list files: ' + (e.message || 'error'); drawMenu(); } }
       }, 70);
@@ -208,7 +215,11 @@
     const accept = () => {
       const m = c.menu; if (!m || !m.items.length) return false;
       const it = m.items[m.i];
-      if (m.type === 'file') {
+      if (it.agent) {
+        const tok = '@' + it.name + ' ';
+        ta.value = ta.value.slice(0, m.from) + tok + ta.value.slice(m.to); const pos = m.from + tok.length; ta.setSelectionRange(pos, pos);
+        c.menu = null; closeMenu(true); fire(ta); say('Asking ' + it.name);
+      } else if (m.type === 'file') {
         const path = it.path; const v = ta.value;
         const tok = tokOf(path) + ' ';
         ta.value = v.slice(0, m.from) + tok + v.slice(m.to);

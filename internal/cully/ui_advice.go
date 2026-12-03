@@ -25,7 +25,7 @@ func uiHostname() string {
 
 const (
 	uiAdviceMax    = 3
-	uiAdvicePrompt = `You are Cully's advisor, reviewing the progress of a coding agent. Give at most 3 pieces of advice, each on its own line, each starting with WARN| for something that will waste time or break work, CAUT| for a risk worth checking, or ADV| for a helpful improvement. Address the agent directly, for example "Run the tests before editing more." Be concrete and short: one sentence, no markdown. Base the advice only on the signals below. Use HANDOFF| instead of ADV| when the best next step is to copy this session's handoff and continue the work from it, for example when the work should continue in another open session or agent. Do not use any tools. You are told which machine and folder the work is on and which sessions are already open there; if one of those sessions is the natural place to continue, say so, so the person can continue it. If everything looks fine, reply with exactly: ADV|Nothing to change; keep going.`
+	uiAdvicePrompt = `You are Cully's advisor, reviewing the progress of a coding agent. Give at most 3 pieces of advice, each on its own line, each starting with WARN| for something that will waste time or break work, CAUT| for a risk worth checking, or ADV| for a helpful improvement. Address the agent directly, for example "Run the tests before editing more." Be concrete and short: one sentence, no markdown. Base the advice only on the signals below. Use HANDOFF| instead of ADV| when the best next step is to copy this session's handoff and continue the work from it, for example when the work should continue in another open session or agent. Do not use any tools. You are told which machine and folder the work is on and which sessions are already open there; if one of those sessions is the natural place to continue, say so, so the person can continue it. The signals may include the person's current goal, what done means and their requirements. If the work has grown well past that goal, the requests contradict each other, or the agent has lost track of the goal, say so once, and suggest finishing the goal first and starting the rest as a new task. If everything looks fine, reply with exactly: ADV|Nothing to change; keep going.`
 )
 
 type uiAdvice struct {
@@ -70,6 +70,9 @@ func (a *uiAgent) uiAdviceSignals() string {
 		fmt.Fprintf(&b, "Sessions already open in this folder: %s\n", open)
 	}
 	fmt.Fprintf(&b, "Task: %s\n", s.Task)
+	if g := a.goalText(); g != "" {
+		b.WriteString(g)
+	}
 	turns := 0
 	var failures []string
 	for _, e := range a.allEvents() {

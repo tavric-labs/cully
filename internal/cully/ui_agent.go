@@ -77,6 +77,8 @@ type uiConfig struct {
 	MaxAgents   int    // live agents at once; default 4
 	// NoConflictAlerts stops Cully telling two agents that they edited the same file.
 	NoConflictAlerts bool
+	// TrackGoals keeps each task's living goal up to date from the person's messages (one advisor call per message that could change it).
+	TrackGoals bool
 	// HideSessionsIn keeps sessions started in these folders (and below) out of the Sessions list.
 	HideSessionsIn []string
 	// Advisor runs the recall and scout stages; default runAdvisorAgent.
@@ -469,6 +471,7 @@ func (m *uiManager) start(req uiStartRequest) (*uiAgent, error) {
 	_ = m.mcp.markInUse(uiHarnessID(req.Harness)) // UI-spawned agents run Claude or Codex
 	defer m.saveTask(a)
 	go a.run(m)
+	a.noteUserMessage(req.Prompt)
 	return a, nil
 }
 
@@ -581,6 +584,8 @@ type uiAgent struct {
 	cpMu          sync.Mutex // one checkpoint or revert at a time
 
 	advice       []uiAdvice
+	goal         uiGoal  // the living goal, see ui_goal.go
+	asks         []uiAsk // questions put to the person's agents from this task's chat
 	adviceStatus string
 	adviceError  string
 	adviceAsked  time.Time

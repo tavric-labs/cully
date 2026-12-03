@@ -196,7 +196,7 @@ func RunUI(w io.Writer, args []string) error {
 	if err != nil {
 		return fmt.Errorf("create UI token: %w", err)
 	}
-	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
+	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, TrackGoals: true, ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
 	m.launchAgents = append([]string(nil), o.Agents...)
 	for _, a := range o.Agents {
 		_ = m.mcp.markInUse(a)

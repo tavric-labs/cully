@@ -487,7 +487,9 @@
       h('p', {}, 'The address may be out of date or mistyped. Go to one of these instead.'),
       h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/' }, 'Tasks'), h('a', { class: 'btn small ghost', href: '#/' }, 'Board'), h('a', { class: 'btn small ghost', href: '#/sessions' }, 'Sessions'))));
   }
-  window.CullyKit = { h, api, toast, toastAction, icon, toolbar, emptyCard, confirmDialog, ago, refresh, writeClip, agents: () => S.agents, renderRail: () => renderRail(), drawAgentChrome: (a) => drawAgentChrome(a) };
+  // The same round badge an agent has on the Agents page (its initials on its own colour), small, for the @ menu and the chat.
+  const agentBadge = (name) => { let n = 0; for (const c of name) n = (n * 31 + c.codePointAt(0)) % 360; const el = h('span', { class: 'avatar sm', 'aria-hidden': 'true' }, h('span', {}, name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?')); el.style.setProperty('--hue', String(n)); return el; };
+  window.CullyKit = { agentBadge, h, api, toast, toastAction, icon, toolbar, emptyCard, confirmDialog, ago, refresh, writeClip, agents: () => S.agents, renderRail: () => renderRail(), drawAgentChrome: (a) => drawAgentChrome(a) };
   window.addEventListener('hashchange', route);
 
   // ---------- rail ----------
@@ -1561,6 +1563,7 @@
     try {
       const r = await api('/api/agents/' + id + '/message', { method: 'POST', body: JSON.stringify(mode ? { text, mode } : { text }) });
       if (r && r.item && r.item.downgraded) toast(r.item.note);
+      if (r && r.status === 'asked' && r.ask) toast('Asking ' + r.ask.agent + '. Its answer will appear in this chat.');
     } catch (e) { toast('Not sent, your message is back in the box. ' + e.message, true); return false; }
     return true;
   }
@@ -1881,7 +1884,29 @@
       else if (ev.kind === 'user') { f.lastRole = 'you'; b.append(h('div', { class: 'msg you' }, h('span', { class: 'you-t', dir: 'auto' }, ev.text), when, msgActions([['Copy', 'copy', () => copy(ev.text, 'message')], ['Edit as new message', 'pencil', () => { const t = f.ta; t.value = t.value.trim() ? t.value + '\n' + ev.text : ev.text; t.dispatchEvent(new Event('input')); t.focus(); }]]))); }
       else if (ev.kind === 'error') { f.lastRole = ''; b.append(h('div', { class: 'msg error' }, ev.text)); }
       else if (ev.kind === 'result') { f.lastRole = ''; b.append(h('div', { class: 'rule turnend ' + (ev.failed ? 'bad' : 'ok') }, h('span', { class: 'tglyph' }, ev.failed ? '✗' : '✓'), ev.failed ? 'Turn ended with an error' : 'Turn done', h('span', { class: 'faint' }, new Date(ev.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })))); }
-      else if (ev.kind === 'note') b.append(h('div', { class: 'note-card' + (/^Waiting for you to allow/.test(ev.text) ? ' askmark' : '') }, ev.text));
+      else if (ev.kind === 'goal') {
+        f.lastRole = ''; const aid = S.route.id; const acts = h('div', { class: 'row goal-acts' });
+        const post = async (path, btn, done) => { btn.disabled = true; try { await api('/api/agents/' + aid + path, { method: 'POST' }); acts.remove(); if (done) toast(done); } catch (e) { toast(e.message, true); btn.disabled = false; } };
+        if (ev.tool === 'ask') {
+          const yes = h('button', { class: 'btn small', onclick: () => post('/goal/' + ev.id + '/accept', yes) }, icon('check'), 'Update the goal');
+          const no = h('button', { class: 'btn ghost small', onclick: () => post('/goal/' + ev.id + '/keep', no) }, 'Keep the old goal');
+          acts.append(yes, no);
+        } else if (/^Goal updated/.test(ev.text)) {
+          b.querySelectorAll('.goal-acts.undo').forEach((x) => x.remove());
+          acts.classList.add('undo'); const un = h('button', { class: 'btn ghost small', title: 'Go back to the goal before this change', onclick: () => post('/goal/undo', un, 'Goal change undone') }, 'Undo'); acts.append(un);
+        }
+        b.append(h('div', { class: 'note-card goalmark' }, h('b', {}, 'Goal'), ' ' + ev.text, acts.childNodes.length ? acts : null));
+      }
+      else if (ev.kind === 'agent_says') {
+        f.lastRole = ''; const aid = S.route.id; const rendered = markdown(ev.text);
+        const node = h('div', { class: 'msg bot agentsays' + (ev.failed ? ' failed' : '') }, h('div', { class: 'msg-head' }, agentBadge(ev.tool || 'Agent'), h('b', { class: 'msg-who' }, ev.tool || 'Agent'), h('span', { class: 'faint small' }, ev.failed ? 'could not answer' : 'answered')), rendered);
+        if (!ev.failed) { const send = h('button', { class: 'btn small', title: 'Pass this answer to the task agent', onclick: async () => { send.disabled = true; try { await api('/api/agents/' + aid + '/asks/' + ev.id + '/send', { method: 'POST' }); send.replaceWith(h('span', { class: 'faint small' }, 'Sent to the task')); } catch (e) { toast(e.message, true); send.disabled = false; } } }, icon('send'), 'Send to this task'); node.append(h('div', { class: 'row' }, send)); }
+        b.append(node);
+      }
+      else if (ev.kind === 'note') {
+        const asked = /^Asked (.+?): /.exec(ev.text); // a question put to one of your agents carries that agent's badge
+        b.append(h('div', { class: 'note-card' + (/^Waiting for you to allow/.test(ev.text) ? ' askmark' : '') + (asked ? ' askednote' : '') }, asked ? agentBadge(asked[1]) : null, ev.text));
+      }
       else if (ev.kind === 'stage' && /failed/.test(ev.text)) b.append(h('div', { class: 'note' }, ev.text));
     }
     if (f.hist) return; // an older page is drawn off screen: no dots, markers, summaries or scrolling

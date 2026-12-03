@@ -108,6 +108,7 @@ func (a *uiAgent) submit(text, mode string) (uiSubmit, error) {
 	case uiDone, uiFailed, uiStopped:
 		return uiSubmit{}, errors.New("agent has finished")
 	}
+	a.noteUserMessage(text)
 	if !a.busy() {
 		return uiSubmit{Status: "sent"}, a.send(text)
 	}

@@ -187,3 +187,15 @@ html .an-note { display: grid; gap: var(--sp-2); justify-items: start; }
 html .an-note > p { margin: 0; max-width: 72ch; }
 html .an-bar { width: min(420px, 100%); height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
 html .an-bar > i { display: block; height: 100%; background: var(--forest-hi); border-radius: inherit; transition: width var(--dur-base, .2s); }
+
+/* goal cards and answers from @-mentioned agents in a task's chat */
+.note-card.goalmark{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.note-card.goalmark .goal-acts{margin-left:auto}
+.msg.agentsays{border-left:3px solid var(--accent,#6b8afd);padding-left:12px}
+.msg.agentsays.failed{border-left-color:var(--danger,#d4554a)}
+.msg.agentsays .row{margin-top:8px}
+
+.avatar.sm{width:24px;height:24px;border-radius:50%;font-size:11px;flex:none;box-shadow:none}
+.cx-opt .avatar.sm{margin-right:8px}
+.msg-head .avatar.sm{margin-right:2px}
+.note-card.askednote{display:flex;align-items:center;gap:8px}

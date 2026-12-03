@@ -371,6 +371,8 @@ type uiRunOpts struct {
 	AddDirs  []string
 	Rules    string
 	Title    string
+	// Harness runs the helper on the same program as the task it helps ("" is Claude Code).
+	Harness string
 }
 
 func (m *uiManager) identityRun(id string) (uiIdentityRun, error) {
@@ -411,7 +413,7 @@ func (m *uiManager) identityRunWith(id string, o uiRunOpts) (uiIdentityRun, *uiA
 	if o.Title != "" {
 		title = o.Title
 	}
-	req := uiStartRequest{Title: title, Prompt: prompt, Mode: snap.Mode, groups: snap.Groups, appendSystem: uiIdentityPromptFor(snap, !o.NoMemory), identityName: snap.Name, addDirs: o.AddDirs, rules: o.Rules}
+	req := uiStartRequest{Title: title, Prompt: prompt, Mode: snap.Mode, groups: snap.Groups, appendSystem: uiIdentityPromptFor(snap, !o.NoMemory), identityName: snap.Name, addDirs: o.AddDirs, rules: o.Rules, Harness: o.Harness}
 	if o.ReadOnly {
 		req.Mode = "plan"
 	}

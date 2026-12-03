@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Task chat: ask any of your agents with `@name question` (the `@` menu lists them first). The agent runs read-only on the task's worktree and its answer appears in the chat with a "Send to this task" button; nothing reaches the task agent until you press it.
+
+- Each task now keeps a living goal built from your own messages: small changes (an added or dropped requirement) update it and show in the chat with Undo, big ones (a contradiction, a different job) ask you to update or keep the goal. The advisor reads the goal and says once when the work has outgrown it. One advisor call per message that could change the goal, at most 30 an hour.
+
+- Agent suggestions can now also come from a stage of the engineering process you keep doing by hand (deploy and verify, review, release notes, dependency checks), named for its role so it is easy to `@` mention.
+
 - Background analysis can finish its first pass without limits: turning analysis on from Agents or Background work, or choosing "Finish faster, skip the limits", skips the hourly limit and daily token budget for session analysis and the agent and job proposals until every session is analysed, then the limits return. Pausing or turning analysis off ends it.
 
 - Agents and Background work now say what is happening while there is nothing to recommend yet: analysis off (with a button to turn it on), "Setup is analysing your sessions" with a progress bar toward the 20 sessions needed, or "Nothing to recommend yet" once they are analysed. The recommendations appear on those pages themselves. Adds `GET /api/sessions/analysis` for the status.

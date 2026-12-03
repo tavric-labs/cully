@@ -245,6 +245,10 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("GET /api/handoff", s.api(s.repoHandoff))
 	mux.Handle("GET /api/agents/{id}/summary", s.api(s.summary))
 	mux.Handle("POST /api/agents/{id}/advise", s.api(s.advise))
+	mux.Handle("GET /api/agents/{id}/goal", s.api(s.goalGet))
+	mux.Handle("POST /api/agents/{id}/goal/undo", s.api(s.goalUndoH))
+	mux.Handle("POST /api/agents/{id}/goal/{gid}/{what}", s.api(s.goalDecideH))
+	mux.Handle("POST /api/agents/{id}/asks/{aid}/send", s.api(s.askSend))
 	mux.Handle("POST /api/agents/{id}/advice/{aid}/apply", s.api(s.adviceApply))
 	mux.Handle("POST /api/agents/{id}/advice/{aid}/dismiss", s.api(s.adviceDismiss))
 	mux.Handle("POST /api/agents/{id}/relay", s.api(s.relay))
@@ -539,6 +543,15 @@ func (s *uiServer) message(w http.ResponseWriter, r *http.Request) {
 		Mode string `json:"mode"` // steer or followup; empty means steer while the task works
 	}
 	if !uiDecode(w, r, &body) {
+		return
+	}
+	if ident, q, ok := s.m.askTarget(body.Text); ok { // "@agent question": ask one of your agents, not the task
+		ask, err := s.m.askAgent(a, ident, q)
+		if err != nil {
+			uiError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		uiJSON(w, http.StatusOK, map[string]any{"status": "asked", "ask": ask})
 		return
 	}
 	res, err := a.submit(body.Text, body.Mode)
@@ -1570,4 +1583,46 @@ func (s *uiServer) harnessProbe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uiJSON(w, http.StatusOK, map[string]int{"servers": n})
+}
+
+func (s *uiServer) goalGet(w http.ResponseWriter, r *http.Request) {
+	if a, ok := s.agent(w, r); ok {
+		uiJSON(w, http.StatusOK, a.goalSnapshot())
+	}
+}
+
+func (s *uiServer) goalUndoH(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.agent(w, r)
+	if !ok {
+		return
+	}
+	if err := a.goalUndo(); err != nil {
+		uiError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	uiJSON(w, http.StatusOK, a.goalSnapshot())
+}
+
+func (s *uiServer) goalDecideH(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.agent(w, r)
+	if !ok {
+		return
+	}
+	if err := a.goalDecide(r.PathValue("gid"), r.PathValue("what")); err != nil {
+		uiError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	uiJSON(w, http.StatusOK, a.goalSnapshot())
+}
+
+func (s *uiServer) askSend(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.agent(w, r)
+	if !ok {
+		return
+	}
+	if err := s.m.sendAsk(a, r.PathValue("aid")); err != nil {
+		uiError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
