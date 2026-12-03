@@ -140,3 +140,39 @@ html .pf-root .pf-row { padding-inline: 0; }
 html .pf-root .pf-row { column-gap: 0; }
 html .pf-root .pf-row .pf-ctl, html .pf-root .pf-row .pf-reset { margin-left: var(--sp-4); }
 html .pf-root .pf-row:has(.pf-swatches) .pf-ctl { margin-left: 0; }
+
+/* Sessions rows: every row's action column and time column are the same width, so buttons and the eye icon line up row after row. */
+html #sessions .sx-time { min-width: 76px; text-align: right; }
+html #sessions .sx-act { min-width: 224px; justify-content: flex-end; }
+html #sessions .sx-act .btn:not(.ghost) { width: 184px; min-width: 184px; justify-content: center; white-space: nowrap; }
+html #sessions .hrow .btn { min-width: 128px; justify-content: center; }
+html #sessions .hrow .btn.small { min-width: 152px; }
+html #sessions .lbar :is(.btn, select) { height: 36px; }
+
+/* Setup sections use the same underlined tabs as Sessions and Insights, under the title. */
+html #setup .sfhead { display: block; margin: 0 0 var(--sp-4); }
+html #setup .sfhead h1 { margin: 0 0 var(--sp-3); }
+html #setup .sfhead .dtabs { margin: 0; }
+html #setup .sfhead .dtabs a { text-decoration: none; }
+
+/* Preferences: the storage list and the footer buttons start and end on the same edges as the settings rows. */
+html .pf-root .pf-stored, html .pf-root .pf-foot { padding-inline: 0; }
+
+/* One field spec: the same height, text size, corners and inner padding for every text box and drop-down. */
+html :is(input[type=text], input[type=search], input[type=url], input[type=number], input[type=password], input[type=email], input:not([type])), html select:not(#_) {
+  box-sizing: border-box; height: auto; min-height: 36px; padding-block: 0; font-size: var(--t-b); line-height: 1.4; border-radius: var(--r-m);
+}
+html :is(input[type=text], input[type=url], input[type=number], input[type=password], input[type=email], input:not([type])) { padding-inline: 12px; }
+html input[type=search]:not(.session-search) { padding-inline: 12px; }
+html select:not(#_) { padding-inline-start: 12px; padding-block: 0; }
+html textarea { box-sizing: border-box; padding: 9px 12px; font-size: var(--t-b); line-height: 1.5; border-radius: var(--r-m); }
+html :is(input, textarea, select)::placeholder { color: var(--faint); }
+html .sy-name { display: grid; grid-template-columns: minmax(0, 260px) auto; align-items: center; gap: var(--sp-2) var(--sp-3); }
+html .sy-name > label { grid-column: 1 / -1; }
+html .sy-name input { width: 100%; }
+html .field > .opt-label, html .field > span:first-child { display: block; margin-bottom: 6px; }
+html #sessions .ssfield .session-search { height: 36px; }
+html #setup .sfhead { max-width: var(--page-max); margin: 0 auto var(--sp-4); }
+html #sessions .lbar select:not(#_) { width: auto; min-width: 86px; padding-inline-end: 32px; }
+html .lbar select.lselect:not(#_) { max-width: 260px; }
+html .lbar select[id^="lsel-sort"]:not(#_) { min-width: 210px; }

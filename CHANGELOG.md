@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Even out the Sessions list: every row now has the same width of action button, time column and eye icon (the button used to be 177 to 183px wide depending on its label), and the Sort drop-down no longer cuts off "Best match or newest". Setup sections use the same underlined tabs as Sessions and Insights, and the Preferences storage list and buttons start and end on the settings' own edges. Every text box and drop-down now shares one height (36px), text size and inner padding, including the sync card's machine-name box, which was 26px tall with browser-default padding.
+
 - Stretch the empty-state boxes on Tasks, Agents, Sessions, Setup and the Inbox to the page frame instead of leaving a 520px box floating in the middle or on the left (the Agents one also no longer overhangs the page margins).
 
 - Make the Setup rules interview a general questionnaire about what you work on and how you like agents to behave (what you work on, tests, new dependencies, scope, docs, tone, plus the existing ones), saved as the `dev-workflow-rules` skill. Analyse my sessions now also reads your own recent prompts (scrubbed, in memory only, never stored), suggests up to six repeated habits as a "Habits seen in your prompts" question or says "No change", and starts a background redraft of `dev-workflow-rules` that you approve before anything is written. Habits that look like links, secrets or instructions are dropped.

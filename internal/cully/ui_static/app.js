@@ -4553,7 +4553,7 @@
     if (!body) body = h('div', { class: 'sfbody' });
     if (body.dataset.tab !== tab) { body.replaceChildren(); body.dataset.tab = tab; }
     const tabs = [['setup', 'Checklist', '#/setup'], ['harness', 'Harness', '#/harness'], ['improve', 'Improve', '#/improve'], ['prefs', 'Preferences', '#/preferences']];
-    root.replaceChildren(h('header', { class: 'sfhead' }, h('h1', {}, 'Setup'), h('nav', { class: 'seg', 'aria-label': 'Setup sections' }, ...tabs.map(([k, l, href]) => h('a', { href, class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null }, l)))), body);
+    root.replaceChildren(h('header', { class: 'sfhead' }, h('h1', {}, 'Setup'), h('nav', { class: 'dtabs', 'aria-label': 'Setup sections' }, ...tabs.map(([k, l, href]) => h('a', { href, class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null }, l)))), body);
     return body;
   }
 
