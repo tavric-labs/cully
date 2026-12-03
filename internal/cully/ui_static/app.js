@@ -4465,7 +4465,12 @@
     const content = [head(refreshBtn(() => drawPanel('overview', true))),
       h('div', { id: 'needs', class: 'overview-needs' }),
       h('div', { class: 'insight-grid overview-grid' }, nowCard, savings, limitsCard)];
-    if (window.CullySync && memoryMode() === 'mcp') content.push(h('section', { class: 'lib-card' }, window.CullySync.card()));
+    if (window.CullySync && memoryMode() === 'mcp') {
+      // shown only once the sync state says it is in use: otherwise it was a box holding one sentence ("MCP mode only")
+      const sy = window.CullySync.card(); const box = h('section', { class: 'lib-card', hidden: true }, sy);
+      sy.addEventListener('sy-drawn', () => { box.hidden = !window.CullySync.active(); });
+      content.push(box);
+    }
     out.replaceChildren(...content);
     renderNeeds();
   }

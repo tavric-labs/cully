@@ -118,3 +118,23 @@ html #inbox .ib-layout { padding-inline: 0; }
 
 /* Setup: the checklist spans the frame like its heading and tabs, not an 880px column on the left. */
 html #setup .su { max-width: none; }
+
+/* ===== Alignment, round two: things inside a page start and end where the page's other content does ===== */
+
+/* Rows inside a card (Biggest tasks, Advisor suggestions) were inset 14-16px, so their text started under-left of the card's own
+   heading and their buttons ended short of the numbers above. They now share the card's content edges. */
+html :is(#view-dashboard, #improve, #team, #harness) .lib-card :is(.hrow, .advrow) { padding-inline: 0; }
+
+/* An empty-state box inside an Insights panel spans the panel like the boxes around it, not a 560px block on the left. */
+html :is(#view-dashboard, #improve) .emptycard:not(.lib-card .emptycard) { max-width: none; width: 100%; margin-inline: 0; }
+
+/* Preferences fills the page frame (it stopped at 780px, leaving a gap on the right that no other page has); a setting's
+   description keeps a readable line length, and its row starts at the section heading's edge like the rest of the page. */
+html .pf-root .pf-wrap { grid-template-columns: 180px minmax(0, 1fr); }
+html .pf-root .pf-text { max-width: 66ch; }
+html .pf-root .pf-row { padding-inline: 0; }
+/* The row is text | control | reset. With the reset button hidden its empty column still cost a 16px gap, so every control ended
+   16px short of the row's edge. The gap now belongs to the control and the button, and nothing is reserved when it is not shown. */
+html .pf-root .pf-row { column-gap: 0; }
+html .pf-root .pf-row .pf-ctl, html .pf-root .pf-row .pf-reset { margin-left: var(--sp-4); }
+html .pf-root .pf-row:has(.pf-swatches) .pf-ctl { margin-left: 0; }

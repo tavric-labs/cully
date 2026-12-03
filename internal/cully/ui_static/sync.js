@@ -41,7 +41,7 @@
 
   function mount(kind, draw) {
     const root = X.h('div', { class: 'sy sy-' + kind });
-    root.redraw = async (reload) => { if (reload !== false) await load(); root.replaceChildren(...draw()); };
+    root.redraw = async (reload) => { if (reload !== false) await load(); root.replaceChildren(...draw()); root.dispatchEvent(new Event('sy-drawn')); };
     roots.add(root);
     root.redraw();
     return root;
@@ -248,6 +248,8 @@
     step() { return mount('step', () => [X.h('h2', {}, 'Sync from your Cully memory'), X.h('p', { class: 'faint' }, 'Only session records sync: title, a one-sentence summary, harness, folder name, branch, times and counts. Never transcripts or files. A past session from another machine is continued from its summary, not resumed.'), ...body(S.st), found(S.st)]); },
     sessionsPanel,
     synced() { return !!(S.st && (S.st.lastPull || S.st.lastPush)); },
+    // sync is in use (or failed to say): a page shows its sync box only then, not just to say it is for MCP mode only
+    active() { return !!(S.st ? S.st.mode === 'mcp' : S.err); },
     summarySentence, budgetNote, minutesFor,
   };
 })();

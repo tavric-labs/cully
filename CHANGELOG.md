@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Line up the contents of Insights and Preferences with the page frame: rows inside a card (Biggest tasks, Advisor suggestions, each setting) start and end at the card's own edges instead of sitting 14-16px inside them, the Scout empty-state box spans the panel, the Preferences settings fill the page width with every control ending at the right margin, and the Overview's sync box only appears when sync is in use (it was a box holding one sentence saying MCP mode only).
+
 - Give Insights, the Inbox and Setup the same left and right page margins as Tasks, Sessions and the other pages: Insights ended 43px (144px on a 1920px screen) closer to the right edge, the Inbox applied its padding twice, and the Setup checklist was an 880px column on the left. The Insights content now ends at the shared right edge on every screen width.
 
 - Play the soft two-note chime for notifications by default (it was off), and always chime for a request to approve a tool call, even with Play a sound switched off (quiet hours, a muted task, or switching approval alerts off still silence it). Settings you have already saved are kept.
