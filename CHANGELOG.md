@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Agents and Background work now say what is happening while there is nothing to recommend yet: analysis off (with a button to turn it on), "Setup is analysing your sessions" with a progress bar toward the 20 sessions needed, or "Nothing to recommend yet" once they are analysed. The recommendations appear on those pages themselves. Adds `GET /api/sessions/analysis` for the status.
+
 - Scout: when Claude is not signed in or is at its usage limit, the run now fails with that reason instead of being saved as a finished scout whose "result" is the text "Not logged in"; other failures also say what went wrong. An empty task-graph box no longer shows as a stray outlined pill under the New task button, illustrated empty states on Insights and Improve are centred as a whole, and the rules interview no longer offers hidden folders such as .claude as something you work on.
 
 - Even out the Sessions list: every row now has the same width of action button, time column and eye icon (the button used to be 177 to 183px wide depending on its label), and the Sort drop-down no longer cuts off "Best match or newest". Setup sections use the same underlined tabs as Sessions and Insights, and the Preferences storage list and buttons start and end on the settings' own edges. Every text box and drop-down now shares one height (36px), text size and inner padding, including the sync card's machine-name box, which was 26px tall with browser-default padding.

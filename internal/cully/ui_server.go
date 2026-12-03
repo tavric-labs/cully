@@ -236,6 +236,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/sessions/{id}/eval", s.api(s.evalCreate))
 	mux.Handle("GET /api/sessions/{id}/eval", s.api(s.evalGet))
 	mux.Handle("POST /api/sessions/analysis", s.api(s.analysisSet))
+	mux.Handle("GET /api/sessions/analysis", s.api(s.analysisStatusH))
 	mux.Handle("POST /api/scout/auto", s.api(s.autoScoutSet))
 	mux.Handle("POST /api/history/{id}/resume", s.api(s.historyResume))
 	mux.Handle("POST /api/repos", s.api(s.addRepo))

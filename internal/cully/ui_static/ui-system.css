@@ -181,3 +181,9 @@ html .lbar select[id^="lsel-sort"]:not(#_) { min-width: 210px; }
 html #taskgraph:empty { display: none; }
 /* Empty states with an illustration are centred as a whole, not heading left and text centred. */
 html :is(#view-dashboard, #improve) .emptycard:has(> .ill):not(.lib-card .emptycard) { text-align: center; }
+
+/* Agents and Background work: the notice that says analysis is running and where the recommendations will appear. */
+html .an-note { display: grid; gap: var(--sp-2); justify-items: start; }
+html .an-note > p { margin: 0; max-width: 72ch; }
+html .an-bar { width: min(420px, 100%); height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+html .an-bar > i { display: block; height: 100%; background: var(--forest-hi); border-radius: inherit; transition: width var(--dur-base, .2s); }

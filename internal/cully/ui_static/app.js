@@ -3059,6 +3059,7 @@
     q.addEventListener('keydown', (e) => { if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = ''; S.agentQuery = ''; applyFilter(want); } });
     for (const [f, label, n] of filters) { if (f !== 'all' && !n) continue; pills.append(h('button', { class: 'pill', role: 'tab', 'data-f': f, onclick: () => applyFilter(f) }, label, h('span', { class: 'pn' }, String(n)))); }
     if (![...pills.children].some((b) => b.dataset.f === want)) want = 'all';
+    const anNote = await analysisNotice('agent', proposals.length > 0);
     const askNow = async (btn) => { const back = busy(btn, 'Looking for agents…'); try { const r = await api('/api/agent-suggestions/run', { method: 'POST' }); toast(r.added ? r.added + ' new ' + (r.added === 1 ? 'proposal' : 'proposals') : 'Nothing new to propose right now'); again(); } catch (e) { toast(e.message, true); back(); } };
     const askBtn = h('button', { class: 'btn ghost' }, icon('spark'), proposals.length ? 'Look again' : 'Ask Cully for ideas');
     askBtn.addEventListener('click', () => askNow(askBtn));
@@ -3072,6 +3073,7 @@
         ...window.CullyLedger.proposalButtons(p, again, false))); };
     keepView(box, () => { box.replaceChildren(
       toolbar('Agents', 'Named workers with their own role, notes and optional schedule.', askBtn, window.CullyLedger.link('agent'), h('button', { class: 'btn', onclick: () => openAgentForm(null, tools, again) }, icon('plus'), 'New agent')),
+      anNote,
       proposals.length ? h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Suggested for you')), h('ul', { class: 'hrows' }, ...proposals.map(proposalCard))) : null,
       list.length ? h('div', { class: 'agentbar' }, pills, list.length > 6 ? q : null) : null,
       list.length ? nomatch : null,
@@ -3082,6 +3084,36 @@
     clearTimeout(S.teamTimer); // one poll chain only, however many times the page was redrawn
     const poll = () => { if (S.route.name !== 'team') return; if (document.querySelector('#modal-root .modal')) { S.teamTimer = setTimeout(poll, 4000); return; } again(); };
     if (live) S.teamTimer = setTimeout(poll, 4000);
+  }
+  // Shown on Agents and Background work while there is nothing to recommend yet: it says whether
+  // analysis is on, how far it has got, and that the recommendations will land on this page.
+  async function analysisNotice(what, haveItems) {
+    if (haveItems) return null;
+    let first; try { first = await api('/api/sessions/analysis'); } catch (_) { return null; }
+    const box = h('section', { class: 'lib-card an-note', 'aria-live': 'polite' });
+    const draw = (st) => {
+      const need = st.needed || 20; const kids = [];
+      if (st.paused) {
+        kids.push(h('b', {}, 'Background work is paused'), h('p', { class: 'faint small' }, 'Resume it to get ' + what + ' recommendations from your sessions.'));
+      } else if (!st.on) {
+        kids.push(h('b', {}, 'Cully is not analysing your sessions yet'),
+          h('p', { class: 'faint small' }, 'Recommendations for ' + what + 's come from your own sessions. Turn analysis on and Cully names them one by one, then suggests ' + what + 's here.'),
+          h('button', { class: 'btn small', onclick: async (e) => { e.currentTarget.disabled = true; try { await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ on: true }) }); toast('Analysis is on. Recommendations will appear here.'); redraw(); } catch (err) { toast(err.message, true); e.currentTarget.disabled = false; } } }, icon('spark'), 'Turn on analysis'));
+      } else if (st.analyzed < need) {
+        const bar = h('div', { class: 'an-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(need), 'aria-valuenow': String(st.analyzed), 'aria-label': 'Sessions analysed' }, h('i', {}));
+        bar.firstChild.style.width = Math.round((Math.min(st.analyzed, need) / need) * 100) + '%';
+        kids.push(h('b', {}, st.setupDone ? 'Cully is analysing your sessions' : 'Setup is analysing your sessions'),
+          h('p', { class: 'faint small' }, st.analyzed + ' of ' + st.sessions + ' sessions analysed, about ' + (st.perHour || 30) + ' an hour. Your ' + what + ' recommendations will appear on this page once ' + need + ' are done; you can leave this page open or come back later.'), bar);
+      } else {
+        kids.push(h('b', {}, 'Nothing to recommend yet'),
+          h('p', { class: 'faint small' }, 'Cully analysed ' + st.analyzed + ' sessions and found no ' + what + ' you repeat often enough. It looks again as more sessions are analysed (' + st.pending + ' still waiting).'));
+      }
+      box.replaceChildren(...kids);
+    };
+    const redraw = async () => { try { draw(await api('/api/sessions/analysis')); } catch (_) { /* keep what is shown */ } };
+    draw(first);
+    const t = setInterval(() => { if (!box.isConnected) { clearInterval(t); return; } redraw(); }, 10000);
+    return box;
   }
   const uiShort = (t, n) => (t.length > n ? t.slice(0, n) + '…' : t);
   function openAgentForm(a, tools, again) {
@@ -4062,6 +4094,7 @@
   async function jobProposals(again) {
     let list = [];
     try { list = await api('/api/job-suggestions'); } catch (_) { return null; }
+    const jobNote = await analysisNotice('background job', list.length > 0);
     const ask = async (btn) => { const back = busy(btn, 'Looking for jobs…'); try { const r = await api('/api/job-suggestions/run', { method: 'POST' }); toast(r.added ? r.added + ' background job ' + (r.added === 1 ? 'proposal' : 'proposals') : 'Nothing repeats enough to need a background job yet.'); again(); } catch (e) { toast(e.message, true); back(); } };
     const card = (x) => {
       const time = h('input', { type: 'time', value: x.after || '02:00', 'aria-label': 'Time of day', class: 'timein' });
@@ -4078,7 +4111,7 @@
     return h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Proposed by the Advisor'), h('span', { class: 'faint small' }, list.length ? list.length + ' waiting for you' : 'Nothing waiting'),
       h('button', { class: 'btn ghost small sp', onclick: (e) => ask(e.target) }, icon('spark'), 'Look for jobs')),
       h('p', { class: 'faint small' }, 'Chores you repeat that one command can do. Nothing is added until you approve it.'),
-      list.length ? h('ul', { class: 'hrows' }, ...list.map(card)) : null);
+      list.length ? h('ul', { class: 'hrows' }, ...list.map(card)) : jobNote);
   }
   // The Background jobs page: cards in the look of the agents page, a box that turns a sentence into
   // an unsaved job, and the Advisor's proposals. Nothing is saved until you approve it.

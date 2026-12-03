@@ -672,3 +672,16 @@ func TestSetupAnalyseSaysNoChangeWhenNothingRepeats(t *testing.T) {
 		t.Fatalf("note = %q err=%v", iv.Note, err)
 	}
 }
+
+func TestAnalysisStatusReportsProgressTowardsRecommendations(t *testing.T) {
+	m, repo := setupFixture(t)
+	seedSessions(t, m, repo, 7, "x")
+	st := m.analysisStatus()
+	if st.On || st.Sessions != 7 || st.Analyzed != 7 || st.Needed != setupMinSessions {
+		t.Fatalf("status = %+v", st)
+	}
+	m.setAnalysis(true)
+	if st := m.analysisStatus(); !st.On {
+		t.Fatalf("analysis should be on: %+v", st)
+	}
+}
