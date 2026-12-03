@@ -10,6 +10,11 @@ import (
 
 const uiEventTextMax = 2000
 
+// uiMessageTextMax is the longest agent message kept whole. Tool calls and results are previews and stay at
+// uiEventTextMax; the agent's own words are what you read, so cutting them at 2000 characters dropped the end of
+// any long answer. The per-task byte cap still bounds memory.
+const uiMessageTextMax = 30000
+
 // uiEvent is one card in an agent's feed. Kinds: text, tool, tool_result,
 // result, system, error, user, stage.
 type uiEvent struct {
@@ -136,6 +141,15 @@ func journalClassFor(tool, command string) string {
 	return journalOther
 }
 
+// clipUIMessage shortens an agent message only past uiMessageTextMax, and says so instead of ending mid-sentence.
+func clipUIMessage(s string) string {
+	r := []rune(s)
+	if len(r) <= uiMessageTextMax {
+		return s
+	}
+	return string(r[:uiMessageTextMax]) + "\n\n… (shortened: this message was longer than 30,000 characters)"
+}
+
 func clipUIText(s string) string {
 	r := []rune(s)
 	if len(r) <= uiEventTextMax {
@@ -250,7 +264,7 @@ func parseStreamLine(line []byte) uiParsed {
 		}
 		blocks, _ := msg["content"].([]any)
 		if s, ok := msg["content"].(string); ok && kind == "assistant" {
-			out.Events = append(out.Events, uiEvent{Kind: "text", Text: clipUIText(s)})
+			out.Events = append(out.Events, uiEvent{Kind: "text", Text: clipUIMessage(s)})
 		}
 		for _, b := range blocks {
 			block, _ := b.(map[string]any)
@@ -258,7 +272,7 @@ func parseStreamLine(line []byte) uiParsed {
 			case "text":
 				if kind == "assistant" {
 					text, _ := block["text"].(string)
-					out.Events = append(out.Events, uiEvent{Kind: "text", Text: clipUIText(text)})
+					out.Events = append(out.Events, uiEvent{Kind: "text", Text: clipUIMessage(text)})
 				}
 			case "tool_use":
 				name, _ := block["name"].(string)

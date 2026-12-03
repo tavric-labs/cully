@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop cutting the agent's messages off at 2000 characters in the task chat: a long answer is now shown whole (up to 30,000 characters, and a longer one says it was shortened). Tool calls and results keep their short previews.
+
 - Update the task panel snapshot test for the rail sections that were removed, so it no longer expects "Other harnesses".
 
 - Show toasts at the top centre instead of the top-right corner, where they covered the page's main action (New task, Refresh, New agent, Watching and More) for as long as they stayed up.

@@ -63,11 +63,36 @@ func TestParseMalformedLine(t *testing.T) {
 	}
 }
 
-func TestParseTruncatesLongText(t *testing.T) {
-	long := strings.Repeat("x", 5000)
+// An answer is read in full: a 5000 character message used to be cut at 2000 characters mid-sentence.
+func TestParseKeepsALongAgentMessageWhole(t *testing.T) {
+	long := strings.Repeat("word ", 1000) + "THE END"
 	p := parseStreamLine([]byte(`{"type":"assistant","message":{"content":[{"type":"text","text":"` + long + `"}]}}`))
+	if len(p.Events) != 1 || p.Events[0].Text != long {
+		t.Fatalf("a %d character message came back as %d characters", len(long), len(p.Events[0].Text))
+	}
+}
+
+// Only a message far past any real answer is shortened, and the end says so.
+func TestAgentMessageIsShortenedOnlyPastTheLimitAndSaysSo(t *testing.T) {
+	huge := strings.Repeat("x", uiMessageTextMax+500)
+	got := clipUIMessage(huge)
+	if !strings.HasPrefix(got, strings.Repeat("x", uiMessageTextMax)) || !strings.Contains(got, "shortened") || strings.Count(got, "x") != uiMessageTextMax {
+		t.Fatalf("huge message: %d runes, tail %q", len([]rune(got)), got[len(got)-70:])
+	}
+	if exact := strings.Repeat("y", uiMessageTextMax); clipUIMessage(exact) != exact {
+		t.Fatal("a message exactly at the limit must be kept as is")
+	}
+}
+
+// Tool calls and results are previews and keep the small limit.
+func TestParseTruncatesLongToolResult(t *testing.T) {
+	long := strings.Repeat("x", 5000)
+	p := parseStreamLine([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t","content":"` + long + `"}]}}`))
+	if len(p.Events) != 1 {
+		t.Fatalf("events = %+v", p.Events)
+	}
 	if n := len([]rune(p.Events[0].Text)); n > uiEventTextMax+1 || !strings.HasSuffix(p.Events[0].Text, "…") {
-		t.Fatalf("text length %d, suffix %q", n, p.Events[0].Text[len(p.Events[0].Text)-3:])
+		t.Fatalf("tool result length %d", n)
 	}
 }
 

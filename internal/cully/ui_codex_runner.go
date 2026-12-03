@@ -431,7 +431,7 @@ func (r *uiCodexRunner) item(done bool, item map[string]any) uiParsed {
 		}
 		text := uiCodexStr(item, "text")
 		if strings.TrimSpace(text) != "" {
-			out.Events = append(out.Events, uiEvent{Kind: "text", Text: clipUIText(text)})
+			out.Events = append(out.Events, uiEvent{Kind: "text", Text: clipUIMessage(text)})
 			if uiCodexStr(item, "phase") != "commentary" {
 				r.mu.Lock()
 				r.lastFinal = text

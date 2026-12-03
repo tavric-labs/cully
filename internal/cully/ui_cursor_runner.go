@@ -219,7 +219,7 @@ func (r *uiCursorRunner) flush() *uiEvent {
 		return nil
 	}
 	r.lastFinal = t
-	return &uiEvent{Kind: "text", Text: clipUIText(t)}
+	return &uiEvent{Kind: "text", Text: clipUIMessage(t)}
 }
 
 func uiCurStr(m map[string]any, k string) string { s, _ := m[k].(string); return s }
@@ -252,7 +252,7 @@ func (r *uiCursorRunner) event(m map[string]any) uiParsed {
 		r.delta.Reset()
 		if strings.TrimSpace(text) != "" {
 			r.lastFinal = strings.TrimSpace(text)
-			out.Events = append(out.Events, uiEvent{Kind: "text", Text: clipUIText(strings.TrimSpace(text))})
+			out.Events = append(out.Events, uiEvent{Kind: "text", Text: clipUIMessage(strings.TrimSpace(text))})
 		}
 	case "tool_call":
 		if t := r.flush(); t != nil {
