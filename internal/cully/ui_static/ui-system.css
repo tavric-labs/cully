@@ -126,7 +126,9 @@ html #setup .su { max-width: none; }
 html :is(#view-dashboard, #improve, #team, #harness) .lib-card :is(.hrow, .advrow) { padding-inline: 0; }
 
 /* An empty-state box inside an Insights panel spans the panel like the boxes around it, not a 560px block on the left. */
-html :is(#view-dashboard, #improve) .emptycard:not(.lib-card .emptycard) { max-width: none; width: 100%; margin-inline: 0; }
+html main .emptycard:not(.lib-card .emptycard) { max-width: none; width: 100%; box-sizing: border-box; margin-inline: 0; }
+html :is(#sessions, #team, #inbox, #harness) .emptycard:not(.lib-card .emptycard) { max-width: none; width: 100%; box-sizing: border-box; margin-inline: 0; }
+html #team > .emptycard:not(.lib-card .emptycard):not(.x) { max-width: var(--page-max); margin-inline: auto; }
 
 /* Preferences fills the page frame (it stopped at 780px, leaving a gap on the right that no other page has); a setting's
    description keeps a readable line length, and its row starts at the section heading's edge like the rest of the page. */

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stretch the empty-state boxes on Tasks, Agents, Sessions, Setup and the Inbox to the page frame instead of leaving a 520px box floating in the middle or on the left (the Agents one also no longer overhangs the page margins).
+
 - Make the Setup rules interview a general questionnaire about what you work on and how you like agents to behave (what you work on, tests, new dependencies, scope, docs, tone, plus the existing ones), saved as the `dev-workflow-rules` skill. Analyse my sessions now also reads your own recent prompts (scrubbed, in memory only, never stored), suggests up to six repeated habits as a "Habits seen in your prompts" question or says "No change", and starts a background redraft of `dev-workflow-rules` that you approve before anything is written. Habits that look like links, secrets or instructions are dropped.
 
 - Line up the contents of Insights and Preferences with the page frame: rows inside a card (Biggest tasks, Advisor suggestions, each setting) start and end at the card's own edges instead of sitting 14-16px inside them, the Scout empty-state box spans the panel, the Preferences settings fill the page width with every control ending at the right margin, and the Overview's sync box only appears when sync is in use (it was a box holding one sentence saying MCP mode only).
