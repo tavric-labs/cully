@@ -3731,6 +3731,19 @@
       const check = unchecked ? h('div', { class: 'ctxnote' }, icon('alert'), h('div', {}, h('b', {}, 'Cully has not checked these servers yet'), h('div', { class: 'faint small' }, 'Claude reports which servers connected, and what each offers, when it starts. Cully can start it once for a moment to find out; it costs a fraction of a cent.')),
         h('button', { class: 'btn small', onclick: async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Checking…'; try { const r = await api('/api/harness/probe', { method: 'POST' }); toast('Checked ' + r.servers + ' servers'); renderHarness(); } catch (x) { probeFailed(x); renderHarness(); } } }, 'Check now')) : null;
       body.append(card('Connected servers', 'Click a server to see its tools, prompts and resources. Ones that need you come first.', check, summary, info.mcp.length ? h('div', { class: 'row' }, sq, fchips) : null, info.mcp.length ? grid : h('p', { class: 'faint small' }, 'No servers are connected to ' + info.name + '.'), bar));
+      try { // what each server costs on every request, against how often your own sessions called it
+        const au = await api('/api/harness/mcp-audit'); const rows = au.rows.filter((r) => r.harness === agent);
+        if (rows.length) {
+          const word = { unused: 'Not used', rare: 'Rarely used', used: 'Used', unknown: 'Too early to say' };
+          const cls = { unused: 'run-fail', rare: 'run-partial', used: 'run-pass', unknown: '' };
+          body.append(card('What your servers cost, and whether you use them', 'Every request carries each server’s tool descriptions. Calls are counted from your own sessions in the last ' + au.days + ' days.',
+            au.note ? h('p', { class: 'faint small' }, au.note) : null,
+            au.saving ? h('p', {}, h('b', {}, 'About ' + au.saving.toLocaleString() + ' tokens'), ' on every request would go if the unused servers were off for tasks that do not need them.') : null,
+            h('table', { class: 'ptable' }, h('thead', {}, h('tr', {}, ...['Server', 'Tools', 'Cost per request', 'Calls', 'Verdict'].map((t) => h('th', {}, t)))),
+              h('tbody', {}, ...rows.map((r) => h('tr', { title: r.advice }, h('td', {}, r.server), h('td', {}, String(r.tools || '?')), h('td', {}, (r.exact ? '' : '~') + r.tokens.toLocaleString() + ' tokens'), h('td', {}, String(r.calls)), h('td', {}, h('span', { class: 'chip ' + cls[r.verdict] }, word[r.verdict] || r.verdict)))))),
+            h('p', { class: 'faint small' }, 'Choose which servers new tasks load under Connected servers above. Hover a row for what Cully suggests.')));
+        }
+      } catch (_) { /* the page works without the audit */ }
       drawGrid();
     } else if (section === 'tools') {
       const [tv, pol] = await Promise.all([api('/api/harness/tools?agent=' + agent), api('/api/admin/tools')]);
@@ -4612,6 +4625,7 @@
     let body = root.querySelector('.sfbody');
     if (!body) body = h('div', { class: 'sfbody' });
     if (body.dataset.tab !== tab) { body.replaceChildren(); body.dataset.tab = tab; }
+    if (tab === 'harness') body.id = 'harness'; else body.removeAttribute('id'); // the Harness styles are written for #harness
     const tabs = [['setup', 'Checklist', '#/setup'], ['harness', 'Harness', '#/harness'], ['improve', 'Improve', '#/improve'], ['prefs', 'Preferences', '#/preferences']];
     root.replaceChildren(h('header', { class: 'sfhead' }, h('h1', {}, 'Setup'), h('nav', { class: 'dtabs', 'aria-label': 'Setup sections' }, ...tabs.map(([k, l, href]) => h('a', { href, class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null }, l)))), body);
     return body;

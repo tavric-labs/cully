@@ -35,7 +35,12 @@ type uiCodexRec struct {
 		Output    json.RawMessage `json:"output"`
 		// event_msg records: an error carries its message; token_count carries the account's windows.
 		Message string `json:"message"`
-		Limits  *struct {
+		// item_completed events carry a finished MCP call with the server it went to.
+		Item struct {
+			Type   string `json:"type"`
+			Server string `json:"server"`
+		} `json:"item"`
+		Limits *struct {
 			Primary   *uiCodexLimitWin `json:"primary"`
 			Secondary *uiCodexLimitWin `json:"secondary"`
 		} `json:"rate_limits"`
@@ -87,6 +92,9 @@ func scanCodex(path string, withDigest bool, capture ...*uiSessionActivity) (uiS
 				}
 				if rec.Type == "event_msg" {
 					uiCodexLimitRecord(&dg, rec, prev)
+					if rec.Payload.Type == "item_completed" && rec.Payload.Item.Type == "McpToolCall" {
+						facts.noteMCP(rec.Payload.Item.Server)
+					}
 				}
 				if rec.Type == "response_item" {
 					p := rec.Payload

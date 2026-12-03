@@ -39,6 +39,8 @@ type uiSessionFacts struct {
 	ActiveSec int    `json:"activeSec"`
 	// ToolNames counts calls per tool, kept for the eight most used.
 	ToolNames map[string]int `json:"toolNames,omitempty"`
+	// MCPCalls counts calls per MCP server (all of them, not only the top eight tools).
+	MCPCalls map[string]int `json:"mcpCalls,omitempty"`
 	// Signs of a session going wrong.
 	MaxRepeat     int  `json:"maxRepeat,omitempty"`     // most identical tool calls in a row
 	MaxFailRepeat int  `json:"maxFailRepeat,omitempty"` // most times one identical call failed
@@ -46,7 +48,7 @@ type uiSessionFacts struct {
 }
 
 // uiFactsVersion is raised when the counting changes, so older entries are counted again.
-const uiFactsVersion = 5
+const uiFactsVersion = 6
 
 // uiAnalysisVersion is raised when the analysis prompt changes, so older summaries are written again.
 const uiAnalysisVersion = 3
@@ -376,6 +378,7 @@ func uiScanRecord(rec uiTRec, facts *uiSessionFacts, dg *uiDigest, files map[str
 					facts.ToolNames = map[string]int{}
 				}
 				facts.ToolNames[b.Name]++
+				facts.noteMCP(uiMCPServerOfTool(b.Name))
 				activity.call(b.ID, b.Name, rec.Timestamp, uiPrettyParams(b.Input))
 				dg.noteCall(b.ID, uiCallKindClaude(b.Name, b.Input))
 				in, _ := json.Marshal(b.Input)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Harness: its page styling had stopped applying since Harness moved into Setup (the rules were keyed to a page id that no longer exists). The tab now carries that id again, so the cards, server rows and switches use their designed layout and the On/Off word no longer overlaps the "Check again" button.
+
+- Harness, Connected servers: a new "What your servers cost, and whether you use them" table sets each MCP server's estimated tokens per request against how often your own Claude Code and Codex sessions called it in the last 30 days, and says which servers are unused or rarely used. Session scans now count MCP calls per server (sessions are rescanned once, locally, with no new model calls).
+
 - Task chat: ask any of your agents with `@name question` (the `@` menu lists them first). The agent runs read-only on the task's worktree and its answer appears in the chat with a "Send to this task" button; nothing reaches the task agent until you press it.
 
 - Each task now keeps a living goal built from your own messages: small changes (an added or dropped requirement) update it and show in the chat with Undo, big ones (a contradiction, a different job) ask you to update or keep the goal. The advisor reads the goal and says once when the work has outgrown it. One advisor call per message that could change the goal, at most 30 an hour.
