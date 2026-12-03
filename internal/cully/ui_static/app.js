@@ -4609,13 +4609,14 @@
     const go = (v) => { if (v !== undefined) SU.ans[q.id] = v; if (SU.qi < qs.length - 1) { SU.qi++; drawSetupPage(); const nf = document.querySelector('.su-q textarea, .su-q select'); if (nf) nf.focus({ preventScroll: true }); } else drawSetupPage(); };
     const last = SU.qi === qs.length - 1;
     return h('div', {}, h('h2', {}, 'Rules interview'),
-      h('p', { class: 'su-lead' }, 'Answer, edit or skip each question. Cully turns the answers into a short rules file that tells your coding tools how you like to work, for example how to test and commit. You review it before anything is saved.'),
+      h('p', { class: 'su-lead' }, 'Answer, edit or skip each question about what you work on and how you like agents to behave. Cully saves the answers as your dev-workflow-rules skill, which every coding tool reads. Analyse my sessions refreshes the questions from your own prompts. You review everything before it is saved.'),
+      SU.interview.note ? h('p', { class: 'su-ev' }, icon('spark'), SU.interview.note) : null,
       h('div', { class: 'row su-prog' }, h('span', { class: 'pill' }, W.progress(SU.qi, qs.length)), h('span', { class: 'faint small' }, t.answered + ' answered, ' + t.skipped + ' skipped'), h('span', { class: 'sp' }), analyse),
       h('div', { class: 'su-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(qs.length), 'aria-valuenow': String(SU.qi + 1) }, (() => { const i = h('i', {}); i.style.width = Math.round(((SU.qi + 1) / qs.length) * 100) + '%'; return i; })()),
       h('div', { class: 'su-card su-q' },
         q.group ? h('div', { class: 'su-group' }, q.group) : null, h('h3', {}, q.text), q.hint ? h('p', { class: 'faint small' }, q.hint) : null,
         h('label', { class: 'field' }, h('span', { class: 'opt-label' }, 'Your answer'), field),
-        q.evidence ? h('p', { class: 'su-ev' }, icon('search'), q.evidence) : h('p', { class: 'su-ev faint' }, 'No evidence found in your sessions for this one.'),
+        q.evidence ? h('p', { class: 'su-ev' }, icon('search'), q.evidence) : h('p', { class: 'su-ev faint' }, q.id === 'learned' ? 'Nothing yet. Run Analyse my sessions to find habits in your own prompts.' : 'No evidence found in your sessions for this one.'),
         h('div', { class: 'row' },
           (() => { // an empty answer cannot be "used": the button waits for text, and Skip is always there
             const b = h('button', { class: 'btn', disabled: !String(field.value).trim(), title: 'Type or pick an answer first, or skip', onclick: () => go(field.value) }, icon('check'), 'Use this');

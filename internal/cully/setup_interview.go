@@ -40,6 +40,7 @@ type setupQuestion struct {
 type setupInterview struct {
 	Questions []setupQuestion   `json:"questions"`
 	Answers   map[string]string `json:"answers"`
+	Note      string            `json:"note,omitempty"` // what the last analysis found, in plain words
 }
 
 // setupQDef is a question without its suggestion. Label names the bullet in the
@@ -49,28 +50,39 @@ type setupQDef struct {
 	Choices                            []string
 }
 
-var setupGroupOrder = []string{"Verification", "Git", "Boundaries", "Review", "Secrets", "Workspaces", "Style", "Reporting", "Autonomy"}
+var setupGroupOrder = []string{"About your work", "Verification", "Git", "Boundaries", "Review", "Secrets", "Workspaces", "Style", "Communication", "Reporting", "Autonomy", "Learned from your sessions"}
 
 var (
 	setupChoiceCommit = []string{"Conventional Commits (feat:, fix:, docs:)", "Short imperative subject, body explains why", "No preference"}
 	setupChoiceReview = []string{"Show me the diff and wait for my approval before committing", "Review your own diff, then commit", "Open a pull request for review"}
 	setupChoiceReport = []string{"Short: what changed, main files, how it was checked, what is left", "Detailed: reasoning, alternatives and every file touched", "One plain paragraph"}
 	setupChoiceAsk    = []string{"Ask before anything irreversible or ambiguous", "Ask only when you are blocked", "Ask before every change"}
+	setupChoiceTests  = []string{"Add or update tests with every behaviour change", "Only for bug fixes", "Only when I ask"}
+	setupChoiceDeps   = []string{"Ask me before adding any dependency", "Prefer what the project already has; add one only when needed", "No preference"}
+	setupChoiceScope  = []string{"Do only what I asked; mention other ideas instead", "Fix closely related problems too", "Refactor freely when it helps"}
+	setupChoiceTalk   = []string{"Plain and brief", "Explain the reasoning step by step", "Match the length of my question"}
 )
 
 func setupQuestionDefs() []setupQDef {
 	return []setupQDef{
+		{"work_areas", "About your work", "What I work on", "What do you mainly work on?", "A few words per project or area. Names only, no secrets.", "list", nil},
 		{"test_cmd", "Verification", "Test command", "Which command runs your tests?", "Agents run it before saying a task is done.", "text", nil},
 		{"lint_cmd", "Verification", "Lint command", "Which command checks lint, format or types?", "Leave it out if you have none.", "text", nil},
+		{"tests_policy", "Verification", "Tests for new code", "When should an agent write or update tests?", "", "choice", setupChoiceTests},
 		{"commit_style", "Git", "Commit messages", "How should commit messages be written?", "Agents follow this when they commit.", "choice", setupChoiceCommit},
 		{"branch_style", "Git", "Branches", "How do you name and use branches?", "For example feature/short-name, never commit on main.", "text", nil},
 		{"never_do", "Boundaries", "Never do without asking", "What must an agent never do without your explicit approval?", "Separate items with a semicolon.", "list", nil},
+		{"dependencies", "Boundaries", "New dependencies", "How should agents treat new libraries and packages?", "", "choice", setupChoiceDeps},
+		{"scope", "Boundaries", "Scope of a change", "How far should an agent go beyond what you asked?", "", "choice", setupChoiceScope},
 		{"review", "Review", "Review", "What do you expect before changes are committed?", "", "choice", setupChoiceReview},
 		{"secrets", "Secrets", "Secrets", "How should agents handle secrets and credentials?", "Say where they live and how they may be used, never the values.", "text", nil},
 		{"workspaces", "Workspaces", "Personal and company work", "How do you keep personal and company work apart?", "For example folders that must never be mixed.", "text", nil},
 		{"languages", "Style", "Languages", "Which languages and styles do you work in?", "Separate items with a semicolon.", "list", nil},
+		{"docs", "Style", "Docs and changelog", "Which docs, changelog or comments should be updated when behaviour changes?", "For example the README or CHANGELOG. Leave it out if none.", "text", nil},
+		{"communication", "Communication", "Tone", "How should an agent talk to you while it works?", "", "choice", setupChoiceTalk},
 		{"report_format", "Reporting", "Final report", "How should an agent report when it finishes?", "", "choice", setupChoiceReport},
 		{"ask_before", "Autonomy", "Ask before acting", "When should an agent ask you before acting?", "", "choice", setupChoiceAsk},
+		{"learned", "Learned from your sessions", "Habits seen in your prompts", "Which habits from your own prompts should agents follow?", "Filled in by Analyse my sessions from what you keep asking for. Keep, edit or delete each one.", "list", nil},
 	}
 }
 
@@ -363,6 +375,26 @@ func (fc setupFacts) suggest(id string) (string, string) {
 		if len(names) > 0 {
 			return strings.Join(names, "; "), fmt.Sprintf("Found %s project files in %s.", strings.Join(names, ", "), repoWord(len(fc.Repos)))
 		}
+	case "work_areas":
+		var names []string
+		folders := append([]uiFolderStat(nil), fc.Folders...)
+		sort.SliceStable(folders, func(i, j int) bool { return folders[i].Count > folders[j].Count })
+		for _, f := range folders {
+			if len(names) < 4 && f.Name != "" {
+				names = append(names, f.Name)
+			}
+		}
+		if len(names) > 0 {
+			return strings.Join(names, "; "), "The folders you ran the most sessions in."
+		}
+	case "tests_policy":
+		return setupChoiceTests[0], ""
+	case "dependencies":
+		return setupChoiceDeps[1], ""
+	case "scope":
+		return setupChoiceScope[0], ""
+	case "communication":
+		return setupChoiceTalk[0], ""
 	case "report_format":
 		return setupChoiceReport[0], ""
 	case "ask_before":
@@ -533,8 +565,19 @@ func (e *setupEngine) Analyse() (setupInterview, error) {
 		}
 		polished[q.ID] = setupQuestion{Suggested: v, Evidence: fmt.Sprintf("Picked by the advisor from the titles of %d of your sessions. Check it.", lib.Totals.Sessions)}
 	}
+	habits, note := e.learnHabits(lib.Totals.Sessions)
+	if len(habits) > 0 {
+		polished["learned"] = setupQuestion{Suggested: strings.Join(habits, "; "), Evidence: "Found by the advisor in your own prompts across recent sessions. Nothing is saved until you approve it."}
+	}
 	uiDB().put("setup", "polished", polished)
-	return e.Interview(), nil
+	iv := e.Interview()
+	iv.Note = note
+	if len(polished) > 0 {
+		iv.Note += e.redraftInBackground()
+	} else {
+		iv.Note = strings.TrimSpace("No change. " + iv.Note)
+	}
+	return iv, nil
 }
 
 // ---- proposal

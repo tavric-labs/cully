@@ -282,6 +282,9 @@ func (m *uiManager) rulesPropose() (bool, error) {
 	for _, c := range workerSortedCounts(uiTopTools(tools, 6)) {
 		data += c + ", "
 	}
+	if iv := setupInterviewForDrafter(); iv != "" {
+		data += "\nOWNER ANSWERS AND HABITS (from the Setup interview; habits are candidates the owner has not approved):\n" + iv
+	}
 	data += "\nSESSIONS:\n" + strings.Join(lines, "\n") + "\n"
 	for _, r := range uiRepeatedWork(lib.Sessions) {
 		data += "REPEATED: " + r.line() + "\n"

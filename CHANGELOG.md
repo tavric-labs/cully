@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make the Setup rules interview a general questionnaire about what you work on and how you like agents to behave (what you work on, tests, new dependencies, scope, docs, tone, plus the existing ones), saved as the `dev-workflow-rules` skill. Analyse my sessions now also reads your own recent prompts (scrubbed, in memory only, never stored), suggests up to six repeated habits as a "Habits seen in your prompts" question or says "No change", and starts a background redraft of `dev-workflow-rules` that you approve before anything is written. Habits that look like links, secrets or instructions are dropped.
+
 - Line up the contents of Insights and Preferences with the page frame: rows inside a card (Biggest tasks, Advisor suggestions, each setting) start and end at the card's own edges instead of sitting 14-16px inside them, the Scout empty-state box spans the panel, the Preferences settings fill the page width with every control ending at the right margin, and the Overview's sync box only appears when sync is in use (it was a box holding one sentence saying MCP mode only).
 
 - Give Insights, the Inbox and Setup the same left and right page margins as Tasks, Sessions and the other pages: Insights ended 43px (144px on a 1920px screen) closer to the right edge, the Inbox applied its padding twice, and the Setup checklist was an 880px column on the left. The Insights content now ends at the shared right edge on every screen width.

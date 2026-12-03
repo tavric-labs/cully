@@ -23,8 +23,8 @@ var testRepos []string
 
 func TestWizardAcceptsSkipsQuitsAndAsksBeforeWriting(t *testing.T) {
 	setupFixture(t)
-	// Enter accepts the suggested test command, s skips lint, q stops; y approves.
-	out, err := runWizard(t, SetupWizardOptions{Mode: "local"}, "\ns\nq\ny\n")
+	// s skips the first question, Enter accepts the suggested test command, s skips lint, q stops; y approves.
+	out, err := runWizard(t, SetupWizardOptions{Mode: "local"}, "s\n\ns\nq\ny\n")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
