@@ -3098,12 +3098,14 @@
       } else if (!st.on) {
         kids.push(h('b', {}, 'Cully is not analysing your sessions yet'),
           h('p', { class: 'faint small' }, 'Recommendations for ' + what + 's come from your own sessions. Turn analysis on and Cully names them one by one, then suggests ' + what + 's here.'),
-          h('button', { class: 'btn small', onclick: async (e) => { e.currentTarget.disabled = true; try { await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ on: true }) }); toast('Analysis is on. Recommendations will appear here.'); redraw(); } catch (err) { toast(err.message, true); e.currentTarget.disabled = false; } } }, icon('spark'), 'Turn on analysis'));
+          h('button', { class: 'btn small', onclick: async (e) => { e.currentTarget.disabled = true; try { await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ on: true, catchUp: true }) }); toast('Analysis is on and runs without its usual limits until every session is done.'); redraw(); } catch (err) { toast(err.message, true); e.currentTarget.disabled = false; } } }, icon('spark'), 'Turn on analysis'));
       } else if (st.analyzed < need) {
         const bar = h('div', { class: 'an-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(need), 'aria-valuenow': String(st.analyzed), 'aria-label': 'Sessions analysed' }, h('i', {}));
+        const lift = st.catchUp ? h('p', { class: 'faint small' }, 'Finishing the first pass: the hourly limit and daily token budget are skipped until every session is analysed.')
+          : h('button', { class: 'btn ghost small', title: 'Analysis uses more of your Claude or Codex plan until it is done', onclick: async (e) => { e.currentTarget.disabled = true; try { await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ catchUp: true }) }); toast('Analysis now runs without its hourly limit or token budget until it finishes.'); redraw(); } catch (err) { toast(err.message, true); e.currentTarget.disabled = false; } } }, icon('spark'), 'Finish faster, skip the limits');
         bar.firstChild.style.width = Math.round((Math.min(st.analyzed, need) / need) * 100) + '%';
         kids.push(h('b', {}, st.setupDone ? 'Cully is analysing your sessions' : 'Setup is analysing your sessions'),
-          h('p', { class: 'faint small' }, st.analyzed + ' of ' + st.sessions + ' sessions analysed, about ' + (st.perHour || 30) + ' an hour. Your ' + what + ' recommendations will appear on this page once ' + need + ' are done; you can leave this page open or come back later.'), bar);
+          h('p', { class: 'faint small' }, st.analyzed + ' of ' + st.sessions + ' sessions analysed, about ' + (st.perHour || 30) + ' an hour. Your ' + what + ' recommendations will appear on this page once ' + need + ' are done; you can leave this page open or come back later.'), bar, lift);
       } else {
         kids.push(h('b', {}, 'Nothing to recommend yet'),
           h('p', { class: 'faint small' }, 'Cully analysed ' + st.analyzed + ' sessions and found no ' + what + ' you repeat often enough. It looks again as more sessions are analysed (' + st.pending + ' still waiting).'));

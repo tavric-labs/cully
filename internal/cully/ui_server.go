@@ -1201,6 +1201,7 @@ func (s *uiServer) analysisSet(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		On          *bool `json:"on,omitempty"`
 		DailyTokens *int  `json:"dailyTokens,omitempty"` // the day's cap on estimated analysis tokens; 0 means the default
+		CatchUp     *bool `json:"catchUp,omitempty"`     // finish the first pass without the hourly limit or token budgets
 	}
 	if !uiDecode(w, r, &body) {
 		return
@@ -1210,6 +1211,9 @@ func (s *uiServer) analysisSet(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.On != nil {
 		s.m.setAnalysis(*body.On)
+	}
+	if body.CatchUp != nil {
+		s.m.setCatchUp(*body.CatchUp)
 	}
 	uiJSON(w, http.StatusOK, s.m.sessionLibrary())
 }

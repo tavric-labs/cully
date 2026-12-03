@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Background analysis can finish its first pass without limits: turning analysis on from Agents or Background work, or choosing "Finish faster, skip the limits", skips the hourly limit and daily token budget for session analysis and the agent and job proposals until every session is analysed, then the limits return. Pausing or turning analysis off ends it.
+
 - Agents and Background work now say what is happening while there is nothing to recommend yet: analysis off (with a button to turn it on), "Setup is analysing your sessions" with a progress bar toward the 20 sessions needed, or "Nothing to recommend yet" once they are analysed. The recommendations appear on those pages themselves. Adds `GET /api/sessions/analysis` for the status.
 
 - Scout: when Claude is not signed in or is at its usage limit, the run now fails with that reason instead of being saved as a finished scout whose "result" is the text "Not logged in"; other failures also say what went wrong. An empty task-graph box no longer shows as a stray outlined pill under the New task button, illustrated empty states on Insights and Improve are centred as a whole, and the rules interview no longer offers hidden folders such as .claude as something you work on.

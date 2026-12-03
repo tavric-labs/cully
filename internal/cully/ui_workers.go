@@ -120,6 +120,8 @@ type workerSpec struct {
 	Live func() workerLive
 	// Manual marks a worker that has no schedule of its own (it runs when you ask); it still shows and is metered.
 	Manual bool
+	// Exempt, when it returns true, lets the worker run past its budget (the owner asked it to finish a catch-up).
+	Exempt func() bool
 }
 
 type workerState struct {
@@ -444,7 +446,7 @@ func (r *workerRegistry) metered(sp *workerSpec, s workerSettings) bool {
 // budgetBlockedLocked says why a worker may not spend now: "" when it may. extra is tokens about to be spent.
 func (r *workerRegistry) budgetBlockedLocked(sp *workerSpec, extra int64) string {
 	s := r.settings()
-	if !r.metered(sp, s) {
+	if !r.metered(sp, s) || (sp.Exempt != nil && sp.Exempt()) {
 		return ""
 	}
 	u := r.usage()

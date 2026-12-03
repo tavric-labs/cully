@@ -145,7 +145,9 @@ type uiIndexed struct {
 }
 
 type uiIndexFile struct {
-	Analyze    bool      `json:"analyze"`
+	Analyze bool `json:"analyze"`
+	// CatchUp lifts the hourly limit and the token budgets for background analysis until the backlog is done.
+	CatchUp    bool      `json:"catchUp,omitempty"`
 	AutoScout  bool      `json:"autoScout"`
 	LastScout  time.Time `json:"lastScout,omitempty"`
 	LastDigest time.Time `json:"lastDigest,omitempty"`
@@ -594,11 +596,31 @@ func (m *uiManager) sessionLibrary() uiLibrary {
 	return lib
 }
 
+// catchingUp reports whether background analysis is running without its usual limits.
+func (m *uiManager) catchingUp() bool {
+	m.idxMu.Lock()
+	defer m.idxMu.Unlock()
+	m.loadIndexLocked()
+	return m.index.Analyze && m.index.CatchUp
+}
+
+// setCatchUp lifts or restores the limits on background analysis.
+func (m *uiManager) setCatchUp(on bool) {
+	m.idxMu.Lock()
+	defer m.idxMu.Unlock()
+	m.loadIndexLocked()
+	m.index.CatchUp = on
+	m.saveIndexLocked()
+}
+
 func (m *uiManager) setAnalysis(on bool) {
 	m.idxMu.Lock()
 	defer m.idxMu.Unlock()
 	m.loadIndexLocked()
 	m.index.Analyze = on
+	if !on {
+		m.index.CatchUp = false
+	}
 	m.saveIndexLocked()
 }
 
@@ -705,7 +727,7 @@ func (m *uiManager) analyzeNext() int {
 		}
 	}
 	m.analyzedAt = recent
-	if len(recent) >= uiAnalyzePerHour || m.budgetUsedLocked() >= uiDailyTokenLimit(m.index) {
+	if !m.index.CatchUp && (len(recent) >= uiAnalyzePerHour || m.budgetUsedLocked() >= uiDailyTokenLimit(m.index)) {
 		m.idxMu.Unlock()
 		return 0
 	}
@@ -721,6 +743,10 @@ func (m *uiManager) analyzeNext() int {
 		}
 	}
 	if pick == nil {
+		if m.index.CatchUp { // nothing left to catch up on: the limits apply again
+			m.index.CatchUp = false
+			m.saveIndexLocked()
+		}
 		m.idxMu.Unlock()
 		return 0
 	}

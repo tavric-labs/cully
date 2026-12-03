@@ -13,12 +13,13 @@ type uiAnalysisStatus struct {
 	PerHour   int  `json:"perHour"`
 	SetupDone bool `json:"setupDone"`
 	Paused    bool `json:"paused"`
+	CatchUp   bool `json:"catchUp"`
 }
 
 func (m *uiManager) analysisStatus() uiAnalysisStatus {
 	lib := m.sessionLibrary()
 	return uiAnalysisStatus{On: lib.Analysis.On, Analyzed: lib.Totals.Analyzed, Sessions: lib.Totals.Sessions, Pending: lib.Totals.Pending,
-		Needed: setupMinSessions, PerHour: lib.Analysis.PerHour, SetupDone: SetupDone(), Paused: m.paused()}
+		Needed: setupMinSessions, PerHour: lib.Analysis.PerHour, SetupDone: SetupDone(), Paused: m.paused(), CatchUp: m.catchingUp()}
 }
 
 func (s *uiServer) analysisStatusH(w http.ResponseWriter, r *http.Request) {

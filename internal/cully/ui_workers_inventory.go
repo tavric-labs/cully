@@ -234,7 +234,7 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 			n := len(m.sessionLibrary().Sessions)
 			return workerPreview{Would: fmt.Sprintf("Scan the history folders for changes among the %d sessions it knows. Nothing is sent anywhere.", n), Items: n}
 		}})
-	r.Register(workerSpec{ID: "session-analysis", Label: "Naming and judging sessions", Process: "page", Class: workerPaid, Every: 0,
+	r.Register(workerSpec{ID: "session-analysis", Label: "Naming and judging sessions", Process: "page", Class: workerPaid, Every: 0, Exempt: m.catchingUp,
 		Does: "Asks the model to title each finished session and say whether it did the job, a couple of sessions at a time.", Why: "Plain titles and an honest outcome are what make the library, health and suggestions useful.",
 		Schedule: "Up to 30 sessions an hour, once a session has been quiet for 15 minutes", Typical: 2500, Harnesses: workerAllHarnesses,
 		Native: func() (int64, int64) {
@@ -367,7 +367,7 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 			}
 			return workerPreview{Would: fmt.Sprintf("Start one of the %d scheduled agents that are due. It runs as a full agent session.", due), Items: due}
 		}})
-	r.Register(workerSpec{ID: "agent-proposals", Label: "Agent proposals", Process: "page", Class: workerCheap, NoCache: true, Every: uiAgentCheckEvery, Budget: 40000, Typical: 3000, Version: "1",
+	r.Register(workerSpec{ID: "agent-proposals", Exempt: m.catchingUp, Label: "Agent proposals", Process: "page", Class: workerCheap, NoCache: true, Every: uiAgentCheckEvery, Budget: 40000, Typical: 3000, Version: "1",
 		Does: "Finds work you have asked agents to do again and again and drafts an agent that could do it.", Why: "Repetition is the clearest sign that a task deserves its own agent.",
 		Schedule: "At most every 3 days, and only after 10 more sessions have been named", Harnesses: workerAllHarnesses,
 		Inv: workerInv{Trigger: "The 2 minute tick, when 72 hours and 10 new sessions have passed", Reads: "Counted repeats from the session library (counted in code first)", Sends: "The strongest repeat with a few examples, about 3,000 tokens", Writes: "At most a few proposals waiting for your approval",
@@ -381,7 +381,7 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 			}
 			rc.Did(itoaPlural(n, "proposal"))
 		}})
-	r.Register(workerSpec{ID: "job-proposals", Label: "Background job proposals", Process: "page", Class: workerCheap, Every: uiJobCheckEvery, Budget: 40000, Typical: 3000, Version: "1",
+	r.Register(workerSpec{ID: "job-proposals", Exempt: m.catchingUp, Label: "Background job proposals", Process: "page", Class: workerCheap, Every: uiJobCheckEvery, Budget: 40000, Typical: 3000, Version: "1",
 		Does: "Finds chores you keep doing by hand (running the tests, say) and proposes a scheduled job that runs the fixed command with no model.", Why: "A chore that repeats should cost nothing: a job is a plain command at a set time.",
 		Schedule: "At most every 3 days, and only after 10 more sessions have been named", Harnesses: workerAllHarnesses,
 		Inv: workerInv{Trigger: "The 2 minute tick, when 72 hours and 10 new sessions have passed", Reads: "Counted repeats from the library and your existing jobs", Sends: "The strongest repeat and the job names, about 3,000 tokens", Writes: "At most a waiting proposal; nothing runs until you approve it",
@@ -476,6 +476,9 @@ func (m *uiManager) backgroundTick(rounds int) (analysed int) {
 		}
 	})
 	do("session-analysis", func(rc *workerRun) {
+		if m.catchingUp() {
+			rounds *= 5
+		}
 		for i := 0; i < rounds; i++ {
 			n := m.analyzeNext()
 			if n == 0 {

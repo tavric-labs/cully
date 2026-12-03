@@ -685,3 +685,49 @@ func TestAnalysisStatusReportsProgressTowardsRecommendations(t *testing.T) {
 		t.Fatalf("analysis should be on: %+v", st)
 	}
 }
+
+func TestCatchUpLiftsAnalysisLimitsAndClearsItself(t *testing.T) {
+	m, _ := setupFixture(t)
+	m.setAnalysis(true)
+	m.idxMu.Lock()
+	m.loadIndexLocked()
+	m.index.BudgetDay, m.index.BudgetUsed = time.Now().Format("2006-01-02"), uiDailyTokenLimit(m.index)+1
+	m.idxMu.Unlock()
+
+	if m.catchingUp() {
+		t.Fatal("catch-up must be off by default")
+	}
+	exempt := map[string]*workerSpec{}
+	for _, x := range m.workers().specs {
+		if x.Exempt != nil {
+			exempt[x.ID] = x
+		}
+	}
+	for _, id := range []string{"session-analysis", "agent-proposals", "job-proposals"} {
+		if exempt[id] == nil {
+			t.Fatalf("%s should honour catch-up", id)
+		}
+		if exempt[id].Exempt() {
+			t.Fatalf("%s is exempt before catch-up", id)
+		}
+	}
+	m.setCatchUp(true)
+	if !m.catchingUp() || !m.analysisStatus().CatchUp {
+		t.Fatal("catch-up should be on")
+	}
+	for id, x := range exempt {
+		if !x.Exempt() {
+			t.Fatalf("%s should be exempt during catch-up", id)
+		}
+	}
+
+	m.analyzeNext() // nothing is left to analyse, so the limits come back
+	if m.catchingUp() {
+		t.Fatal("catch-up should clear when no session is left")
+	}
+	m.setCatchUp(true)
+	m.setAnalysis(false)
+	if m.catchingUp() {
+		t.Fatal("turning analysis off must end catch-up")
+	}
+}

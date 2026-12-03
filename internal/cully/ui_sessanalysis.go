@@ -829,7 +829,7 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 			}
 		}
 	}
-	over := !force && m.budgetUsedLocked() >= uiDailyTokenLimit(m.index)
+	over := !force && !m.index.CatchUp && m.budgetUsedLocked() >= uiDailyTokenLimit(m.index)
 	m.idxMu.Unlock()
 	if over {
 		return 0, "today's analysis budget is used up; it resets tomorrow"
