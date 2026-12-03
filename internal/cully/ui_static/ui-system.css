@@ -15,3 +15,60 @@
 
 /* number fields in forms follow the control height and the same field colours as every other input */
 .jnum, .limitin { min-height: var(--d-ctl); box-sizing: border-box; border-color: var(--field-line); background-color: var(--raised); font-size: var(--t-b); }
+
+/* ===== One box design =====
+   The same panel used to differ page by page (three paddings, a shadow on some pages only, 14px/700, 15px/600 and 14px/600
+   titles, stat tiles with two paddings and three number sizes). Every box now shares one border, radius, surface,
+   elevation, padding and title; the rules sit here, last, so each page's old override no longer decides. Boxes nested in
+   another box, and stat figures that sit inside a card as divided columns, keep their own look. */
+:root { --box-pad-x: var(--sp-5); --tile-pad-x: var(--sp-4); }
+
+/* panels */
+html :is(#view-dashboard, #sessions, #team, #harness, #improve, #setup, #inbox, #board) .lib-card:not(.lib-card .lib-card) {
+  padding: calc(var(--d-card-y) + 2px) var(--box-pad-x);
+  border: 1px solid var(--line); border-radius: var(--r-l); background: var(--raised); box-shadow: var(--e1);
+}
+/* panel titles: the first line of a card is its title, whether it was written as <b> or <h3> */
+html :is(#view-dashboard, #sessions, #team, #harness, #improve, #setup, #inbox, #board) .lib-card:not(.lib-card .lib-card) > :is(b, h2, h3):first-child,
+html :is(#view-dashboard, #sessions, #team, #harness, #improve, #setup, #inbox, #board) .lib-card:not(.lib-card .lib-card) > .row:first-child > b:first-child {
+  font: 650 var(--t-m)/1.3 var(--sans); letter-spacing: -.005em; color: var(--ink);
+}
+
+/* stat tiles and worker cards: one smaller box, the same border, surface and elevation as a panel */
+html :is(#view-dashboard, #sessions, #team, #harness, #improve) :is(.kpis .kpi, .kpi.tile, .btile, .bgw-card):not(.lib-card .kpi, .lib-card .btile) {
+  padding: var(--d-card-y) var(--tile-pad-x);
+  border: 1px solid var(--line); border-radius: var(--r-l); background: var(--raised); box-shadow: var(--e1);
+}
+/* beside panels (the Overview row) a tile lines its text up with the panels' titles */
+html #view-dashboard .overview-grid > .kpi.tile:not(.lib-card .kpi, .lib-card .btile) { padding: calc(var(--d-card-y) + 2px) var(--box-pad-x); }
+/* one number size for every stat tile */
+html :is(#view-dashboard, #sessions, #harness) :is(.kpis .kpi, .kpi.tile, .btile):not(.lib-card .kpi, .lib-card .btile) > b,
+html :is(#view-dashboard, #sessions, #harness) :is(.kpis .kpi, .kpi.tile, .btile):not(.lib-card .kpi, .lib-card .btile) > .kpi-v > b {
+  font: 650 calc(26px * var(--ts))/1.15 var(--serif);
+}
+
+/* boxes with nothing in them: one padding, wherever they sit (a box inside a card is just text and stays as it is) */
+html main .emptycard:not(.lib-card .emptycard) { padding: 28px var(--box-pad-x); }
+
+/* the Overview row: boxes keep their own height instead of all stretching to the tallest one */
+/* The Overview row is two equal columns: Right now on the left, and on the right the Tokens tile above Usage limits. Three boxes
+   of three different heights side by side (the tile stretched to 873px beside two long lists) read as jumbled. */
+html #view-dashboard .panelout .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+html #view-dashboard .panelout .overview-grid > :first-child { grid-row: span 2; align-self: stretch; }
+
+/* usage limits: an account is its name, then its two windows side by side */
+.lim-acct { margin: 10px 0 0; }
+.lim-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.lim-head > .faint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lim-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-4); align-items: start; }
+
+/* a window's label and its percentage stay on one line, so each account reads as a short block */
+.lim-pair .lim > .row { flex-wrap: nowrap; justify-content: space-between; gap: var(--sp-2); }
+.lim-pair .lim > .row > * { white-space: nowrap; }
+
+/* harness tiles side by side: rows start at the top of each tile. Stretched across the equal-height row, a tile with three lines
+   spread them out while the one with four did not, so name, version and counts sat at different heights. */
+.hcard { align-content: start; }
+
+/* the Setup checklist boxes carry the same elevation as every other panel */
+html #setup .sx-list { box-shadow: var(--e1); }

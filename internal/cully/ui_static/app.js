@@ -4443,9 +4443,16 @@
         ...(running ? running.agents.map((a) => h('li', {}, h('span', { class: 'dot working' }), h('a', { class: 'rt', href: '#/task/' + a.taskId }, a.name), h('span', { class: 'chip' }, 'Agent at work'))) : []),
         ...open.slice(0, 4).map((x) => h('li', {}, harnessChip(x.agent), h('b', {}, x.name), h('span', { class: 'faint small' }, 'open in a terminal')))),
       !working.length && !open.length && !(running && running.agents.length) ? h('p', { class: 'faint small' }, (waitingN ? waitingN + (waitingN === 1 ? ' task is' : ' tasks are') + ' waiting for you, listed above. Nothing else is running.' : 'Nothing is running. Start a task, or open Claude, Codex or Cursor in a terminal and it shows here.')) : null);
+    // Each account is one block: who it is on one line, then its two windows side by side. One Check now serves them all
+    // (it asks every account), so the card stays short however many accounts there are.
+    const claudeSeen = (limitsAll && limitsAll.claude.length) ? Math.max(0, ...limitsAll.claude.map((l) => (l.limits && l.limits.seen) || 0)) : 0;
     const limitsCard = h('section', { class: 'lib-card' }, h('b', {}, 'Usage limits'),
-      ...((limitsAll && limitsAll.claude.length) ? limitsAll.claude.map((l) => h('div', { class: 'lim-acct' }, h('span', { class: 'chip harness h-claude' }, 'Claude'), h('span', { class: 'faint small' }, l.account), limitBar('Last 5 hours', l.limits.fiveHour), limitBar('Last 7 days', l.limits.sevenDay), limitsCheckBtn(l.limits.seen))) : [h('p', { class: 'faint small' }, 'Claude reports its limits when a task runs; none has run since this page started.'), limitsCheckBtn(0)]),
-      limitsAll && limitsAll.codex && limitsAll.codex.limits ? h('div', { class: 'lim-acct' }, h('span', { class: 'chip harness h-codex' }, 'Codex'), limitBar('Primary window', limitsAll.codex.limits.fiveHour), limitBar('Secondary window', limitsAll.codex.limits.sevenDay)) : h('p', { class: 'faint small' }, 'Codex has not reported limits in its recent sessions.'),
+      ...((limitsAll && limitsAll.claude.length)
+        ? [...limitsAll.claude.map((l) => h('div', { class: 'lim-acct' }, h('div', { class: 'lim-head' }, h('span', { class: 'chip harness h-claude' }, 'Claude'), h('span', { class: 'faint small' }, l.account)),
+            h('div', { class: 'lim-pair' }, limitBar('Last 5 hours', l.limits.fiveHour), limitBar('Last 7 days', l.limits.sevenDay)))), limitsCheckBtn(claudeSeen)]
+        : [h('p', { class: 'faint small' }, 'Claude reports its limits when a task runs; none has run since this page started.'), limitsCheckBtn(0)]),
+      limitsAll && limitsAll.codex && limitsAll.codex.limits ? h('div', { class: 'lim-acct' }, h('div', { class: 'lim-head' }, h('span', { class: 'chip harness h-codex' }, 'Codex')),
+        h('div', { class: 'lim-pair' }, limitBar('Primary window', limitsAll.codex.limits.fiveHour), limitBar('Secondary window', limitsAll.codex.limits.sevenDay))) : h('p', { class: 'faint small' }, 'Codex has not reported limits in its recent sessions.'),
       h('p', { class: 'faint small' }, 'Cursor does not record usage limits.'));
     if (!live()) return;
     const content = [head(refreshBtn(() => drawPanel('overview', true))),
