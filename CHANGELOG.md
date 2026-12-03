@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.32.0
+
 - Voice (the mic button): every recording failed with "could not read that recording" because `pip install faster-whisper` now pulls PyAV 19, which no longer accepts a keyword faster-whisper passes when it opens audio. Setup now pins `av<17`, an existing install is repaired automatically the first time it hits that error, and the message now says what went wrong.
 
 - Harness, Overview: a new "Your workflow" card. It lists the size and per-request cost of your CLAUDE.md and AGENTS.md files and flags long ones; when many sessions that changed files never ran a check, it shows a Claude Code Stop hook you can paste (Cully changes none of your files or settings); and "Find habits missing from your files" reads your recent prompts once and lists repeated habits no instruction file states yet.
@@ -209,8 +211,6 @@
 - Add an eval quality report to the Evals page: a suite health score with plain parts, near-duplicate clusters with a suggested keeper, no-signal (always pass), always-fail, flaky, stale, never-run and judge-only flags, cost against value, regressions with the commit range, and pass^k for repeated runs. Infrastructure errors and timeouts are now separate from failures, a run whose counts already settle the verdict skips the judge, session cases run on the program they came from, and suite runs follow a budget (per run, per day, 20% sample of saturated cases). Housekeeping suggestions retire or restore cases only when you click; nothing is deleted. See [the browser UI](docs/ui.md).
 
 - Add `cully ui status` to list the browser URLs of running Cully UI servers without starting one.
-
-## 0.32.0
 
 - Add task recipes, chosen when you start a task: Factory, Test first, Debug, Fix and Best of N. A recipe is a brief plus, for some, a loop around the agent, so it works on Claude, Codex and Cursor; the list is `GET /api/recipes` and a task names one with the `recipe` field. Best of N runs 2 to 4 options of the same task, needs a Done when, and marks which options passed but never picks a winner. The judge runs on Claude, and Cursor runs edit recipes without permission cards. [The research page](docs/research.md) says which paper each recipe rests on, how strong that evidence is (abstracts read, not full papers), and what Cully does not offer (role-based agent teams, debate, self-critique with no external check) and why. See [the browser UI](docs/ui.md).
 
