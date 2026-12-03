@@ -138,7 +138,13 @@ done:
 		}
 	}
 	a.mu.Unlock()
-	a.add(uiEvent{Kind: "agent_says", Tool: who, ID: askID, Text: last, Failed: failed})
+	detail := ""
+	if !failed {
+		cited, real, note := uiAskGrade(last, a.worktree)
+		detail = note
+		m.noteAsk(who, cited > 0, cited > 0 && cited == real)
+	}
+	a.add(uiEvent{Kind: "agent_says", Tool: who, ID: askID, Text: last, Failed: failed, Detail: detail})
 }
 
 // sendAsk passes an agent's answer on to the task, labelled so the task agent knows where it came from.
@@ -158,8 +164,12 @@ func (m *uiManager) sendAsk(a *uiAgent, askID string) error {
 		return errors.New("there is no answer to send")
 	}
 	who, answer := ask.Agent, ask.Answer
+	first := !ask.Sent
 	ask.Sent = true
 	a.mu.Unlock()
+	if first {
+		m.noteAskSent(who)
+	}
 	a.deliver("Message from "+who+", another agent the person asked about this task:\n\n"+answer+"\n\nUse it if it fits what you are doing; if it does not, say why.",
 		"Sent "+who+"'s answer to this task.")
 	return nil

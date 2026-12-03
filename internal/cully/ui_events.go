@@ -24,6 +24,8 @@ type uiEvent struct {
 	Text   string    `json:"text,omitempty"`
 	Tool   string    `json:"tool,omitempty"`
 	Failed bool      `json:"failed,omitempty"`
+	// Detail is a short note shown under the text, such as how an answer checked out.
+	Detail string `json:"detail,omitempty"`
 	// ID ties a tool_result to its tool call when the harness reports one, so a result closes the right row
 	// when several calls run at once.
 	ID string `json:"id,omitempty"`

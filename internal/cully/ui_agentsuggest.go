@@ -228,7 +228,7 @@ func (m *uiManager) agentSuggestRun() (int, error) {
 			ev = append(ev, r.line())
 		}
 	}
-	data := "REPEATED WORK (propose agents only for this):\n" + strings.Join(ev, "\n") + "\nFOLDERS:\n" + strings.Join(fl, "\n") + "\nSESSIONS:\n" + strings.Join(lines, "\n") + "\nEXISTING AGENTS (do not propose one that overlaps these; to change one, reuse its exact name with the improved role, tools or schedule):\n" + strings.Join(have, "\n") + "\n"
+	data := "REPEATED WORK (propose agents only for this):\n" + strings.Join(ev, "\n") + "\nRAW CALLS FROM THOSE SESSIONS (what was actually run, secrets removed; base the agent's steps on these, not on the titles):\n" + m.traceExcerpts(repeats[0].Evidence) + "\nFOLDERS:\n" + strings.Join(fl, "\n") + "\nSESSIONS:\n" + strings.Join(lines, "\n") + "\nEXISTING AGENTS (do not propose one that overlaps these; to change one, reuse its exact name with the improved role, tools or schedule):\n" + strings.Join(have, "\n") + "\n"
 	out, err := m.adviseWorker("agent-proposals", cwd, false, uiAgentSuggestPrompt+m.cfg.Tokens.redact(data))
 	if err != nil {
 		return 0, errors.New("Cully could not ask the advisor right now; try again in a few minutes")
@@ -367,4 +367,42 @@ func uiGoalRepeats(in []uiRepeat) []uiRepeat {
 		}
 	}
 	return out
+}
+
+// traceExcerpts shows the proposer what the repeated sessions really did: the calls themselves, failures first,
+// rather than only the titles and summaries written about them. Work on harness search (Meta-Harness, 2026)
+// found raw traces gave much better proposals than summaries of the same runs. Arguments are redacted by
+// sessionDetail; the excerpt is small (three sessions, a dozen calls each).
+func (m *uiManager) traceExcerpts(evidence []uiEvidence) string {
+	var out []string
+	for _, e := range evidence {
+		if len(out) >= 3 {
+			break
+		}
+		d, err := m.sessionDetail(e.ID, 0)
+		if err != nil || len(d.Activity.Calls) == 0 {
+			continue
+		}
+		var failed, other []string
+		for _, c := range d.Activity.Calls {
+			line := "#" + uiItoa(c.Number) + " " + c.Name
+			if p := strings.TrimSpace(c.Params); p != "" {
+				line += " " + uiClipWords(strings.Join(strings.Fields(p), " "), 110)
+			}
+			if c.Result == "failed" {
+				failed = append(failed, line+" -> failed")
+			} else {
+				other = append(other, line)
+			}
+		}
+		lines := append(failed, other...)
+		if len(lines) > 12 {
+			lines = lines[:12]
+		}
+		out = append(out, "session \""+uiClipWords(e.Title, 60)+"\" ("+uiItoa(len(d.Activity.Calls))+" calls):\n  "+strings.Join(lines, "\n  "))
+	}
+	if len(out) == 0 {
+		return "(not available)"
+	}
+	return strings.Join(out, "\n")
 }

@@ -57,6 +57,7 @@ type uiIdentity struct {
 	Pinned       bool            `json:"pinned,omitempty"`    // never goes stale
 	Archived     bool            `json:"archived,omitempty"`  // hidden by default, never deleted
 	Lifecycle    string          `json:"lifecycle,omitempty"` // active, stale or archived; worked out when listed
+	Asks         uiAskStats      `json:"asks"`                // how its answers from a task's chat have checked out
 }
 
 type uiIdentityInput struct {

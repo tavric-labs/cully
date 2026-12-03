@@ -584,8 +584,9 @@ type uiAgent struct {
 	cpMu          sync.Mutex // one checkpoint or revert at a time
 
 	advice       []uiAdvice
-	goal         uiGoal  // the living goal, see ui_goal.go
-	asks         []uiAsk // questions put to the person's agents from this task's chat
+	goal         uiGoal          // the living goal, see ui_goal.go
+	asks         []uiAsk         // questions put to the person's agents from this task's chat
+	nudged       map[string]bool // which free nudges this task has shown already
 	adviceStatus string
 	adviceError  string
 	adviceAsked  time.Time
@@ -633,6 +634,9 @@ func (a *uiAgent) openToolLocked() string {
 func (a *uiAgent) add(ev uiEvent) {
 	ev = a.addEvent(ev)
 	a.graphAct(ev)
+	if ev.Kind == "result" && !ev.Failed {
+		go a.nudge()
+	}
 }
 
 func (a *uiAgent) addEvent(ev uiEvent) uiEvent {

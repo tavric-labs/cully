@@ -1899,7 +1899,7 @@
       }
       else if (ev.kind === 'agent_says') {
         f.lastRole = ''; const aid = S.route.id; const rendered = markdown(ev.text);
-        const node = h('div', { class: 'msg bot agentsays' + (ev.failed ? ' failed' : '') }, h('div', { class: 'msg-head' }, agentBadge(ev.tool || 'Agent'), h('b', { class: 'msg-who' }, ev.tool || 'Agent'), h('span', { class: 'faint small' }, ev.failed ? 'could not answer' : 'answered')), rendered);
+        const node = h('div', { class: 'msg bot agentsays' + (ev.failed ? ' failed' : '') }, h('div', { class: 'msg-head' }, agentBadge(ev.tool || 'Agent'), h('b', { class: 'msg-who' }, ev.tool || 'Agent'), h('span', { class: 'faint small' }, ev.failed ? 'could not answer' : 'answered')), rendered, ev.detail ? h('div', { class: 'faint small ask-check' }, ev.detail) : null);
         if (!ev.failed) { const send = h('button', { class: 'btn small', title: 'Pass this answer to the task agent', onclick: async () => { send.disabled = true; try { await api('/api/agents/' + aid + '/asks/' + ev.id + '/send', { method: 'POST' }); send.replaceWith(h('span', { class: 'faint small' }, 'Sent to the task')); } catch (e) { toast(e.message, true); send.disabled = false; } } }, icon('send'), 'Send to this task'); node.append(h('div', { class: 'row' }, send)); }
         b.append(node);
       }
@@ -3050,7 +3050,7 @@
         groups.length ? h('div', { class: 'ac-tools' }, ...groups.map((g) => h('span', { class: 'tg' }, g))) : null,
         h('div', { class: 'ac-runs' }, runBars(a),
           h('div', { class: 'ac-runtext' },
-            last ? h('div', { class: 'row' }, h('span', { class: 'chip run-' + (last.status === 'done' ? 'pass' : last.status === 'failed' ? 'fail' : 'running') }, last.status === 'done' ? 'Last run finished' : last.status === 'failed' ? 'Last run failed' : 'Running now'), h('span', { class: 'faint small' }, ago(last.started) + (last.seconds ? ', ' + dur(last.seconds) : '')), rate != null && a.runs.length > 1 ? h('span', { class: 'faint small' }, rate + '% finished') : null, streak(a) > 1 ? h('span', { class: 'chip run-fail' }, streak(a) + ' failed in a row') : null) : h('span', { class: 'faint small' }, 'Has not run yet.'))),
+            last ? h('div', { class: 'row' }, h('span', { class: 'chip run-' + (last.status === 'done' ? 'pass' : last.status === 'failed' ? 'fail' : 'running') }, last.status === 'done' ? 'Last run finished' : last.status === 'failed' ? 'Last run failed' : 'Running now'), h('span', { class: 'faint small' }, ago(last.started) + (last.seconds ? ', ' + dur(last.seconds) : '')), rate != null && a.runs.length > 1 ? h('span', { class: 'faint small' }, rate + '% finished') : null, a.asks && a.asks.answered ? h('span', { class: 'faint small', title: 'Answers it gave when asked from a task chat with @name. A checked answer names files, and each one exists in the task.' }, a.asks.answered + (a.asks.answered === 1 ? ' answer' : ' answers') + (a.asks.checked ? ', ' + a.asks.grounded + ' of ' + a.asks.checked + ' with real files' : '') + (a.asks.sent ? ', ' + a.asks.sent + ' passed on' : '')) : null, streak(a) > 1 ? h('span', { class: 'chip run-fail' }, streak(a) + ' failed in a row') : null) : h('span', { class: 'faint small' }, 'Has not run yet.'))),
         last && last.summary ? h('div', { class: 'quote ac-quote' }, markdown(last.summary)) : null,
         !a.approved ? h('p', { class: 'faint small' }, 'A draft does not run and is not scheduled. Approve it to make it one of your agents.') : null,
         h('div', { class: 'ac-foot' },

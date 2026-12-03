@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Agent answers from the task chat are now checked: when an answer names files, Cully looks for each one in the task's worktree and says under the answer whether they all exist or which were not found. Each agent on the Agents page shows how many answers it gave, how many named only real files and how many you passed on to the task.
+- Task chat nudges: when a task's turn ends with the same command failing twice or more, or four or more edits and no check run, Cully adds one note saying so (once per kind per task). It uses counts Cully already keeps, so it costs no tokens.
+- Agent proposals now read what the repeated sessions actually ran: the proposer is given a short excerpt of the real calls from the evidence sessions (failures first, secrets removed) instead of only titles and summaries.
+
 ## 0.32.0
 
 - Voice (the mic button): every recording failed with "could not read that recording" because `pip install faster-whisper` now pulls PyAV 19, which no longer accepts a keyword faster-whisper passes when it opens audio. Setup now pins `av<17`, an existing install is repaired automatically the first time it hits that error, and the message now says what went wrong.
