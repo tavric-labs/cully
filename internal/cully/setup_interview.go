@@ -380,7 +380,7 @@ func (fc setupFacts) suggest(id string) (string, string) {
 		folders := append([]uiFolderStat(nil), fc.Folders...)
 		sort.SliceStable(folders, func(i, j int) bool { return folders[i].Count > folders[j].Count })
 		for _, f := range folders {
-			if len(names) < 4 && f.Name != "" {
+			if len(names) < 4 && f.Name != "" && !strings.HasPrefix(f.Name, ".") {
 				names = append(names, f.Name)
 			}
 		}

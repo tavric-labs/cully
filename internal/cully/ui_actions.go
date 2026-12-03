@@ -243,8 +243,20 @@ func (m *uiManager) startScoutFrom(query, source string) (uiScoutRunView, error)
 		}
 		m.scout.mu.Lock()
 		defer m.scout.mu.Unlock()
+		if err == nil && uiClaudeLoginError.MatchString(strings.TrimSpace(text)) {
+			// Claude prints "Not logged in" as its answer and exits cleanly; that is not a finding.
+			run.Status, run.Detail = "failed", "Claude Code needs sign-in. Run claude auth login where Cully runs Claude, then run the scout again."
+			return
+		}
+		if err == nil && uiClaudeQuota.MatchString(strings.TrimSpace(text)) {
+			run.Status, run.Detail = "failed", "Claude is at its usage limit, so the scout could not search. Try again after the limit resets."
+			return
+		}
 		if err != nil || strings.TrimSpace(text) == "" {
 			run.Status, run.Detail = "failed", "The scout could not finish. Try again in a few minutes."
+			if err != nil {
+				run.Detail = "The scout could not finish: " + uiClip(err.Error(), 200) + " Try again in a few minutes."
+			}
 			return
 		}
 		run.Status, run.Output = "ok", text

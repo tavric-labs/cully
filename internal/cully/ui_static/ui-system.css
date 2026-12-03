@@ -176,3 +176,8 @@ html #setup .sfhead { max-width: var(--page-max); margin: 0 auto var(--sp-4); }
 html #sessions .lbar select:not(#_) { width: auto; min-width: 86px; padding-inline-end: 32px; }
 html .lbar select.lselect:not(#_) { max-width: 260px; }
 html .lbar select[id^="lsel-sort"]:not(#_) { min-width: 210px; }
+
+/* An empty task-graph box (no graph for this task) is not drawn as a stray outlined pill. */
+html #taskgraph:empty { display: none; }
+/* Empty states with an illustration are centred as a whole, not heading left and text centred. */
+html :is(#view-dashboard, #improve) .emptycard:has(> .ill):not(.lib-card .emptycard) { text-align: center; }

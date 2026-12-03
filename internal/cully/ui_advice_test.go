@@ -380,3 +380,34 @@ func TestAppOffersCopyingTheHandoffFromAdvice(t *testing.T) {
 		t.Fatal("advice cards cannot copy the session's handoff")
 	}
 }
+
+func TestScoutSaysWhyWhenClaudeIsNotSignedInOrLimited(t *testing.T) {
+	for name, tc := range map[string]struct{ reply, want string }{
+		"signed out": {"Not logged in · Please run /login", "needs sign-in"},
+		"limit":      {"API Error: 429 usage limit reached", "usage limit"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+			m.cfg.ScoutStream = func(ctx context.Context, cwd, prompt string, progress func(string)) (string, error) {
+				return tc.reply, nil
+			}
+			v, err := m.startScout("retry patterns in Go")
+			if err != nil {
+				t.Fatal(err)
+			}
+			uiWaitFor(t, "the scout to end", func() bool {
+				for _, r := range m.scoutRuns() {
+					if r.ID == v.ID && r.Status != "running" {
+						return true
+					}
+				}
+				return false
+			})
+			for _, r := range m.scoutRuns() {
+				if r.ID == v.ID && (r.Status != "failed" || r.Output != "" || !strings.Contains(r.Detail, tc.want)) {
+					t.Fatalf("run = %+v", r)
+				}
+			}
+		})
+	}
+}
