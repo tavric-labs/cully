@@ -200,3 +200,8 @@ html .an-bar > i { display: block; height: 100%; background: var(--forest-hi); b
 .msg-head .avatar.sm{margin-right:2px}
 .note-card.askednote{display:flex;align-items:center;gap:8px}
 
+
+.wf-item{padding:10px 0;border-top:1px solid var(--line)}
+.wf-item:first-child{border-top:0}
+.wf-code{margin:6px 0;padding:10px 12px;background:var(--surface2);border-radius:var(--r-m,8px);font:var(--t-s,12px) var(--mono,monospace);overflow:auto;white-space:pre}
+.wf-found{margin-top:8px}

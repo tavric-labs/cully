@@ -205,6 +205,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/limits/refresh", s.api(s.limitsRefresh))
 	mux.Handle("GET /api/harness/tools", s.api(s.harnessToolsGet))
 	mux.Handle("GET /api/harness/mcp-audit", s.api(s.mcpAuditGet))
+	mux.Handle("GET /api/harness/workflow", s.api(s.workflowAdviceGet))
+	mux.Handle("POST /api/harness/workflow/rules", s.api(s.workflowRulesPost))
 	mux.Handle("POST /api/agents/{id}/permissions/{pid}", s.api(s.permissionDecide))
 	mux.Handle("GET /api/voice", s.api(s.voiceGet))
 	mux.Handle("POST /api/voice/setup", s.api(s.voiceSetup))

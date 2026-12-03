@@ -31,6 +31,7 @@ var uiVoiceScript string
 const (
 	uiVoiceMaxAudio   = 12 << 20
 	uiVoiceIdle       = 10 * time.Minute
+	uiVoiceAVPin      = "av<17" // PyAV 17+ rejects the metadata_errors keyword faster-whisper passes; 15.1 and 16.1 work
 	uiVoiceTimeout    = 3 * time.Minute
 	uiVoiceSetupLimit = 45 * time.Minute
 )
@@ -44,14 +45,15 @@ const uiVoiceDefaultModel = "distil-large-v3"
 var uiVoiceTypes = map[string]string{"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/mp4": ".m4a", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mpeg": ".mp3"}
 
 type uiVoice struct {
-	mu      sync.Mutex // one transcription at a time
-	setupMu sync.Mutex
-	state   string // "", installing or failed
-	detail  string
-	worker  *exec.Cmd
-	in      io.WriteCloser
-	out     *bufio.Reader
-	timer   *time.Timer
+	mu       sync.Mutex // one transcription at a time
+	setupMu  sync.Mutex
+	state    string // "", installing or failed
+	detail   string
+	worker   *exec.Cmd
+	in       io.WriteCloser
+	out      *bufio.Reader
+	timer    *time.Timer
+	repaired bool // the audio library was downgraded once already
 }
 
 type uiVoiceStatus struct {
@@ -159,7 +161,9 @@ func (v *uiVoice) install(model string) error {
 			return err
 		}
 	}
-	if err := run("Installing faster-whisper", uiVoicePython(), "-m", "pip", "install", "-q", "faster-whisper"); err != nil {
+	// av is pinned: faster-whisper opens audio with a keyword that PyAV 17 and later no longer accept, so
+	// the newest av makes every recording fail with "could not read that recording".
+	if err := run("Installing faster-whisper", uiVoicePython(), "-m", "pip", "install", "-q", "faster-whisper", uiVoiceAVPin); err != nil {
 		return err
 	}
 	script := filepath.Join(dir, "stt.py")
@@ -272,7 +276,16 @@ func (v *uiVoice) viaWorker(file string) (string, error) {
 			return "", errors.New("the speech model gave an unreadable answer")
 		}
 		if a.Error != "" {
-			return "", errors.New("could not read that recording")
+			if strings.Contains(a.Error, "metadata_errors") && !v.repaired {
+				// An install made before av was pinned: downgrade av once, then try the recording again.
+				v.repaired = true
+				v.kill()
+				if out, err := exec.Command(uiVoicePython(), "-m", "pip", "install", "-q", uiVoiceAVPin).CombinedOutput(); err != nil {
+					return "", errors.New("the speech model's audio library is too new and could not be repaired: " + strings.TrimSpace(string(out)))
+				}
+				return v.viaWorker(file)
+			}
+			return "", errors.New("could not read that recording (" + uiClip(a.Error, 120) + ")")
 		}
 		return strings.TrimSpace(a.Text), nil
 	case <-time.After(uiVoiceTimeout):

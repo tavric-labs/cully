@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Voice (the mic button): every recording failed with "could not read that recording" because `pip install faster-whisper` now pulls PyAV 19, which no longer accepts a keyword faster-whisper passes when it opens audio. Setup now pins `av<17`, an existing install is repaired automatically the first time it hits that error, and the message now says what went wrong.
+
+- Harness, Overview: a new "Your workflow" card. It lists the size and per-request cost of your CLAUDE.md and AGENTS.md files and flags long ones; when many sessions that changed files never ran a check, it shows a Claude Code Stop hook you can paste (Cully changes none of your files or settings); and "Find habits missing from your files" reads your recent prompts once and lists repeated habits no instruction file states yet.
+
 - Harness: its page styling had stopped applying since Harness moved into Setup (the rules were keyed to a page id that no longer exists). The tab now carries that id again, so the cards, server rows and switches use their designed layout and the On/Off word no longer overlaps the "Check again" button.
 
 - Harness, Connected servers: a new "What your servers cost, and whether you use them" table sets each MCP server's estimated tokens per request against how often your own Claude Code and Codex sessions called it in the last 30 days, and says which servers are unused or rarely used. Session scans now count MCP calls per server (sessions are rescanned once, locally, with no new model calls).

@@ -82,3 +82,30 @@ func TestVoiceKeepsOneLoadedWorkerAndReadsItsAnswers(t *testing.T) {
 		t.Fatalf("status = %+v", st)
 	}
 }
+
+func TestVoiceRepairsAnInstallWhoseAudioLibraryIsTooNew(t *testing.T) {
+	m, _, _ := uiIndexManager(t)
+	t.Setenv("CULLY_STT_CMD", "")
+	py := uiVoicePython()
+	if err := os.MkdirAll(filepath.Dir(py), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mark := filepath.Join(uiVoiceDir(), "pinned")
+	// Until `python -m pip install` has run, the model answers the way faster-whisper does with PyAV 17+.
+	fake := "#!/bin/sh\nif [ \"$1\" = \"-m\" ]; then echo \"$@\" > " + mark + "; exit 0; fi\n" +
+		"while read f; do if [ -f " + mark + " ]; then echo '{\"text\":\"repaired\"}'; else echo '{\"error\":\"open() got an unexpected keyword argument metadata_errors\"}'; fi; done\n"
+	if err := os.WriteFile(py, []byte(fake), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(uiVoiceDir(), "ready"), []byte("1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.voice.stop)
+	got, err := m.voice.transcribe(bytes.Repeat([]byte("a"), 500), ".webm")
+	if err != nil || got != "repaired" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if b, _ := os.ReadFile(mark); !strings.Contains(string(b), uiVoiceAVPin) {
+		t.Fatalf("pip was run with %q, want the %s pin", b, uiVoiceAVPin)
+	}
+}

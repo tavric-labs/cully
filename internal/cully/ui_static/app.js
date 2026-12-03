@@ -3655,6 +3655,23 @@
           h('table', { class: 'ptable cmp' }, h('thead', {}, h('tr', {}, h('th', {}, 'Feature'), ...['claude', 'codex', 'cursor'].map((a) => h('th', {}, AGENT_LABEL[a])), h('th', {}, ''))),
             h('tbody', {}, ...cv.capabilities.map((c) => h('tr', {}, h('td', {}, h('b', {}, c.label), h('div', { class: 'faint small' }, c.why)), h('td', {}, mark(c.claude, c.claudeWhy, 'claude', c.label)), h('td', {}, mark(c.codex, c.codexWhy, 'codex', c.label)), h('td', {}, mark(c.cursor, c.cursorWhy, 'cursor', c.label)), h('td', { class: 'faint small' }, c.note || '')))))));
       } catch (_) { /* optional */ }
+      try { // instruction files and verification, from your own files and sessions
+        const wf = await api('/api/harness/workflow');
+        const out = h('div', {}); const found = h('div', { class: 'wf-found' });
+        const copyBtn = (text, label) => h('button', { type: 'button', class: 'btn ghost small', onclick: async () => { try { await writeClip(text); toast('Copied'); } catch (e) { toast(e.message, true); } } }, icon('copy'), label || 'Copy');
+        const item = (it) => h('div', { class: 'wf-item' }, h('b', {}, it.title), h('p', { class: 'faint small' }, it.detail),
+          it.snippet ? h('div', {}, h('p', { class: 'faint small' }, 'Goes in ' + it.where), h('pre', { class: 'wf-code' }, it.snippet), copyBtn(it.snippet, 'Copy snippet')) : null);
+        out.append(...wf.items.map(item));
+        if (!wf.items.length) out.append(h('p', { class: 'faint small' }, wf.files.length ? 'Your instruction files are a sensible size and your sessions usually end with a check.' : 'No CLAUDE.md or AGENTS.md was found for your projects.'));
+        if (wf.files.length) out.append(h('table', { class: 'ptable' }, h('thead', {}, h('tr', {}, ...['File', 'Where', 'Lines', 'Cost per request'].map((t) => h('th', {}, t)))),
+          h('tbody', {}, ...wf.files.map((x) => h('tr', {}, h('td', {}, x.name), h('td', {}, x.scope === 'yours' ? 'All your projects' : x.scope), h('td', {}, String(x.lines)), h('td', {}, '~' + x.tokens.toLocaleString() + ' tokens' + (x.long ? ' (long)' : '')))))));
+        const ask = h('button', { type: 'button', class: 'btn ghost small', title: 'Reads your recent prompts once and compares them with your instruction files', onclick: async () => {
+          ask.disabled = true; ask.textContent = 'Reading your prompts…';
+          try { const r = await api('/api/harness/workflow/rules', { method: 'POST' });
+            found.replaceChildren(h('p', { class: 'faint small' }, r.note || ''), ...r.missing.map((x) => h('div', { class: 'row' }, h('span', {}, x), copyBtn(x, 'Copy'))));
+          } catch (e) { toast(e.message, true); } ask.disabled = false; ask.textContent = 'Look again'; } }, icon('spark'), 'Find habits missing from your files');
+        body.append(card('Your workflow', 'What could make your agents more reliable, from your own files and sessions. Cully only suggests; it changes none of your files or settings.', out, h('div', { class: 'row' }, ask), found));
+      } catch (_) { /* the page works without it */ }
       body.append(card(info.name + (info.installed ? ' ' + info.version : ''), info.tasksUseIt ? 'Every task Cully starts runs in this harness: it carries out the work, uses the servers and skills listed here, and obeys the permissions.' : 'Cully reads this harness\'s setup so you can compare it with the others. Tasks started here run in ' + AGENT_LABEL[tasksAgent] + '.',
         h('div', { class: 'btiles' }, tile(info.model || 'Default', 'Model'), tile(info.mode || 'Not set', 'Its permission mode'), tile(info.allow + ' / ' + info.deny, 'Allow and deny rules'), tile(String(info.mcp.length), 'Connected servers'), tile(String(info.skills.length), 'Skills'), tile(String(info.hooks.length), 'Hook events'), tile(String(info.plugins.length), 'Plugins'), tile(String(info.commands.length), 'Commands')),
         h('div', { class: 'row' }, ...info.instructions.map((x) => h('span', { class: 'chip mono' }, x))), ...info.notes.map((n) => h('p', { class: 'faint small' }, n))));
