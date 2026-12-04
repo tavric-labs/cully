@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Simplify the CLI to setup, start (also ui), run, status, update, uninstall and version. Use the browser for session history, rescue, handoffs and advice. After upgrading a self-mode installation, rerun `cully setup --local` to refresh the agent's managed stdio MCP registration.
+- Install Cully as a discoverable user-level skill in each detected Claude Code, Codex and Cursor installation. Reuse an existing `dev-workflow` skill for shared workflow rules.
+- Plain `cully start` listens on all IPv4 interfaces on port 7777 and shows the VM IP when available. The managed UI stack and terminal background launcher keep their configured listeners.
+
 ## 0.34.0
 
 - Task rail, Requests: each message is listed by a short summary written in the background (one cheap advisor call for up to 12 messages), never the plain prompt, which no longer leaves the server for this list. While a summary is being made the row says "Summarising…"; if the advisor is unavailable or fails twice, a trimmed first clause is shown instead. Automatic "You have gone quiet" nudges are no longer listed as requests.

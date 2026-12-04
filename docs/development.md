@@ -45,7 +45,7 @@ The test builds the current CLI, MCP and data binaries with the race detector, a
 
 ### Evals
 
-`cully eval` scores setup, the harness audit, the advisor and memory retrieval against planted ground truth; [evaluate Cully](/evals) explains the method and its limits. The scoring and dataset live in `internal/evals` and `internal/cully/eval.go`. `go test ./internal/evals ./internal/cully` runs them with fakes and fixtures, and checks that each suite fails when given wrong ground truth. `TestRetrievalEval` runs the memory suite against a live stack:
+`cully _internal eval` scores setup, the harness audit, the advisor and memory retrieval against planted ground truth; [evaluate Cully](/evals) explains the method and its limits. The scoring and dataset live in `internal/evals` and `internal/cully/eval.go`. `go test ./internal/evals ./internal/cully` runs them with fakes and fixtures, and checks that each suite fails when given wrong ground truth. `TestRetrievalEval` runs the memory suite against a live stack:
 
 ```sh
 CULLY_E2E_MCP_URL=http://127.0.0.1:3393/mcp go test ./tests/e2e -run '^TestRetrievalEval$' -count=1 -v

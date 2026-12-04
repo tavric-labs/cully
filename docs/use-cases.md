@@ -13,10 +13,10 @@ When a session goes wrong, nobody should have to guess what the agent did. Cully
 
 | Question | Answer |
 | --- | --- |
-| What happened, in order | `cully timeline` gives the forensic timeline |
-| What exactly did it touch and run | `cully replay` renders the recorded steps, with available paths and command programs |
-| Why is it stuck | `cully rescue` collects the evidence and the recovery steps |
-| Who continues, and with what context | `cully handoff --print` summarizes recorded evidence for the next agent |
+| What happened, in order | The browser Activity view gives the forensic timeline |
+| What exactly did it touch and run | Browser replay shows the recorded steps, with available paths and command programs |
+| Why is it stuck | The browser rescue view collects the evidence and the recovery steps |
+| Who continues, and with what context | The browser handoff summarizes recorded evidence for the next agent |
 
 A detected loop marks its span with ⚠, so the postmortem starts where the session derailed instead of at the beginning. The recording contains file paths and command names but never prompts, file contents, arguments or output, so it reads like a build log and can be pasted into an incident thread.
 
@@ -24,9 +24,8 @@ A detected loop marks its span with ⚠, so the postmortem starts where the sess
 
 A diff shows what changed. It does not show whether the change was verified, whether the agent looped before landing it, or whether files changed outside the agent's record. For AI-assisted engineering, the session is part of the review.
 
-- `cully replay` shows the verification trail: every check, passed or failed, in order.
+- The browser Activity view shows the verification trail: every check, passed or failed, in order.
 - The reconcile section compares the journal against live `git status`. Files Git shows as changed that the journal never saw are drift, and recorded deletions that still exist are called out.
-- `cully replay --html` exports one self-contained offline file that can be attached to a pull request as review evidence.
 
 The export helps a reviewer inspect the observed verification trail. It is not tamper-proof CI attestation, a transcript or proof that every operation was captured. No extra viewer installation is required.
 

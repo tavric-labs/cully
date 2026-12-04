@@ -45,9 +45,9 @@ These can reduce repeated work and material in the model's input. They are not a
 
 ## Measure before changing the workflow
 
-Start with `cully harness` to find setup gaps and oversized-output estimates for the recent sessions of the agent you use (Claude Code or Codex). `cully impact` shows recorded lookup hits, analyses avoided and loops; `cully savings` compares estimated lookup overhead with pre-edit exploration. `cully eval advisor` tests the advisor on planted sessions and replays historical checkpoints to investigate token-waste advice. Read [measure token impact](/token-impact) before treating these different samples as evidence of savings.
+Start with **Harness** in the browser to find setup gaps and oversized-output estimates for the recent sessions of the agent you use (Claude Code or Codex). The browser's **Savings** view shows recorded lookup hits, analyses avoided and loops; The transcript-based savings baseline compares estimated lookup overhead with pre-edit exploration. `cully eval advisor` tests the advisor on planted sessions and replays historical checkpoints to investigate token-waste advice. Read [measure token impact](/token-impact) before treating these different samples as evidence of savings.
 
-Use `cully workflow` to install a starter private profile of project habits the advisor can read. A profile records your preferences; it grants no tool access. Token-spend advice must cite measured signal figures and should remain quiet without them.
+Use the shared `dev-workflow` skill for private project habits the advisor can read. A profile records your preferences; it grants no tool access. Token-spend advice must cite measured signal figures and should remain quiet without them.
 
 ## Move from task to checked result
 
@@ -57,7 +57,7 @@ For a coding task, a useful loop is:
 
 1. Retrieve the few project notes that affect the change. Open a full record only if the preview is insufficient.
 2. Make the smallest change that addresses the task, then run the relevant test or check. Use the agent's own review, test, browser or subagent tools when they fit the work.
-3. If checks keep failing, use the advisor's concrete suggestion or inspect `cully suggestions` before repeating the same command. Verify the final behavior and record the result and any remaining gap in the handoff note.
+3. If checks keep failing, use the advisor's concrete suggestion or inspect the advisor panel before repeating the same command. Verify the final behavior and record the result and any remaining gap in the handoff note.
 
 Cully suggests checks; it does not run or certify them automatically. The saved note should distinguish a passing check from a check that was skipped or could not run. That gives the next agent a useful starting point without implying the work was verified when it was not.
 

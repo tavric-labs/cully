@@ -5,6 +5,8 @@ description: Check your agent setup and compare recent oversized tool-output est
 
 # Audit your harness
 
+Open **Harness** in the browser to review the current setup. The standalone audit commands below are for Cully 0.34 and earlier.
+
 Your harness is the setup around the coding agent: instructions, permissions, memory, reusable skills, subagents, hooks and plugins. `cully harness` reports what it can find and suggests a next step for each gap. It changes nothing.
 
 ```sh

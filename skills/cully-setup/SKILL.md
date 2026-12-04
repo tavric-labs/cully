@@ -14,7 +14,7 @@ Cully keeps memory in two ways. **Local mode** needs nothing installed: the brow
 - Do not run `cully uninstall --purge-data`, `docker volume rm`, `docker system prune` or anything that deletes volumes unless the user asks for exactly that, after you have said it permanently deletes their memory.
 - Image pulls and database startup are heavy. On a shared or company machine, say what will run and wait for a yes before starting the stack.
 - Stay on the machine and scope the user named. Do not point this at a production database or cluster.
-- `cully setup`, `cully run` and `cully ui` open long-running or interactive processes. Run setup yourself only when the user asked you to; for interactive ones (`cully run AGENT`, `cully handoff AGENT`) give the command to the user instead.
+- `cully setup`, `cully run` and `cully ui` open long-running or interactive processes. Run setup yourself only when the user asked you to; for interactive ones (`cully run AGENT`, `cully start`) give the command to the user instead.
 
 ## 1. Find out which path the user wants
 

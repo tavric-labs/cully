@@ -12,7 +12,7 @@ import (
 //
 // Plugin hooks run `cully` from PATH, where setup writes an absolute path. A
 // plugin cannot set Claude Code's status line or the MCP server URL, so those
-// stay with `cully setup` and `cully mcp add`.
+// stay with `cully setup`.
 
 const (
 	pluginDescription = "Solo: a coding-agent harness runtime. Team: a project management harness runtime for people and AI agents. Needs the cully CLI on PATH."
@@ -133,7 +133,7 @@ func pluginReadme(agent, install string) string {
 		"This plugin adds Cully's hooks and skill to " + agent + ". It is one of two install routes: `cully setup` installs the same hooks, so use **one** of them or each hook runs twice.\n\n" +
 		"## Before you install\n\n" +
 		"- Install the `cully` CLI first. The hooks run `cully` from your `PATH`: https://docs.cully.net/installation\n" +
-		"- The plugin does not connect memory. You run the Cully MCP server on your own infrastructure, so connect it yourself with `cully mcp add --agent " + strings.ToLower(agent) + " --url URL`.\n" +
+		"- The plugin does not connect memory. You run the Cully MCP server on your own infrastructure, so connect it yourself with `cully setup --agent " + strings.ToLower(agent) + " --mcp-url URL`.\n" +
 		"- Hooks send nothing off your machine. See https://docs.cully.net/privacy\n\n" +
 		"## Install\n\n```\n" + install + "\n```\n\n" +
 		"Full guide: " + pluginHomepage + "\n\nSource and issues: " + pluginRepository + "\n"

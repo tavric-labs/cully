@@ -8,8 +8,8 @@ import (
 )
 
 // Running claude, codex or cursor-agent directly must stay a native session
-// even after `cully setup`: every Cully hook is gated on `cully run`, and no
-// skill, instruction, or status line is placed where the agent discovers it.
+// even after `cully setup`: the discoverable skill is opt-in guidance and
+// every automatic Cully hook is gated on `cully run`.
 func TestSetupLeavesDirectNativeSessionsUntouched(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -47,10 +47,12 @@ func TestSetupLeavesDirectNativeSessionsUntouched(t *testing.T) {
 		t.Error("setup registered a status line")
 	}
 	for _, dir := range []string{".claude", ".codex", ".cursor"} {
-		for _, name := range []string{"cully", "dev-workflow-rules"} {
-			if _, err := os.Lstat(filepath.Join(home, dir, "skills", name)); !os.IsNotExist(err) {
-				t.Errorf("%s/skills/%s is visible to native sessions: %v", dir, name, err)
-			}
+		b, err := os.ReadFile(filepath.Join(home, dir, "skills", "cully", "SKILL.md"))
+		if err != nil || !strings.Contains(string(b), "<!-- cully:skill:managed -->") {
+			t.Errorf("%s is missing the discoverable Cully skill: %v", dir, err)
+		}
+		if _, err := os.Lstat(filepath.Join(home, dir, "skills", "dev-workflow-rules")); !os.IsNotExist(err) {
+			t.Errorf("%s/skills/dev-workflow-rules is visible to native sessions: %v", dir, err)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(home, ".codex", "AGENTS.md")); !os.IsNotExist(err) {

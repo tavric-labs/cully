@@ -23,7 +23,7 @@ import (
 	"golang.org/x/term"
 )
 
-// The self-improvement loop scores Cully with its own `cully eval` on a
+// The self-improvement loop scores Cully with its own `cully _internal eval` on a
 // schedule, keeps the history, and turns failing checks into proposals. A
 // proposal changes nothing until the user approves it with `cully improve
 // --apply N`; an approved proposal is then written by Cully itself, limited to
@@ -290,7 +290,7 @@ func selfEvalDue(now time.Time, interval time.Duration) bool {
 // supply fixtures instead of running the real evaluation.
 var evalRunner = runEvalSubprocess
 
-// runEvalSubprocess runs `cully eval` in its own process: the setup suite
+// runEvalSubprocess runs `cully _internal eval` in its own process: the setup suite
 // redirects configuration directories through the environment, which must not
 // leak into the daemon's other work. Failing checks exit non-zero but still
 // print their JSON.
@@ -301,7 +301,7 @@ func runEvalSubprocess(ctx context.Context) ([]EvalSuite, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, selfEvalTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, exe, append(append([]string{"eval"}, selfEvalSuites...), "--repeat", "2", "--json")...)
+	cmd := exec.CommandContext(ctx, exe, append(append([]string{"_internal", "eval"}, selfEvalSuites...), "--repeat", "2", "--json")...)
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
 	runErr := cmd.Run()

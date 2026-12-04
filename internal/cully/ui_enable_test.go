@@ -207,6 +207,7 @@ func TestJobsListedAndRunFromThePage(t *testing.T) {
 	uiStartJob = func(name string) error { started = name; return nil }
 	t.Cleanup(func() { uiStartJob = old })
 	srv, _, _ := uiTestServer(t, false)
+	t.Setenv("HOME", home)
 	if r := uiDo(t, "POST", srv.URL+"/api/jobs/nightly-audit/run", nil, uiAuthed); r.StatusCode != 202 || started != "nightly-audit" {
 		t.Fatalf("run: %d started=%q", r.StatusCode, started)
 	}

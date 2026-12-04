@@ -9,9 +9,8 @@ import (
 	"time"
 )
 
-// Writing and linking the rules. The single source of truth is
-// ~/.cully/skills/dev-workflow-rules/SKILL.md. Each installed harness gets
-// skills/dev-workflow-rules pointing at that folder: a symlink when the
+// Writing and linking the rules. Reuse the installed dev-workflow skill when
+// present. Each installed harness uses that folder: a symlink when the
 // filesystem allows it, otherwise a copy carrying a header comment that says
 // where it came from. A real folder the user wrote is never overwritten: it is
 // moved to ~/.cully/backups/skills first.
@@ -31,11 +30,11 @@ func setupHarnessHomes() []setupHarnessHome {
 func setupSourceDir() string { return filepath.Dir(workflowSkillPath()) }
 
 func setupLinkDir(h setupHarnessHome) string {
-	return filepath.Join(h.Dir, "skills", uiRulesName)
+	return filepath.Join(h.Dir, "skills", workflowSkillName())
 }
 
 func setupLinkedMarker() string {
-	return filepath.Join(filepath.Dir(filepath.Dir(setupSourceDir())), "setup-rules-linked")
+	return filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(legacyWorkflowSkillPath()))), "setup-rules-linked")
 }
 
 // setupRulesLinked reports that the user approved rules and linking, so a later
@@ -49,14 +48,13 @@ func setupRulesLinked() bool {
 func setupLinkState(h setupHarnessHome) (bool, string) {
 	link := setupLinkDir(h)
 	skill := filepath.Join(link, "SKILL.md")
-	st, err := os.Lstat(link)
-	if err != nil {
+	if _, err := os.Lstat(link); err != nil {
 		return false, skill
 	}
-	if st.Mode()&os.ModeSymlink != 0 {
-		a, e1 := filepath.EvalSymlinks(link)
-		b, e2 := filepath.EvalSymlinks(setupSourceDir())
-		return e1 == nil && e2 == nil && a == b, skill
+	a, e1 := filepath.EvalSymlinks(link)
+	b, e2 := filepath.EvalSymlinks(setupSourceDir())
+	if e1 == nil && e2 == nil && a == b {
+		return true, skill
 	}
 	return setupIsLinkedCopy(skill), skill
 }
@@ -91,8 +89,11 @@ func setupWriteFile(path, text string) error {
 func setupLinkRules(h setupHarnessHome, text string) (string, error) {
 	link := setupLinkDir(h)
 	if linked, _ := setupLinkState(h); linked {
-		if st, err := os.Lstat(link); err == nil && st.Mode()&os.ModeSymlink != 0 {
-			return "symlink", nil
+		if !setupIsLinkedCopy(filepath.Join(link, "SKILL.md")) {
+			if st, err := os.Lstat(link); err == nil && st.Mode()&os.ModeSymlink != 0 {
+				return "symlink", nil
+			}
+			return "shared", nil
 		}
 		return "copy", setupWriteFile(filepath.Join(link, "SKILL.md"), setupCopyWithHeader(text)) // refresh the copy
 	}
@@ -153,7 +154,11 @@ func (e *setupEngine) Approve(id string) (setupApproved, error) {
 		return setupApproved{}, errors.New("the rules file changed since this proposal was made; review it again")
 	}
 	src := workflowSkillPath()
-	if err := setupWriteFile(src, sp.After); err != nil {
+	writePath := src
+	if real, err := filepath.EvalSymlinks(src); err == nil {
+		writePath = real
+	}
+	if err := setupWriteFile(writePath, sp.After); err != nil {
 		return setupApproved{}, fmt.Errorf("could not write the rules: %w", err)
 	}
 	out := setupApproved{OK: true, Path: src, Linked: []string{}, Methods: map[string]string{}}

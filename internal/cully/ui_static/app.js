@@ -5183,9 +5183,9 @@
       h('header', {}, h('h2', {}, 'Local mode'), h('button', { class: 'btn ghost small sp', onclick: closeMCP }, 'Close')),
       h('div', { class: 'mbody' },
         h('p', {}, 'Cully keeps your session history, agents, evals and advice in one small SQLite database on this machine (cully.db). Nothing is sent to a server, and nothing needs Postgres or Mem0 installed.'),
-        h('div', { class: 'callout' }, h('b', {}, 'Local mode is less efficient. '), 'It recalls past work by keyword only, so agents may be given more context than needed and use more tokens. The Cully MCP (Postgres and Mem0) finds the few relevant records by meaning, keeps memory across machines and shares it with a team.'),
+        h('div', { class: 'callout' }, 'Local memory supports keyword recall immediately and semantic recall when the caller supplies vectors. In hosted mode, Mem0 produces embeddings on the server.'),
         h('p', {}, 'To set it up, connect the Cully MCP:'),
-        h('div', { class: 'callout' }, h('code', { class: 'k' }, 'cully mcp add --agent ' + (used[0] || 'claude') + ' --url <your Cully MCP URL> --oauth'), ', then sign in from here.')));
+        h('div', { class: 'callout' }, h('code', { class: 'k' }, 'cully setup --agent ' + (used[0] || 'claude') + ' --mcp-url <your Cully MCP URL> --oauth'), ', then sign in from here.')));
     const bg = h('div', { class: 'modal-bg', onclick: (e) => { if (e.target === bg) closeMCP(); } }, modal);
     $('modal-root').replaceChildren(bg);
     document.removeEventListener('keydown', escClose);
@@ -5221,7 +5221,7 @@
       body.append(h('p', {}, name + "'s command-line tool was not found on the machine running Cully, so it cannot be signed in here."));
     } else if (st.state === 'not-configured') {
       body.append(h('p', {}, 'No Cully MCP server is configured for ' + name + '.'),
-        h('div', { class: 'callout' }, 'Add it with ', h('code', { class: 'k' }, 'cully mcp add --agent ' + agent + ' --url <your Cully MCP URL> --oauth'), ', then come back here to sign in.'), h('div', { class: 'row' }, recheck));
+        h('div', { class: 'callout' }, 'Add it with ', h('code', { class: 'k' }, 'cully setup --agent ' + agent + ' --mcp-url <your Cully MCP URL> --oauth'), ', then come back here to sign in.'), h('div', { class: 'row' }, recheck));
     } else if (st.state === 'unhealthy') {
       body.append(h('p', {}, name + ' could not reach the Cully MCP server. That is a connection problem, not a sign-in problem.'),
         h('div', { class: 'callout' }, 'Check the server URL and that the server is up, then re-check. If it keeps failing, run ', h('code', { class: 'k' }, agent === 'claude' ? 'claude mcp list' : agent === 'codex' ? 'codex mcp list' : 'cursor-agent mcp list'), ' in a terminal to see the error.'), h('div', { class: 'row' }, recheck));

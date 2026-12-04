@@ -183,7 +183,7 @@ func RunStatus(w io.Writer, cwd string) {
 		fmt.Fprintln(w, "  ○ graphify graph not built — consider /graphify .")
 	}
 	if snap.PendingSuggestions > 0 {
-		fmt.Fprintf(w, "  ○ %d cully suggestion(s) pending — cully suggestions\n", snap.PendingSuggestions)
+		fmt.Fprintf(w, "  ○ %d cully suggestion(s) pending — open the advisor panel\n", snap.PendingSuggestions)
 	}
 	if snap.PlanDeviation != "" {
 		fmt.Fprintf(w, "  ○ plan deviation — %s\n", snap.PlanDeviation)

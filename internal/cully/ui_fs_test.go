@@ -174,6 +174,7 @@ func TestTypedPathsAreExpandedSoAnyFolderCanBeChosen(t *testing.T) {
 		}
 	}
 	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	t.Setenv("HOME", home)
 	if _, err := m.addRepoInit("~/work/app", true); err != nil {
 		t.Fatalf("a folder typed with ~ was refused: %v", err)
 	}

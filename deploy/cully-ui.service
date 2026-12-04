@@ -7,7 +7,7 @@ WorkingDirectory=%h
 Environment=PATH=%h/.local/bin:%h/bin:/usr/local/bin:/usr/bin:/bin
 Environment=CULLY_STATE_DIR=%h/.local/state/cully-ui
 UMask=0077
-ExecStart=%h/.local/bin/cully ui --quiet --addr 127.0.0.1:7793 --agent claude --agent codex --agent cursor
+ExecStart=%h/.local/bin/cully _internal ui-serve --quiet --addr 127.0.0.1:7793 --agent claude --agent codex --agent cursor
 Restart=on-failure
 TimeoutStopSec=15s
 

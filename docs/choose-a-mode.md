@@ -18,8 +18,9 @@ Cully calls them **self mode** (also "local mode": one machine, SQLite) and **ho
 | | Self mode | Hosted mode |
 | --- | --- | --- |
 | Where memory lives | On this machine, under `~/.cully/` (the browser UI keeps its data in one SQLite file, `cully.db`) | In PostgreSQL behind the Cully MCP, shared by every machine you sign in from |
-| Recall quality | Recency and keyword (SQLite FTS5, no model call), and by meaning with sqlite-vec when your agent supplies embeddings (`cully mcp serve`, see [Memory store](/memory-store)). Agents may read more context and use more tokens | Semantic recall through Mem0, checked against your live records |
-| What you deploy | Nothing. `cully setup --local` registers `cully mcp serve` (stdio, SQLite) in your agents; `cully start` embeds the same service in the UI. No Docker, Postgres or Mem0 | The MCP service, the Cully service, PostgreSQL and Mem0 |
+| Recall quality | Recency and keyword (SQLite FTS5, no model call), and by meaning with sqlite-vec when your agent supplies embeddings (`cully _internal mcp-stdio`, see [Memory store](/memory-store)). Agents may read more context and use more tokens | Semantic recall through Mem0, checked against your live records |
+| Embedding model | No model download. Keyword recall works immediately. For semantic recall, callers supply vectors. | The deployed Mem0 service produces embeddings. |
+| What you deploy | Nothing. `cully setup --local` registers `cully _internal mcp-stdio` (stdio, SQLite) in your agents; `cully start` embeds the same service in the UI. No Docker, Postgres or Mem0 | The MCP service, the Cully service, PostgreSQL and Mem0 |
 | Who it is for | One person on a single machine | One person on many VMs, shared machines and a laptop, or a team where each person keeps private notes |
 | Effort | Lowest: install and set up | Higher: deploy and operate the services once |
 | Works offline | Yes | Needs a reachable, signed-in MCP |
@@ -47,7 +48,7 @@ Deploy four things:
 
 ## Switching later
 
-- **Local to MCP.** `cully mcp add --url URL --oauth` registers an MCP, and after you sign in MCP mode is available.
+- **Local to MCP.** `cully setup --mcp-url URL --oauth` registers an MCP, and after you sign in MCP mode is available.
 - **Keeping your local notes.** The design is that a reconciliation job pushes local notes to the MCP with an idempotency key, so a retry or a second machine never duplicates a note, and asks before deleting any local copy. This is designed but not built yet: the design document states that nothing in it is built. Do not rely on automatic note migration until it ships.
 - **MCP to local.** Syncing in that direction is a stated non-goal.
 

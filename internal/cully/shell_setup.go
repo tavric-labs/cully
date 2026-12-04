@@ -115,7 +115,7 @@ func shellPackageCommand(goos string, packages []string, lookPath func(string) (
 func applyShellSetup(p shellSetupPlan, output io.Writer, packages []string, lookPath func(string) (string, error), run func([]string) error) error {
 	if len(packages) > 0 {
 		if err := run(packages); err != nil {
-			return fmt.Errorf("install shell prerequisites: %w; rerun cully terminal shell to retry", err)
+			return fmt.Errorf("install shell prerequisites: %w; rerun cully _internal terminal shell to retry", err)
 		}
 	}
 	zsh, err := lookPath("zsh")

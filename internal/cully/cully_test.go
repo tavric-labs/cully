@@ -307,11 +307,12 @@ func TestInstallCodexAndCursorUserFiles(t *testing.T) {
 	}
 	for _, dir := range []string{CodexConfigDir(), CursorConfigDir()} {
 		skill, err := os.ReadFile(filepath.Join(dir, ".cully-runtime", "skills", "cully", "SKILL.md"))
-		if err != nil || !strings.Contains(string(skill), "cully apply <n> --dry-run") {
+		if err != nil || !strings.Contains(string(skill), "dev-workflow") {
 			t.Fatalf("runtime skill: %v", err)
 		}
-		if _, err := os.Stat(filepath.Join(dir, "skills", "cully")); !os.IsNotExist(err) {
-			t.Fatalf("native skill directory contains Cully skill: %v", err)
+		native, err := os.ReadFile(filepath.Join(dir, "skills", "cully", "SKILL.md"))
+		if err != nil || string(native) != string(skill) {
+			t.Fatalf("native skill differs from runtime skill: %v", err)
 		}
 	}
 	for _, path := range []string{codexPromptPath(), cursorCommandPath()} {

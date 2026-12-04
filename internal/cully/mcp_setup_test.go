@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -208,5 +209,35 @@ func TestHookConfiguredUsesActualSettings(t *testing.T) {
 	}
 	if hookConfigured(settings, "SessionEnd", "cleanup") {
 		t.Fatal("missing cleanup reported installed")
+	}
+}
+
+func TestSetupRefreshesLegacyLocalMCPCommand(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "cully")
+	endpoint := stdioEndpoint(exe)
+	tomlPath := filepath.Join(dir, "config.toml")
+	beforeTOML := "# keep this comment\n[mcp_servers.cully]\ncommand = " + strconv.Quote(exe) + "\nargs = [\"mcp\", \"serve\"]\n"
+	if err := os.WriteFile(tomlPath, []byte(beforeTOML), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := addTOMLMCP(tomlPath, endpoint); err != nil {
+		t.Fatal(err)
+	}
+	wantTOML := strings.Replace(beforeTOML, `["mcp", "serve"]`, `["_internal", "mcp-stdio"]`, 1)
+	if got, err := os.ReadFile(tomlPath); err != nil || string(got) != wantTOML {
+		t.Fatalf("TOML refresh: %v, got %s", err, got)
+	}
+	jsonPath := filepath.Join(dir, "mcp.json")
+	beforeJSON := `{"mcpServers":{"cully":{"command":` + strconv.Quote(exe) + `,"args":["mcp","serve"],"env":{"CUSTOM":"keep"}}}}`
+	if err := os.WriteFile(jsonPath, []byte(beforeJSON), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := addJSONMCP(jsonPath, endpoint, false); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(jsonPath)
+	if err != nil || !strings.Contains(string(got), "_internal") || !strings.Contains(string(got), "mcp-stdio") || !strings.Contains(string(got), "CUSTOM") {
+		t.Fatalf("JSON refresh: %v, got %s", err, got)
 	}
 }

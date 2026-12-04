@@ -64,6 +64,12 @@ type uiRulesView struct {
 var uiRulesMu sync.Mutex
 
 func uiRulesTargets() []uiRulesTarget {
+	if src := workflowSkillPath(); src != legacyWorkflowSkillPath() {
+		if real, err := filepath.EvalSymlinks(src); err == nil {
+			src = real
+		}
+		return []uiRulesTarget{{Agent: "shared", Path: src, Exists: true}}
+	}
 	t := []uiRulesTarget{{Agent: "claude", Path: filepath.Join(ConfigDir(), "skills", uiRulesName, "SKILL.md")}}
 	if st, err := os.Stat(uiCodexHome()); err == nil && st.IsDir() {
 		t = append(t, uiRulesTarget{Agent: "codex", Path: filepath.Join(uiCodexHome(), "skills", uiRulesName, "SKILL.md")})
@@ -157,6 +163,7 @@ func uiLineDiff(a, b string) []uiDiffLine {
 }
 
 var uiRulesSecret = regexp.MustCompile(`(?i)(token|secret|passw(or)?d|api[_-]?key)\s*[:=]\s*\S{8,}|sk-[A-Za-z0-9]{20,}|://[^/\s:@]+:[^@\s]+@|-----BEGIN [A-Z ]*PRIVATE KEY`)
+var workflowNameLine = regexp.MustCompile(`(?m)^name:[ \t]*dev-workflow(?:-rules)?[ \t]*$`)
 
 // uiValidRules checks that a proposed file is a usable skill and holds no secret.
 func uiValidRules(text string) error {
@@ -172,8 +179,8 @@ func uiValidRules(text string) error {
 		return errors.New("the draft's skill header is not closed")
 	}
 	head := t[3 : 3+end]
-	if !regexp.MustCompile(`(?m)^name:\s*`+uiRulesName+`\s*$`).MatchString(head) || !regexp.MustCompile(`(?m)^description:\s*\S`).MatchString(head) {
-		return errors.New("the draft's header must name " + uiRulesName + " and describe it")
+	if !workflowNameLine.MatchString(head) || !regexp.MustCompile(`(?m)^description:\s*\S`).MatchString(head) {
+		return errors.New("the draft's header must name the workflow skill and describe it")
 	}
 	if uiRulesSecret.MatchString(t) {
 		return errors.New("the draft looks like it contains a secret")
@@ -293,7 +300,8 @@ func (m *uiManager) rulesPropose() (bool, error) {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	out, err := m.adviseWorker("rules-draft", cwd, false, uiRulesPrompt+m.cfg.Tokens.redact(data))
+	prompt := strings.ReplaceAll(uiRulesPrompt, uiRulesName, workflowSkillName())
+	out, err := m.adviseWorker("rules-draft", cwd, false, prompt+m.cfg.Tokens.redact(data))
 	if err != nil {
 		return false, errors.New("Cully could not ask the advisor right now; try again in a few minutes")
 	}

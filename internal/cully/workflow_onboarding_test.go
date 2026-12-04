@@ -181,3 +181,34 @@ func TestWorkflowContextWithoutLessonsFile(t *testing.T) {
 		t.Fatalf("unexpected context: %s", got)
 	}
 }
+
+func TestWorkflowOnboardingReusesExistingDevWorkflow(t *testing.T) {
+	isolateWorkflow(t)
+	path := filepath.Join(CodexConfigDir(), "skills", "dev-workflow", "SKILL.md")
+	const profile = "---\nname: dev-workflow\ndescription: My workflow.\n---\nUse the staging VM.\n"
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(profile), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := RunWorkflowOnboarding(nil, &out, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(legacyWorkflowSkillPath()); !os.IsNotExist(err) {
+		t.Fatalf("created a duplicate workflow profile: %v", err)
+	}
+	if err := installMemorySkill("cursor"); err != nil {
+		t.Fatal(err)
+	}
+	for _, root := range []string{CursorConfigDir(), runtimeAgentDir("cursor")} {
+		b, err := os.ReadFile(filepath.Join(root, "skills", "dev-workflow", "SKILL.md"))
+		if err != nil || string(b) != profile {
+			t.Fatalf("profile in %s: %v", root, err)
+		}
+	}
+	if !strings.Contains(workflowAdvisorContext(), "Use the staging VM") || uiRulesCurrent() != profile {
+		t.Fatal("advisor and browser must reuse the same profile")
+	}
+}

@@ -36,13 +36,13 @@ If setup is not done yet, the UI sends you to its Setup page. Prefer the termina
 cully setup
 ```
 
-On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully mcp serve` over stdio in each agent, with memory in `~/.cully/memory.db`; no Docker, no servers) and `--yes` (apply without a prompt). Two flags are new: `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
+On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully _internal mcp-stdio` over stdio in each agent, with memory in `~/.cully/memory.db`; no Docker, no servers) and `--yes` (apply without a prompt). Two flags are new: `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
 
 ## What each mode registers
 
 | Mode | Command | Entry written in each agent's config |
 | --- | --- | --- |
-| Self | `cully setup --local` | `command = <path to cully>`, `args = ["mcp", "serve"]` (stdio). The agent starts it when it needs it. |
+| Self | `cully setup --local` | `command = <path to cully>`, `args = ["_internal", "mcp-stdio"]` (stdio). The agent starts it when it needs it. |
 | Self, with a local stack | `cully setup --all` | `url` of the Docker stack's MCP |
 | Hosted | `cully setup --mcp-url URL` | `url` of your deployment (OAuth if it asks for it) |
 
@@ -50,7 +50,7 @@ Setup keeps your own settings, never overwrites a different `cully` entry (it st
 
 ## Where things live
 
-The rules skill has a single source, `~/.cully/skills/dev-workflow-rules/SKILL.md`. Setup links it into the skills folder of each harness you use: `~/.claude/skills`, `~/.codex/skills` and Cursor's skills folder. Edit the one file and every harness sees the change.
+Setup reuses an existing user-level `dev-workflow` skill. It uses `~/.cully/skills/dev-workflow-rules/SKILL.md` if you have no `dev-workflow` skill. Setup links it into the skills folder of each harness you use: `~/.claude/skills`, `~/.codex/skills` and Cursor's skills folder. Edit the one file and every harness sees the change.
 
 ## Approval and rollback
 

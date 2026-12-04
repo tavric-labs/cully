@@ -11,7 +11,7 @@ import (
 
 func TestAgentCLIExitAndDiagnostics(t *testing.T) {
 	if os.Getenv("CULLY_TEST_NATIVE_MAIN") == "1" {
-		os.Args = []string{"cully", "codex", "mcp", "status", "cully"}
+		os.Args = []string{"cully", "run", "codex", "mcp", "status", "cully"}
 		main()
 		return
 	}

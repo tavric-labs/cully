@@ -228,7 +228,7 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 	r.Register(workerSpec{ID: "session-index", Label: "Session library", Process: "page", Class: workerFree, Every: uiIndexTick,
 		Does: "Finds new and changed sessions in the Claude, Codex and Cursor history folders and counts what happened in each.", Why: "Everything else (health, savings, suggestions) is built from this one scan, so no worker re-reads your transcripts.",
 		Schedule: "Every 2 minutes while Cully is open or the curator runs", Harnesses: workerAllHarnesses,
-		Inv: workerInv{Trigger: "The 2 minute tick of the page or `cully curator`", Reads: "Session history files, only the ones that changed", Sends: "Nothing", Writes: "The session index in the Cully database (counts and short labels, never conversation text)",
+		Inv: workerInv{Trigger: "The browser server's two-minute refresh", Reads: "Session history files, only the ones that changed", Sends: "Nothing", Writes: "The session index in the Cully database (counts and short labels, never conversation text)",
 			Fails: "Skips a file it cannot read and tries again next tick", Pause: "Not pausable; it only reads and counts"},
 		Preview: func() workerPreview {
 			n := len(m.sessionLibrary().Sessions)

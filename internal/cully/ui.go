@@ -20,7 +20,9 @@ import (
 	"time"
 )
 
-const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--tokens FILE] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code"
+const uiDefaultAddr = "0.0.0.0:7777"
+
+const uiUsage = "usage: cully start [--repo DIR]... [--agent claude|codex|cursor]... [--tokens FILE] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code"
 
 type uiOptions struct {
 	Addr      string
@@ -48,13 +50,19 @@ func (r *uiRepoFlag) String() string     { return strings.Join(*r, ",") }
 func (r *uiRepoFlag) Set(v string) error { *r = append(*r, v); return nil }
 
 func parseUIFlags(args []string) (uiOptions, error) {
+	return parseUIOptions(args, false)
+}
+
+func parseUIOptions(args []string, managed bool) (uiOptions, error) {
 	fs := flag.NewFlagSet("ui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var repos uiRepoFlag
 	var agents uiAgentFlag
 	var hide uiRepoFlag
-	o := uiOptions{}
-	fs.StringVar(&o.Addr, "addr", "127.0.0.1:7777", "listen address")
+	o := uiOptions{Addr: uiDefaultAddr}
+	if managed {
+		fs.StringVar(&o.Addr, "addr", "127.0.0.1:7777", "managed listen address")
+	}
 	fs.Var(&repos, "repo", "git repository agents may work in (repeatable; default: current directory)")
 	fs.StringVar(&o.Tokens, "tokens", defaultUITokensFile(), "file with CLAUDE_CODE_OAUTH_TOKEN_N entries")
 	fs.IntVar(&o.MaxAgents, "max-agents", 4, "agents running at once")
@@ -126,7 +134,7 @@ func uiExposureWarning(o uiOptions) string {
 		return ""
 	}
 	return "warning: listening on " + o.Addr + " over plain HTTP. The login token and agent output cross the network unencrypted. " +
-		"Prefer --addr 127.0.0.1:7777 with an SSH tunnel (ssh -L 7777:127.0.0.1:7777 HOST), or pass --tls-cert and --tls-key."
+		"Pass --tls-cert and --tls-key to use HTTPS."
 }
 
 // loadOrCreateUIToken returns the UI login token, creating it (mode 0600) on
@@ -157,6 +165,10 @@ func loadOrCreateUIToken() (string, error) {
 
 // RunUI implements `cully ui`: the browser UI for spawning and talking to agents.
 func RunUI(w io.Writer, args []string) error {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		_, err := fmt.Fprintln(w, uiUsage)
+		return err
+	}
 	if len(args) > 0 && args[0] == "frontend" {
 		return runUIFrontend(w, args[1:])
 	}
@@ -188,7 +200,16 @@ func RunUI(w io.Writer, args []string) error {
 		fmt.Fprintln(w, link)
 		return nil
 	}
-	o, err := parseUIFlags(args)
+	return runUIServer(w, args, false)
+}
+
+// RunManagedUI starts a server with the address selected by a Cully launcher or service.
+func RunManagedUI(w io.Writer, args []string) error {
+	return runUIServer(w, args, true)
+}
+
+func runUIServer(w io.Writer, args []string, managed bool) error {
+	o, err := parseUIOptions(args, managed)
 	if err != nil {
 		return err
 	}
@@ -213,10 +234,14 @@ func RunUI(w io.Writer, args []string) error {
 	if hung, queued := m.recoverAfterRestart(); hung > 0 || queued > 0 {
 		fmt.Fprintf(w, "restart: %d interrupted tasks can be resumed, %d queued tasks restored\n", hung, queued)
 	}
-	ln, err := net.Listen("tcp", o.Addr)
+	network := "tcp"
+	if host, _, _ := net.SplitHostPort(o.Addr); host == "0.0.0.0" {
+		network = "tcp4"
+	}
+	ln, err := net.Listen(network, o.Addr)
 	if err != nil {
 		if errors.Is(err, syscall.EADDRINUSE) {
-			return fmt.Errorf("port %s is already in use, perhaps by another cully ui. Run `cully ui url` to get the link to the one that is running, or start this one on a free port with --addr 127.0.0.1:0", o.Addr)
+			return fmt.Errorf("port %s is already in use, perhaps by another cully ui. Run `cully ui status` to see its address", o.Addr)
 		}
 		return fmt.Errorf("cannot listen on %s: %w", o.Addr, err)
 	}

@@ -25,13 +25,31 @@ type uiServerAddress struct {
 func (a uiServerAddress) link() string {
 	host, port, _ := net.SplitHostPort(a.Addr)
 	if host == "" || net.ParseIP(host).IsUnspecified() {
-		host, _ = os.Hostname()
+		host = uiAdvertisedIPv4()
+		if host == "" {
+			host, _ = os.Hostname()
+		}
 		if host == "" {
 			host = "localhost"
 		}
 	}
 	u := url.URL{Scheme: a.Scheme, Host: net.JoinHostPort(host, port), Path: "/"}
 	return u.String()
+}
+
+// Ask the kernel which IPv4 address it would use on the default route. A
+// connected UDP socket selects a local address without sending a packet.
+func uiAdvertisedIPv4() string {
+	conn, err := net.Dial("udp4", "192.0.2.1:9")
+	if err != nil {
+		return ""
+	}
+	defer conn.Close()
+	addr, ok := conn.LocalAddr().(*net.UDPAddr)
+	if !ok || addr.IP.IsUnspecified() {
+		return ""
+	}
+	return addr.IP.String()
 }
 
 // Record the bound address so foreground servers and ephemeral ports can be

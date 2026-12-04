@@ -3,24 +3,16 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestApplyFlagsAfterNumber(t *testing.T) {
-	n, yes, dry, cwd, err := parseApply([]string{"2", "--dry-run", "--yes", "--cwd", "/tmp/my project"})
-	if err != nil || n != 2 || !yes || !dry || cwd != "/tmp/my project" {
-		t.Fatalf("parsed: %d %v %v %q %v", n, yes, dry, cwd, err)
-	}
-	for _, args := range [][]string{nil, {"0"}, {"x"}, {"1", "extra"}, {"1", "--unknown"}} {
-		if _, _, _, _, err := parseApply(args); err == nil {
-			t.Fatalf("accepted invalid arguments: %v", args)
-		}
-	}
-}
-
 func TestRemovedCommands(t *testing.T) {
-	for _, name := range []string{"agent", "memory", "list", "systems", "plan", "checklist", "debrief", "daemon", "worker", "analyze", "cleanup"} {
-		if err := run([]string{name}); err == nil {
+	for _, name := range []string{"agent", "memory", "list", "systems", "plan", "checklist", "debrief", "daemon", "worker", "analyze", "cleanup",
+		"apply", "claude", "codex", "cursor", "curator", "eval", "handoff", "harness", "impact",
+		"improve", "jobs", "mcp", "replay", "rescue", "savings", "suggestions", "task", "terminal",
+		"timeline", "workflow", "workspace"} {
+		if err := run([]string{name}); err == nil || !strings.Contains(err.Error(), "unknown command") {
 			t.Fatalf("old public command %s still exists", name)
 		}
 	}
@@ -68,12 +60,6 @@ func TestSetupExplicitModes(t *testing.T) {
 		if _, err := parseSetup(args); err == nil {
 			t.Fatalf("accepted invalid setup args: %v", args)
 		}
-	}
-}
-
-func TestMCPAddRequiresDeploymentURL(t *testing.T) {
-	if err := run([]string{"mcp", "add", "--agent", "codex"}); err == nil {
-		t.Fatal("mcp add accepted a missing deployment URL")
 	}
 }
 

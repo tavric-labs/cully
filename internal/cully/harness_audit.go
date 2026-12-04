@@ -156,7 +156,7 @@ func auditHarness(d harnessDirs) []harnessItem {
 		{"Instructions", instructions, "Add a short CLAUDE.md or AGENTS.md with build, test and review rules for this project."},
 		{"Guardrails", guard, "Set permission rules or an approval policy so risky commands need confirmation."},
 		{"Memory", memory, "Run cully setup so the agent can recall earlier work through Cully MCP."},
-		{"Skills", skills, "Capture a repeated workflow as a skill; cully workflow creates a private dev-workflow-rules one."},
+		{"Skills", skills, "Capture a repeated workflow as a skill; Use the shared dev-workflow skill for private workflow rules."},
 		{"Subagents", agents, "Define a focused subagent for noisy work such as large searches, so its output stays out of the main context."},
 		{"Hooks and scripts", hooks, "Run cully setup to install Cully's hooks for session health and the advisor."},
 		{"Plugins", plugins, "Optional: plugins can add middleware and tools; none are configured."},
@@ -246,7 +246,7 @@ func applyEvidence(items []harnessItem, ev harnessEvidence) []harnessItem {
 			}
 		case "Skills":
 			if ev.ReadTokens > 0 {
-				out[i].Hint = fmt.Sprintf("Whole-file reads cost %d tokens per session; capture the repeated workflow as a skill. cully workflow creates a private dev-workflow-rules one.", ev.perSession(ev.ReadTokens))
+				out[i].Hint = fmt.Sprintf("Whole-file reads cost %d tokens per session; capture the repeated workflow as a skill. Use the shared dev-workflow skill for private workflow rules.", ev.perSession(ev.ReadTokens))
 			}
 		}
 	}

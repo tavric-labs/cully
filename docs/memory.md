@@ -23,7 +23,7 @@ Ownership is assigned by the server: a fixed configured owner in Solo, or the ve
 
 ## Find and change notes
 
-The self-hosted service (`cully mcp serve`) offers the same tools over SQLite; see [Memory store](/memory-store).
+The self-hosted service (`cully _internal mcp-stdio`) offers the same tools over SQLite; see [Memory store](/memory-store).
 
 | Tool | Purpose |
 | --- | --- |

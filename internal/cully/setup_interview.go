@@ -618,7 +618,7 @@ func setupSplitHeader(text string) (header, body string, ok bool) {
 		cut = len(t)
 	}
 	h := t[:cut]
-	if !regexp.MustCompile(`(?m)^name:\s*`+uiRulesName+`\s*$`).MatchString(h) || !regexp.MustCompile(`(?m)^description:\s*\S`).MatchString(h) {
+	if !workflowNameLine.MatchString(h) || !regexp.MustCompile(`(?m)^description:\s*\S`).MatchString(h) {
 		return "", text, false
 	}
 	return strings.TrimRight(h, "\n") + "\n", t[cut:], true
@@ -629,7 +629,7 @@ func setupSplitHeader(text string) (header, body string, ok bool) {
 func setupBuildRules(before string, answers map[string]string) string {
 	header, body, ok := setupSplitHeader(before)
 	if !ok {
-		header = "---\nname: " + uiRulesName + "\ndescription: " + setupRulesDesc + "\n---\n"
+		header = "---\nname: " + workflowSkillName() + "\ndescription: " + setupRulesDesc + "\n---\n"
 	}
 	pre, _, post, had := setupSplitManaged(body)
 	var blk strings.Builder

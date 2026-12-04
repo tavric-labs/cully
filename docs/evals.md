@@ -5,14 +5,14 @@ description: Score Cully as one agent, covering its hooks, skill, harness audit,
 
 # Evaluate Cully
 
-Cully is one agent from the outside: the hooks and skill it installs, the harness audit that reports them, the advisor that watches a session, and the memory it recalls. `cully eval` scores each part against ground truth. Every check runs real Cully code. None asks a model to grade a model.
+Cully is one agent from the outside: the hooks and skill it installs, the harness audit that reports them, the advisor that watches a session, and the memory it recalls. `cully _internal eval` scores each part against ground truth. Every check runs real Cully code. None asks a model to grade a model.
 
 ```sh
-cully eval                      # setup, harness and advisor; memory is skipped without a server
-cully eval memory --mcp-url http://127.0.0.1:3393/mcp
-cully eval advisor --project my-project --live 2 --agent claude
-cully eval --repeat 3          # run setup, harness and improve three times; fail if results differ
-cully eval --json
+cully _internal eval                      # setup, harness and advisor; memory is skipped without a server
+cully _internal eval memory --mcp-url http://127.0.0.1:3393/mcp
+cully _internal eval advisor --project my-project --live 2 --agent claude
+cully _internal eval --repeat 3          # run setup, harness and improve three times; fail if results differ
+cully _internal eval --json
 ```
 
 It exits nonzero when any check fails, so it can gate a script or CI job. Setup, harness and the planted advisor checks run in a scratch home, restore your environment afterwards and never touch your agent configuration or start a process.

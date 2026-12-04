@@ -7,7 +7,7 @@ This plugin adds Cully's hooks and skill to Cursor. It is one of two install rou
 ## Before you install
 
 - Install the `cully` CLI first. The hooks run `cully` from your `PATH`: https://docs.cully.net/installation
-- The plugin does not connect memory. You run the Cully MCP server on your own infrastructure, so connect it yourself with `cully mcp add --agent cursor --url URL`.
+- The plugin does not connect memory. You run the Cully MCP server on your own infrastructure, so connect it yourself with `cully setup --agent cursor --mcp-url URL`.
 - Hooks send nothing off your machine. See https://docs.cully.net/privacy
 
 ## Install

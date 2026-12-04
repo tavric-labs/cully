@@ -111,7 +111,7 @@ func nativeFontSettings(profile terminalProfile, run nativeCommand) ([]nativeFon
 	// (native UI or text configs Cully must not rewrite). Point at the manual
 	// step instead of failing setup with an unrelated terminal's instructions.
 	if guidance, ok := manualFontTerminals[strings.ToLower(profile.Program)]; ok {
-		return nil, fmt.Errorf("select a Nerd Font in %s, then rerun cully terminal configure; preferences unchanged", guidance)
+		return nil, fmt.Errorf("select a Nerd Font in %s, then rerun cully _internal terminal configure; preferences unchanged", guidance)
 	}
 	if profile.OS != "linux" {
 		return nil, fmt.Errorf("open macOS Terminal to configure its font")
@@ -192,7 +192,7 @@ func ghosttyFontSettings() ([]nativeFontSetting, error) {
 			if family == "" || strings.Contains(strings.ToLower(family), "nerd") {
 				return nil, nil
 			}
-			return nil, fmt.Errorf("Ghostty uses %s; select a Nerd Font in the Ghostty config, then rerun cully terminal configure; preferences unchanged", family)
+			return nil, fmt.Errorf("Ghostty uses %s; select a Nerd Font in the Ghostty config, then rerun cully _internal terminal configure; preferences unchanged", family)
 		}
 		return nil, nil
 	}
@@ -350,7 +350,7 @@ func configureNativeFont(input, output *os.File, profile terminalProfile, dryRun
 	if closeErr != nil {
 		return closeErr
 	}
-	fmt.Fprintf(output, "Font settings backup: %s\nRestore with: cully terminal restore --backup %s\n", file.Name(), quote(file.Name()))
+	fmt.Fprintf(output, "Font settings backup: %s\nRestore with: cully _internal terminal restore --backup %s\n", file.Name(), quote(file.Name()))
 	for _, setting := range settings {
 		if setting.Before == setting.After {
 			continue
@@ -359,7 +359,7 @@ func configureNativeFont(input, output *os.File, profile terminalProfile, dryRun
 			return fmt.Errorf("font configuration incomplete: %w; restore using the printed backup command", err)
 		}
 	}
-	fmt.Fprintln(output, "Nerd Font selected. Run cully terminal test and confirm that the home icon () and other glyphs are visible.")
+	fmt.Fprintln(output, "Nerd Font selected. Run cully _internal terminal test and confirm that the home icon () and other glyphs are visible.")
 	return nil
 }
 

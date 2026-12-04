@@ -81,7 +81,7 @@ func terminalDiagnostics(w io.Writer, profile terminalProfile) {
 	}
 	fmt.Fprintf(w, "Character locale: %s\n", terminalSafeText(fallback(locale, "not set; UTF-8 must be selected in the terminal")))
 	fmt.Fprintln(w, "Glyph preview: home \uf015  folder \uf07b  git \ue0a0  arrows ← →  border ─│")
-	fmt.Fprintln(w, "A missing home icon (U+F015) needs a Nerd Font selected in the terminal profile. Run cully terminal configure.")
+	fmt.Fprintln(w, "A missing home icon (U+F015) needs a Nerd Font selected in the terminal profile. Run cully _internal terminal configure.")
 	fmt.Fprintln(w, "Mouse and wheel: standard terminal protocols. Colors, keymaps and padding are preserved.")
 	if profile.Program == "" || profile.Program == "VTE" {
 		fmt.Fprintln(w, "Terminal app not identified. Use --terminal gnome-terminal, ptyxis or gnome-console for font configuration on Linux.")
@@ -94,7 +94,7 @@ func RunTerminal(input, output *os.File, args []string) error {
 		command, args = args[0], args[1:]
 	}
 	if command != "check" && command != "configure" && command != "shell" && command != "test" && command != "restore" {
-		return fmt.Errorf("usage: cully terminal check|configure|shell|test|restore [--terminal PROGRAM] [--dry-run] [--backup PATH]")
+		return fmt.Errorf("usage: cully _internal terminal check|configure|shell|test|restore [--terminal PROGRAM] [--dry-run] [--backup PATH]")
 	}
 	fs := flag.NewFlagSet("terminal "+command, flag.ContinueOnError)
 	fs.SetOutput(output)
@@ -140,7 +140,7 @@ func SetupTerminal(input, output *os.File, skipLive bool, program string) error 
 		return err
 	}
 	if skipLive || !term.IsTerminal(int(input.Fd())) || !term.IsTerminal(int(output.Fd())) {
-		fmt.Fprintln(output, "Live Unicode/color/wheel/divider/advisor checks: not tested. Run cully terminal test in your terminal.")
+		fmt.Fprintln(output, "Live Unicode/color/wheel/divider/advisor checks: not tested. Run cully _internal terminal test in your terminal.")
 		return nil
 	}
 	return RunTerminalExercise(input, output)

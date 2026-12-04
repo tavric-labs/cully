@@ -24,18 +24,18 @@ cully run cursor [ARGS...]     # starts cursor-agent
 cully run AGENT  [ARGS...]     # any executable on your PATH
 ```
 
-`cully claude`, `cully codex` and `cully cursor` are shortcuts. Arguments after the agent name go to the agent unchanged, for example `cully run claude --continue` or `cully run codex resume`.
+Arguments after the agent name go to the agent unchanged, for example `cully run claude --continue` or `cully run codex resume`.
 
 An agent Cully does not know yet still runs in the terminal with the common instruments. Add a dedicated adapter later only if the agent offers more signals.
 
 Help, version, MCP management, login and other native utility commands run directly without opening the panel. Print/exec modes and piped or redirected streams work with their original arguments, stdin, stdout, stderr and exit status. For example:
 
 ```sh
-cully codex mcp list
-cully codex mcp get cully
-cully codex exec --json "Review this change"
-cully claude --print "Explain this function"
-cully cursor mcp list
+cully run codex mcp list
+cully run codex mcp get cully
+cully run codex exec --json "Review this change"
+cully run claude --print "Explain this function"
+cully run cursor mcp list
 ```
 
 Cully forwards native errors too: a subcommand unsupported by the installed agent remains unsupported. Set `CULLY_NO_PANE=1` to run any command directly, including a future agent utility command. Codex's `--no-alt-screen` also runs directly to preserve its native terminal mode.
@@ -102,7 +102,7 @@ Cost and cache values are shown only when an agent reports them. Cully never inv
 
 ## What the terminal records
 
-Hooks send each tool call to a local [session journal](/session-intelligence#the-session-journal). The journal powers loop detection, `cully timeline`, `cully replay`, `cully handoff`, `cully rescue` and `cully status`. It is stored in your Cully directory with owner-only permissions and pruned after 30 days. See [privacy](/privacy) for exactly what it holds.
+Hooks send each tool call to a local [session journal](/session-intelligence#the-session-journal). The journal powers loop detection, the browser's timeline, replay, handoff and rescue views and `cully status`. It is stored in your Cully directory with owner-only permissions and pruned after 30 days. See [privacy](/privacy) for exactly what it holds.
 
 The hooks are inactive outside the Cully terminal, so an ordinary agent session leaves no advisor files.
 
@@ -118,13 +118,13 @@ Cully retains up to 10,000 lines of normal-screen history. Alternate-screen agen
 
 ```sh
 cully setup --terminal-only    # install required shell/font preset, then verify
-cully terminal check          # read-only diagnostics and shell setup preview
-cully terminal shell --dry-run # preview required shell changes
-cully terminal configure --dry-run # preview native font settings
-cully terminal shell          # install/configure required zsh + Oh My Zsh
-cully terminal configure      # install and select the Nerd Font preset
-cully terminal test           # verify icons, colors, wheel, divider and advisor
-cully terminal restore --backup /absolute/path/to/native-font-backup.json
+cully _internal terminal check          # read-only diagnostics and shell setup preview
+cully _internal terminal shell --dry-run # preview required shell changes
+cully _internal terminal configure --dry-run # preview native font settings
+cully _internal terminal shell          # install/configure required zsh + Oh My Zsh
+cully _internal terminal configure      # install and select the Nerd Font preset
+cully _internal terminal test           # verify icons, colors, wheel, divider and advisor
+cully _internal terminal restore --backup /absolute/path/to/native-font-backup.json
 ```
 
 Regular `cully setup --all` and `cully setup --mcp-url URL` also apply the required shell and font configuration. These explicit commands authorize installation; Cully prints the changes and does not add confirmation prompts for each component. Package managers, `chsh` or macOS automation may request OS authentication or permission. If zsh is missing, setup uses the existing supported package manager; it does not install a package manager. Oh My Zsh comes from its [official repository](https://github.com/ohmyzsh/ohmyzsh). The font download is pinned to Nerd Fonts v3.4.0 and checked against its SHA-256 before installation.

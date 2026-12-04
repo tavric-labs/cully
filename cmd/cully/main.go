@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
-	"strconv"
 
 	"github.com/mcp-runtime/cully/internal/app"
 	"github.com/mcp-runtime/cully/internal/cully"
@@ -18,64 +17,17 @@ import (
 
 var version = "dev"
 
-const help = `Cully — the harness runtime for coding agents and software projects.
+const help = `Cully runs coding agents in the browser or terminal.
 
 Usage:
-  cully setup                            Guided setup in a terminal: agents, mode, workflow rules, suggestions
-  cully setup --local [--agent AGENT]    One machine: install integrations, no servers, no MCP registration
-  cully setup ... [--no-interview] [--answers FILE] [--yes]
-                                         Skip or script the workflow rules questions
-  cully setup --all [--agent claude|codex|cursor|all] [--oauth]
-                                         Start the full local stack, integrations and advisor
-  cully setup [--agent AGENT] --mcp-url URL [--oauth]
-                                         Use an existing server; set up integrations and advisor
-  cully setup --terminal-only [--skip-terminal-test]
-                                         Install zsh/Oh My Zsh, select a Nerd Font and verify the terminal
-  cully terminal check|configure|shell|test|restore
-                                         Inspect, repair, exercise or restore terminal preferences
-  cully uninstall [--purge-data]           Stop local stack and remove managed agent setup
-  cully uninstall [claude|codex|cursor|all] Remove one or all agent integrations
-  cully update [--check] [--version TAG]   Update this machine's CLI and running advisor
-  cully workflow [--skip]                Install starter dev-workflow-rules skill
-  cully harness [--cwd DIR]               Audit instructions, guardrails, memory, skills and hooks
-  cully curator [--once]                  Keep sessions named and tasks titled in the background, with no browser open
-  cully status [directory]                Show session and agent status
-  cully rescue [--cwd DIR] [--agent claude|codex|cursor] [--no-ai]
-                                          Diagnose a stuck session from recorded evidence
-  cully suggestions [--request N]         Review suggested improvements; --request prints a setup request for your agent
-  cully impact [--days N] [--log] [--explain]
-                                          What Cully saved and cost; --explain shows how Net tokens are built
-  cully eval [setup|harness|advisor|memory] Score Cully as an agent against planted ground truth; see docs/evals.md
-  cully improve [--run] [--apply N] [--dismiss N]
-                                          Review how Cully scored itself every 5 hours; approve changes that improve it
-  cully jobs [list|run NAME]              Show or run the scheduled jobs you list in ~/.cully/jobs.json (the daemon starts them)
-  cully savings [--days N]                Measure token cost against exploration avoided, from transcripts
-  cully task [NAME]                       Show or set the session task (--clear removes it)
-  cully workspace --mcp-url URL --input FILE
-                                         Team tasks, handoffs, review and shared lessons (OAuth)
-  cully run [--sidebar] [--ui] AGENT [ARGS...]
-                                         Run any coding agent in the Cully terminal; --ui also prints a browser UI link
-  cully claude|codex|cursor [--ui] [ARGS...]
-                                         Shortcuts for cully run claude, codex and cursor-agent
-  cully timeline [--all] [--session ID] [--cwd DIR]
-                                         Show what happened in a coding session
-  cully replay [--session ID] [--cwd DIR] [--files] [--speed N|--instant] [--json] [--html [FILE]]
-                                         Replay what the agent did: steps, files, commands, checks
-  cully handoff [AGENT] [--print] [--cwd DIR]
-                                         Hand the session to another coding agent
-  cully ui [--addr HOST:PORT] [--repo DIR]... [--tokens FILE] [--max-agents N] [--tls-cert F --tls-key F]
-                                         Browser UI: give a task, spawn agents, talk to them, plus the Cully dashboard
-  cully ui url                           Print this repository's UI link, starting the UI in the background if needed
-  cully ui status                        Print the URLs of running UI servers
-  cully ui code                          Print the private browser sign-in code
-  cully ui stack --help                  Manage the independent Docker UI and server
-  cully apply <n> [--dry-run] [--yes] [--cwd DIR]
-  cully mcp add --url URL [--agent claude|codex|cursor] [--oauth]
-  cully version
+  cully setup                 Set up Cully and your installed coding agents
+  cully start                 Start the browser UI on port 7777 (alias: ui)
+  cully run AGENT [ARGS...]   Run a coding agent in the Cully terminal
+  cully status [DIR]          Show session status
+  cully update                Update Cully
+  cully uninstall             Remove managed Cully setup
+  cully version               Print the installed version
 
-Solo: session health, advice, replay, handoff and private memory.
-Team: project tasks, ownership, checkpoints, review evidence and shared lessons.
-Works around Claude Code, Codex, Cursor and other coding agents.
 Docs: https://docs.cully.net
 `
 
@@ -112,10 +64,10 @@ func run(args []string) error {
 	cully.UIVersion = version
 	// Only foreground entry points may ask first-run questions; utility calls,
 	// workers, redirected streams and native agent commands keep their IO.
-	onboard := len(args) == 0
+	onboard := false
 	if len(args) > 0 {
 		switch args[0] {
-		case "setup", "status":
+		case "setup":
 			onboard = true
 			for _, arg := range args[1:] {
 				if arg == "--help" || arg == "-h" {
@@ -138,16 +90,10 @@ func run(args []string) error {
 		fmt.Print(help)
 	case "setup":
 		return runSetup(args[1:])
-	case "terminal":
-		return cully.RunTerminal(os.Stdin, os.Stdout, args[1:])
 	case "uninstall":
 		return runUninstall(args[1:])
 	case "update":
 		return cully.RunUpdate(os.Stdout, version, args[1:])
-	case "harness":
-		return cully.RunHarness(os.Stdout, args[1:])
-	case "workflow":
-		return cully.RunWorkflowOnboarding(os.Stdin, os.Stdout, args[1:])
 	case "status":
 		if len(args) > 2 {
 			return fmt.Errorf("usage: cully status [directory]")
@@ -160,24 +106,6 @@ func run(args []string) error {
 			cwd = args[1]
 		}
 		cully.RunStatus(os.Stdout, cwd)
-	case "rescue":
-		return cully.RunRescue(os.Stdout, args[1:])
-	case "task":
-		return cully.RunTask(os.Stdout, args[1:])
-	case "workspace":
-		return runWorkspace(args[1:])
-	case "suggestions":
-		return cully.RunSuggestions(os.Stdout, args[1:])
-	case "eval":
-		return cully.RunEval(os.Stdout, args[1:])
-	case "improve":
-		return cully.RunImprove(os.Stdout, os.Stdin, args[1:])
-	case "jobs":
-		return cully.RunJobs(os.Stdout, args[1:])
-	case "impact":
-		return cully.RunImpact(os.Stdout, args[1:])
-	case "savings":
-		return cully.RunSavings(os.Stdout, args[1:])
 	case "run":
 		sidebar, ui, rest := parseRunFlags(args[1:])
 		if len(rest) < 1 {
@@ -185,62 +113,13 @@ func run(args []string) error {
 		}
 		cully.MaybeAnnounceUI(ui, rest[0], rest[1:], os.Stdin, os.Stdout)
 		return cully.RunAgentOptions(rest[0], rest[1:], os.Stdin, os.Stdout, os.Stderr, sidebar)
-	case "claude", "codex", "cursor":
-		sidebar, ui, rest := parseRunFlags(args[1:])
-		cully.MaybeAnnounceUI(ui, args[0], rest, os.Stdin, os.Stdout)
-		return cully.RunAgentOptions(args[0], rest, os.Stdin, os.Stdout, os.Stderr, sidebar)
 	case "ui", "start":
 		if len(args) > 1 && args[1] == "stack" {
 			return runUIStack(args[2:])
 		}
 		return cully.RunUI(os.Stdout, args[1:])
-	case "curator":
-		return cully.RunCurator(os.Stdout, args[1:])
-	case "timeline":
-		return cully.RunTimeline(os.Stdout, args[1:])
-	case "replay":
-		return cully.RunReplay(os.Stdout, args[1:])
-	case "handoff":
-		return cully.RunHandoff(args[1:], os.Stdin, os.Stdout)
-	case "apply":
-		n, yes, dryRun, cwd, err := parseApply(args[1:])
-		if err != nil {
-			return err
-		}
-		return cully.RunApply(n, cwd, yes, dryRun)
 	case "version", "--version", "-v":
 		fmt.Println("cully", version)
-	case "mcp":
-		if len(args) >= 2 && args[1] == "serve" {
-			fs := flag.NewFlagSet("mcp serve", flag.ContinueOnError)
-			db := fs.String("db", cully.MemoryDBPath(), "SQLite memory database")
-			owner := fs.String("owner", os.Getenv("USER"), "owner of the stored memory")
-			addr := fs.String("addr", "", "serve streamable HTTP on this address instead of stdio, for example 127.0.0.1:8080")
-			if err := fs.Parse(args[2:]); err != nil {
-				return err
-			}
-			if len(fs.Args()) != 0 {
-				return fmt.Errorf("mcp serve: unexpected arguments")
-			}
-			return app.Local(version, *db, *owner, *addr)
-		}
-		if len(args) < 2 || args[1] != "add" {
-			return fmt.Errorf("usage: cully mcp serve [--db PATH] [--owner NAME] [--addr HOST:PORT] | cully mcp add --url URL [--agent claude|codex|cursor] [--oauth]")
-		}
-		fs := flag.NewFlagSet("mcp add", flag.ContinueOnError)
-		agent := fs.String("agent", "", "coding agent; default: detect configured agents")
-		endpoint := fs.String("url", "", "MCP URL of your deployment (required)")
-		oauth := fs.Bool("oauth", false, "print sign-in instructions for an OAuth-protected server")
-		if err := fs.Parse(args[2:]); err != nil {
-			return err
-		}
-		if len(fs.Args()) != 0 {
-			return fmt.Errorf("mcp add: unexpected arguments")
-		}
-		if *endpoint == "" {
-			return fmt.Errorf("mcp add: --url is required")
-		}
-		return cully.AddMCP(os.Stdout, *agent, *endpoint, *oauth)
 	case "_internal":
 		return runInternal(args[1:])
 	default:
@@ -324,7 +203,7 @@ func runSetupFlow(options setupOptions) error {
 		if err != nil {
 			return fmt.Errorf("find the cully program to register its local MCP: %w", err)
 		}
-		fmt.Println("Local setup: installing the agent integrations and a stdio MCP (cully mcp serve) backed by a SQLite file; no servers are started")
+		fmt.Println("Local setup: installing the agent integrations and a stdio MCP (cully _internal mcp-stdio) backed by a SQLite file; no servers are started")
 		return cully.InstallAgentsOnly(cully.StdioEndpoint(exe), targets...)
 	}
 	if options.endpoint != "" {
@@ -385,7 +264,7 @@ func parseSetup(args []string) (setupOptions, error) {
 	fs.StringVar(&options.endpoint, "mcp-url", "", "connect to an already deployed Cully MCP server")
 	fs.BoolVar(&options.oauth, "oauth", false, "server uses OAuth; print sign-in instructions")
 	fs.BoolVar(&options.terminalOnly, "terminal-only", false, "install the required zsh/Oh My Zsh and font setup without services or agents")
-	fs.BoolVar(&options.local, "local", false, "one machine: install the agent integrations and keep everything local: agents start `cully mcp serve` over stdio, memory in one SQLite file, no servers")
+	fs.BoolVar(&options.local, "local", false, "one machine: install the agent integrations and keep everything local: agents start `cully _internal mcp-stdio` over stdio, memory in one SQLite file, no servers")
 	fs.BoolVar(&options.yes, "yes", false, "approve the proposed dev-workflow rules without asking")
 	fs.BoolVar(&options.noInterview, "no-interview", false, "skip the dev-workflow rules questions")
 	fs.StringVar(&options.answers, "answers", "", "answer the rules questions from a JSON file (question id to answer, null to skip) instead of asking")
@@ -438,33 +317,32 @@ func parseSetup(args []string) (setupOptions, error) {
 	return options, nil
 }
 
-func parseApply(args []string) (n int, yes, dryRun bool, cwd string, err error) {
-	if len(args) == 0 {
-		err = fmt.Errorf("usage: cully apply <n> [--dry-run] [--yes] [--cwd DIR]")
-		return
-	}
-	n, err = strconv.Atoi(args[0])
-	if err != nil || n < 1 {
-		err = fmt.Errorf("apply: suggestion number must be a positive integer")
-		return
-	}
-	fs := flag.NewFlagSet("apply", flag.ContinueOnError)
-	fs.BoolVar(&yes, "yes", false, "apply without a prompt")
-	fs.BoolVar(&dryRun, "dry-run", false, "show plan only")
-	fs.StringVar(&cwd, "cwd", "", "project directory")
-	err = fs.Parse(args[1:])
-	if err == nil && len(fs.Args()) != 0 {
-		err = fmt.Errorf("apply: unexpected arguments")
-	}
-	return
-}
-
 // Internal entry points are installed by Cully; they are not user commands.
 func runInternal(args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("missing internal action")
 	}
 	switch args[0] {
+	case "ui-serve":
+		return cully.RunManagedUI(os.Stdout, args[1:])
+	case "mcp-stdio":
+		fs := flag.NewFlagSet("mcp-stdio", flag.ContinueOnError)
+		db := fs.String("db", cully.MemoryDBPath(), "SQLite memory database")
+		owner := fs.String("owner", os.Getenv("USER"), "owner of the stored memory")
+		addr := fs.String("addr", "", "serve streamable HTTP on this address instead of stdio")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if len(fs.Args()) != 0 {
+			return fmt.Errorf("mcp-stdio: unexpected arguments")
+		}
+		return app.Local(version, *db, *owner, *addr)
+	case "eval":
+		return cully.RunEval(os.Stdout, args[1:])
+	case "workflow-init":
+		return cully.RunWorkflowOnboarding(os.Stdin, os.Stdout, args[1:])
+	case "terminal":
+		return cully.RunTerminal(os.Stdin, os.Stdout, args[1:])
 	case "hook-check":
 		// cully _internal hook-check stop --id ID -- CHECK : run by an added Stop hook, never by hand.
 		if len(args) != 6 || args[1] != "stop" || args[2] != "--id" || args[4] != "--" {

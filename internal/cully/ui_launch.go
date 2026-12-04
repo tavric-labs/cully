@@ -100,7 +100,7 @@ var uiSpawn = func(repo string) (string, int, error) {
 		return "", 0, err
 	}
 	defer logFile.Close()
-	args := []string{"ui", "--quiet", "--addr", addr}
+	args := []string{"_internal", "ui-serve", "--quiet", "--addr", addr}
 	if repo != "" {
 		args = append(args, "--repo", repo)
 	}

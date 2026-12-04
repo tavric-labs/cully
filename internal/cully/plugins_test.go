@@ -167,7 +167,7 @@ func TestPluginsMeetTheDirectoryChecklists(t *testing.T) {
 		if d, _ := m["description"].(string); len(d) < 40 {
 			t.Errorf("%s: description is too short to explain the plugin", agent)
 		}
-		if readme, err := os.ReadFile(filepath.Join(dir, "README.md")); err != nil || !strings.Contains(string(readme), "cully mcp add") || !strings.Contains(string(readme), "not connect memory") {
+		if readme, err := os.ReadFile(filepath.Join(dir, "README.md")); err != nil || !strings.Contains(string(readme), "cully setup") || !strings.Contains(string(readme), "not connect memory") {
 			t.Errorf("%s: README.md must exist and say what the plugin does not do (%v)", agent, err)
 		}
 		blob, _ := json.Marshal(m)

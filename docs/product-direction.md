@@ -38,9 +38,9 @@ Terminal and hooks ──► Session journal ──► Session intelligence ─�
 | Agent health bar | Agent, project, time, context, loops and unchecked edits at a glance |
 | [Session journal](/session-intelligence#the-session-journal) | A private, coarse record every other feature reads |
 | [Loop detection](/session-intelligence#loop-detection) | "The same command failed 3 times after edits" |
-| `cully replay` and `cully timeline` | What the agent did, step by step, and which files it touched |
-| `cully handoff` | A structured handoff for the next agent |
-| `cully rescue` | Evidence and recovery steps when a session is stuck |
+| Browser activity and timeline | What the agent did, step by step, and which files it touched |
+| Browser handoff | A structured handoff for the next agent |
+| Browser rescue | Evidence and recovery steps when a session is stuck |
 | `cully status` | Measured session health and a rule-based risk label |
 | [Session forensics](/use-cases) | Flight-recorder postmortems, audit-grade review and replayable playbooks from the same record |
 | Project workflow hint | "You usually run checks after editing here" |

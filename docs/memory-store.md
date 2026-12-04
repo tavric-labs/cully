@@ -12,7 +12,7 @@ This is the design for where Cully's data lives and how the pieces find it. The 
 | | Self mode | Hosted mode |
 | --- | --- | --- |
 | Setup | `cully setup --local` | `cully setup --mcp-url https://your-cully/mcp` |
-| What the agent starts or calls | `cully mcp serve` over **stdio** | The hosted MCP over **streamable HTTP** (OAuth) |
+| What the agent starts or calls | `cully _internal mcp-stdio` over **stdio** | The hosted MCP over **streamable HTTP** (OAuth) |
 | Records | SQLite file `~/.cully/memory.db` | PostgreSQL, behind the Cully data API |
 | Text search | SQLite FTS5 | PostgreSQL full-text |
 | Semantic recall | sqlite-vec, over vectors the coding agent supplies | Mem0 |
@@ -26,7 +26,7 @@ Setup registers exactly one `cully` MCP entry in each agent's own config (a `com
 ```mermaid
 flowchart TB
   subgraph self[Self mode: one machine]
-    A1[Coding agent] -->|stdio| S1[cully mcp serve]
+    A1[Coding agent] -->|stdio| S1[cully _internal mcp-stdio]
     S1 --> DB1[(memory.db: SQLite + FTS5 + sqlite-vec)]
     B1[Browser] --> U1[cully start: UI server]
     U1 -->|/mcp, sign-in code| E1[Embedded memory service]
@@ -44,7 +44,7 @@ flowchart TB
 ```
 
 - **`cully start`** (the same command as `cully ui`) serves the browser UI. With no `--mcp-url` it also embeds the memory service at `/mcp` on the same listener, behind the UI's sign-in code sent as a Bearer token, because the local service has no accounts. With `--mcp-url` (or `CULLY_MCP_URL`) it embeds nothing and uses the hosted deployment.
-- **`cully mcp serve`** is the same service on its own: stdio for an agent, or `--addr` for streamable HTTP.
+- **`cully _internal mcp-stdio`** is the same service on its own: stdio for an agent, or `--addr` for streamable HTTP.
 - **`memory.Service`** is the one request/validation layer. `memory.Repository` is the storage seam: the SQLite store (`internal/store/sqlite`) and the PostgreSQL store (`internal/store/postgres`, with Mem0) both implement it.
 - `memory.db` is a different file from `cully.db`, which holds only the UI's own state (tasks, agents, jobs, live events). They use different SQLite drivers and never open the same file.
 
@@ -73,20 +73,20 @@ In self mode the UI process holds an in-process MCP connection to the embedded s
 | A task is accepted or linked to a session | `cully_session` |
 | Workflow records and task summaries (only after you consent to sync) | `cully_log` |
 
-In hosted mode there is no embedded service; the UI keeps the older path, where one short headless agent call relays the save through the agent's own OAuth sign-in. Because `memory.db` is one file, anything the UI saves is visible to a coding agent running `cully mcp serve`, and the reverse (SQLite file locking serialises the two processes).
+In hosted mode there is no embedded service; the UI keeps the older path, where one short headless agent call relays the save through the agent's own OAuth sign-in. Because `memory.db` is one file, anything the UI saves is visible to a coding agent running `cully _internal mcp-stdio`, and the reverse (SQLite file locking serialises the two processes).
 
 ## Status
 
-Built: the SQLite store, `cully mcp serve`, the shared tool list (including `cully_tasks`), the embedded service in `cully start`, the UI's in-process saves, and setup registering the stdio entry.
+Built: the SQLite store, `cully _internal mcp-stdio`, the shared tool list (including `cully_tasks`), the embedded service in `cully start`, the UI's in-process saves, and setup registering the stdio entry.
 
 Still local to the UI, in `cully.db`: its own working state (live task events, queues, evals, jobs, caches). It is not shared memory. Reading other machines' records back (the pull side of sync) still goes through a headless agent call. Hosted-only tools (`cully_optimization_*`, `cully_workspace_*`) answer "needs the hosted Cully service" in self mode.
 
 ## Running it by hand
 
 ```sh
-cully mcp serve                       # MCP on stdin/stdout: what a coding agent launches
-cully mcp serve --addr 127.0.0.1:8080 # the same tools over streamable HTTP at /mcp
-cully mcp serve --db ~/notes.db --owner me
+cully _internal mcp-stdio                       # MCP on stdin/stdout: what a coding agent launches
+cully _internal mcp-stdio --addr 127.0.0.1:8080 # the same tools over streamable HTTP at /mcp
+cully _internal mcp-stdio --db ~/notes.db --owner me
 ```
 
 The local service has no sign-in: the process runs as its owner and every record is scoped to `--owner` (default `$USER`). Bind HTTP to loopback only. The release binaries stay `CGO_ENABLED=0`: SQLite and sqlite-vec run as WebAssembly inside the binary.

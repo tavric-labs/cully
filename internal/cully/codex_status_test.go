@@ -57,7 +57,7 @@ func TestCodexStatusReadableAndExpandable(t *testing.T) {
 		t.Fatal("wrapped content should expand the panel upward")
 	}
 	plain := normalizedCodexPanel(strings.Join(wide, "\n"))
-	for _, want := range []string{"Cully", "Tools 14", "Searches 3", "Edits 2", "Checks 1", "Errors 1", "92% used", "8% left", "/compact", "GPT-6.1-Sol high", "main", "daemon online", "Advisor", "Run a focused verification", "2 edits awaiting a successful check", gauge(92), "Tokens", "5h limit unavailable", "Weekly unavailable", "Fast unavailable", "/prompts:cully", "cully suggestions", "elapsed unavailable", "🧠", "📁", "🔧"} {
+	for _, want := range []string{"Cully", "Tools 14", "Searches 3", "Edits 2", "Checks 1", "Errors 1", "92% used", "8% left", "/compact", "GPT-6.1-Sol high", "main", "daemon online", "Advisor", "Run a focused verification", "2 edits awaiting a successful check", gauge(92), "Tokens", "5h limit unavailable", "Weekly unavailable", "Fast unavailable", "/prompts:cully", "cully status", "elapsed unavailable", "🧠", "📁", "🔧"} {
 		if !strings.Contains(plain, normalizedCodexPanel(want)) {
 			t.Fatalf("missing status field %q", want)
 		}

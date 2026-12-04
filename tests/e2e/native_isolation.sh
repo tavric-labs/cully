@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # After setup, a direct claude, codex or cursor-agent launch must stay native:
-# nothing Cully-owned is discoverable by the agent, and every Cully hook is
-# gated on `cully run`, so it exits silently without that marker.
+# the Cully skill is discoverable and every Cully hook is gated on
+# `cully run`, so it exits silently without that marker.
 # Usage: native_isolation.sh CLAUDE_DIR CODEX_DIR CURSOR_DIR
 set -euo pipefail
 claude_dir="$1" codex_dir="$2" cursor_dir="$3"
@@ -10,9 +10,13 @@ claude_dir="$1" codex_dir="$2" cursor_dir="$3"
 test -f "$codex_dir/.cully-runtime/skills/cully/SKILL.md"
 for dir in "$claude_dir" "$codex_dir" "$cursor_dir"; do
   [[ -d "$dir" ]] || continue
-  test ! -e "$dir/skills/cully"
   test ! -e "$dir/skills/dev-workflow-rules"
-  [[ ! -d "$dir/.cully-runtime" ]] || test -f "$dir/.cully-runtime/skills/cully/SKILL.md"
+  if [[ -d "$dir/.cully-runtime" ]]; then
+    if [[ "${CULLY_E2E_PUBLISHED_CLI:-false}" != true ]]; then
+      test -f "$dir/skills/cully/SKILL.md"
+    fi
+    test -f "$dir/.cully-runtime/skills/cully/SKILL.md"
+  fi
 done
 test ! -e "$codex_dir/AGENTS.md"
 if [[ -f "$claude_dir/settings.json" ]]; then

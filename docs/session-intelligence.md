@@ -5,6 +5,8 @@ description: How Cully turns tool events into a private session journal, loop de
 
 # Session intelligence
 
+In the current release, open the browser with `cully start` for Activity, timeline, handoff and rescue. The standalone command examples below are for Cully 0.34 and earlier.
+
 Session intelligence is how Cully understands what a coding agent is doing. The [Cully terminal](/terminal) and agent hooks record small events. Everything on this page is derived from those events, plus live Git state read at the moment you ask.
 
 ```text

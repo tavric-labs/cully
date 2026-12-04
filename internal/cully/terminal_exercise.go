@@ -60,14 +60,14 @@ func (e *terminalExercise) report(output *os.File) error {
 	fmt.Fprintf(output, "  Window resize: %s\n", resize)
 	fmt.Fprintln(output, "  Selection/copy: manual host check.\n  Model/token/tool statistics: require an active coding-agent session; this test checks their display area.\n  Terminal appearance preferences: unchanged by this test.")
 	if len(missing) > 0 {
-		return fmt.Errorf("terminal check incomplete: %s; rerun cully terminal test", strings.Join(missing, ", "))
+		return fmt.Errorf("terminal check incomplete: %s; rerun cully _internal terminal test", strings.Join(missing, ", "))
 	}
 	return nil
 }
 
 func RunTerminalExercise(input, output *os.File) error {
 	if !term.IsTerminal(int(input.Fd())) || !term.IsTerminal(int(output.Fd())) {
-		return fmt.Errorf("live terminal checks require an interactive terminal; settings can be checked with cully terminal check")
+		return fmt.Errorf("live terminal checks require an interactive terminal; settings can be checked with cully _internal terminal check")
 	}
 	binary, err := os.Executable()
 	if err != nil {

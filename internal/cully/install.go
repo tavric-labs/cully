@@ -34,7 +34,7 @@ func InstallWithMCP(endpoint string, oauth bool, targets ...string) error {
 	}
 	fmt.Println("Advisor ready; inspect with cully status")
 	if endpoint == "" {
-		fmt.Println("Connect shared memory with: cully mcp add --url URL")
+		fmt.Println("Connect shared memory with: cully setup --mcp-url URL")
 	}
 	return nil
 }
@@ -95,20 +95,20 @@ func installMemorySkill(target string) error {
 	default:
 		return fmt.Errorf("unknown skill target %q", target)
 	}
-	legacy := filepath.Join(dir, "skills", "cully", "SKILL.md")
-	if err := removeOwnedFile(legacy, "<!-- cully:skill:managed -->"); err != nil {
-		return err
-	}
 	if !setupRulesLinked() { // rules the user approved in setup stay linked
 		removeWorkflowLink(filepath.Join(dir, "skills", "dev-workflow-rules"))
 	}
-	path := runtimeSkillPath(target)
-	wrote, err := writeOwnedFile(path, "<!-- cully:skill:managed -->", cullyskill.Content)
-	if err != nil {
-		return err
-	}
-	if !wrote {
-		fmt.Printf("Preserved user-owned Cully skill -> %s\n", path)
+	for _, path := range []string{
+		filepath.Join(dir, "skills", "cully", "SKILL.md"),
+		runtimeSkillPath(target),
+	} {
+		wrote, err := writeOwnedFile(path, "<!-- cully:skill:managed -->", cullyskill.Content)
+		if err != nil {
+			return err
+		}
+		if !wrote {
+			fmt.Printf("Preserved user-owned Cully skill -> %s\n", path)
+		}
 	}
 	// The setup skill: how an agent installs, checks or repairs Cully's memory stack.
 	setupPath := setupSkillPath(target)
@@ -210,11 +210,11 @@ func installClaude() error {
 	if err := writeSlashCommand(exe); err != nil {
 		fmt.Println("Slash command: could not write /cully —", err)
 	} else {
-		fmt.Println("Registered /cully (status · suggestions · apply).")
+		fmt.Println("Registered /cully for Cully status.")
 	}
 	fmt.Printf("\033[32mInstalled.\033[0m Registered cully in %s\n", settingsPath)
 	fmt.Println("Cully hooks stay inactive in native launches. Start through cully run to activate them.\nFor the terminal with live signals, start Claude with: cully run claude")
-	fmt.Println("Accept a suggestion: cully apply <n>  (updates agent instructions, MCP, skills after you confirm)")
+	fmt.Println("Review advice in the browser Dashboard or terminal advisor panel")
 	return nil
 }
 

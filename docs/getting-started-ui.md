@@ -9,11 +9,9 @@ description: A one-page tour of cully ui, from the first task to the board, sess
 
 ## 1. Start it
 
-Run this inside the project you want to work on:
+Run `cully start` inside the project you want to work on. It listens on port `7777` on all IPv4 interfaces. On a VM, open the address Cully prints, or use `http://VM_IP:7777/` with the VM's address.
 
-```sh
-cully ui
-```
+To serve HTTPS, pass `--tls-cert` and `--tls-key`.
 
 Open the base UI address and enter the browser access code from `cully ui code`. Cully remembers the browser with a cookie. The private link printed by `cully ui` also works.
 
@@ -25,7 +23,7 @@ What you need:
 - A git repository is best. In a folder with no git, the agent works directly in the folder (there is no separate branch), and Cully takes snapshots you can go back to. A brand-new repository with no commits works too: the agent's branch starts empty, so its diff is everything it creates.
 - Browser access and coding-agent credentials are separate. Claude uses a configured subscription pool or API credentials directly. Otherwise it uses its CLI login and Cully tells you how to sign in if needed.
 
-If the page says **Signed out**, your browser has not opened the full link yet (or the link changed): open the link again, or run `cully ui url`. If the terminal says the port is in use, a `cully ui` is probably already running: run `cully ui url` to get its link, or start another on a free port with `--addr 127.0.0.1:0`.
+If the page says **Signed out**, your browser has not opened the full link yet (or the link changed): open the link again, or run `cully ui url`. If the terminal says the port is in use, a `cully ui` is probably already running: run `cully ui status` for its address.
 
 ## 2. The first screen
 
@@ -128,6 +126,6 @@ Memory: with no Cully MCP connected, Cully runs in **local mode** and keeps ever
 | Cully asks you to sign in | This browser needs a Cully session | Get the browser access code with `cully ui code` and enter it on the page. |
 | "No coding tool found" | None of `claude`, `codex`, `cursor-agent` runs | Install one and check it runs in a terminal (`claude --version`), then reload. |
 | Task fails with "was not found" | The tool you chose is not installed, or is updating itself | Pick another tool, or try Continue in a minute. |
-| "port ... is already in use" (terminal) | Another `cully ui` is running | `cully ui url` for its link, or `--addr 127.0.0.1:0`. |
+| "port ... is already in use" (terminal) | Another `cully ui` is running | `cully ui status` for its address. |
 | "Cully cannot ask you about risky commands" | Your Claude Code is too old for approval cards | Update Claude Code. Risky commands are refused until then. |
 | Banner "Offline" | The `cully ui` process stopped | Run it again; the page reconnects by itself. |

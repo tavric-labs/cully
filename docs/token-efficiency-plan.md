@@ -1,5 +1,7 @@
 # Token efficiency plan: make Cully save more than it costs
 
+This development plan records measurements taken with Cully 0.34 and earlier. Its command examples use that CLI.
+
 Audience: the engineer picking this up. Read the whole page before starting.
 
 ## Why this exists

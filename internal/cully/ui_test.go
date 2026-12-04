@@ -10,6 +10,7 @@ import (
 func TestParseUIFlagsRejectsBadInput(t *testing.T) {
 	for _, args := range [][]string{
 		{"--addr"},
+		{"--addr", "127.0.0.1:0"},
 		{"--bogus"},
 		{"--tls-cert", "c.pem"},
 		{"--max-agents", "0"},
@@ -27,12 +28,19 @@ func TestParseUIFlagsDefaultsAndRepeatedRepo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.Addr != "127.0.0.1:7777" || len(o.Repos) != 2 || o.MaxAgents != 2 {
+	if o.Addr != "0.0.0.0:7777" || len(o.Repos) != 2 || o.MaxAgents != 2 {
 		t.Fatalf("options = %+v", o)
 	}
 	d, _ := parseUIFlags(nil)
 	if len(d.Repos) != 1 {
 		t.Fatalf("default repo list = %v", d.Repos)
+	}
+}
+
+func TestManagedUIAcceptsLoopbackAddress(t *testing.T) {
+	o, err := parseUIOptions([]string{"--addr", "127.0.0.1:0"}, true)
+	if err != nil || o.Addr != "127.0.0.1:0" {
+		t.Fatalf("managed UI address = %s, %v", o.Addr, err)
 	}
 }
 

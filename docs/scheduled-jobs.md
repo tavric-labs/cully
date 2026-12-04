@@ -1,5 +1,7 @@
 # Scheduled jobs
 
+Use **Dashboard → Background work** to view or run scheduled jobs. The standalone job commands below are for Cully 0.34 and earlier.
+
 Cully's daemon can start a command you choose on a schedule (once a day by default), the same way it already starts advisor workers and the self-evaluation loop. Cully adds no `launchd`, `cron` or `systemd` entry for this.
 
 **Audience:** you want a recurring local task, such as a nightly audit script, started by the Cully binary instead of a separate scheduler. **Prerequisites:** a running Cully setup; the job's own tools must already work from your shell.

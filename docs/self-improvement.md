@@ -5,6 +5,8 @@ description: Cully scores itself every five hours, proposes changes from failing
 
 # Let Cully improve itself
 
+The scheduled evaluator still runs in the background. The standalone approval window and its command examples below are for Cully 0.34 and earlier.
+
 Cully's own evaluation runs on a schedule. When a check fails, Cully proposes a change to itself. Nothing is written until you approve it. This is separate from the [advisor](/advisor), which watches a session in your project and, when you accept a suggestion, changes that project with `cully apply`. Self-improvement changes Cully's own guidance and nothing in your projects.
 
 ```sh
@@ -31,7 +33,7 @@ Looking at a suggestion, cancelling an apply, a failed plan and quitting never d
 
 ## How it works
 
-1. The advisor daemon runs `cully eval` for the setup, harness, improve, tasks and advisor suites every five hours, twice each so a flaky check is reported. Set `CULLY_EVAL_INTERVAL` (for example `12h`, never below 30 minutes) to change the interval, or `off` to disable it. The last run is remembered across restarts. The memory suite needs a server and is not scheduled.
+1. The advisor daemon runs `cully _internal eval` for the setup, harness, improve, tasks and advisor suites every five hours, twice each so a flaky check is reported. Set `CULLY_EVAL_INTERVAL` (for example `12h`, never below 30 minutes) to change the interval, or `off` to disable it. The last run is remembered across restarts. The memory suite needs a server and is not scheduled.
 2. Each run is saved to `eval-history.jsonl` with counts and the names of failing checks, never contents. `cully improve` shows the trend in failing checks over recent runs.
 3. A failing suite becomes one **pending proposal**. The same failure is not proposed twice. A failure that goes away resolves its proposal, and an applied change that did not hold reopens it. A dismissed proposal stays dismissed. `cully suggestions` mentions pending proposals.
 4. When you press Apply (or run `cully improve --apply N`), Cully asks a coding agent to plan a change from the failing checks: the agent running Cully (`CULLY_AGENT`) when its CLI is installed, otherwise the first installed of Claude Code, Codex and Cursor. It shows the plan, and writes it only after you confirm (or pass `--yes`).
@@ -46,7 +48,7 @@ Hooks are not written automatically: a hook runs in every session, so adding one
 
 ## How it is checked
 
-The `improve` suite in [`cully eval`](/evals) tests this loop against planted failures: one proposal per failure, no duplicates, resolved and reopened proposals, dismissal, skipped suites, and the approval gate. Declining and a dry run must write nothing, and an approval must add no MCP server. The Go tests also confirm that the suite fails against a loop that never proposes, duplicates, never resolves or lets everything through.
+The `improve` suite in [`cully _internal eval`](/evals) tests this loop against planted failures: one proposal per failure, no duplicates, resolved and reopened proposals, dismissal, skipped suites, and the approval gate. Declining and a dry run must write nothing, and an approval must add no MCP server. The Go tests also confirm that the suite fails against a loop that never proposes, duplicates, never resolves or lets everything through.
 
 ## What this does not prove
 

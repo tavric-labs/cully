@@ -30,7 +30,7 @@ func TestStdioMCPIsAddedIdempotentlyAndRemovedOnlyWhenOurs(t *testing.T) {
 			t.Fatalf("%s second add must be a no-op: %v", name, err)
 		}
 		b, _ := os.ReadFile(path)
-		if !strings.Contains(string(b), "/opt/cully/bin/cully") || !strings.Contains(string(b), "serve") || strings.Contains(string(b), "url") {
+		if !strings.Contains(string(b), "/opt/cully/bin/cully") || !strings.Contains(string(b), "mcp-stdio") || strings.Contains(string(b), "url") {
 			t.Fatalf("%s content: %s", name, b)
 		}
 		if err := remove(); err != nil {

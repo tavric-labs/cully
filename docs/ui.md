@@ -26,7 +26,7 @@ For separate frontend and task server containers, see [Run the Cully UI with Doc
 ## Open it from your agent
 
 ```sh
-cully run --ui claude      # or: cully claude --ui, cully codex --ui, cully cursor --ui
+cully run --ui claude      # or: cully run --ui codex
 ```
 
 Before the agent starts, Cully prints a link. The first time, it also starts `cully ui` in the background for the current repository; later runs in the same repository print the same link. Open it in a browser and start using it. `cully ui url` prints the link at any time and starts the UI if it is not running.
@@ -42,13 +42,9 @@ Stop the background server with `kill` on the process id in that record, or leav
 
 ## Reach it on a VM
 
-Keep the default bind and use a tunnel:
+Run `cully start` on the VM and open `http://VM_IP:7777/` with the VM's IP address. Enter the browser access code from `cully ui code`.
 
-```sh
-ssh -L 7777:127.0.0.1:7777 you@vm
-```
-
-Then open `http://localhost:7777/` and enter the access code. To connect without a tunnel, bind the UI to the VM's address and pass `--tls-cert` and `--tls-key`, or use [HTTPS ingress for the Docker frontend](/ui-docker#use-a-stable-https-address).
+Pass `--tls-cert` and `--tls-key` to serve HTTPS, or use [HTTPS ingress for the Docker frontend](/ui-docker#use-a-stable-https-address).
 
 ## What a task does
 
@@ -130,17 +126,17 @@ Everything below can be done here as well as in the terminal. Each button calls 
 | In the terminal | On the page |
 | --- | --- |
 | `cully setup --agent claude` (without an MCP) | Dashboard, Setup: **Set up Claude**. A dialog says what changes: Cully adds its session-tracking entries and skill to the agent's user settings and leaves your other settings as they are. |
-| `cully mcp add --agent claude --url URL` | Setup or the header: **Connect the Cully MCP**, then **Authenticate MCP** to sign in |
+| Connect an existing MCP server | Setup or the header: **Connect the Cully MCP**, then **Authenticate MCP** to sign in |
 | Start the advisor | Setup: **Start the advisor** |
-| `cully jobs run NAME` | Dashboard, Background work (Scheduled jobs): **Run now** (only the program name is shown, never its arguments) |
+| Run a scheduled job | Dashboard, Background work (Scheduled jobs): **Run now** (only the program name is shown, never its arguments) |
 | Run a scout | Dashboard, Scout: **Start a scout**, with live searches and findings; **Use in a new task** carries them into a new task |
-| `cully suggestions` | Advisor, From terminal sessions (read only) |
-| `cully handoff` | **Copy for another agent** on Activity and on an agent's Summary tab |
-| `cully status`, `cully rescue` | Overview and Setup |
-| `cully timeline` | Activity (replay playback is not on the page yet) |
-| `cully impact` | Savings |
+| Review suggestions | Advisor, From terminal sessions (read only) |
+| Hand off a task | **Copy for another agent** on Activity and on an agent's Summary tab |
+| `cully status` and session rescue | Overview and Setup |
+| Review the session timeline | Activity (replay playback is not on the page yet) |
+| Review token impact | Savings |
 
-Not on the page yet: `cully apply N`, `cully improve`, `cully eval`, `cully update`, `cully task`, `cully workflow` and `cully terminal`.
+Use the CLI to update Cully or provision a terminal preset.
 
 These actions change your own agent settings, so they need the same login token as everything else, and a token holder can already run commands through an agent. The page is still plain HTTP on a network address by default; use `--tls-cert` and `--tls-key`, or an SSH tunnel to localhost, on a network you do not trust.
 
@@ -554,7 +550,7 @@ The Setup page also offers ready-made agents (Independent reviewer, Handoff keep
 
 ## Keeping the library current without the page open
 
-`cully curator` runs the same background work the page runs, with no browser: it indexes new sessions, names and summarises them, retitles tasks that have weak names, refreshes suggestions and saves summaries to memory. It follows the analysis switch on the Sessions page, so it does nothing while analysis is off, and the hourly limit still applies. Run it in a terminal, under a service manager, or use `cully curator --once` from a schedule.
+The browser server indexes new sessions, updates session summaries and refreshes suggestions in the background while it runs.
 
 Only one process indexes at a time, because two would overwrite each other. A lock in Cully's folder decides which: the first to start keeps it, and a second curator says so and exits. A page opened while a curator runs does not index; it re-reads what the curator wrote every few seconds.
 

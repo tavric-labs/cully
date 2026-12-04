@@ -4,5 +4,5 @@ Run the Cully executable for this request.
 
 - With no arguments, run cully status.
 - If the user supplied arguments after /cully, pass them to cully (for example, /cully status runs cully status).
-- Treat the output as advisory. Do not run cully apply unless the user explicitly requested it.
+- For suggestions, use the Cully advisor panel or browser Dashboard. Treat its output as advisory.
 - Summarize warnings and deferred items first, then explain the useful controls plainly.

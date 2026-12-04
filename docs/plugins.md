@@ -22,7 +22,7 @@ The hooks are the same ones setup installs. A test installs setup into a scratch
 A plugin does not do three things, so keep these steps:
 
 - **Install the CLI.** Hooks run `cully` from your `PATH`, where setup writes an absolute path. Run the [installer](/installation) first.
-- **Connect memory.** A plugin cannot know your server URL. Run `cully mcp add --agent AGENT --url URL`, adding `--oauth` for a sign-in server.
+- **Connect memory.** A plugin cannot know your server URL. Run `cully setup --agent AGENT --mcp-url URL`, adding `--oauth` for a sign-in server.
 - **Direct launches stay native.** Plugin hooks run only inside `cully run`; starting `claude`, `codex` or `cursor-agent` directly runs no Cully hook.
 
 ## Claude Code
@@ -57,7 +57,7 @@ Plugin releases and directory submissions work as follows:
 
 Each plugin folder has a README that says what the plugin does not do, as both directory checklists ask. The manifests omit `version` on purpose, so repository-marketplace users track the repository. Claude Code's strict validation, which Anthropic's portal also applies, asks for a version. Decide on one, and how to bump it each release, before you submit there.
 
-The Cully MCP server is not part of any plugin or marketplace listing. You run it on your own infrastructure, so connecting memory stays a separate step: `cully mcp add`.
+The Cully MCP server is not part of any plugin or marketplace listing. You run it on your own infrastructure, so connecting memory stays a separate step: `cully setup --mcp-url URL`.
 
 ## Develop the plugins
 

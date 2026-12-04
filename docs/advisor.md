@@ -11,7 +11,7 @@ Cully checks the session signals your coding agent makes available and suggests 
 
 The installed Cully skill guides the foreground agent to understand your prompt, choose the relevant project workflow and show the intended changes and checks. It asks for approval when execution has not already been authorized, then implements the agreed work and consults `cully status` and `cully suggestions` at meaningful checkpoints. The foreground agent owns the work; the background advisor leaves project files unchanged and may save bounded private optimization evidence or proposals.
 
-After agreeing on the task, use `cully task NAME` inside the terminal. Advisor requests include that short accepted title, bounded to 60 characters, so guidance and memory recall can relate to the task. Without an accepted title, task intent remains unknown. Raw prompts are not captured or forwarded by this path. Clear the local title with `cully task --clear` and unlink the durable session task when finished.
+When a task has a title in Cully, the advisor can use it as context. Advisor requests include that short accepted title, bounded to 60 characters, so guidance and memory recall can relate to the task. Without an accepted title, task intent remains unknown. Raw prompts are not captured or forwarded by this path. Clear the local title with `cully task --clear` and unlink the durable session task when finished.
 
 Completion depends on the project's acceptance checks and the final state, not on an advisor's silence. Missing signals and unavailable advice remain explicit. The skill guides supported agents; enforcing a task plan across arbitrary agent tools remains proposed in the [harness review](/harness-review).
 
@@ -29,7 +29,7 @@ You can always run these in a terminal:
 
 ```sh
 cully status
-cully suggestions
+cully start
 ```
 
 `cully status` shows whether the daemon is running. If startup failed, resolve the reported error and rerun `cully setup --all` with the same options. For an existing server, keep the `--mcp-url URL` option. Every agent can run in the [Cully terminal](/terminal), which gives all of them the same health bar and advisor panel. Codex's default native footer and Claude's usage callback are requested only for the wrapped child; saved settings and direct native launches stay unchanged. Explicit customizations can opt out of those feeds. The available advice may differ between agents.
@@ -103,48 +103,13 @@ Before a tool call, a small hook can nudge the agent away from a known waste. It
 
 Set `CULLY_GUARD=off` to disable it. Claude Code and Codex install it with `cully setup` (Codex asks you to trust it in `/hooks`). Cursor has no equivalent hook here yet. The design follows LivePlan's finding that a rule-based monitor steers an agent cheaply when it speaks only on a flag; see [evaluate Cully](/evals).
 
-## Preview a suggestion
+## Review a suggestion
 
-If Cully lists a numbered improvement, preview it with the number shown:
+Open the advisor panel with **Ctrl+]** or **F6** in the Cully terminal. You can also view advice in the browser Dashboard after running `cully start`. Review the evidence and the proposed change before authorizing it.
 
-```sh
-cully apply 1 --dry-run
-```
+Use `cully status [directory]` for session warnings and integration state. Use `cully setup` to refresh an installation or connect to your existing MCP deployment.
 
-Review the preview. To apply it, run `cully apply 1` and confirm.
-
-Applying saves only in Cully's own notes for the project, never in the repository: the rules go into the project's `SKILL.md` and any skill into a folder beside it, under `~/.cully/skills/projects/<name>_<id>/`. Cully assigns the `<id>` once and records it in `index.json` beside those folders, so every worktree and clone of one repository, and the same repository after its owner is renamed, share one folder. No instruction file, skill folder or `.mcp.json` is written in the repository, and no command is run. An MCP server or command in the suggestion is listed as a manual step. Cully prints the folder; if you want the notes in Git, review them and copy them where your skills live. A session started in that project is pointed at its notes. `cully improve`, which improves Cully itself, still writes only under `~/.cully`.
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `cully status [directory]` | Shows session warnings and integration state for the current or specified directory. |
-| `cully suggestions` | Lists improvements and informational notes. |
-| `cully suggestions --request <n>` | Prints the guarded setup request for a numbered improvement, the same one Enter adds to your prompt in the advisor drawer. Use it in a client without the Cully terminal. |
-| `cully apply <n> --dry-run` | Previews a numbered improvement. |
-| `cully apply <n>` | Applies one after confirmation. |
-| `cully setup --all [--agent AGENT]` | Starts the local stack, installs agent integrations and starts the advisor; detects agents by default. |
-| `cully setup --mcp-url URL [--agent AGENT]` | Connects an existing server, installs agent integrations and starts the advisor. |
-| `cully uninstall AGENT` | Removes one agent's Cully-managed integration settings. |
-| `cully uninstall` | Stops the local stack and removes managed agent integrations; keeps memory data. |
-| `cully uninstall --purge-data` | Also deletes local memory volumes and self-hosted configuration. |
-| `cully mcp add --agent AGENT --url URL` | Adds Cully MCP to an existing agent setup; include `--oauth` when the server uses sign-in. |
-| `cully improve [--run] [--apply N] [--dismiss N]` | Shows how Cully scored itself in its scheduled eval and applies an approved improvement to Cully's own guidance. See [self-improvement](/self-improvement). |
-| `cully jobs [list\|run NAME]` | Shows or runs the scheduled jobs listed in `~/.cully/jobs.json`; the daemon starts a due job once a day. See [scheduled jobs](/scheduled-jobs). |
-| `cully impact [--days N] [--json] [--log] [--explain]` | Counts observed memory hits, skipped analyses, loops and output flags; `--explain` shows how the Net token figure is built and what it leaves out. See [token impact](/token-impact). |
-| `cully savings [--days N] [--project TEXT] [--json]` | Estimates Cully injection cost and compares early exploration in local Claude Code or Codex transcripts, following `cully run` or `--agent`; not a billing or causal savings report. |
-| `cully eval advisor [--project TEXT] [--max N] [--live N]` | Checks the advisor on planted sessions, then replays the running agent’s history (Claude Code or Codex) with hindsight proxies. `--live` additionally uses the configured model, can use recall/web research and fails on figures not in its signals. See [evaluate Cully](/evals). |
-| `cully harness [--cwd DIR]` | Read-only audit of seven agent-setup components: instructions, guardrails, memory, skills, subagents, hooks and plugins. Reports what exists and one suggestion per gap; setup detection checks file names and selected config keys. See the [harness guide](/harness). Also measures oversized tool output and subagent use in your recent Claude Code or Codex sessions for the project (`--days N`; `--all [--only TEXT]` ranks every project's oversized output) as a baseline to compare after a change; it does not claim a component causes savings. |
-| `cully update [--check] [--version TAG]` | Updates this machine's CLI after verifying the release checksum and binary version, and restarts a running local advisor. `--check` changes nothing; `--version` selects a release or rollback. Services are upgraded with your deployment tooling. |
-| `cully workflow [--skip]` | Installs a starter private `dev-workflow-rules` skill for you to fill in, which the advisor reads as background, or records that you skipped it. Existing skills are preserved. |
-| `cully version` | Prints the CLI version. |
-
-Cully's [memory tools](/memory) keep useful context across sessions. The installed Cully hooks ask the connected agent to retrieve and save concise work notes. The local advisor can still show session guidance if the memory server is temporarily unavailable.
-
-Applying a suggestion saves rules or a skill in Cully's own notes for the project and never changes the repository ([below](#preview-a-suggestion)). An MCP server or install command in a suggestion is shown as a manual step for you to take; Cully does not run it or write configuration for it. Review the dry run first. Hook, worker and daemon entry points are internal commands installed by Cully, not steps you need to run yourself.
-
-The [session optimization guide](/session-optimization) shows how bounded memory previews, native agent controls and advisor suggestions work together without loading an old transcript into a new task.
+Cully's [memory tools](/memory) keep useful context across sessions. Local session guidance remains available during an MCP outage.
 
 ## Controls
 

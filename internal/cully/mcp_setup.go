@@ -53,7 +53,7 @@ func AddMCP(w io.Writer, agent, endpoint string, oauth bool) error {
 		}
 	}
 	if exe, ok := stdioCommand(endpoint); ok {
-		fmt.Fprintf(w, "Local MCP: %s mcp serve (stdio, SQLite memory at %s)\n", exe, MemoryDBPath())
+		fmt.Fprintf(w, "Local MCP: %s _internal mcp-stdio (SQLite memory at %s)\n", exe, MemoryDBPath())
 		return nil
 	}
 	fmt.Fprintf(w, "Remote MCP: %s\n", endpoint)
@@ -79,7 +79,7 @@ func RemoveMCPIfMatching(agent string, endpoints []string) error {
 }
 
 // stdioEndpoint names a local stdio MCP server in the same places a URL goes: "stdio:" plus the path of the
-// cully program, which the agent starts as `cully mcp serve` (the self-hosted SQLite service).
+// cully program, which the agent starts as `cully _internal mcp-stdio` (the self-hosted SQLite service).
 func stdioEndpoint(exe string) string { return "stdio:" + exe }
 
 // StdioEndpoint is the endpoint form for the self-hosted stdio service run by the cully program at exe.
@@ -89,7 +89,7 @@ func stdioCommand(endpoint string) (string, bool) { return strings.CutPrefix(end
 
 func mcpEntryFor(endpoint string, httpType bool) map[string]any {
 	if exe, ok := stdioCommand(endpoint); ok {
-		entry := map[string]any{"command": exe, "args": []any{"mcp", "serve"}}
+		entry := map[string]any{"command": exe, "args": []any{"_internal", "mcp-stdio"}}
 		if httpType { // Claude Code names the transport
 			entry["type"] = "stdio"
 		}
@@ -102,12 +102,17 @@ func mcpEntryFor(endpoint string, httpType bool) map[string]any {
 	return entry
 }
 
+func legacyStdioArgs(entry map[string]any) bool {
+	args, _ := entry["args"].([]any)
+	return len(args) == 2 && args[0] == "mcp" && args[1] == "serve"
+}
+
 // mcpEntryMatches reports whether an existing cully entry is exactly one Cully created for an endpoint.
 func mcpEntryMatches(entry map[string]any, endpoints []string) bool {
 	for _, ep := range endpoints {
 		if exe, ok := stdioCommand(ep); ok {
 			args, _ := entry["args"].([]any)
-			if entry["url"] == nil && entry["command"] == exe && len(args) == 2 && args[0] == "mcp" && args[1] == "serve" {
+			if entry["url"] == nil && entry["command"] == exe && (legacyStdioArgs(entry) || (len(args) == 2 && args[0] == "_internal" && args[1] == "mcp-stdio")) {
 				return true
 			}
 			continue
@@ -248,12 +253,16 @@ func addJSONMCP(path, endpoint string, httpType bool) error {
 	}
 	if entry, exists := servers["cully"]; exists {
 		old, ok := entry.(map[string]any)
-		if ok && mcpEntryMatches(old, []string{endpoint}) && (!httpType || old["type"] == nil || old["type"] == "http" || old["type"] == "streamable-http" || old["type"] == "stdio") {
+		if !ok || !mcpEntryMatches(old, []string{endpoint}) || (httpType && old["type"] != nil && old["type"] != "http" && old["type"] != "streamable-http" && old["type"] != "stdio") {
+			return fmt.Errorf("%s already has a different cully server; edit that entry explicitly before adding another endpoint", path)
+		}
+		if _, stdio := stdioCommand(endpoint); !stdio || !legacyStdioArgs(old) {
 			return nil
 		}
-		return fmt.Errorf("%s already has a different cully server; edit that entry explicitly before adding another endpoint", path)
+		old["args"] = mcpEntryFor(endpoint, httpType)["args"]
+	} else {
+		servers["cully"] = mcpEntryFor(endpoint, httpType)
 	}
-	servers["cully"] = mcpEntryFor(endpoint, httpType)
 	config["mcpServers"] = servers
 	b, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
@@ -278,6 +287,21 @@ func addTOMLMCP(path, endpoint string) error {
 	if entry, exists := servers["cully"]; exists {
 		old, ok := entry.(map[string]any)
 		if ok && mcpEntryMatches(old, []string{endpoint}) {
+			if _, stdio := stdioCommand(endpoint); stdio && legacyStdioArgs(old) {
+				text := string(b)
+				start, end, found := tomlTableBounds(text, "mcp_servers.cully")
+				// Update the line emitted by the old installer within the managed table.
+				const oldArgs = "args = [\"mcp\", \"serve\"]"
+				if found {
+					if at := strings.Index(text[start:end], "\n"+oldArgs); at >= 0 {
+						at++
+						at += start
+						updated := text[:at] + "args = [\"_internal\", \"mcp-stdio\"]" + text[at+len(oldArgs):]
+						return writeMCPConfig(path, []byte(updated))
+					}
+				}
+				return fmt.Errorf("%s: replace the Cully MCP args with [\"_internal\", \"mcp-stdio\"]", path)
+			}
 			return nil
 		}
 		return fmt.Errorf("%s already has a different cully server; edit that entry explicitly before adding another endpoint", path)
@@ -285,7 +309,7 @@ func addTOMLMCP(path, endpoint string) error {
 	// Append only our table, preserving all existing formatting and comments.
 	body := "url = " + strconv.Quote(endpoint) + "\n"
 	if exe, ok := stdioCommand(endpoint); ok {
-		body = "command = " + strconv.Quote(exe) + "\nargs = [\"mcp\", \"serve\"]\n"
+		body = "command = " + strconv.Quote(exe) + "\nargs = [\"_internal\", \"mcp-stdio\"]\n"
 	}
 	text := strings.TrimRight(string(b), "\n") + "\n\n[mcp_servers.cully]\n" + body
 	if err := toml.Unmarshal([]byte(text), &config); err != nil {

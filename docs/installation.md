@@ -75,7 +75,7 @@ The installer downloads the latest released CLI and runs setup with that URL. Se
 
 ## Optional workflow skill
 
-The installer, and your first interactive Cully launch, install a starter `dev-workflow-rules` skill with hint comments and example reference files. Cully asks nothing: open the skill and fill in what you know about your responsibilities, codebases, build/test/release habits, infrastructure aliases, intended read/write boundaries and advisor preferences, and add the rest later. An existing skill is never replaced. Run `cully workflow` to see where it is, or `cully workflow --skip` to skip it in advance.
+The installer or interactive setup reuses an existing `dev-workflow` skill. If you have none, Cully prepares a starter `dev-workflow-rules` skill with hint comments and example reference files. Cully asks nothing: open the skill and fill in what you know about your responsibilities, codebases, build/test/release habits, infrastructure aliases, intended read/write boundaries and advisor preferences, and add the rest later. An existing skill is never replaced. Run `cully workflow` to see where it is, or `cully workflow --skip` to skip it in advance.
 
 The skill lives at `~/.cully/skills/dev-workflow-rules/SKILL.md` with private permissions and is linked into already configured agents' skill directories. Existing skills with that name are preserved. Edit the skill directly as your work changes. The advisor reads up to 12 KiB of `SKILL.md` for its next analysis, with hint comments removed and common credential patterns redacted, and supplies it to your configured coding agent/model. Cully does not automatically save it to memory or add it to web research queries.
 

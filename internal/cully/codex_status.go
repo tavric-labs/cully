@@ -280,7 +280,7 @@ func sessionStatusContent(cols int, advice []string, stats toolStats, view sessi
 		adviceRows = []string{"    " + dim + "note    " + rst + "Watching Codex tool activity."}
 	}
 	rows = nil
-	add(dim + "Controls    " + rst + cyan + "/prompts:cully" + rst + dim + "    ·    " + rst + cyan + "cully suggestions" + rst)
+	add(dim + "Controls    " + rst + cyan + "/prompts:cully" + rst + dim + "    ·    " + rst + cyan + "cully status" + rst)
 	return panelContent{status: statusRows, heading: headingRow, advice: adviceRows, controls: rows}
 }
 
@@ -376,7 +376,7 @@ func sessionStatusRowsForHeight(cols, availableRows int, advice []string, stats 
 		rows = append(rows, "")
 	}
 	if viewport.controls {
-		control := "Ctrl+] / F6 focus advisor  ·  /prompts:cully  ·  cully suggestions"
+		control := "Ctrl+] / F6 focus advisor  ·  /prompts:cully  ·  cully status"
 		if view.AdvisorFocused {
 			control = "↑↓ / PgUp/PgDn scroll  ·  Esc return to Codex"
 		}

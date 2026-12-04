@@ -70,7 +70,7 @@ In a terminal, run:
 
 ```sh
 cully status
-cully suggestions
+cully start
 ```
 
 You can also use Cully inside your agent:
@@ -81,7 +81,7 @@ You can also use Cully inside your agent:
 | Codex | Start `cully run codex` for the health bar and advisor panel, or run `/prompts:cully suggestions`. |
 | Cursor | Start `cully run cursor` for the health bar and advisor panel, or run the user-level `/cully suggestions` command. |
 
-If Cully lists a numbered improvement, use its number with `cully apply 1 --dry-run` to inspect the proposed change. Review it before applying. `cully status` also shows whether the advisor daemon is running; if startup failed, run `cully setup --agent codex --all` with your agent name to retry. See the [advisor commands](/advisor#commands) for the rest.
+Review suggestions on the browser Dashboard or from the terminal advisor panel. `cully status` also shows whether the advisor daemon is running; if startup failed, run `cully setup --agent codex --all` with your agent name to retry. See the [advisor commands](/advisor#commands) for the rest.
 
 To stop and disconnect the local stack later, run `cully uninstall`. It keeps
 your notes by default. The [self-hosting guide](/hosting#uninstall-the-laptop-stack)
@@ -90,8 +90,6 @@ explains the explicit data deletion option.
 ## Check your setup and keep it current
 
 ```sh
-cully harness         # read-only setup audit and recent output baseline
-cully workflow        # optional private profile; installs a starter to fill in
 cully update --check  # check for a newer CLI without changing it
 ```
 

@@ -82,7 +82,6 @@ test ! -e "$project_dir/AGENTS.md"
 test ! -e "$project_dir/.cully"
 test ! -e "$project_dir/.cursor"
 test ! -f "$stack_dir/AGENTS.md"
-"$cli" suggestions
 
 cd "$repo_root"
 if [[ "${CULLY_E2E_PUBLISHED_CLI:-false}" == true ]]; then
@@ -91,7 +90,7 @@ if [[ "${CULLY_E2E_PUBLISHED_CLI:-false}" == true ]]; then
 else
   go test ./tests/e2e -run '^(TestSolo|TestTerminal)$' -race -count=1 -v
   # All four eval suites through the CLI under test, memory against this stack.
-  "$cli" eval --mcp-url "$CULLY_E2E_MCP_URL"
+  "$cli" _internal eval --mcp-url "$CULLY_E2E_MCP_URL"
 fi
 
 cd "$HOME"

@@ -34,7 +34,7 @@ jobs:
           {
             cat ".github/release-notes/$TAG.md"
             printf '\n## Install the plugins from this release\n\n'
-            printf 'Pin the plugin marketplaces to this tag. The plugins add Cully'"'"'s hooks and skill; use one install route per agent, and connect memory with `cully mcp add` since you run the MCP server yourself.\n\n'
+            printf 'Pin the plugin marketplaces to this tag. The plugins add Cully'"'"'s hooks and skill; use one install route per agent, and connect memory with `cully setup --mcp-url URL` since you run the MCP server yourself.\n\n'
             printf '```sh\n'
             printf 'claude plugin marketplace add tavric-labs/cully@%s\n' "$TAG"
             printf 'claude plugin install cully@cully\n'
