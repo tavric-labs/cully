@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.33.0
+
 - Self-hosted memory service: `cully mcp serve` runs the same MCP tools as the hosted deployment over a SQLite file (`~/.cully/memory.db`) instead of PostgreSQL and Mem0, on stdio for a coding agent or on streamable HTTP with `--addr`. Text search uses FTS5, and recall ranks by meaning with sqlite-vec when the coding agent passes an `embedding` on `cully_log` and `cully_recall` (Cully never runs an embedding model; without one it falls back to text search). Adds `cully_tasks` to list accepted tasks in both modes. Releases stay `CGO_ENABLED=0`. See docs/memory-store.md.
 - `cully start` (same as `cully ui`) now embeds the memory service: without `--mcp-url` it serves the self-hosted SQLite service at `/mcp` on the UI's own address behind the sign-in code, and with `--mcp-url` (or `CULLY_MCP_URL`) it uses a hosted deployment instead. `cully setup --local` now registers a stdio MCP (`cully mcp serve`) in each agent instead of none; setup never overwrites a different `cully` entry and `cully uninstall` removes only the one it made. In self mode the UI's own saves (agents, task and session links, and the records you consent to sync) go to the embedded service in-process, with no model call, and are visible to an agent running `cully mcp serve`. See docs/memory-store.md for the design.
 - The self-hosted memory file waits for other writers (the UI and an agent's `cully mcp serve` share it) instead of failing with "database is locked"; `cully start --mcp-url` checks the address before starting (https, or http to this machine only); `cully uninstall --purge-data` now also deletes `memory.db`.
@@ -9,8 +11,6 @@
 - Task rail: a Health section gathers the counts Cully already keeps (edits, edits since the last check, checks passed and failed, the same command failing) under one word: On track, Edits not checked, Checks are old, Last check failed or Repeating a failure.
 - Task box: when what you type is the job one of your agents does, a hint under the box offers Ask @name instead (a click puts the name in front). It matches words, so it costs no tokens.
 - Insights, Savings: a new "What each kind of request cost" list splits tokens, tasks and the average per task by what the task was asked to do (feature request, debugging, question and so on).
-## 0.33.0
-
 - A task's goal now only grows on its own: a message can add a requirement and the goal updates at once, but rewording the job, dropping a requirement or changing what done means is held until you press Update the goal or Keep the goal, whatever the model called the change. Cully checks this in code, so a model that mislabels a removal as small no longer deletes anything.
 - Agent evals can run each case several times: "Run each 3 times" on the Evals page runs every approved case three times and marks each case Passed all, Flaky (passed some) or Failed all, so a lucky pass no longer looks like a working agent. An attempt that errors because the agent could not run is not counted either way. It uses three times the tokens.
 - Continuing a session that belongs to a task (Resume on Sessions, Continue from a session) now carries on that task: same name instead of "Continue: ...", and the new session joins the task's list of sessions. "Start a new task with a handoff" keeps the task's name too.
