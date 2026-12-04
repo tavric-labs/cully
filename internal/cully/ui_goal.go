@@ -3,7 +3,9 @@ package cully
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode"
@@ -36,6 +38,8 @@ DONE|one sentence saying how the person will know the task is done
 ADD|a requirement (repeat the line for each)
 DROP|an existing requirement that is no longer wanted, copied exactly (repeat for each)
 WHY|a few words saying what changed
+Whatever the change, also give the lines below when the message states how the person wants agents to work in general, or a lasting fact about what they work on, that would still hold in other tasks (a preference, a rule, a project they keep returning to). Leave them out for anything specific to this task:
+RULE|one such preference or fact in one sentence (repeat the line, at most 2)
 When there is no current goal, reply CHANGE|small and give GOAL, DONE and the ADD lines from the message.`
 
 type uiGoalState struct {
@@ -268,6 +272,7 @@ func (a *uiAgent) noteUserMessage(text string) {
 			return
 		}
 		kind, next, why := uiParseGoal(out, cp)
+		uiRuleHintsAdd(m.cfg.Tokens.redact(out), a.repo) // the same reading feeds the dev-workflow watcher
 		if initial && kind == "none" {
 			kind = "small" // the first prompt always sets the goal
 		}
@@ -378,4 +383,62 @@ func uiGoalRemoves(prev, next uiGoalState) bool {
 		}
 	}
 	return false
+}
+
+// The goal tracker and the dev-workflow watcher are one reader of what the person types. The same model call that
+// updates the goal also notices lasting preferences ("always run the tests first"); they are kept here as hints,
+// and the watcher uses them as evidence the next time it drafts an update to the dev-workflow skill. A hint
+// changes no file by itself.
+const (
+	uiRuleHintMax    = 20
+	uiRuleHintMaxLen = 200
+)
+
+type uiRuleHint struct {
+	Text string    `json:"text"`
+	Repo string    `json:"repo,omitempty"`
+	At   time.Time `json:"at"`
+}
+
+var uiRuleHintMu sync.Mutex
+
+func uiRuleHints() []uiRuleHint {
+	var hs []uiRuleHint
+	uiDB().get("rules", "hints", &hs)
+	return hs
+}
+
+// uiRuleHintsAdd reads the RULE lines of a reply and keeps the plain, safe ones.
+func uiRuleHintsAdd(out, repo string) {
+	var fresh []string
+	for _, raw := range strings.Split(out, "\n") {
+		key, val, ok := strings.Cut(strings.TrimSpace(strings.ReplaceAll(raw, "**", "")), "|")
+		if !ok || !strings.EqualFold(strings.TrimSpace(key), "RULE") {
+			continue
+		}
+		v := uiGoalLine(val, uiRuleHintMaxLen)
+		if v == "" || uiRulesSecret.MatchString(v) || uiBlockOverride.MatchString(v) || len(fresh) >= 2 {
+			continue
+		}
+		fresh = append(fresh, v)
+	}
+	if len(fresh) == 0 {
+		return
+	}
+	uiRuleHintMu.Lock()
+	defer uiRuleHintMu.Unlock()
+	hs := uiRuleHints()
+	for _, v := range fresh {
+		dup := false
+		for _, h := range hs {
+			dup = dup || strings.EqualFold(h.Text, v)
+		}
+		if !dup {
+			hs = append(hs, uiRuleHint{Text: v, Repo: filepath.Base(repo), At: time.Now().UTC()})
+		}
+	}
+	if len(hs) > uiRuleHintMax {
+		hs = hs[len(hs)-uiRuleHintMax:]
+	}
+	uiDB().put("rules", "hints", hs)
 }
