@@ -143,6 +143,14 @@ type uiUsageKind struct {
 	Tokens int    `json:"tokens"`
 }
 
+// uiUsageRequest is what tasks of one kind of request cost.
+type uiUsageRequest struct {
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Tokens int    `json:"tokens"`
+	Tasks  int    `json:"tasks"`
+}
+
 type uiUsageTask struct {
 	Title       string    `json:"title"`
 	Tokens      int       `json:"tokens"`
@@ -152,18 +160,19 @@ type uiUsageTask struct {
 }
 
 type uiUsageSummary struct {
-	Days        int             `json:"days"`
-	Tasks       int             `json:"tasks"`
-	Tokens      int             `json:"tokens"` // everything handled
-	Fresh       int             `json:"fresh"`
-	Cached      int             `json:"cached"`
-	Output      int             `json:"output"`
-	CachedShare int             `json:"cachedShare"` // percent of input from the cache
-	Saved       int             `json:"saved"`       // cost saved by the cache, in tokens at full price
-	Daily       []uiUsageDay    `json:"daily"`
-	Folders     []uiUsageFolder `json:"folders"`
-	Kinds       []uiUsageKind   `json:"kinds"` // estimated tokens by kind of work; empty until tasks have recorded it
-	Top         []uiUsageTask   `json:"top"`
+	Days        int              `json:"days"`
+	Tasks       int              `json:"tasks"`
+	Tokens      int              `json:"tokens"` // everything handled
+	Fresh       int              `json:"fresh"`
+	Cached      int              `json:"cached"`
+	Output      int              `json:"output"`
+	CachedShare int              `json:"cachedShare"` // percent of input from the cache
+	Saved       int              `json:"saved"`       // cost saved by the cache, in tokens at full price
+	Daily       []uiUsageDay     `json:"daily"`
+	Folders     []uiUsageFolder  `json:"folders"`
+	Requests    []uiUsageRequest `json:"requests"` // tokens by what the task was asked to do (feature, debugging, question...)
+	Kinds       []uiUsageKind    `json:"kinds"`    // estimated tokens by kind of work; empty until tasks have recorded it
+	Top         []uiUsageTask    `json:"top"`
 	// Input per turn for tasks that loaded every connected server and for those limited to chosen ones.
 	AllPerTurn      int `json:"allPerTurn"`
 	FilteredPerTurn int `json:"filteredPerTurn"`
@@ -194,6 +203,7 @@ func (m *uiManager) usageSummaryIn(days int, loc *time.Location) uiUsageSummary 
 	}
 	byFolder := map[string]*uiUsageFolder{}
 	byKind := map[string]int{}
+	byReq := map[string]*uiUsageRequest{}
 	var allIn, allTurns, filtIn, filtTurns int
 	recs := uiReadUsage()
 	var tasks []uiUsageTask
@@ -214,6 +224,19 @@ func (m *uiManager) usageSummaryIn(days int, loc *time.Location) uiUsageSummary 
 		}
 		for k, v := range r.ByKind {
 			byKind[k] += v
+		}
+		if !r.Named { // a named agent's own run has no request from you
+			var rec uiTaskRecord
+			if uiDB().get("task", r.TaskID, &rec) && strings.TrimSpace(rec.Prompt) != "" {
+				k := uiClassifyRequest(rec.Prompt)
+				q := byReq[k]
+				if q == nil {
+					q = &uiUsageRequest{Kind: k}
+					byReq[k] = q
+				}
+				q.Tokens += total
+				q.Tasks++
+			}
 		}
 		name := filepath.Base(r.Repo)
 		f := byFolder[name]
@@ -252,6 +275,14 @@ func (m *uiManager) usageSummaryIn(days int, loc *time.Location) uiUsageSummary 
 	for _, f := range byFolder {
 		s.Folders = append(s.Folders, *f)
 	}
+	s.Requests = []uiUsageRequest{}
+	for _, k := range uiRequestKinds {
+		if q := byReq[k.ID]; q != nil {
+			q.Label = k.Label
+			s.Requests = append(s.Requests, *q)
+		}
+	}
+	sort.Slice(s.Requests, func(i, j int) bool { return s.Requests[i].Tokens > s.Requests[j].Tokens })
 	s.Kinds = []uiUsageKind{}
 	for k, v := range byKind {
 		s.Kinds = append(s.Kinds, uiUsageKind{Name: k, Tokens: v})

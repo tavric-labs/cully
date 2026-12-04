@@ -232,3 +232,7 @@ html .an-bar > i { display: block; height: 100%; background: var(--forest-hi); b
 .rn-card{border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;background:var(--raised);display:grid;gap:6px}
 .rn-card .rn-new{font:600 var(--t-m) var(--serif)}
 .rn-card p{margin:0}
+
+/* A hint under the task box when one of your agents does the job you are typing. */
+.route-hint{display:flex;align-items:center;gap:8px;padding:0 4px 6px;flex-wrap:wrap}
+.route-hint[hidden]{display:none}

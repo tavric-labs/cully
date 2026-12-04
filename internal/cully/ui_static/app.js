@@ -990,7 +990,25 @@
     const hint = h('div', { class: 'composer-hint' }, 'Enter sends, Shift+Enter adds a line');
     const voiceEl = voiceControls(ta, { requestSubmit: () => doSend(taskBusy() ? 'steer' : '') }, { compact: true, reviewFirst: true });
     const cbar = h('div', { class: 'cbar' }, voiceEl.querySelector('.mic'), voiceEl.querySelector('.micmeter'), hint, h('span', { class: 'sp' }), h('span', { class: 'sendgroup' }, afterBtn, sendBtn));
-    const composer = h('div', { id: 'composer' }, h('div', { class: 'composer' }, h('div', { class: 'box' }, ta, cbar)));
+    // When what you type is the job one of your agents does, say so once under the box; a click puts @name in front.
+    const routeHint = h('div', { class: 'route-hint', hidden: true });
+    let routeTimer = 0;
+    const ROUTE_STOP = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'then', 'from', 'into', 'have', 'what', 'when', 'where', 'which', 'would', 'could', 'should', 'about', 'please', 'make', 'sure', 'task', 'just', 'also', 'need', 'want', 'does', 'your', 'them', 'they', 'there']);
+    const routeWords = (t) => new Set((String(t).toLowerCase().match(/[a-z0-9]{4,}/g) || []).filter((w) => !ROUTE_STOP.has(w)));
+    ta.addEventListener('input', () => {
+      clearTimeout(routeTimer);
+      routeTimer = setTimeout(async () => {
+        const text = ta.value.trim();
+        if (text.length < 16 || text.startsWith('@')) { routeHint.hidden = true; return; }
+        let list = []; try { list = (await api('/api/identities')).filter((x) => x.approved !== false && !x.archived); } catch (_) { return; }
+        const mine = routeWords(text); let best = null; let top = 1;
+        for (const x of list) { const theirs = routeWords(x.name + ' ' + x.role + ' ' + String(x.instructions || '').slice(0, 240)); let n = 0; for (const w of mine) if (theirs.has(w)) n += 1; if (n > top) { best = x; top = n; } }
+        if (!best || ta.value.trim().startsWith('@')) { routeHint.hidden = true; return; }
+        const btn = h('button', { type: 'button', class: 'btn ghost small', title: 'Ask this agent instead of the task. Its answer comes back in this chat.', onclick: () => { ta.value = '@' + best.name + ' ' + ta.value; ta.dispatchEvent(new Event('input')); ta.focus(); routeHint.hidden = true; } }, agentBadge(best.name), 'Ask @' + best.name + ' instead');
+        routeHint.replaceChildren(h('span', { class: 'faint small' }, best.name + ' does this kind of work.'), btn); routeHint.hidden = false;
+      }, 500);
+    });
+    const composer = h('div', { id: 'composer' }, h('div', { class: 'composer' }, routeHint, h('div', { class: 'box' }, ta, cbar)));
     if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'task', repo: () => (S.agents.find((x) => x.id === a.id) || {}).repo, sendBtn, busy: taskBusy });
     const statusline = h('div', { id: 'statusline', class: 'statusline', role: 'status' });
     const details = h('section', { class: 'col task-detail', id: 'task-detail', 'aria-label': 'Task details', hidden: true }, h('div', { class: 'sidehead', id: 'sidehead' }), h('div', { class: 'sidebody', id: 'sidebody' }));
@@ -1121,6 +1139,14 @@
     const rkey = a.id + ':' + (a.events || 0);
     if (!S.reqs || S.reqs.key !== rkey) { const data = await api('/api/agents/' + a.id + '/requests').catch(() => null); S.reqs = { key: rkey, data }; if (S.route.name !== 'agent' || S.route.id !== a.id) return; }
     const rq = S.reqs.data;
+    // Health: the counts Cully already keeps, in one place, so a task that is going wrong shows it before it has wasted much.
+    if (!S.health || S.health.key !== rkey) { const data = await api('/api/agents/' + a.id + '/summary').catch(() => null); S.health = { key: rkey, data }; if (S.route.name !== 'agent' || S.route.id !== a.id) return; }
+    const healthSection = () => {
+      const v = S.health.data; if (!v || !v.activity) return null;
+      const ch = v.checks || { passed: 0, failed: 0, last: 'none' }; const ran = ch.passed + ch.failed;
+      const state = v.loops >= 2 ? ['Repeating a failure', 'bad'] : (v.editsSinceCheck >= 4 && !ran) ? ['Edits not checked', 'warn'] : v.editsSinceCheck >= 8 ? ['Checks are old', 'warn'] : ch.last === 'failed' ? ['Last check failed', 'warn'] : ['On track', 'ok'];
+      return sec('Health', state[0], kv('Edits', String(v.edits)), kv('Since the last check', String(v.editsSinceCheck)), kv('Checks', ran ? ch.passed + ' passed, ' + ch.failed + ' failed' : 'none run'), kv('Same command failing', v.loops ? v.loops + ' times' : 'no'));
+    };
     // A better name for the task, drawn from what its analysed session turned out to be; nothing changes until you accept.
     if (!S.ren || S.ren.key !== rkey) { const data = await api('/api/agents/' + a.id + '/rename').catch(() => null); S.ren = { key: rkey, data }; if (S.route.name !== 'agent' || S.route.id !== a.id) return; }
     const renameCard = () => {
@@ -1142,6 +1168,7 @@
     const parts = [
       renameCard(),
       requestsSection(),
+      healthSection(),
       sec('Context window', c ? c.percent + '% used' : 'not yet', c ? h('div', { class: 'tp-gauge' }, gauge(c.percent, 68, 'Context'), h('div', {}, kv('Used', fmtTokens(c.used)), kv('Left', fmtTokens(c.left)), kv('Window', fmtTokens(c.window)))) : h('p', { class: 'faint small' }, 'Shows after its first reply.'),
         c && c.model ? h('div', { class: 'faint small' }, c.model) : null,
         c ? h('div', { class: 'faint small' }, c.compactions ? 'Compacted ' + c.compactions + (c.compactions === 1 ? ' time' : ' times') + ' by the harness.' : 'The harness compacts the history by itself before this fills.') : null,
@@ -4896,6 +4923,14 @@
       h('ul', { class: 'fbars' }, ...u.kinds.map((k) => h('li', {}, h('span', { class: 'fname', title: k.name }, k.name), h('span', { class: 'fbar' }, fill(Math.round(k.tokens / max * 100))), h('span', { class: 'faint small' }, fmtTokens(k.tokens) + ' (' + Math.round(k.tokens * 100 / total) + '%)')))),
       h('p', { class: 'faint small' }, 'Estimated: each turn\'s fresh input and output are shared across the tools it called. Only tasks finished since this was added are counted.'));
   }
+  // What each kind of request cost: tokens and tasks by what the task was asked to do, with the average per task.
+  function requestBars(u) {
+    if (!u.requests || !u.requests.length) return null;
+    const max = Math.max(1, ...u.requests.map((k) => k.tokens));
+    return h('div', {}, h('span', { class: 'opt-label' }, 'What each kind of request cost'),
+      h('ul', { class: 'fbars' }, ...u.requests.map((k) => h('li', {}, h('span', { class: 'fname', title: k.label }, k.label), h('span', { class: 'fbar' }, fill(Math.round(k.tokens / max * 100))), h('span', { class: 'faint small' }, fmtTokens(k.tokens) + ' over ' + k.tasks + (k.tasks === 1 ? ' task' : ' tasks') + ', ' + fmtTokens(Math.round(k.tokens / Math.max(1, k.tasks))) + ' each')))),
+      h('p', { class: 'faint small' }, 'Each task is sorted by the words of its first message. Tasks started before Cully kept that are not counted.'));
+  }
   // What the tasks started from Cully really used, and what the cache and the connected-tools choice saved.
   function tasksTokenCard(u) {
     if (!u) return null;
@@ -4914,6 +4949,7 @@
     return h('section', { class: 'lib-card' }, h('b', {}, 'Tokens used by your tasks'),
       h('div', { class: 'kpis' }, statTile(fmtTokens(u.tokens), 'Tokens handled', null, { series: u.daily.map((d) => d.tokens) }), statTile(u.cachedShare + '%', 'Input from the cache', null, { meter: u.cachedShare }), statTile(fmtTokens(u.saved), 'Saved by the cache'), statTile(String(u.tasks), u.tasks === 1 ? 'Task' : 'Tasks', null, { series: u.daily.map((d) => d.tasks) })),
       chart, mcp,
+      requestBars(u),
       kindBars(u),
       u.folders.length && !(u.kinds && u.kinds.length) ? h('div', {}, h('span', { class: 'opt-label' }, 'Where the tokens went'), h('ul', { class: 'fbars' }, ...u.folders.map((f) => h('li', {}, h('span', { class: 'fname' }, f.name), h('span', { class: 'fbar' }, fill(Math.round(f.tokens / maxF * 100))), h('span', { class: 'faint small' }, fmtTokens(f.tokens)))))) : null,
       u.top.length ? h('div', {}, h('span', { class: 'opt-label' }, 'Biggest tasks'), h('ul', { class: 'hrows' }, ...u.top.map((t) => h('li', { class: 'hrow' }, h('div', { class: 'hmain' }, h('div', { class: 'ht' }, t.title), h('div', { class: 'row' }, h('span', { class: 'chip' }, fmtTokens(t.tokens) + ' tokens'), h('span', { class: 'chip' }, t.cachedShare + '% from cache'), ago(t.time) ? h('span', { class: 'chip' }, ago(t.time)) : null)), h('div', { class: 'row hact' }, h('a', { class: 'btn ghost small', href: '#/task/' + t.taskId }, 'Open')))))) : null);

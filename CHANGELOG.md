@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Task rail: a Health section gathers the counts Cully already keeps (edits, edits since the last check, checks passed and failed, the same command failing) under one word: On track, Edits not checked, Checks are old, Last check failed or Repeating a failure.
+- Task box: when what you type is the job one of your agents does, a hint under the box offers Ask @name instead (a click puts the name in front). It matches words, so it costs no tokens.
+- Insights, Savings: a new "What each kind of request cost" list splits tokens, tasks and the average per task by what the task was asked to do (feature request, debugging, question and so on).
 ## 0.33.0
 
 - A task's goal now only grows on its own: a message can add a requirement and the goal updates at once, but rewording the job, dropping a requirement or changing what done means is held until you press Update the goal or Keep the goal, whatever the model called the change. Cully checks this in code, so a model that mislabels a removal as small no longer deletes anything.

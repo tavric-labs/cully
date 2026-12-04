@@ -120,3 +120,26 @@ func TestToolKinds(t *testing.T) {
 		}
 	}
 }
+
+func TestUsageIsSplitByWhatEachTaskWasAskedToDo(t *testing.T) {
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, uiUsageFake), "tok-aaa1")
+	now := time.Now().UTC()
+	uiDB().put("task", "bug1", uiTaskRecord{ID: "bug1", Prompt: "Fix the crash on startup"})
+	uiDB().put("task", "bug2", uiTaskRecord{ID: "bug2", Prompt: "the login test is failing, fix it"})
+	uiDB().put("task", "feat", uiTaskRecord{ID: "feat", Prompt: "Add a Requests section to the rail"})
+	for _, r := range []uiUsageRec{
+		{Time: now, TaskID: "bug1", Repo: repo, Turns: 1, Fresh: 100, Output: 50},
+		{Time: now, TaskID: "bug2", Repo: repo, Turns: 1, Fresh: 300, Output: 50},
+		{Time: now, TaskID: "feat", Repo: repo, Turns: 1, Fresh: 1000, Output: 0},
+		{Time: now, TaskID: "unknown", Repo: repo, Turns: 1, Fresh: 5, Output: 0},
+	} {
+		uiDB().logAdd("usage", r, 0)
+	}
+	got := map[string]uiUsageRequest{}
+	for _, q := range m.usageSummary(14).Requests {
+		got[q.Kind] = q
+	}
+	if got["debug"].Tasks != 2 || got["debug"].Tokens != 500 || got["feature"].Tokens != 1000 || got["debug"].Label != "Debugging" || len(got) != 2 {
+		t.Fatalf("requests = %+v", got)
+	}
+}
