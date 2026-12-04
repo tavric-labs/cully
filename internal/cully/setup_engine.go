@@ -163,13 +163,9 @@ func setupRules() setupRulesInfo {
 	text, path := "", src
 	if b, err := os.ReadFile(src); err == nil {
 		text = string(b)
-	} else if cur := uiRulesCurrent(); cur != "" {
-		text = cur
-		for _, t := range uiRulesTargets() {
-			if t.Exists {
-				path = t.Path
-				break
-			}
+	} else if p := existingWorkflowSkill(); p != "" {
+		if b, err := os.ReadFile(p); err == nil {
+			text, path = string(b), p
 		}
 	}
 	info := setupRulesInfo{Path: path}

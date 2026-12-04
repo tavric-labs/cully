@@ -469,7 +469,12 @@ func setupCurrentRules() string {
 	if b, err := os.ReadFile(workflowSkillPath()); err == nil {
 		return string(b)
 	}
-	return uiRulesCurrent()
+	if p := existingWorkflowSkill(); p != "" {
+		if b, err := os.ReadFile(p); err == nil {
+			return string(b)
+		}
+	}
+	return ""
 }
 
 // Interview returns the questions with their suggestions and the saved draft.

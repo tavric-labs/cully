@@ -211,8 +211,8 @@ func TestLedgerRulesAndPolicyRollBack(t *testing.T) {
 	if _, err := m.ledgerRollback(l[0].ID, false); err != nil {
 		t.Fatal(err)
 	}
-	if uiRulesCurrent() != "" {
-		t.Fatal("the created rules file was not removed")
+	if uiRulesCurrent() != uiSharedSkillText {
+		t.Fatalf("the skill was not restored: %q", uiRulesCurrent())
 	}
 	before := m.policySnap()
 	if err := m.setToolPolicy(uiPolicyInput{Presets: map[string]bool{"web": true}}); err != nil {

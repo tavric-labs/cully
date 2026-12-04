@@ -769,7 +769,11 @@ func (m *uiManager) restoreRules(approve, approvePolicy bool) (uiRulesRestoreVie
 		if !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
-		for _, t := range uiRulesTargets() {
+		targets := uiRulesTargets()
+		if len(targets) == 0 {
+			return v, errors.New(uiNeedsSkillMsg)
+		}
+		for _, t := range targets {
 			if err := os.MkdirAll(filepath.Dir(t.Path), 0o755); err != nil {
 				continue
 			}

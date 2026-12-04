@@ -683,20 +683,16 @@ func rollbackRules(e *uiLedgerEntry, force bool) (cur, restored json.RawMessage,
 	if !force && text != after.Text {
 		return nil, nil, uiChangedErr("the workflow rules file")
 	}
-	if before.Text != "" {
-		if err := uiValidRules(before.Text); err != nil {
-			return nil, nil, err
-		}
+	if _, _, _, _, err := uiSplitBlock(before.Text); err != nil {
+		return nil, nil, err
+	}
+	targets := uiRulesTargets()
+	if len(targets) == 0 {
+		return nil, nil, errors.New(uiNeedsSkillMsg)
 	}
 	wrote := 0
-	for _, t := range uiRulesTargets() {
+	for _, t := range targets {
 		old, rerr := os.ReadFile(t.Path)
-		if before.Text == "" { // there was no file before: remove the ones that hold what was written
-			if rerr == nil && (force || string(old) == after.Text) && os.Remove(t.Path) == nil {
-				wrote++
-			}
-			continue
-		}
 		if err := os.MkdirAll(filepath.Dir(t.Path), 0o755); err != nil {
 			continue
 		}

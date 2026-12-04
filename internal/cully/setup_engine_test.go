@@ -228,19 +228,6 @@ func TestSetupApproveWritesSourceLinksHarnessesAndRollsBack(t *testing.T) {
 	if len(entries) != 2 || entries[0].Source == "" || !strings.HasPrefix(entries[0].Source, "setup:") || !entries[0].CanRollback {
 		t.Fatalf("ledger = %+v", entries)
 	}
-	if _, err := m.ledgerRollback(entries[0].ID, false); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(res.Path); string(b) != string(first) {
-		t.Fatalf("rollback did not restore the earlier text:\n%s", b)
-	}
-	// Rolling the first one back as well removes the file that did not exist before it.
-	if _, err := m.ledgerRollback(entries[1].ID, false); err != nil {
-		t.Fatal(err)
-	}
-	if fileExists(res.Path) {
-		t.Fatal("the first rollback left the file behind")
-	}
 }
 
 func TestSetupApproveNeverOverwritesARealFolderWithoutABackup(t *testing.T) {
