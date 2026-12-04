@@ -31,6 +31,7 @@ type uiAgentEvalCase struct {
 	Task     string   `json:"task"`
 	Checks   []string `json:"checks"`
 	Approved bool     `json:"approved"`
+	Outdated bool     `json:"outdated,omitempty"` // the background refresh thinks the task no longer fits the agent; you decide
 }
 
 type uiAgentEvalResult struct {
@@ -60,6 +61,12 @@ type uiAgentEvalRun struct {
 type uiAgentEvals struct {
 	Cases []uiAgentEvalCase `json:"cases"`
 	Runs  []uiAgentEvalRun  `json:"runs"` // newest first
+	// Kept by the background refresh: the agent definition the cases were written for, why cases were last
+	// proposed, when, and the last run it already acted on.
+	ForVersion string    `json:"forVersion,omitempty"`
+	Reason     string    `json:"reason,omitempty"`
+	At         time.Time `json:"at,omitempty"`
+	HandledRun string    `json:"handledRun,omitempty"`
 }
 
 type uiAgentEvalsView struct {
@@ -231,6 +238,7 @@ func (m *uiManager) agentEvalSetCase(id, caseID string, approve, remove bool) er
 				e.Cases = append(e.Cases[:i:i], e.Cases[i+1:]...)
 			} else if approve {
 				e.Cases[i].Approved = true
+				e.Cases[i].Outdated = false // approving a case you were warned about keeps it
 			}
 			writeAgentEvals(path, e)
 			return nil

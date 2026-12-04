@@ -425,6 +425,29 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 				rc.Did("no change needed")
 			}
 		}})
+	r.Register(workerSpec{ID: "agent-evals", Label: "Agent evals refresh", Process: "page", Class: workerCheap, Every: uiAgentEvalsRefreshEvery, Budget: 40000, Typical: 6000, Version: "1",
+		Does: "Checks the evals of each of your named agents. When an agent has none, changed since its cases were written, or failed every attempt of a case, it proposes new cases, and flags cases that may no longer fit.", Why: "An eval only protects an agent while it matches what the agent does now.",
+		Schedule: "At most every 6 hours, and only when session analysis is on", Harnesses: workerAllHarnesses,
+		Inv: workerInv{Trigger: "The 2 minute tick, when 6 hours have passed", Reads: "Each approved agent's role, instructions, tools, eval cases and last run result", Sends: "For an agent that needs it, its role, instructions and tool names, redacted, about 3,000 tokens; nothing for an agent whose evals are current", Writes: "Proposed cases (never approved), flags on cases that may be outdated (never removed), and one Advisor item per agent",
+			Fails: "Tries again at the next refresh. It never runs an eval and never approves or deletes a case", Pause: "Pause new work or Pause background analysis"},
+		Preview: func() workerPreview {
+			if _, on := named(); !on {
+				return noModel("Do nothing: session analysis is off.")
+			}
+			if t, err := time.Parse(time.RFC3339, uiDB().metaGet("agentevals_refresh")); err == nil && time.Since(t) < uiAgentEvalsRefreshEvery {
+				return noModel("Do nothing: it last ran " + workerAgo(t) + ".")
+			}
+			return workerPreview{Would: "Check each agent's evals in code, and ask the model for new cases only for agents that need them.", Items: 1, InBytes: 4000, EstTokens: 3000}
+		},
+		Run: func(rc *workerRun) {
+			p, f, ran := m.agentEvalsRefresh()
+			switch {
+			case !ran:
+				rc.Detail("Nothing to do yet (paused, analysis off, or checked in the last 6 hours)")
+			default:
+				rc.Did(itoaPlural(p, "case") + " proposed, " + itoaPlural(f, "case") + " flagged")
+			}
+		}})
 	r.Register(workerSpec{ID: "eval-schedule", Label: "Scheduled eval suite", Process: "page", Class: workerPaid, Every: 7 * 24 * time.Hour,
 		Does: "When you turn it on, runs your eval suite once a week (or daily): each case gets a fresh agent session and a judge, saturated cases only sampled.", Why: "A regression is cheapest to find when something checks for it, not when you remember to.",
 		Schedule: "Off by default. Weekly or daily once you choose it on the Evals page, within the eval budget", Harnesses: "Each case runs on the harness its session came from, and a different installed harness judges it when there is one.",
@@ -525,6 +548,11 @@ func (m *uiManager) backgroundTick(rounds int) (analysed int) {
 	do("agent-proposals", func(rc *workerRun) { m.agentSuggestIfDue(); m.agentImproveIfDue() })
 	do("job-proposals", func(rc *workerRun) { m.jobSuggestIfDue() })
 	do("rules-draft", func(rc *workerRun) { m.rulesIfDue() })
+	do("agent-evals", func(rc *workerRun) {
+		if p, f, ran := m.agentEvalsRefresh(); ran && p+f > 0 {
+			rc.Did(itoaPlural(p, "case") + " proposed, " + itoaPlural(f, "case") + " flagged")
+		}
+	})
 	do("eval-schedule", func(rc *workerRun) {
 		if why, ok := m.evalScheduleIfDue(); ok {
 			rc.Did(why)

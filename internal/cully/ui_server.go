@@ -185,6 +185,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/identities/{id}/run", s.api(s.identityRunH))
 	mux.Handle("POST /api/identities/{id}/approve", s.api(s.identityApproveH))
 	mux.Handle("GET /api/identities/{id}/evals", s.api(s.agentEvalsGet))
+	mux.Handle("POST /api/identities/{id}/evals/dismiss", s.api(s.agentEvalsDismissH))
 	mux.Handle("POST /api/identities/{id}/evals/suggest", s.api(s.agentEvalsSuggest))
 	mux.Handle("POST /api/identities/{id}/evals/run", s.api(s.agentEvalsRun))
 	mux.Handle("POST /api/identities/{id}/evals/{cid}/approve", s.api(s.agentEvalsApprove))
