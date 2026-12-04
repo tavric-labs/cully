@@ -192,6 +192,11 @@ func RunUI(w io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
+	if o.MCPURL != "" {
+		if err := setupMCPURLOK(o.MCPURL); err != nil { // https, or http only to this machine
+			return fmt.Errorf("--mcp-url: %w", err)
+		}
+	}
 	tokens, err := loadUITokens(o.Tokens)
 	if err != nil {
 		return fmt.Errorf("read tokens file: %w", err)
@@ -242,9 +247,6 @@ func RunUI(w io.Writer, args []string) error {
 	}
 	handler := newUIServer(m, token, uiLoopbackAddr(o.Addr))
 	if o.MCPURL != "" {
-		if err := validateMCPURL(o.MCPURL); err != nil {
-			return err
-		}
 		fmt.Fprintf(w, "memory: hosted service at %s (the UI embeds no data service)\n", o.MCPURL)
 	} else {
 		mcp, call, closeMemory, err := app.LocalHandler("embedded", MemoryDBPath(), uiMemoryOwner())
@@ -255,7 +257,7 @@ func RunUI(w io.Writer, args []string) error {
 		setEmbeddedMemory(call)
 		defer setEmbeddedMemory(nil)
 		handler = uiMountMemory(handler, mcp, token)
-		fmt.Fprintf(w, "memory: embedded local service (SQLite + sqlite-vec) at %s/mcp, sign-in code as Bearer token\n", endpoint.link())
+		fmt.Fprintf(w, "memory: embedded local service (SQLite + sqlite-vec) at %smcp, sign-in code as Bearer token\n", endpoint.link())
 	}
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

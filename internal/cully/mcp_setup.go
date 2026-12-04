@@ -44,7 +44,9 @@ func AddMCP(w io.Writer, agent, endpoint string, oauth bool) error {
 			return fmt.Errorf("configure %s MCP: %w", target, err)
 		}
 		fmt.Fprintf(w, "Cully MCP configured for %s in %s\n", target, path)
-		if oauth {
+		if _, stdio := stdioCommand(endpoint); stdio {
+			// a program the agent starts itself: there is no server to sign in to
+		} else if oauth {
 			fmt.Fprintln(w, spec.SignInHint)
 		} else {
 			fmt.Fprintln(w, "Your agent discovers whether this server requires sign-in; use its MCP settings to authenticate when prompted.")

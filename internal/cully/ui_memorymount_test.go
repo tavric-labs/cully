@@ -85,3 +85,13 @@ func TestUISavesGoToTheEmbeddedServiceWithoutAModelAndAreVisibleToOtherProcesses
 		t.Fatalf("agents: %v %+v", err, res)
 	}
 }
+
+func TestQuestionCardReplacesTheGenericQuickReplies(t *testing.T) {
+	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
+	js := string(b)
+	for _, want := range []string{"Write your answer", "Send answer", "ask ? [askCard(a, ask)] : quickReplies(a, sum)"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %q", want)
+		}
+	}
+}

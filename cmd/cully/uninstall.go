@@ -59,6 +59,11 @@ func runUninstall(args []string) error {
 		if err := purgeSelfHostedData(); err != nil {
 			return err
 		}
+		for _, suffix := range []string{"", "-wal", "-shm", "-journal"} { // the self-hosted SQLite memory
+			if err := os.Remove(cully.MemoryDBPath() + suffix); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
 		fmt.Println("Removed local Cully memory volumes and self-hosted configuration.")
 	} else {
 		fmt.Println("Kept local Cully memory volumes and self-hosted configuration. Use cully uninstall --purge-data to delete them.")

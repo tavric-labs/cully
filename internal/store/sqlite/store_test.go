@@ -3,7 +3,9 @@ package sqlite
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/mcp-runtime/cully/internal/memory"
@@ -139,5 +141,44 @@ func TestSessionsTasksAndAgents(t *testing.T) {
 	}
 	if d, _ := m.Execute(ctx, "a", memory.Request{Operation: "agent_delete", AgentRef: &memory.AgentRefInput{AgentID: "agent001"}}); !d.Deleted {
 		t.Fatal("agent not deleted")
+	}
+}
+
+// Two processes (the UI's embedded service and an agent's stdio server) share one file. Writers must wait for
+// each other instead of failing with "database is locked", including a transaction that reads and then writes.
+func TestTwoStoresOnOneFileWriteWithoutLockErrors(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared.db")
+	var stores []memory.Service
+	for i := 0; i < 2; i++ {
+		s, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		stores = append(stores, memory.Service{Store: s})
+	}
+	errs := make(chan error, 200)
+	var wg sync.WaitGroup
+	for w := 0; w < 4; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			m := stores[w%2]
+			task := fmt.Sprintf("task %d", w)
+			ref := fmt.Sprintf("claude-%016x", w+1)
+			for i := 0; i < 15; i++ {
+				if _, err := m.Execute(context.Background(), "a", logReq("log", fmt.Sprintf("w%d n%d", w, i), nil)); err != nil {
+					errs <- err
+				}
+				if _, err := m.Execute(context.Background(), "a", memory.Request{Operation: "session", Session: &memory.SessionInput{SessionRef: ref, Assistant: "claude", Task: &task}}); err != nil {
+					errs <- err
+				}
+			}
+		}(w)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("a concurrent write failed: %v", err)
 	}
 }

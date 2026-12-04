@@ -1524,7 +1524,8 @@
     // A question from the agent gets a card with an answer box; the chips below are for everything else.
     const bots = [...document.querySelectorAll('#feed .msg.bot:not(.agentsays)')]; const lastBot = bots.length ? bots[bots.length - 1].innerText : '';
     const ask = a.state === 'waiting' ? parseAsk(lastBot || (sum && sum.lastReply) || a.last) : null;
-    f.quick.replaceChildren(...(ask ? [askCard(a, ask)] : []), ...quickReplies(a, sum).map((r) => h('button', { type: 'button', title: r.text, onclick: () => sendMessage(a.id, r.text) }, r.label)));
+    // A question gets its own answer box; the generic Yes / No chips would only answer it badly.
+    f.quick.replaceChildren(...(ask ? [askCard(a, ask)] : quickReplies(a, sum).map((r) => h('button', { type: 'button', title: r.text, onclick: () => sendMessage(a.id, r.text) }, r.label))));
   }
   // Steer and follow-up: while a task works, a message either goes in now (steer) or waits for the turn to end.
   function drawSteerUI(a) {
