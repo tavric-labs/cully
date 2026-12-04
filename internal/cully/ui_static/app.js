@@ -1463,6 +1463,36 @@
   // Replies worth sending next, worked out from this task: what its last message asked, whether files
   // changed, whether the tests ran and how they ended, and how full its context is. All local facts: no
   // model is asked, so suggesting costs nothing.
+  // A question the agent put to you, pulled out of its last message: the line after "Question:" (which Cully asks the
+  // harness to write), or else the last sentence that ends in a question mark, with any listed choices.
+  function parseAsk(text) {
+    const t = String(text || '').trim(); if (!t) return null;
+    const lines = t.split('\n').map((l) => l.trimEnd());
+    let qi = -1; let q = '';
+    for (let i = lines.length - 1; i >= 0; i--) { const m = /^\s*(?:\*\*)?question:?(?:\*\*)?:?\s*(.*)$/i.exec(lines[i]); if (m) { qi = i; q = m[1].replace(/\*\*/g, '').trim(); break; } }
+    if (qi < 0) {
+      // no marker: the last paragraph that contains a question, cut to its last question sentence
+      const paras = t.split(/\n\s*\n/); const last = paras[paras.length - 1];
+      const hit = last.split(/(?<=[.?!])\s+/).filter((x) => x.trim().endsWith('?')).pop();
+      if (!hit || last.length > 700) return null;
+      return { q: hit.trim(), options: [] };
+    }
+    if (!q) { const nxt = lines.slice(qi + 1).find((l) => l.trim()); q = nxt ? nxt.replace(/\*\*/g, '').trim() : ''; }
+    const options = lines.slice(qi + 1).map((l) => /^\s*(?:\d+[.)]|[-*])\s+(.+)$/.exec(l)).filter(Boolean).map((m) => m[1].replace(/\*\*/g, '').trim()).filter((x) => x && x.length <= 140).slice(0, 6);
+    return q ? { q, options } : null;
+  }
+  // The card for it: the question on its own, a button per listed choice, and a box to write the answer.
+  function askCard(a, ask) {
+    const box = h('textarea', { rows: '2', class: 'qc-box', 'aria-label': 'Your answer', placeholder: 'Write your answer…' });
+    const send = h('button', { type: 'button', class: 'btn small', disabled: true, onclick: () => { const v = box.value.trim(); if (v) sendMessage(a.id, v); } }, icon('send'), 'Send answer');
+    box.addEventListener('input', () => { send.disabled = !box.value.trim(); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && box.value.trim()) { e.preventDefault(); sendMessage(a.id, box.value.trim()); } });
+    return h('div', { class: 'qcard', role: 'group', 'aria-label': 'A question for you' },
+      h('div', { class: 'qc-h' }, h('b', {}, 'Cully asks'), h('span', { class: 'faint small' }, 'Pick an answer or write your own')),
+      h('p', { class: 'qc-q', dir: 'auto' }, ask.q),
+      ask.options.length ? h('div', { class: 'qc-opts' }, ...ask.options.map((o) => h('button', { type: 'button', class: 'btn ghost small', onclick: () => sendMessage(a.id, o) }, o))) : null,
+      h('div', { class: 'qc-row' }, box, send));
+  }
   function quickReplies(a, sum) {
     const out = []; const add = (label, text) => { if (out.length < 4 && !out.some((x) => x.label === label)) out.push({ label, text: text || label }); };
     const last = ((sum && sum.lastReply) || a.last || '').trim();
@@ -1491,7 +1521,10 @@
     let sum = null;
     try { sum = await api('/api/agents/' + a.id + '/summary'); } catch (_) { /* suggest from what the page already knows */ }
     if (S.feed !== f || f.quickKey !== key) return;
-    f.quick.replaceChildren(...quickReplies(a, sum).map((r) => h('button', { type: 'button', title: r.text, onclick: () => sendMessage(a.id, r.text) }, r.label)));
+    // A question from the agent gets a card with an answer box; the chips below are for everything else.
+    const bots = [...document.querySelectorAll('#feed .msg.bot:not(.agentsays)')]; const lastBot = bots.length ? bots[bots.length - 1].innerText : '';
+    const ask = a.state === 'waiting' ? parseAsk(lastBot || (sum && sum.lastReply) || a.last) : null;
+    f.quick.replaceChildren(...(ask ? [askCard(a, ask)] : []), ...quickReplies(a, sum).map((r) => h('button', { type: 'button', title: r.text, onclick: () => sendMessage(a.id, r.text) }, r.label)));
   }
   // Steer and follow-up: while a task works, a message either goes in now (steer) or waits for the turn to end.
   function drawSteerUI(a) {

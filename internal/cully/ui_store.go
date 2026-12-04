@@ -333,3 +333,7 @@ func (s *uiStore) importLegacy() {
 	}
 	s.metaSet("imported", time.Now().UTC().Format(time.RFC3339))
 }
+
+// MemoryDBPath is the self-hosted memory database (SQLite with sqlite-vec). It is a separate file from the
+// UI's own state in cully.db: the two use different SQLite drivers and must never open the same file.
+func MemoryDBPath() string { return filepath.Join(cullyDir(), "memory.db") }

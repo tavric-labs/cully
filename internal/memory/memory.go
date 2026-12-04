@@ -62,13 +62,19 @@ type LogInput struct {
 	Learning       *string `json:"learning,omitempty"`
 	NextSteps      *string `json:"next_steps,omitempty"`
 	OccurredAt     string  `json:"occurred_at,omitempty"`
+	// Embedding is an optional vector for the summary, made by the caller. The self-hosted SQLite store keeps it in
+	// sqlite-vec for semantic recall; the hosted store ignores it (Mem0 indexes the text itself).
+	Embedding []float32 `json:"embedding,omitempty"`
 }
 type SearchInput struct {
-	Query      string  `json:"query,omitempty"`
-	SessionRef *string `json:"session_ref,omitempty"`
-	EntryType  *string `json:"entry_type,omitempty"`
-	Since      string  `json:"since,omitempty"`
-	Limit      int     `json:"limit,omitempty"`
+	Query string `json:"query,omitempty"`
+	// Embedding is an optional vector for the query, made by the same model as the stored ones; with it, recall
+	// ranks by meaning in the self-hosted store.
+	Embedding  []float32 `json:"embedding,omitempty"`
+	SessionRef *string   `json:"session_ref,omitempty"`
+	EntryType  *string   `json:"entry_type,omitempty"`
+	Since      string    `json:"since,omitempty"`
+	Limit      int       `json:"limit,omitempty"`
 }
 type RecentInput struct {
 	SessionRef *string `json:"session_ref,omitempty"`
@@ -190,6 +196,21 @@ func text(v *string, required bool) error {
 // taskNameLimit keeps task names short enough for the health panel row.
 // The CLI truncates to the same limit in runes.
 const taskNameLimit = 60
+
+// MaxEmbeddingDims bounds a caller-supplied vector. Common models use 384 to 3072 dimensions.
+const MaxEmbeddingDims = 4096
+
+func embedding(v []float32) error {
+	if len(v) > MaxEmbeddingDims {
+		return fmt.Errorf("%w: an embedding has at most %d dimensions", ErrInvalid, MaxEmbeddingDims)
+	}
+	for _, x := range v {
+		if x != x || x > 1e30 || x < -1e30 { // NaN or out of range
+			return fmt.Errorf("%w: an embedding holds only finite numbers", ErrInvalid)
+		}
+	}
+	return nil
+}
 
 func entryType(v *string) error {
 	if v != nil && *v != "work" && *v != "issue" && *v != "learning" && *v != "decision" && *v != "task" && *v != "optimization" {
@@ -316,7 +337,7 @@ func (r *Request) Validate() error {
 		if !assistantRE.MatchString(v.Assistant) {
 			return fmt.Errorf("%w: invalid assistant", ErrInvalid)
 		}
-		checks = append(checks, text(&v.Summary, true), entryType(&v.EntryType), sessionRef(v.SessionRef), agentSessionID(v.AgentSessionID), stamp(v.OccurredAt))
+		checks = append(checks, text(&v.Summary, true), entryType(&v.EntryType), sessionRef(v.SessionRef), agentSessionID(v.AgentSessionID), stamp(v.OccurredAt), embedding(v.Embedding))
 		for _, p := range []*string{v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps} {
 			checks = append(checks, text(p, false))
 		}
@@ -326,7 +347,7 @@ func (r *Request) Validate() error {
 			break
 		}
 		limit(&v.Limit, 50)
-		checks = append(checks, text(&v.Query, false), entryType(v.EntryType), sessionRef(v.SessionRef), stamp(v.Since))
+		checks = append(checks, text(&v.Query, false), entryType(v.EntryType), sessionRef(v.SessionRef), stamp(v.Since), embedding(v.Embedding))
 		if v.Query == "" {
 			return fmt.Errorf("%w: provide query text", ErrInvalid)
 		}

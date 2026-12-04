@@ -76,7 +76,7 @@ In OAuth mode, the verified subject becomes the owner. In no-OAuth mode, `CULLY_
 
 `cmd/cully-data` hosts the private API, runs the Mem0 worker, and provides explicit `migrate`, `reindex` and `health` commands. `internal/memory` owns types and input validation. `internal/store/postgres` implements owner-scoped SQL using a bounded pgx pool.
 
-PostgreSQL stores authoritative records, owner-scoped indexes and a generated full-text search column. `cully_search` runs text queries there. Cully does not store or query embeddings in its source database; semantic recall is delegated to Mem0 through `cully_recall`.
+PostgreSQL stores authoritative records, owner-scoped indexes and a generated full-text search column. `cully_search` runs text queries there. The hosted service does not store or query embeddings in its source database; semantic recall is delegated to Mem0 through `cully_recall`. The self-hosted service keeps records in SQLite with FTS5 and sqlite-vec, and ranks by meaning over vectors the coding agent supplies. See [Memory store](/memory-store).
 
 ## Semantic memory
 

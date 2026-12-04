@@ -186,3 +186,9 @@ func uiDiagramHint() string {
 	}
 	return "When your answer explains how parts fit together, such as an architecture, a request flow, a sequence of calls, a state machine, a data model or a plan with steps, include one small Mermaid diagram in a fenced block marked mermaid (flowchart, sequenceDiagram, stateDiagram-v2 or erDiagram), with at most 12 nodes and short plain labels, then explain it in a few lines. Do not draw a diagram for a simple answer."
 }
+
+// uiQuestionHint asks the harness to ask the person clearly: one question at a time, on its own line, with the
+// choices listed, and then to stop and wait. Cully's page turns that into a card with an answer box.
+func uiQuestionHint() string {
+	return "When you need an answer from the person before you can go on, end your message with one line that starts with \"Question:\" and holds one clear question. If there are choices, list them after it as short numbered lines. Ask one question at a time, and stop after asking instead of carrying on with a guess."
+}

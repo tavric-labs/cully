@@ -23,6 +23,8 @@ Ownership is assigned by the server: a fixed configured owner in Solo, or the ve
 
 ## Find and change notes
 
+The self-hosted service (`cully mcp serve`) offers the same tools over SQLite; see [Memory store](/memory-store).
+
 | Tool | Purpose |
 | --- | --- |
 | `cully_log` | Save a structured private note. |
@@ -34,6 +36,7 @@ Ownership is assigned by the server: a fixed configured owner in Solo, or the ve
 | `cully_update` | Change supplied content fields; empty optional text clears a field. |
 | `cully_delete` | Delete an owned note and queue removal of its semantic projection. |
 | `cully_session` | Link a session to a task or explicitly clear that link. |
+| `cully_tasks` | List accepted tasks, newest first. A task spans many sessions. |
 | `cully_session_get` | Read an owned session and its current task. |
 | `cully_optimization_save` | Save idempotent workflow evidence and an optional reviewable plan. |
 | `cully_optimizations` | Recall private patterns/plans with text, semantic or recent lookup. |

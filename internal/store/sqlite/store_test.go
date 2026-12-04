@@ -1,0 +1,143 @@
+package sqlite
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"github.com/mcp-runtime/cully/internal/memory"
+)
+
+func svc(t *testing.T) (memory.Service, *Store) {
+	t.Helper()
+	s, err := Open(filepath.Join(t.TempDir(), "cully.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return memory.Service{Store: s}, s
+}
+
+func logReq(op, summary string, emb []float32) memory.Request {
+	return memory.Request{Operation: op, Log: &memory.LogInput{Summary: summary, EntryType: "work", Assistant: "claude", Embedding: emb}}
+}
+
+func TestLogGetUpdateDeleteAndTextSearch(t *testing.T) {
+	m, _ := svc(t)
+	ctx := context.Background()
+	res, err := m.Execute(ctx, "alice", logReq("log", "fixed the login redirect loop", nil))
+	if err != nil || res.Entry == nil {
+		t.Fatalf("log: %v %+v", err, res)
+	}
+	id := res.Entry.ID
+	got, err := m.Execute(ctx, "alice", memory.Request{Operation: "search", Search: &memory.SearchInput{Query: "login redirect"}})
+	if err != nil || len(got.Entries) != 1 {
+		t.Fatalf("search: %v %+v", err, got)
+	}
+	if other, _ := m.Execute(ctx, "bob", memory.Request{Operation: "search", Search: &memory.SearchInput{Query: "login"}}); len(other.Entries) != 0 {
+		t.Fatal("another owner saw the entry")
+	}
+	nv := "fixed the logout loop"
+	if _, err := m.Execute(ctx, "alice", memory.Request{Operation: "update", Update: &memory.UpdateInput{EntryID: id, Summary: &nv}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := m.Execute(ctx, "alice", memory.Request{Operation: "search", Search: &memory.SearchInput{Query: "login"}}); len(got.Entries) != 0 {
+		t.Fatal("search index still has the old text")
+	}
+	if got, _ := m.Execute(ctx, "alice", memory.Request{Operation: "recent", Recent: &memory.RecentInput{}}); len(got.Entries) != 1 {
+		t.Fatalf("recent: %+v", got)
+	}
+	if d, err := m.Execute(ctx, "bob", memory.Request{Operation: "delete", ID: &memory.IDInput{EntryID: id}}); err != nil || d.Deleted {
+		t.Fatalf("another owner deleted it: %v %+v", err, d)
+	}
+	if d, err := m.Execute(ctx, "alice", memory.Request{Operation: "delete", ID: &memory.IDInput{EntryID: id}}); err != nil || !d.Deleted {
+		t.Fatalf("delete: %v %+v", err, d)
+	}
+}
+
+func TestRecallByMeaningUsesTheCallersVectorsAndOwnerPartition(t *testing.T) {
+	m, _ := svc(t)
+	ctx := context.Background()
+	for _, e := range []struct {
+		owner, text string
+		v           []float32
+	}{{"alice", "database migration", []float32{1, 0, 0}}, {"alice", "button colour", []float32{0, 1, 0}}, {"bob", "bob's near match", []float32{1, 0.1, 0}}} {
+		if _, err := m.Execute(ctx, e.owner, logReq("log", e.text, e.v)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := m.Execute(ctx, "alice", memory.Request{Operation: "recall", Search: &memory.SearchInput{Query: "schema change", Embedding: []float32{0.9, 0.1, 0}, Limit: 5}})
+	if err != nil || len(got.Entries) != 2 || got.Entries[0].Summary != "database migration" {
+		t.Fatalf("recall: %v %+v", err, got)
+	}
+	if _, err := m.Execute(ctx, "alice", memory.Request{Operation: "recall", Search: &memory.SearchInput{Query: "x", Embedding: []float32{1, 0}}}); !errors.Is(err, memory.ErrInvalid) {
+		t.Fatalf("wrong dimensions: %v", err)
+	}
+	if _, err := m.Execute(ctx, "alice", logReq("log", "wrong size", []float32{1, 2})); !errors.Is(err, memory.ErrInvalid) {
+		t.Fatalf("wrong size on log: %v", err)
+	}
+	// No embedding: the same call falls back to text.
+	if got, _ := m.Execute(ctx, "alice", memory.Request{Operation: "recall", Search: &memory.SearchInput{Query: "colour"}}); len(got.Entries) != 1 {
+		t.Fatalf("fallback: %+v", got)
+	}
+}
+
+func TestDimensionsSurviveReopenAndDeleteRemovesVector(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.db")
+	s, _ := Open(path)
+	m := memory.Service{Store: s}
+	r, err := m.Execute(context.Background(), "a", logReq("log", "one", []float32{1, 0}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s, err = Open(path)
+	if err != nil || s.dim != 2 {
+		t.Fatalf("reopen: %v dim=%d", err, s.dim)
+	}
+	defer s.Close()
+	m = memory.Service{Store: s}
+	if _, err := m.Execute(context.Background(), "a", memory.Request{Operation: "delete", ID: &memory.IDInput{EntryID: r.Entry.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := m.Execute(context.Background(), "a", memory.Request{Operation: "recall", Search: &memory.SearchInput{Query: "one", Embedding: []float32{1, 0}}})
+	if len(got.Entries) != 0 {
+		t.Fatalf("deleted entry still recalled: %+v", got)
+	}
+}
+
+func TestSessionsTasksAndAgents(t *testing.T) {
+	m, _ := svc(t)
+	ctx := context.Background()
+	task := "Fix login"
+	ref := "claude-0123456789abcdef"
+	res, err := m.Execute(ctx, "a", memory.Request{Operation: "session", Session: &memory.SessionInput{SessionRef: ref, Assistant: "claude", Task: &task}})
+	if err != nil || res.Session == nil || res.Session.Task == nil || *res.Session.Task != task {
+		t.Fatalf("session: %v %+v", err, res)
+	}
+	again, _ := m.Execute(ctx, "a", memory.Request{Operation: "session", Session: &memory.SessionInput{SessionRef: ref, Assistant: "claude", Task: &task}})
+	if again.Entry == nil || again.Entry.ID != res.Entry.ID {
+		t.Fatal("repeating the task added a second record")
+	}
+	if g, _ := m.Execute(ctx, "b", memory.Request{Operation: "session_get", SessionGet: &memory.SessionRefInput{SessionRef: ref}}); g.Session != nil {
+		t.Fatal("another owner read the session")
+	}
+	save := func(id, name string) error {
+		_, err := m.Execute(ctx, "a", memory.Request{Operation: "agent_save", AgentSave: &memory.AgentInput{AgentID: id, Name: name, Scope: "global", Definition: "{}"}})
+		return err
+	}
+	if err := save("agent001", "Reviewer"); err != nil {
+		t.Fatal(err)
+	}
+	if err := save("agent002", "reviewer"); !errors.Is(err, memory.ErrConflict) {
+		t.Fatalf("duplicate name: %v", err)
+	}
+	l, _ := m.Execute(ctx, "a", memory.Request{Operation: "agent_list", AgentQuery: &memory.AgentQueryInput{}})
+	if len(l.Agents) != 1 {
+		t.Fatalf("agents: %+v", l.Agents)
+	}
+	if d, _ := m.Execute(ctx, "a", memory.Request{Operation: "agent_delete", AgentRef: &memory.AgentRefInput{AgentID: "agent001"}}); !d.Deleted {
+		t.Fatal("agent not deleted")
+	}
+}

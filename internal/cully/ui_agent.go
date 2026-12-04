@@ -906,7 +906,11 @@ func (a *uiAgent) run(m *uiManager) {
 	a.mu.Lock()
 	a.runInfo = m.describeRun(a, permission, allowed, denied, mcpArgs, asks)
 	a.mu.Unlock()
-	if sys := strings.TrimSpace(a.req.appendSystem + "\n\n" + uiDiagramHint()); sys != "" {
+	// The built-in hints are single lines joined by a space, so the argument stays one line in process listings
+	// and in the test harness's attempt log; only the caller's own text may span lines.
+	hints := strings.TrimSpace(uiDiagramHint() + " " + uiQuestionHint())
+	sys := strings.TrimSpace(a.req.appendSystem + "\n\n" + hints)
+	if sys != "" {
 		args = append(args, "--append-system-prompt", sys)
 	}
 	if a.req.Model != "" {

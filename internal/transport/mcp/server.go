@@ -123,6 +123,12 @@ func toolRegistrations() []toolRegistration {
 		{name: "cully_session", description: "Start or update the current agent session with its native agent session ID, branch and an optional task name. A new task name saves one task record linked to the session; the same name again keeps or relinks that record without adding a duplicate. Omit task to keep the current link; pass clear_task to unlink it while keeping the task record.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.SessionInput) memory.Request { return memory.Request{Operation: "session", Session: &v} })
 		}},
+		{name: "cully_tasks", description: "List the owner's accepted tasks, newest first (optionally since an RFC3339 time or for one session_ref). A task spans many sessions; use cully_session_get with a session_ref for its link. Same in local and hosted mode.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+			add(server, service, identity, t.name, t.description, t.write, func(v TasksInput) memory.Request {
+				kind := "task"
+				return memory.Request{Operation: "recent", Recent: &memory.RecentInput{EntryType: &kind, SessionRef: v.SessionRef, Since: v.Since, Limit: v.Limit}}
+			})
+		}},
 		{name: "cully_session_get", description: "Get one session by its opaque session_ref, including its task.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.SessionRefInput) memory.Request {
 				return memory.Request{Operation: "session_get", SessionGet: &v}
@@ -140,7 +146,9 @@ func toolRegistrations() []toolRegistration {
 	}
 }
 
-func Handler(service memory.Service, cfg AuthConfig, path, version string) http.Handler {
+// NewServer builds the MCP server with every Cully tool registered. The streamable HTTP handler and the stdio
+// entry point serve this same server, so local and hosted modes expose identical tools.
+func NewServer(service memory.Service, cfg AuthConfig, version string) *sdk.Server {
 	server := sdk.NewServer(&sdk.Implementation{Name: "Cully", Version: version}, &sdk.ServerOptions{Instructions: "Cully provides Solo for one local owner and IC for signed-in individual contributors using shared infrastructure. Both keep memory private to its authenticated owner. Existing Team workspace tools manage explicitly authorized projects, tasks, checkpoints, review and published lessons. Private memory remains separate; never infer sharing from a note or session. At the start of substantive work, use cully_context with a focused task query and an opaque session_ref when known to get a few concise prior-work previews. Use semantic mode when text search misses, and cully_get only for a record whose full details matter. Before finishing substantive work, use cully_log to save one concise task summary with approach, outcome, issues or missed steps, and next steps. Include the opaque session_ref and native agent_session_id supplied by an installed Cully hook when available so the conversation can be resumed. When the user accepts a task, call cully_session with that session_ref and the task name. Avoid duplicate records, raw transcripts and credentials. Search before answering history questions. Remember personal context when the user asks. Local session controls use the cully CLI."})
 	identity := func(ctx context.Context, write bool) (string, error) {
 		if cfg.Mode == "none" {
@@ -175,6 +183,16 @@ func Handler(service memory.Service, cfg AuthConfig, path, version string) http.
 		}
 		t.register(t, server, service, toolIdentity)
 	}
+	return server
+}
+
+// ServeStdio serves the tools over stdin/stdout for one local owner (no sign-in: the process runs as that person).
+func ServeStdio(ctx context.Context, service memory.Service, owner, version string) error {
+	return NewServer(service, AuthConfig{Mode: "none", Owner: owner}, version).Run(ctx, &sdk.StdioTransport{})
+}
+
+func Handler(service memory.Service, cfg AuthConfig, path, version string) http.Handler {
+	server := NewServer(service, cfg, version)
 	mux := http.NewServeMux()
 	endpoint := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 256 << 10})
 	if cfg.Mode == "oauth" {
@@ -211,4 +229,11 @@ func registerWorkspace(t toolRegistration, server *sdk.Server, service memory.Se
 		out, err := service.Execute(ctx, actor, memory.Request{Operation: "workspace", Workspace: &v})
 		return nil, out, err
 	})
+}
+
+// TasksInput filters cully_tasks.
+type TasksInput struct {
+	SessionRef *string `json:"session_ref,omitempty"`
+	Since      string  `json:"since,omitempty"`
+	Limit      int     `json:"limit,omitempty"`
 }

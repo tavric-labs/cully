@@ -16,7 +16,7 @@ The browser Setup page and `cully setup` wizard described in [Set up Cully](/set
 | | Local mode | MCP mode |
 | --- | --- | --- |
 | Where memory lives | On this machine, under `~/.cully/` (the browser UI keeps its data in one SQLite file, `cully.db`) | In PostgreSQL behind the Cully MCP, shared by every machine you sign in from |
-| Recall quality | Recency and keyword (SQLite FTS5, no model call). Agents may read more context and use more tokens | Semantic recall through Mem0, checked against your live records |
+| Recall quality | Recency and keyword (SQLite FTS5, no model call), and by meaning with sqlite-vec when your agent supplies embeddings (`cully mcp serve`, see [Memory store](/memory-store)). Agents may read more context and use more tokens | Semantic recall through Mem0, checked against your live records |
 | What you deploy | Nothing. No Docker, Postgres, Mem0 or MCP server | The MCP service, the Cully service, PostgreSQL and Mem0 |
 | Who it is for | One person on a single machine | One person on many VMs, shared machines and a laptop, or a team where each person keeps private notes |
 | Effort | Lowest: install and set up | Higher: deploy and operate the services once |

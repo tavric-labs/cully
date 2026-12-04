@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Self-hosted memory service: `cully mcp serve` runs the same MCP tools as the hosted deployment over a SQLite file (`~/.cully/memory.db`) instead of PostgreSQL and Mem0, on stdio for a coding agent or on streamable HTTP with `--addr`. Text search uses FTS5, and recall ranks by meaning with sqlite-vec when the coding agent passes an `embedding` on `cully_log` and `cully_recall` (Cully never runs an embedding model; without one it falls back to text search). Adds `cully_tasks` to list accepted tasks in both modes. Releases stay `CGO_ENABLED=0`. See docs/memory-store.md.
+- Chat: when the agent needs an answer from you, the task shows a question card with the question, its choices as buttons and a box to write your own answer (Cmd/Ctrl+Enter sends). Claude tasks are told to end such a message with a single `Question:` line.
 - Task rail: a Health section gathers the counts Cully already keeps (edits, edits since the last check, checks passed and failed, the same command failing) under one word: On track, Edits not checked, Checks are old, Last check failed or Repeating a failure.
 - Task box: when what you type is the job one of your agents does, a hint under the box offers Ask @name instead (a click puts the name in front). It matches words, so it costs no tokens.
 - Insights, Savings: a new "What each kind of request cost" list splits tokens, tasks and the average per task by what the task was asked to do (feature request, debugging, question and so on).

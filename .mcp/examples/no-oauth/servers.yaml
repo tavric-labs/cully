@@ -88,6 +88,10 @@ servers:
         description: Start or update the agent session and task
         requiredTrust: medium
         sideEffect: write
+      - name: cully_tasks
+        description: List accepted tasks
+        requiredTrust: low
+        sideEffect: read
       - name: cully_session_get
         description: Get the agent session and task
         requiredTrust: low

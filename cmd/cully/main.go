@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 
+	"github.com/mcp-runtime/cully/internal/app"
 	"github.com/mcp-runtime/cully/internal/cully"
 	"golang.org/x/term"
 )
@@ -210,8 +211,21 @@ func run(args []string) error {
 	case "version", "--version", "-v":
 		fmt.Println("cully", version)
 	case "mcp":
+		if len(args) >= 2 && args[1] == "serve" {
+			fs := flag.NewFlagSet("mcp serve", flag.ContinueOnError)
+			db := fs.String("db", cully.MemoryDBPath(), "SQLite memory database")
+			owner := fs.String("owner", os.Getenv("USER"), "owner of the stored memory")
+			addr := fs.String("addr", "", "serve streamable HTTP on this address instead of stdio, for example 127.0.0.1:8080")
+			if err := fs.Parse(args[2:]); err != nil {
+				return err
+			}
+			if len(fs.Args()) != 0 {
+				return fmt.Errorf("mcp serve: unexpected arguments")
+			}
+			return app.Local(version, *db, *owner, *addr)
+		}
 		if len(args) < 2 || args[1] != "add" {
-			return fmt.Errorf("usage: cully mcp add --url URL [--agent claude|codex|cursor] [--oauth]")
+			return fmt.Errorf("usage: cully mcp serve [--db PATH] [--owner NAME] [--addr HOST:PORT] | cully mcp add --url URL [--agent claude|codex|cursor] [--oauth]")
 		}
 		fs := flag.NewFlagSet("mcp add", flag.ContinueOnError)
 		agent := fs.String("agent", "", "coding agent; default: detect configured agents")
