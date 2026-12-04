@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remove the separate `dev-workflow-rules` file flow from the Advisor's workflow-rules update: it now edits only the Cully block in your shared `dev-workflow` skill, and without that skill it does nothing and says it needs one.
 - Advisor hooks are now generic: besides the Stop check, it can propose a formatter after each edit, a guard against risky shell commands and a session-start note on how to check, each built from a fixed catalog (`cully _internal hook-run`). A background hook advisor reads each busy project's habits to pick them and write the reason, and a hook Cully added earlier is offered as an update when it goes stale. Habit tips from the coach now go through hooks.
 - The workflow-rules update edits only a Cully-marked block in your shared `dev-workflow` skill, with a diff, approval and a one-time backup. A background worker keeps each named agent's evals fresh and shows an Advisor item per agent.
 - Simplify the CLI to setup, start (also ui), run, status, update, uninstall and version. Use the browser for session history, rescue, handoffs and advice. After upgrading a self-mode installation, rerun `cully setup --local` to refresh the agent's managed stdio MCP registration.

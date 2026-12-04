@@ -277,10 +277,11 @@ func TestRestoreAgentCreatesADraftWithALedgerEntry(t *testing.T) {
 
 func TestRulesRestoreNeedsApproval(t *testing.T) {
 	m, _, _ := uiSyncSetup(t)
-	text := "---\nname: dev-workflow-rules\ndescription: How I work.\n---\n\n- Run tests before saying done.\n"
+	uiWriteSharedSkill(t, uiSharedSkillText)
+	text := "---\nname: dev-workflow\ndescription: How I work.\n---\n\n- Run tests before saying done.\n"
 	uiDB().put(uiSyncRulesNS, "rules", uiRemoteRules{Kind: "rules", Text: text, Machine: "laptop-2", At: time.Now()})
 	v, err := m.restoreRules(false, false)
-	if err != nil || v.Installed || !v.Needs || len(v.Diff) == 0 || uiRulesCurrent() != "" {
+	if err != nil || v.Installed || !v.Needs || len(v.Diff) == 0 || uiRulesCurrent() != uiSharedSkillText {
 		t.Fatalf("preview wrote: %+v %v", v, err)
 	}
 	v, err = m.restoreRules(true, false)
