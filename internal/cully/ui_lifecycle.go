@@ -258,6 +258,9 @@ func uiMakePreview(kind, name string, before, after []byte) *uiChangePreview {
 
 func (m *uiManager) rulesPreview(p *uiRulesProposal, current string) *uiChangePreview {
 	a, d := 0, 0
+	if p.Shared {
+		current = p.OldBlock
+	}
 	for _, l := range uiLineDiff(current, p.Text) {
 		switch l.Op {
 		case "+":
@@ -271,7 +274,11 @@ func (m *uiManager) rulesPreview(p *uiRulesProposal, current string) *uiChangePr
 	if current == "" {
 		sum = "Creates your workflow rules file in " + strconv.Itoa(targets) + " harness " + map[bool]string{true: "folder", false: "folders"}[targets == 1] + "."
 	}
-	return &uiChangePreview{Action: "update", Summary: sum, Changes: []uiFieldChange{{Field: "Workflow rules", Old: strconv.Itoa(len(strings.Split(strings.TrimSpace(current), "\n"))) + " lines", New: strconv.Itoa(a) + " lines added, " + strconv.Itoa(d) + " removed"}}}
+	field := "Workflow rules"
+	if p.Shared {
+		sum, field = "Updates only the block Cully maintains in your dev-workflow skill; the rest of the file is untouched. The original is kept once as SKILL.md.cully-backup.", "dev-workflow skill"
+	}
+	return &uiChangePreview{Action: "update", Summary: sum, Changes: []uiFieldChange{{Field: field, Old: strconv.Itoa(len(strings.Split(strings.TrimSpace(current), "\n"))) + " lines", New: strconv.Itoa(a) + " lines added, " + strconv.Itoa(d) + " removed"}}}
 }
 
 // uiAgentSuggestionView and uiJobSuggestionView carry the preview with the proposal JSON.

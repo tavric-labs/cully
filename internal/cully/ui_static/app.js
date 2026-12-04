@@ -3352,12 +3352,12 @@
     const proposal = p ? h('section', { class: 'lib-card coach' }, h('div', { class: 'row' }, h('b', {}, v.exists ? 'Proposed update' : 'First draft'), h('span', { class: 'faint small' }, 'written from ' + p.based + ' named sessions, ' + ago(p.created))),
       h('ul', { class: 'how' }, ...p.changes.map((c) => h('li', {}, c))),
       h('div', { class: 'difflist', role: 'region', 'aria-label': 'What would change' }, ...v.diff.map((d) => h('div', { class: 'dline ' + (d.op === '+' ? 'add' : d.op === '-' ? 'del' : '') }, h('span', { class: 'dop' }, d.op === ' ' ? '' : d.op), d.text || ' '))),
-      h('p', { class: 'faint small' }, 'Approving writes it to: ' + v.targets.map((t) => AGENT_LABEL[t.agent]).join(', ') + '. The file it replaces is kept beside it as SKILL.md.prev.'),
+      h('p', { class: 'faint small' }, (p.shared ? 'Approving changes only the Cully block in your dev-workflow skill: ' + v.targets.map((t) => t.path).join(', ') + '. The original is kept once as SKILL.md.cully-backup.' : 'Approving writes it to: ' + v.targets.map((t) => AGENT_LABEL[t.agent]).join(', ') + '. The file it replaces is kept beside it as SKILL.md.prev.')),
       h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: async () => { try { await api('/api/rules/' + p.id + '/approve', { method: 'POST' }); toast('Saved. Your harnesses will read it from now on.'); S.rulesAt = 0; again(); } catch (e) { toast(e.message, true); } } }, icon('check'), 'Approve and save'),
         h('button', { class: 'btn ghost', onclick: async () => { try { await api('/api/rules/' + p.id + '/dismiss', { method: 'POST' }); S.rulesAt = 0; again(); } catch (e) { toast(e.message, true); } } }, 'Dismiss'))) : null;
     out.replaceChildren(head(refreshBtn(again)),
-      h('p', { class: 'faint' }, 'One skill, dev-workflow-rules, that tells every harness how you work: the projects you are on, the harnesses you use, habits that help and things to avoid. Cully drafts it from your sessions and keeps it up to date, but never saves anything until you approve it. It looks about once a day, and a notification asks you to review.'),
+      h('p', { class: 'faint' }, 'Your shared dev-workflow skill, read by every harness. Cully only maintains one marked block in it, "Current work": the projects you are on, the tasks you repeat and how you do them, and what keeps failing. It drafts that block from the last 30 days of sessions, keeps everything else in the file as you wrote it, and never saves anything until you approve it. It looks about once a day, and a notification asks you to review.'),
       h('section', { class: 'lib-card' }, h('div', { class: 'row' }, h('b', {}, 'Where it lives'), askBtn),
         h('ul', { class: 'rules' }, ...v.targets.map((t) => h('li', {}, harnessChip(t.agent), h('code', { title: t.path }, t.path), h('span', { class: 'chip ' + (t.exists ? 'ok' : '') }, t.exists ? 'Saved' : 'Not created yet')))),
         v.named < v.needed ? h('p', { class: 'faint small' }, 'Cully needs ' + v.needed + ' analysed sessions to write it; ' + v.named + ' so far. Start naming sessions on the Sessions page.') : null),
@@ -4181,7 +4181,7 @@
   // The Advisor's inbox: everything Cully suggests, in one place. The Advisor decides what to
   // suggest; Agents, Background jobs and Workflow rules only show what you approved. A background
   // job is one fixed command at a set time (no model, no tokens); an agent reads and judges.
-  const SUG_LABEL = { agent: 'Agent', job: 'Background job', hook: 'Hook', coach: 'Tip', rules: 'Workflow rules', digest: 'Scouts' };
+  const SUG_LABEL = { agent: 'Agent', job: 'Background job', hook: 'Hook', coach: 'Tip', rules: 'dev-workflow skill', digest: 'Scouts' };
   async function suggestionInbox(again) {
     let list = [];
     const archived = !!S.inboxArchived;
@@ -4190,7 +4190,7 @@
     const card = (x) => {
       const acts = [];
       if (x.kind === 'job' || x.kind === 'agent') acts.push(h('a', { class: 'btn small', href: x.href }, icon('check'), x.kind === 'job' ? 'Review in Background work' : 'Review in Agents'));
-      else if (x.href && x.href !== '#/insights/advisor') acts.push(h('a', { class: 'btn ghost small', href: x.href }, 'Open ' + ({ coach: 'the page', rules: 'Workflow rules', digest: 'Scout history' }[x.kind] || '')));
+      else if (x.href && x.href !== '#/insights/advisor') acts.push(h('a', { class: 'btn ghost small', href: x.href }, 'Open ' + ({ coach: 'the page', rules: 'dev-workflow skill', digest: 'Scout history' }[x.kind] || '')));
       return h('li', { class: 'hrow' }, h('div', { class: 'hmain' }, h('div', { class: 'ht' }, h('span', { class: 'chip' }, SUG_LABEL[x.kind] || x.kind), ' ' + x.title),
         x.why ? h('p', { class: 'hdesc' }, x.why) : null, evidenceBlock(x),
         x.detail ? h('p', { class: 'faint small' }, x.detail) : null,
@@ -4629,7 +4629,7 @@
     // Things that need a decision, beyond tasks waiting for a reply.
     const extra = [];
     try { S.rules = await api('/api/rules'); S.rulesAt = Date.now(); } catch (_) { /* optional */ }
-    if (S.rules && S.rules.proposal) extra.push({ icon: 'spark', text: 'Cully drafted an update to your workflow rules and is waiting for your approval', label: 'Review', href: '#/improve/rules' });
+    if (S.rules && S.rules.proposal) extra.push({ icon: 'spark', text: 'Cully drafted an update to your dev-workflow skill and is waiting for your approval', label: 'Review', href: '#/improve/rules' });
     const drafts = agents.filter((x) => !x.approved);
     if (drafts.length) extra.push({ icon: 'check', text: drafts.length + (drafts.length === 1 ? ' agent is a draft waiting for your approval' : ' agents are drafts waiting for your approval'), label: 'Review', href: '#/agents' });
     if (proposals.length) extra.push({ icon: 'spark', text: 'Cully noticed work you repeat and proposed ' + proposals.length + (proposals.length === 1 ? ' agent' : ' agents'), label: 'Look', href: '#/agents' });
@@ -6071,7 +6071,7 @@
     for (const { a, p } of pendingAsks()) keys.set('perm:' + p.id, [a.title + ' asks to use ' + p.tool, (p.risk === 'high' ? 'High risk: ' : '') + (p.summary || '').slice(0, 120), '#/task/' + a.id]);
     for (const g of S.advice || []) for (const x of g.advice) if (!x.applied && !x.dismissed) keys.set('adv:' + x.id, ['New advice for ' + g.agentTitle, x.text, '#/insights/advisor']);
     if (memoryMode() === 'mcp') for (const m of mcpNeeding()) keys.set('auth:' + m.agent, ['Cully MCP needs sign-in', 'for ' + AGENT_NAMES[m.agent], '#/setup']);
-    if (S.rules && S.rules.proposal) keys.set('rules:' + S.rules.proposal.id, ['Review your workflow rules', 'Cully drafted an update to dev-workflow-rules from your recent sessions. Nothing is saved until you approve it.', '#/improve/rules']);
+    if (S.rules && S.rules.proposal) keys.set('rules:' + S.rules.proposal.id, ['Review your dev-workflow skill', 'Cully drafted an update to your dev-workflow skill from your recent sessions. Nothing is saved until you approve it.', '#/improve/rules']);
     return keys;
   }
   function checkAttention() {
