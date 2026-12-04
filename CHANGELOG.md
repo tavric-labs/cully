@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.34.1
+
 - Remove unused styles for the browser header's retired More menu.
 
 ## 0.34.0
