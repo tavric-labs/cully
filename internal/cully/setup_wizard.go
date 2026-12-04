@@ -19,9 +19,9 @@ type SetupWizardOptions struct {
 	Out         io.Writer
 	Mode        string // "local" or "mcp" when a flag already chose and applied it; empty asks
 	MCPURL      string
-	NoInterview bool     // skip the rules questions
+	NoInterview bool     // skip the dev-workflow questions
 	AnswersFile string   // answer from a file instead of asking
-	Yes         bool     // approve the proposed rules without asking
+	Yes         bool     // approve the proposed dev-workflow changes without asking
 	Repos       []string // projects to learn commands and conventions from, besides the folders in your sessions
 	Index       bool     // read this machine's sessions first (off in tests)
 	// Install puts Cully into the detected agents after the mode is chosen;
@@ -57,7 +57,7 @@ func (w *wizard) ask(prompt string) string {
 	return strings.TrimSpace(line)
 }
 
-// RunSetupWizard walks the user through harnesses, mode, the rules interview,
+// RunSetupWizard walks the user through harnesses, mode, the dev-workflow interview,
 // the approval and the suggestions.
 func RunSetupWizard(o SetupWizardOptions) error {
 	if o.In == nil {
@@ -94,9 +94,9 @@ func (w *wizard) harnesses() {
 			continue
 		}
 		any = true
-		link := "rules not linked yet"
+		link := "dev-workflow not linked yet"
 		if h.Linked {
-			link = "rules linked"
+			link = "dev-workflow linked"
 		}
 		ver := ""
 		if h.Version != "" {
@@ -160,7 +160,7 @@ func (w *wizard) chooseMode() error {
 }
 
 func (w *wizard) rules() (skipped bool, err error) {
-	w.say("\nStep 3. Your dev-workflow rules")
+	w.say("\nStep 3. Your dev-workflow skill")
 	if w.o.NoInterview {
 		w.say("  Skipped (--no-interview).")
 		return !setupRulesExist(), nil
@@ -170,7 +170,7 @@ func (w *wizard) rules() (skipped bool, err error) {
 		return false, err
 	}
 	if len(answers) == 0 {
-		w.say("  No answers were given, so no rules were written.")
+		w.say("  No answers were given, so nothing was written to your dev-workflow skill.")
 		return !setupRulesExist(), nil
 	}
 	p, err := w.e.Propose(answers)
@@ -213,7 +213,7 @@ func (w *wizard) rules() (skipped bool, err error) {
 	for _, n := range res.Notes {
 		w.say("  Note: %s", n)
 	}
-	w.say("  Restart your coding agents so they read the rules.")
+	w.say("  Restart your coding agents so they read the dev-workflow skill.")
 	return false, nil
 }
 

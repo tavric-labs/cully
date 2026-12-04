@@ -517,7 +517,7 @@ Lifecycle: agents and proposals are active, stale or archived, and can be pinned
 
 ## Setup
 
-A guided Setup page, new in the next release, walks you through mode, the dev-workflow rules and suggestions. See [Set up Cully](/setup) and [One machine or many?](/choose-a-mode).
+A guided Setup page, new in the next release, walks you through mode, the dev-workflow skill and suggestions. See [Set up Cully](/setup) and [One machine or many?](/choose-a-mode).
 
 
 ## Factory mode

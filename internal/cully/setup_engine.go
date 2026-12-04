@@ -138,7 +138,7 @@ func (e *setupEngine) State() setupState {
 			Detail: fmt.Sprintf("%d of %d installed agents have the Cully skill.", withSkill, installed)},
 		{ID: "mode", Title: "Choose how Cully runs", Done: mode != "",
 			Detail: map[string]string{"": "Not chosen yet: local mode for one machine, MCP mode for many.", "local": "Local mode: history and recall stay on this machine.", "mcp": "MCP mode: agents share one Cully MCP service."}[mode]},
-		{ID: "rules", Title: "Write your dev-workflow rules", Done: rules.Exists || skipped,
+		{ID: "rules", Title: "Set up your dev-workflow skill", Done: rules.Exists || skipped,
 			Detail: setupRulesDetail(rules, skipped, linked, installed)},
 		{ID: "suggest", Title: "Review suggested agents and background jobs", Done: uiDB().metaGet(metaSetupDone) == "1",
 			Detail: fmt.Sprintf("Based on %d sessions.", sess.Count)},
@@ -149,27 +149,30 @@ func (e *setupEngine) State() setupState {
 func setupRulesDetail(r setupRulesInfo, skipped bool, linked, installed int) string {
 	switch {
 	case r.Exists:
-		return fmt.Sprintf("Rules written (%d lines) and linked into %d of %d installed agents.", r.Lines, linked, installed)
+		return fmt.Sprintf("dev-workflow skill ready (%d lines) and linked into %d of %d installed agents.", r.Lines, linked, installed)
 	case skipped:
-		return "You chose to skip the rules."
+		return "You chose to skip the dev-workflow questions."
 	}
-	return "No rules yet: answer a few questions, or skip them."
+	return "No dev-workflow answers yet: answer a few questions, or skip them."
 }
 
 func setupRulesExist() bool { return setupRules().Exists }
 
 func setupRules() setupRulesInfo {
-	src := workflowSkillPath()
-	text, path := "", src
-	if b, err := os.ReadFile(src); err == nil {
+	path := existingWorkflowSkill()
+	if path == "" {
+		return setupRulesInfo{Path: workflowSkillPath()}
+	}
+	text := ""
+	if b, err := os.ReadFile(path); err == nil {
 		text = string(b)
-	} else if p := existingWorkflowSkill(); p != "" {
-		if b, err := os.ReadFile(p); err == nil {
-			text, path = string(b), p
-		}
 	}
 	info := setupRulesInfo{Path: path}
 	if text == "" {
+		return info
+	}
+	// The minimal starter with an empty Cully block is not a written skill yet.
+	if starter, err := workflowTemplate.ReadFile("workflow_template/SKILL.md"); err == nil && text == string(starter) {
 		return info
 	}
 	info.Exists = true

@@ -135,15 +135,15 @@ func (e *setupEngine) learnHabits(sessions int) ([]string, string) {
 	return habits, fmt.Sprintf("Found %d habit(s) in %d recent prompts. ", len(habits), len(prompts))
 }
 
-// redraftInBackground starts the drafter so the owner gets a new dev-workflow-rules
+// redraftInBackground starts the drafter so the owner gets a new dev-workflow block
 // to review, and says so. It never writes the skill: approval does that.
 func (e *setupEngine) redraftInBackground() string {
 	lib := e.m.sessionLibrary()
 	if lib.Totals.Analyzed < uiRulesMinNamed {
-		return "Name at least five sessions to let Cully redraft your rules from them."
+		return "Name at least five sessions to let Cully redraft your dev-workflow block from them."
 	}
 	go func() { _, _ = e.m.rulesPropose() }()
-	return "Cully is redrafting your dev-workflow-rules in the background; you will be asked to approve it."
+	return "Cully is redrafting your dev-workflow block in the background; you will be asked to approve it."
 }
 
 // learnedForDrafter is what the drafter is told about the interview.

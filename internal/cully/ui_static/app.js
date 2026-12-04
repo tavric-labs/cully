@@ -4733,7 +4733,7 @@
     if (window.CullySync && st.mode === 'mcp') todo.push(row(window.CullySync.synced(), 'Sync from your Cully memory', 'Find session summaries and settings from your other machines.', go('Open sync', 'sync')));
     if (!st.mode) todo.push(row(false, 'Choose where memory lives', 'This computer, or a shared Cully server.', go('Choose', 'mode', true)));
     if (pending) todo.push(row(false, 'Review your drafted rules', 'Nothing is saved until you approve.', go('Review', 'review', true)));
-    else if (!rules.exists) todo.push(row(false, 'Write your workflow rules', 'A short interview; you approve the result.', go('Start', 'rules', true)));
+    else if (!rules.exists) todo.push(row(false, 'Set up your dev-workflow skill', 'A short interview; you approve the result.', go('Start', 'rules', true)));
     if (unlinked.length) todo.push(row(false, 'Link rules to ' + unlinked.map((x) => x.name).join(', '), 'Linking happens when you approve your rules.', go('Open rules', pending ? 'review' : 'rules', !todo.length)));
     if (!hs.some((x) => x.installed)) todo.push(row(false, 'Install a coding agent', 'Claude Code, Codex or Cursor was not found on this machine.'));
     const done = [];
@@ -4791,7 +4791,7 @@
           h('a', { class: 'linkbtn', href: SETUP_DOCS, target: '_blank', rel: 'noopener' }, icon('external'), 'How to deploy it')))));
   }
 
-  // 3. Rules interview
+  // 3. dev-workflow interview
   function suQs() { return (SU.interview && SU.interview.questions) || []; }
   function suValue(q) {
     if (SU.ans[q.id] !== undefined) return SU.ans[q.id] === null ? '' : SU.ans[q.id];
@@ -4805,7 +4805,7 @@
       analyse.disabled = true; analyse.textContent = 'Reading your sessions…';
       await loadInterview('/api/setup/interview/analyse', true);
     } }, icon('spark'), 'Analyse my sessions');
-    if (!qs.length) return h('div', {}, h('h2', {}, 'Rules interview'), h('p', { class: 'faint' }, 'There are no questions yet. You can skip this step.'), h('div', { class: 'row' }, analyse));
+    if (!qs.length) return h('div', {}, h('h2', {}, 'dev-workflow interview'), h('p', { class: 'faint' }, 'There are no questions yet. You can skip this step.'), h('div', { class: 'row' }, analyse));
     SU.qi = Math.min(Math.max(SU.qi, 0), qs.length - 1);
     const q = qs[SU.qi];
     const t = W.tally(qs, SU.ans);
@@ -4815,8 +4815,8 @@
     field.value = suValue(q);
     const go = (v) => { if (v !== undefined) SU.ans[q.id] = v; if (SU.qi < qs.length - 1) { SU.qi++; drawSetupPage(); const nf = document.querySelector('.su-q textarea, .su-q select'); if (nf) nf.focus({ preventScroll: true }); } else drawSetupPage(); };
     const last = SU.qi === qs.length - 1;
-    return h('div', {}, h('h2', {}, 'Rules interview'),
-      h('p', { class: 'su-lead' }, 'Answer, edit or skip each question about what you work on and how you like agents to behave. Cully saves the answers as your dev-workflow-rules skill, which every coding tool reads. Analyse my sessions refreshes the questions from your own prompts. You review everything before it is saved.'),
+    return h('div', {}, h('h2', {}, 'dev-workflow interview'),
+      h('p', { class: 'su-lead' }, 'Answer, edit or skip each question about what you work on and how you like agents to behave. Cully saves the answers in the Cully block of your dev-workflow skill, which every coding tool reads; the rest of the skill stays yours. Analyse my sessions refreshes the questions from your own prompts. You review everything before it is saved.'),
       SU.interview.note ? h('p', { class: 'su-ev' }, icon('spark'), SU.interview.note) : null,
       h('div', { class: 'row su-prog' }, h('span', { class: 'pill' }, W.progress(SU.qi, qs.length)), h('span', { class: 'faint small' }, t.answered + ' answered, ' + t.skipped + ' skipped'), h('span', { class: 'sp' }), analyse),
       h('div', { class: 'su-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(qs.length), 'aria-valuenow': String(SU.qi + 1) }, (() => { const i = h('i', {}); i.style.width = Math.round(((SU.qi + 1) / qs.length) * 100) + '%'; return i; })()),
@@ -4833,7 +4833,7 @@
           h('span', { class: 'sp' }),
           h('button', { class: 'btn ghost', disabled: SU.qi === 0, onclick: () => { SU.qi--; drawSetupPage(); } }, 'Back'))),
       h('div', { class: 'su-dots' }, ...qs.map((x, i) => { const a = SU.ans[x.id]; const b = h('button', { class: 'su-dot' + (i === SU.qi ? ' on' : '') + (a === null ? ' skip' : typeof a === 'string' ? ' got' : ''), title: x.text, 'aria-label': 'Question ' + (i + 1), onclick: () => { SU.qi = i; drawSetupPage(); } }); return b; })),
-      h('div', { class: 'row' }, h('button', { class: last ? 'btn' : 'btn ghost', disabled: SU.busy === 'propose', onclick: (e) => { if (SU.busy) return; e.currentTarget.disabled = true; e.currentTarget.textContent = 'Building your rules…'; suPropose(); } }, 'Build my rules from these answers')));
+      h('div', { class: 'row' }, h('button', { class: last ? 'btn' : 'btn ghost', disabled: SU.busy === 'propose', onclick: (e) => { if (SU.busy) return; e.currentTarget.disabled = true; e.currentTarget.textContent = 'Building your dev-workflow changes…'; suPropose(); } }, 'Build my dev-workflow changes from these answers')));
   }
   async function suPropose() {
     SU.busy = 'propose'; SU.err = '';
@@ -4847,16 +4847,16 @@
     const W = window.CullySetup;
     if (SU.approved) {
       const a = SU.approved;
-      return h('div', {}, h('h2', {}, 'Rules approved'), h('div', { class: 'su-card' }, h('p', {}, 'Your dev-workflow rules were saved' + ((a.linked || []).length ? ' and linked to ' + a.linked.join(', ') + '.' : '.')),
+      return h('div', {}, h('h2', {}, 'dev-workflow approved'), h('div', { class: 'su-card' }, h('p', {}, 'Your dev-workflow skill was updated' + ((a.linked || []).length ? ' and linked to ' + a.linked.join(', ') + '.' : '.')),
         a.path ? h('p', { class: 'faint small su-path' }, 'Source file: ' + a.path) : null,
         (a.linked || []).length ? h('div', { class: 'row' }, ...a.linked.map((x) => h('span', { class: 'pill done' }, icon('check'), x))) : h('p', { class: 'faint small' }, 'No coding tool was linked because none is installed. Install Claude Code, Codex or Cursor, then run cully setup again.')),
         h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => goStep('') }, 'Back to checklist')));
     }
     const p = SU.proposal;
-    if (!p) return h('div', {}, h('h2', {}, 'Review and approve'), h('p', { class: 'su-lead' }, 'There is no proposal yet. Answer or skip the interview questions, then build your rules from them.'),
+    if (!p) return h('div', {}, h('h2', {}, 'Review and approve'), h('p', { class: 'su-lead' }, 'There is no proposal yet. Answer or skip the interview questions, then build your dev-workflow changes from them.'),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => goStep('rules') }, 'Go to the interview')));
     const rows = W.collapseDiff(p.diff, 2);
-    const view = h('div', { class: 'su-diff', role: 'table', 'aria-label': 'Proposed changes to your rules' }, ...rows.map((r) => r.t === 'fold'
+    const view = h('div', { class: 'su-diff', role: 'table', 'aria-label': 'Proposed changes to your dev-workflow skill' }, ...rows.map((r) => r.t === 'fold'
       ? h('div', { class: 'su-dl fold', role: 'row' }, h('span', { class: 'su-dm' }, ''), h('span', {}, r.n + ' unchanged ' + (r.n === 1 ? 'line' : 'lines')))
       : h('div', { class: 'su-dl ' + r.t, role: 'row' }, h('span', { class: 'su-dm' }, r.t === 'add' ? '+' : r.t === 'del' ? '-' : ''), h('span', {}, r.l || ' '))));
     const approve = h('button', { class: 'btn', onclick: async () => {

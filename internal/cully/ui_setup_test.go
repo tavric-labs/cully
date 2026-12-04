@@ -11,7 +11,7 @@ func TestSetupPageIsWired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"name: 'setup'", "'#/setup'", "/api/setup/state", "/api/setup/rules/approve", "Choose where memory lives", "Back to checklist", "Choose a mode", "Rules interview", "Review and approve", "What Cully could do for you", "Approve and link to my coding tools", "Setup is not finished."} {
+	for _, want := range []string{"name: 'setup'", "'#/setup'", "/api/setup/state", "/api/setup/rules/approve", "Choose where memory lives", "Back to checklist", "Choose a mode", "dev-workflow interview", "Review and approve", "What Cully could do for you", "Approve and link to my coding tools", "Setup is not finished."} {
 		if !strings.Contains(string(app), want) {
 			t.Errorf("app.js lacks %q", want)
 		}

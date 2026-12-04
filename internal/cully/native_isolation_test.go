@@ -51,8 +51,8 @@ func TestSetupLeavesDirectNativeSessionsUntouched(t *testing.T) {
 		if err != nil || !strings.Contains(string(b), "<!-- cully:skill:managed -->") {
 			t.Errorf("%s is missing the discoverable Cully skill: %v", dir, err)
 		}
-		if _, err := os.Lstat(filepath.Join(home, dir, "skills", "dev-workflow-rules")); !os.IsNotExist(err) {
-			t.Errorf("%s/skills/dev-workflow-rules is visible to native sessions: %v", dir, err)
+		if _, err := os.Lstat(filepath.Join(home, dir, "skills", "dev-workflow")); !os.IsNotExist(err) {
+			t.Errorf("%s/skills/dev-workflow is visible to native sessions: %v", dir, err)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(home, ".codex", "AGENTS.md")); !os.IsNotExist(err) {

@@ -10,7 +10,7 @@ claude_dir="$1" codex_dir="$2" cursor_dir="$3"
 test -f "$codex_dir/.cully-runtime/skills/cully/SKILL.md"
 for dir in "$claude_dir" "$codex_dir" "$cursor_dir"; do
   [[ -d "$dir" ]] || continue
-  test ! -e "$dir/skills/dev-workflow-rules"
+  test ! -e "$dir/skills/dev-workflow"
   if [[ -d "$dir/.cully-runtime" ]]; then
     if [[ "${CULLY_E2E_PUBLISHED_CLI:-false}" != true ]]; then
       test -f "$dir/skills/cully/SKILL.md"

@@ -25,8 +25,8 @@ If setup is not done yet, the UI sends you to its Setup page. Prefer the termina
 
 1. **Welcome and check.** Cully looks for the agents you have installed and for an existing configuration.
 2. **Mode.** Choose self mode (one machine: a SQLite file, no servers) or hosted mode (many machines: the MCP service, the Cully service, Postgres and Mem0). See [One machine or many?](/choose-a-mode).
-3. **Rules interview.** Cully asks a few questions about how you work. Answer or skip each one. Answers are prefilled from an analysis of your sessions.
-4. **Review and approve.** Cully shows the rules it will write as a diff. Nothing is written until you approve.
+3. **dev-workflow interview.** Cully asks a few questions about how you work. Answer or skip each one. Answers are prefilled from an analysis of your sessions.
+4. **Review and approve.** Cully shows the change it will make to the Cully block of your dev-workflow skill as a diff. Nothing is written until you approve.
 5. **Suggestions.** Cully shows your session count, time and token use, and suggests agents and background jobs you could add.
 6. **Done.**
 
@@ -36,7 +36,7 @@ If setup is not done yet, the UI sends you to its Setup page. Prefer the termina
 cully setup
 ```
 
-On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully _internal mcp-stdio` over stdio in each agent, with memory in `~/.cully/memory.db`; no Docker, no servers) and `--yes` (apply without a prompt). Two flags are new: `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
+On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully _internal mcp-stdio` over stdio in each agent, with memory in `~/.cully/memory.db`; no Docker, no servers) and `--yes` (apply without a prompt). Two flags are new: `--no-interview` skips the dev-workflow questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
 
 ## What each mode registers
 
@@ -50,7 +50,7 @@ Setup keeps your own settings, never overwrites a different `cully` entry (it st
 
 ## Where things live
 
-Setup reuses an existing user-level `dev-workflow` skill. It uses `~/.cully/skills/dev-workflow-rules/SKILL.md` if you have no `dev-workflow` skill. Setup links it into the skills folder of each harness you use: `~/.claude/skills`, `~/.codex/skills` and Cursor's skills folder. Edit the one file and every harness sees the change.
+Setup reuses an existing user-level `dev-workflow` skill. Setup writes only a marked Cully block inside it, and keeps the original once as `SKILL.md.cully-backup`. If you have no `dev-workflow` skill, setup creates a minimal one with an empty Cully block at `~/.cully/skills/dev-workflow/SKILL.md`. Setup links the skill into the skills folder of each harness you use: `~/.claude/skills`, `~/.codex/skills` and Cursor's skills folder. Edit the one file and every harness sees the change. Text outside the Cully block is yours and is never touched.
 
 ## Approval and rollback
 

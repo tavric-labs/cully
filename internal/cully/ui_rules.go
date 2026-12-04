@@ -21,7 +21,6 @@ import (
 // dev-workflow skill Cully does nothing and asks you to create one.
 
 const (
-	uiRulesName       = "dev-workflow-rules"
 	uiRulesMax        = 12000
 	uiRulesMinNamed   = 5
 	uiRulesEvery      = 24 * time.Hour
@@ -70,8 +69,8 @@ var uiRulesMu sync.Mutex
 
 // uiRulesTargets lists the shared dev-workflow skill, or nothing when there is none.
 func uiRulesTargets() []uiRulesTarget {
-	src := workflowSkillPath()
-	if src == legacyWorkflowSkillPath() {
+	src := existingWorkflowSkill()
+	if src == "" {
 		return nil
 	}
 	if real, err := filepath.EvalSymlinks(src); err == nil {
@@ -159,7 +158,7 @@ func uiLineDiff(a, b string) []uiDiffLine {
 }
 
 var uiRulesSecret = regexp.MustCompile(`(?i)(token|secret|passw(or)?d|api[_-]?key)\s*[:=]\s*\S{8,}|sk-[A-Za-z0-9]{20,}|://[^/\s:@]+:[^@\s]+@|-----BEGIN [A-Z ]*PRIVATE KEY`)
-var workflowNameLine = regexp.MustCompile(`(?m)^name:[ \t]*dev-workflow(?:-rules)?[ \t]*$`)
+var workflowNameLine = regexp.MustCompile(`(?m)^name:[ \t]*dev-workflow[ \t]*$`)
 
 // uiValidRules checks that a proposed file is a usable skill and holds no secret.
 func uiValidRules(text string) error {
@@ -273,8 +272,8 @@ func uiValidBlock(body string) error {
 // uiSharedSkill reports the real path of the shared dev-workflow skill, or ""
 // when there is none. The path must stay in the home folder.
 func uiSharedSkill() (string, error) {
-	src := workflowSkillPath()
-	if src == legacyWorkflowSkillPath() {
+	src := existingWorkflowSkill()
+	if src == "" {
 		return "", nil
 	}
 	real, err := filepath.EvalSymlinks(src)
@@ -490,26 +489,40 @@ func (m *uiManager) rulesApprove(id string) ([]uiRulesTarget, error) {
 // rulesApproveShared replaces only the Cully block of the shared dev-workflow
 // skill. The file is read again now, so edits made since the draft are kept.
 func (m *uiManager) rulesApproveShared(p *uiRulesProposal) ([]uiRulesTarget, error) {
-	if err := uiValidBlock(p.Block); err != nil {
-		return nil, err
-	}
-	real, err := uiSharedSkill()
+	real, old, next, err := uiWriteBlock(p.Block)
 	if err != nil {
 		return nil, err
+	}
+	p.State = "approved"
+	uiWriteRulesProposal(p)
+	m.ledgerRules(old, next, "proposal:"+p.ID)
+	return []uiRulesTarget{{Agent: "shared", Path: real, Exists: true}}, nil
+}
+
+// uiWriteBlock sets the Cully block of the shared dev-workflow skill to block
+// and returns the file's real path with its text before and after. The file is
+// read again now so later edits are kept, and its original is backed up once.
+func uiWriteBlock(block string) (real, old, next string, err error) {
+	if err := uiValidBlock(block); err != nil {
+		return "", "", "", err
+	}
+	real, err = uiSharedSkill()
+	if err != nil {
+		return "", "", "", err
 	}
 	if real == "" {
-		return nil, errors.New(uiNeedsSkillMsg)
+		return "", "", "", errors.New(uiNeedsSkillMsg)
 	}
-	old, err := os.ReadFile(real)
+	oldb, err := os.ReadFile(real)
 	if err != nil {
-		return nil, err
+		return "", "", "", err
 	}
-	next, err := uiApplyBlock(string(old), p.Block)
+	next, err = uiApplyBlock(string(oldb), block)
 	if err != nil {
-		return nil, err
+		return "", "", "", err
 	}
-	if err := uiBackupOnce(real, old); err != nil {
-		return nil, err
+	if err := uiBackupOnce(real, oldb); err != nil {
+		return "", "", "", err
 	}
 	mode := os.FileMode(0o644)
 	if st, err := os.Stat(real); err == nil {
@@ -518,7 +531,7 @@ func (m *uiManager) rulesApproveShared(p *uiRulesProposal) ([]uiRulesTarget, err
 	tmp := real + ".cully-tmp"
 	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, mode)
 	if err != nil {
-		return nil, err
+		return "", "", "", err
 	}
 	_, werr := f.WriteString(next)
 	if cerr := f.Close(); werr == nil {
@@ -529,12 +542,9 @@ func (m *uiManager) rulesApproveShared(p *uiRulesProposal) ([]uiRulesTarget, err
 	}
 	if werr != nil {
 		_ = os.Remove(tmp)
-		return nil, errors.New("could not write the file")
+		return "", "", "", errors.New("could not write the file")
 	}
-	p.State = "approved"
-	uiWriteRulesProposal(p)
-	m.ledgerRules(string(old), next, "proposal:"+p.ID)
-	return []uiRulesTarget{{Agent: "shared", Path: real, Exists: true}}, nil
+	return real, string(oldb), next, nil
 }
 
 func (m *uiManager) rulesDismiss(id string) error {
