@@ -53,7 +53,7 @@ func goalAgent(t *testing.T, out string) (*uiManager, *uiAgent, *uiAdviceAdvisor
 	return m, a, adv
 }
 
-func TestGoalIsSetFromTheFirstPromptAndSmallChangesApplyAtOnce(t *testing.T) {
+func TestGoalIsSetFromTheFirstPromptAndEveryChangeWaitsForAccept(t *testing.T) {
 	_, a, adv := goalAgent(t, "CHANGE|small\nGOAL|Make login stricter\nDONE|login tests pass\nADD|keep the API\nWHY|first request")
 	uiWaitFor(t, "goal", func() bool { return a.goalSnapshot().Done != "" })
 	g := a.goalSnapshot()
@@ -67,10 +67,16 @@ func TestGoalIsSetFromTheFirstPromptAndSmallChangesApplyAtOnce(t *testing.T) {
 	if _, err := a.submit("also support Codex", ""); err != nil {
 		t.Fatal(err)
 	}
-	uiWaitFor(t, "small change", func() bool { return len(a.goalSnapshot().Reqs) == 2 })
+	uiWaitFor(t, "ask", func() bool { return a.goalSnapshot().Ask != nil })
 	g = a.goalSnapshot()
-	if g.Ask != nil || g.Version < 2 {
-		t.Fatalf("a small change should not ask: %+v", g)
+	if len(g.Reqs) != 1 {
+		t.Fatalf("a change must not apply itself: %+v", g)
+	}
+	if err := a.goalDecide(g.Ask.ID, "accept"); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.goalSnapshot().Reqs) != 2 {
+		t.Fatal("accepting did not apply the change")
 	}
 	if err := a.goalUndo(); err != nil {
 		t.Fatal(err)

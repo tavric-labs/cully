@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Every change to a task's living goal now waits for you: after you add something, the chat shows the updated goal with Update the goal / Keep the old goal, instead of applying small changes silently. The dev-workflow watcher worker is described as the one agent watching sessions for both the dev-workflow block and goal changes.
 - `cully ui --mode subscription|api|login|auto` chooses how Claude agents sign in, with `--token-file` for an env file that holds `CLAUDE_CODE_OAUTH_TOKEN_N` subscription tokens and an `ANTHROPIC_API_KEY` under commented headings. A chosen mode fails fast when its secret is missing and ignores the others. `--tokens` still works.
 - Remove the separate `dev-workflow-rules` file flow from the Advisor's workflow-rules update: it now edits only the Cully block in your shared `dev-workflow` skill, and without that skill it does nothing and says it needs one.
 - Advisor hooks are now generic: besides the Stop check, it can propose a formatter after each edit, a guard against risky shell commands and a session-start note on how to check, each built from a fixed catalog (`cully _internal hook-run`). A background hook advisor reads each busy project's habits to pick them and write the reason, and a hook Cully added earlier is offered as an update when it goes stale. Habit tips from the coach now go through hooks.

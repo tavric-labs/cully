@@ -284,16 +284,13 @@ func (a *uiAgent) applyGoalChange(kind string, next uiGoalState, why, from strin
 		why = "the goal changed"
 	}
 	a.mu.Lock()
-	// A small change only adds. Anything that would take away from the goal you set (rewording the job,
-	// dropping a requirement, changing what done means) waits for you, whatever the model called it.
-	if kind == "small" && !first && uiGoalRemoves(a.goal.uiGoalState, next) {
-		kind = "big"
-	}
-	if kind == "big" && !first {
+	// Once the first prompt has set the goal, every change waits for the person: the card shows the updated goal
+	// and they accept it or keep the one they had. Nothing rewrites the goal behind their back.
+	if !first {
 		a.goal.Ask = &uiGoalAsk{ID: uiNewID(), Why: why, Proposed: next, From: from}
 		id := a.goal.Ask.ID
 		a.mu.Unlock()
-		a.add(uiEvent{Kind: "goal", Tool: "ask", ID: id, Text: "This changes the goal: " + why + ". Update the goal, or keep the one you had?"})
+		a.add(uiEvent{Kind: "goal", Tool: "ask", ID: id, Text: "Updated goal: " + next.Main + " (" + why + "). Update the goal, or keep the one you had?"})
 		return
 	}
 	a.setGoalLocked(next, why, from, kind == "small" && !first)

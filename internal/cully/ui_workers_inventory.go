@@ -407,8 +407,8 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 			}
 			rc.Did(itoaPlural(n, "proposal"))
 		}})
-	r.Register(workerSpec{ID: "rules-draft", Label: "Workflow rules draft", Process: "page", Class: workerCheap, Every: uiRulesEvery, Budget: 40000, Typical: 5000, Version: "1",
-		Does: "Drafts an update to the Cully block in your dev-workflow skill (active projects, repeated tasks, what keeps failing) and shows exactly what would change.", Why: "Every agent should know how you work, and the rules drift as you do.",
+	r.Register(workerSpec{ID: "rules-draft", Label: "dev-workflow watcher", Process: "page", Class: workerCheap, Every: uiRulesEvery, Budget: 40000, Typical: 5000, Version: "1",
+		Does: "Watches your sessions and drafts an update to the Cully block in your dev-workflow skill (what you are working on and how, repeated tasks, what keeps failing), showing exactly what would change. Goal changes you type into a task come from the same watching: each one is shown as an updated goal for you to accept or keep.", Why: "Every agent should know how you work, and the rules drift as you do.",
 		Schedule: "At most once a day, after 5 more sessions have been named", Harnesses: "Edits only the Cully block of your shared dev-workflow skill, which every harness reads. Does nothing without that skill.",
 		Inv: workerInv{Trigger: "The 2 minute tick, when 24 hours and 5 new sessions have passed", Reads: "The current Cully block, folder and tool counts, and up to 25 session lines", Sends: "Those, redacted, about 5,000 tokens", Writes: "One draft waiting for approval; nothing is written to your dev-workflow skill until you approve",
 			Fails: "Tries again at the next tick, then backs off. A draft that is the same as, or nearly the same as, one you turned down is dropped", Pause: "Pause new work or Pause background analysis"},
