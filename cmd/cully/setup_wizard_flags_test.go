@@ -46,11 +46,11 @@ func TestSetupLocalWithAnswersFileWritesRulesWithoutATerminal(t *testing.T) {
 	if err := runSetup([]string{"--local", "--agent", "claude", "--answers", answers, "--yes"}); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(home, ".cully", "skills", "dev-workflow-rules", "SKILL.md"))
+	b, err := os.ReadFile(filepath.Join(home, ".cully", "skills", "dev-workflow", "SKILL.md"))
 	if err != nil || !strings.Contains(string(b), "- Test command: make test") || strings.Contains(string(b), "Review") {
 		t.Fatalf("%v %s", err, b)
 	}
-	if fi, err := os.Lstat(filepath.Join(home, "claude", "skills", "dev-workflow-rules")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+	if fi, err := os.Lstat(filepath.Join(home, "claude", "skills", "dev-workflow")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("claude is not linked: %v", err)
 	}
 }

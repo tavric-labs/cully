@@ -95,9 +95,6 @@ func installMemorySkill(target string) error {
 	default:
 		return fmt.Errorf("unknown skill target %q", target)
 	}
-	if !setupRulesLinked() { // rules the user approved in setup stay linked
-		removeWorkflowLink(filepath.Join(dir, "skills", "dev-workflow-rules"))
-	}
 	for _, path := range []string{
 		filepath.Join(dir, "skills", "cully", "SKILL.md"),
 		runtimeSkillPath(target),

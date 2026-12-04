@@ -8,7 +8,7 @@ metadata:
 <!-- cully:skill:managed -->
 # Cully
 
-Use the installed `dev-workflow` skill for task scoping, approvals, verification and close-out. Follow the active project's instructions. If the account still uses `dev-workflow-rules`, use that profile. Cully supplies session evidence and authenticated project memory.
+Use the installed `dev-workflow` skill for task scoping, approvals, verification and close-out. Follow the active project's instructions. Cully supplies session evidence and authenticated project memory.
 
 ## Session controls
 

@@ -33,29 +33,26 @@ func TestWorkflowOnboardingInstallsStarterWithoutAsking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"name: dev-workflow-rules", "do not grant tool access", "## Infrastructure", "<!--"} {
+	for _, want := range []string{"name: dev-workflow\n", "description:", uiBlockStart, uiBlockEnd} {
 		if !strings.Contains(string(data), want) {
 			t.Fatalf("starter missing %q", want)
 		}
 	}
-	for _, ref := range []string{"codebases.md", "workflow.md", "infrastructure.md"} {
-		info, err := os.Stat(filepath.Join(filepath.Dir(workflowSkillPath()), "references", ref))
-		if err != nil || info.Mode().Perm() != 0600 {
-			t.Fatalf("reference %s: %v", ref, err)
-		}
+	if _, _, _, found, err := uiSplitBlock(string(data)); !found || err != nil || strings.Contains(string(data), "references") {
+		t.Fatalf("starter must hold only an empty Cully block: %v", err)
 	}
-	if _, err := os.ReadFile(filepath.Join(CodexConfigDir(), ".cully-runtime", "skills", "dev-workflow-rules", "SKILL.md")); err != nil {
+	if _, err := os.ReadFile(filepath.Join(CodexConfigDir(), ".cully-runtime", "skills", "dev-workflow", "SKILL.md")); err != nil {
 		t.Fatalf("agent link: %v", err)
 	}
 	if state, _ := os.ReadFile(workflowOnboardingState()); string(state) != "created\n" {
 		t.Fatalf("state = %q", state)
 	}
 	context := workflowAdvisorContext()
-	if strings.Contains(context, "HOW TO USE") || strings.Contains(context, "Example:") || !strings.Contains(context, "Work and responsibilities") {
+	if strings.Contains(context, "cully:workflow") || !strings.Contains(context, "Current work") {
 		t.Fatalf("hint comments must not reach the advisor: %q", context)
 	}
 	// Running again, or after the user edits, never overwrites their skill.
-	edited := []byte("---\nname: dev-workflow-rules\n---\nstaging-vm is read only\n")
+	edited := []byte("---\nname: dev-workflow\n---\nstaging-vm is read only\n")
 	if err := os.WriteFile(workflowSkillPath(), edited, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +67,7 @@ func TestWorkflowOnboardingInstallsStarterWithoutAsking(t *testing.T) {
 	if err := installMemorySkill("cursor"); err != nil {
 		t.Fatal(err)
 	}
-	late, err := os.ReadFile(filepath.Join(CursorConfigDir(), ".cully-runtime", "skills", "dev-workflow-rules", "SKILL.md"))
+	late, err := os.ReadFile(filepath.Join(CursorConfigDir(), ".cully-runtime", "skills", "dev-workflow", "SKILL.md"))
 	if err != nil || string(late) != string(edited) {
 		t.Fatalf("late agent integration missed workflow skill: %v", err)
 	}
@@ -99,7 +96,7 @@ func TestWorkflowSkipAndNonInteractive(t *testing.T) {
 
 func TestWorkflowExistingSkillAndBoundedRedactedContext(t *testing.T) {
 	isolateWorkflow(t)
-	path := filepath.Join(CodexConfigDir(), ".cully-runtime", "skills", "dev-workflow-rules", "SKILL.md")
+	path := filepath.Join(CodexConfigDir(), "skills", "dev-workflow", "SKILL.md")
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +125,7 @@ func TestWorkflowExistingSkillAndBoundedRedactedContext(t *testing.T) {
 func TestWorkflowContextCutsAtALineAndKeepsRecentLessons(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	dir := filepath.Join(home, ".cully", "skills", "dev-workflow-rules")
+	dir := filepath.Join(home, ".cully", "skills", "dev-workflow")
 	if err := os.MkdirAll(filepath.Join(dir, "references"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +166,7 @@ func TestWorkflowContextCutsAtALineAndKeepsRecentLessons(t *testing.T) {
 func TestWorkflowContextWithoutLessonsFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	dir := filepath.Join(home, ".cully", "skills", "dev-workflow-rules")
+	dir := filepath.Join(home, ".cully", "skills", "dev-workflow")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +193,7 @@ func TestWorkflowOnboardingReusesExistingDevWorkflow(t *testing.T) {
 	if err := RunWorkflowOnboarding(nil, &out, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(legacyWorkflowSkillPath()); !os.IsNotExist(err) {
+	if _, err := os.Stat(starterWorkflowSkillPath()); !os.IsNotExist(err) {
 		t.Fatalf("created a duplicate workflow profile: %v", err)
 	}
 	if err := installMemorySkill("cursor"); err != nil {

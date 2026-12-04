@@ -89,8 +89,11 @@ func TestSetupInterviewIsPrefilledFromRepoFactsAndRulesFile(t *testing.T) {
 			t.Fatalf(".env contents leaked into %s", q.ID)
 		}
 	}
-	// An existing rules file wins over what Cully derives.
-	file := setupBuildRules("", map[string]string{"test_cmd": "just check"})
+	// An existing dev-workflow skill wins over what Cully derives.
+	file, err := setupBuildWorkflow("", map[string]string{"test_cmd": "just check"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Dir(workflowSkillPath()), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +101,7 @@ func TestSetupInterviewIsPrefilledFromRepoFactsAndRulesFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	q = questionByID(t, e.Interview(), "test_cmd")
-	if q.Suggested != "just check" || q.Evidence != "From your current rules file." {
+	if q.Suggested != "just check" || q.Evidence != "From the Cully block of your dev-workflow skill." {
 		t.Fatalf("prefill from file = %+v", q)
 	}
 }
@@ -106,7 +109,7 @@ func TestSetupInterviewIsPrefilledFromRepoFactsAndRulesFile(t *testing.T) {
 func TestSetupProposalKeepsUserTextAndSkippedAnswersProduceNothing(t *testing.T) {
 	m, _ := setupFixture(t)
 	e := newSetupEngine(m)
-	user := "---\nname: dev-workflow-rules\ndescription: Mine.\n---\n# My notes\nKeep this line.\n"
+	user := "---\nname: dev-workflow\ndescription: Mine.\n---\n# My notes\nKeep this line.\n"
 	if err := os.MkdirAll(filepath.Dir(workflowSkillPath()), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +120,7 @@ func TestSetupProposalKeepsUserTextAndSkippedAnswersProduceNothing(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"# My notes\nKeep this line.", setupBeginMark, setupEndMark, "- Test command: make test", "- Never do without asking: push; deploy"} {
+	for _, want := range []string{"# My notes\nKeep this line.", uiBlockStart, uiBlockEnd, "- Test command: make test", "- Never do without asking: push; deploy"} {
 		if !strings.Contains(p.After, want) {
 			t.Fatalf("after lacks %q:\n%s", want, p.After)
 		}
@@ -150,7 +153,7 @@ func TestSetupProposalKeepsUserTextAndSkippedAnswersProduceNothing(t *testing.T)
 	}
 	if !strings.Contains(p2.After, "- Test command: go test ./...") || strings.Contains(p2.After, "- Test command: make test") ||
 		!strings.Contains(p2.After, "- Never do without asking: push; deploy") || !strings.Contains(p2.After, "Keep this line.") ||
-		strings.Count(p2.After, setupBeginMark) != 1 {
+		strings.Count(p2.After, uiBlockStart) != 1 {
 		t.Fatalf("second proposal:\n%s", p2.After)
 	}
 }
@@ -186,14 +189,14 @@ func TestSetupApproveWritesSourceLinksHarnessesAndRollsBack(t *testing.T) {
 	m, _ := setupFixture(t)
 	e := newSetupEngine(m)
 	res := approveWith(t, e, map[string]*string{"test_cmd": strp("make test")})
-	if !res.OK || res.Path != workflowSkillPath() || !strings.HasSuffix(res.Path, filepath.Join(".cully", "skills", "dev-workflow-rules", "SKILL.md")) {
+	if !res.OK || res.Path != workflowSkillPath() || !strings.HasSuffix(res.Path, filepath.Join(".cully", "skills", "dev-workflow", "SKILL.md")) {
 		t.Fatalf("res = %+v", res)
 	}
 	if got := strings.Join(res.Linked, ","); got != "claude,codex,cursor" {
 		t.Fatalf("linked = %s", got)
 	}
 	st, err := os.Stat(res.Path)
-	if err != nil || st.Mode().Perm() != 0o644 {
+	if err != nil || st.Mode().Perm() != 0o600 {
 		t.Fatalf("source file: %v %v", st, err)
 	}
 	first, _ := os.ReadFile(res.Path)
@@ -230,36 +233,30 @@ func TestSetupApproveWritesSourceLinksHarnessesAndRollsBack(t *testing.T) {
 	}
 }
 
-func TestSetupApproveNeverOverwritesARealFolderWithoutABackup(t *testing.T) {
+func TestSetupApproveReusesTheUsersDevWorkflowAndChangesOnlyItsBlock(t *testing.T) {
 	m, _ := setupFixture(t)
 	e := newSetupEngine(m)
-	mine := filepath.Join(ConfigDir(), "skills", uiRulesName)
+	mine := filepath.Join(CursorConfigDir(), "skills", "dev-workflow") // the shared skill must sit under the home folder
 	if err := os.MkdirAll(mine, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte("MY OWN SKILL\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(mine, "extra.md"), []byte("keep"), 0o644); err != nil {
+	const own = "---\nname: dev-workflow\ndescription: Mine.\n---\nMY OWN SKILL\n"
+	if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte(own), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	approveWith(t, e, map[string]*string{"test_cmd": strp("make test")})
-	baks, _ := filepath.Glob(filepath.Join(cullyDir(), "backups", "skills", "*", "*.bak.*"))
-	if len(baks) != 1 {
-		t.Fatalf("backups = %v", baks)
+	got, _ := os.ReadFile(filepath.Join(mine, "SKILL.md"))
+	if !strings.HasPrefix(string(got), own) || !strings.Contains(string(got), "- Test command: make test") {
+		t.Fatalf("user text lost or block missing:\n%s", got)
 	}
-	if b, _ := os.ReadFile(filepath.Join(baks[0], "SKILL.md")); string(b) != "MY OWN SKILL\n" {
+	if b, _ := os.ReadFile(filepath.Join(mine, "SKILL.md.cully-backup")); string(b) != own {
 		t.Fatalf("backup = %q", b)
 	}
-	if b, _ := os.ReadFile(filepath.Join(baks[0], "extra.md")); string(b) != "keep" {
-		t.Fatal("the user's other file was lost")
+	if _, err := os.Stat(starterWorkflowSkillPath()); !os.IsNotExist(err) {
+		t.Fatalf("created a second dev-workflow skill: %v", err)
 	}
-	if fi, err := os.Lstat(mine); err != nil || fi.Mode()&os.ModeSymlink == 0 {
-		t.Fatalf("not linked after the backup: %v", err)
-	}
-	// The user's own text survives in the rules because it sits outside the managed block.
-	if b, _ := os.ReadFile(workflowSkillPath()); !strings.Contains(string(b), "MY OWN SKILL") {
-		t.Fatalf("user text lost:\n%s", b)
+	if baks, _ := filepath.Glob(filepath.Join(cullyDir(), "backups", "skills", "*", "*")); len(baks) != 0 {
+		t.Fatalf("unexpected folder backups: %v", baks)
 	}
 }
 

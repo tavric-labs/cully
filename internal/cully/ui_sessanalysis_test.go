@@ -575,7 +575,7 @@ func TestNonEnglishLastMessageIsSentimentUnknownNotNeutral(t *testing.T) {
 
 func TestAnalysisBudgetCountsTheWorkflowContextTheAdvisorAppends(t *testing.T) {
 	m, repo, _ := uiIndexManager(t)
-	p := filepath.Join(ConfigDir(), "skills", "dev-workflow-rules", "SKILL.md")
+	p := filepath.Join(ConfigDir(), "skills", "dev-workflow", "SKILL.md")
 	_ = os.MkdirAll(filepath.Dir(p), 0o755)
 	_ = os.WriteFile(p, []byte(strings.Repeat("Prefer small changes. ", 200)), 0o644)
 	ctx := workflowAdvisorContext()

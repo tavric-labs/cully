@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Writing and linking the rules. Reuse the installed dev-workflow skill when
+// Writing and linking the dev-workflow skill. Reuse the installed dev-workflow skill when
 // present. Each installed harness uses that folder: a symlink when the
 // filesystem allows it, otherwise a copy carrying a header comment that says
 // where it came from. A real folder the user wrote is never overwritten: it is
@@ -30,18 +30,7 @@ func setupHarnessHomes() []setupHarnessHome {
 func setupSourceDir() string { return filepath.Dir(workflowSkillPath()) }
 
 func setupLinkDir(h setupHarnessHome) string {
-	return filepath.Join(h.Dir, "skills", workflowSkillName())
-}
-
-func setupLinkedMarker() string {
-	return filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(legacyWorkflowSkillPath()))), "setup-rules-linked")
-}
-
-// setupRulesLinked reports that the user approved rules and linking, so a later
-// `cully setup` keeps the links instead of removing them.
-func setupRulesLinked() bool {
-	_, err := os.Stat(setupLinkedMarker())
-	return err == nil
+	return filepath.Join(h.Dir, "skills", workflowSkillName)
 }
 
 // setupLinkState reports whether the harness's skills folder is linked to the source.
@@ -105,12 +94,12 @@ func setupLinkRules(h setupHarnessHome, text string) (string, error) {
 			return "", fmt.Errorf("could not make a backup folder: %w", err)
 		}
 		stamp := time.Now().Format("20060102-150405")
-		bak := filepath.Join(dir, uiRulesName+".bak."+stamp)
+		bak := filepath.Join(dir, workflowSkillName+".bak."+stamp)
 		for i := 1; ; i++ {
 			if _, err := os.Lstat(bak); err != nil {
 				break
 			}
-			bak = filepath.Join(dir, fmt.Sprintf("%s.bak.%s-%d", uiRulesName, stamp, i))
+			bak = filepath.Join(dir, fmt.Sprintf("%s.bak.%s-%d", workflowSkillName, stamp, i))
 		}
 		if err := os.Rename(link, bak); err != nil {
 			return "", fmt.Errorf("could not back up %s: %w", link, err)
@@ -136,7 +125,7 @@ type setupApproved struct {
 	Notes   []string          `json:"notes,omitempty"`
 }
 
-// Approve writes the proposal to the source file and links every installed harness.
+// Approve writes the proposal into the Cully block of the dev-workflow skill and links every installed harness.
 func (e *setupEngine) Approve(id string) (setupApproved, error) {
 	uiRulesMu.Lock()
 	defer uiRulesMu.Unlock()
@@ -144,23 +133,26 @@ func (e *setupEngine) Approve(id string) (setupApproved, error) {
 	if !uiDB().get("setupproposal", id, &sp) {
 		return setupApproved{}, errors.New("no such proposal")
 	}
-	if err := uiValidRules(sp.After); err != nil {
+	if sp.After == sp.Before {
+		return setupApproved{}, errors.New("nothing to write: the dev-workflow skill already matches your answers")
+	}
+	if setupCurrentWorkflow() != sp.Before {
+		return setupApproved{}, errors.New("the dev-workflow skill changed since this proposal was made; review it again")
+	}
+	// Only the Cully block changes. A user with no dev-workflow skill gets the minimal starter first.
+	if existingWorkflowSkill() == "" {
+		if err := installWorkflowTemplate(filepath.Dir(workflowSkillPath())); err != nil {
+			return setupApproved{}, fmt.Errorf("could not create the dev-workflow skill: %w", err)
+		}
+	}
+	_, block, _, _, err := uiSplitBlock(sp.After)
+	if err != nil {
 		return setupApproved{}, err
 	}
-	if sp.After == sp.Before {
-		return setupApproved{}, errors.New("nothing to write: the rules file already matches your answers")
-	}
-	if setupCurrentRules() != sp.Before {
-		return setupApproved{}, errors.New("the rules file changed since this proposal was made; review it again")
+	if _, _, _, err := uiWriteBlock(block); err != nil {
+		return setupApproved{}, err
 	}
 	src := workflowSkillPath()
-	writePath := src
-	if real, err := filepath.EvalSymlinks(src); err == nil {
-		writePath = real
-	}
-	if err := setupWriteFile(writePath, sp.After); err != nil {
-		return setupApproved{}, fmt.Errorf("could not write the rules: %w", err)
-	}
 	out := setupApproved{OK: true, Path: src, Linked: []string{}, Methods: map[string]string{}}
 	for _, h := range setupHarnessHomes() {
 		if !codingAgentInstalled(h.ID) {
@@ -177,7 +169,6 @@ func (e *setupEngine) Approve(id string) (setupApproved, error) {
 			out.Notes = append(out.Notes, h.Name+": linked as a marked copy because symlinks are not available; Cully refreshes it on each approval.")
 		}
 	}
-	_ = setupWriteFile(setupLinkedMarker(), time.Now().UTC().Format(time.RFC3339)+"\n")
 	uiDB().metaSet(metaSetupSkipped, "")
 	uiDB().del("setupproposal", id)
 	e.m.ledgerRules(sp.Before, sp.After, "setup:"+id)
