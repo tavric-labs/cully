@@ -858,10 +858,6 @@ details.sgroup > summary { cursor: pointer; } details.sgroup > summary::-webkit-
 
 .welcomebox { margin-top: 18px; } .welcome { border-left: 4px solid var(--forest-hi); margin: 0; } .welcome .row { gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
 
-/* slimmer navigation: Tasks, Board, Sessions, and everything else under More */
-.navmore { display: flex; align-items: center; }  .navmore.active > summary { border-bottom-color: var(--amber); }
-.navpop { left: 0; right: auto; min-width: 180px; } nav#nav .navpop a { border-bottom: 0; } nav#nav .navpop a.active { border-bottom: 0; }
-
  .tcard.closed { opacity: .72; }
 
 /* Agents page: a roster of cards with avatars, state, run history and a status strip. */

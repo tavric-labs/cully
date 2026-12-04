@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove unused styles for the browser header's retired More menu.
+
 ## 0.34.0
 
 - Task rail, Requests: each message is listed by a short summary written in the background (one cheap advisor call for up to 12 messages), never the plain prompt, which no longer leaves the server for this list. While a summary is being made the row says "Summarising…"; if the advisor is unavailable or fails twice, a trimmed first clause is shown instead. Automatic "You have gone quiet" nudges are no longer listed as requests.

@@ -29,17 +29,14 @@ html.has-vt .view:not([hidden]) > * { animation: none; }
 .brand { border-radius: var(--r-m); padding: 4px 6px; margin-left: -6px; }
 
 nav#nav { align-items: stretch; }
-nav#nav > a, .navmore > summary {
+nav#nav > a {
   position: relative; border-bottom: 0 !important; align-self: center;
   transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 
-nav#nav > a.active::before, .navmore.active > summary::before {
+nav#nav > a.active::before {
   content: ""; position: absolute;
 }
-.navmore > summary { list-style: none; }
-.navmore > summary::-webkit-details-marker { display: none; }
-.navmore { height: auto; }
 
 .meta { font-size: var(--t-s); }
 .meta #meta { font-family: var(--mono); font-size: var(--t-xs); }

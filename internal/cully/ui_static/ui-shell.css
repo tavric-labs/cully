@@ -263,19 +263,16 @@ code, pre, kbd, samp { font-family: var(--mono); font-feature-settings: "calt" 0
 .brand:hover span { color: var(--hd-ink); }
 .brand:hover { opacity: .88; }
 nav#nav { gap: 2px; }
-nav#nav > a, .navmore > summary {
+nav#nav > a {
   height: 32px; padding: 0 12px; border-radius: var(--r-m); font-size: var(--t-b); font-weight: 500; letter-spacing: -.005em;
   color: var(--hd-soft); display: flex; align-items: center; gap: 7px; cursor: pointer;
 }
-nav#nav > a:hover, .navmore > summary:hover { background: color-mix(in srgb, var(--hd-ink) 7%, transparent); color: var(--hd-ink); }
-nav#nav > a.active, .navmore.active > summary { background: color-mix(in srgb, var(--hd-ink) 10%, transparent); color: var(--hd-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hd-ink) 6%, transparent); }
-nav#nav > a.active::before, .navmore.active > summary::before {
+nav#nav > a:hover { background: color-mix(in srgb, var(--hd-ink) 7%, transparent); color: var(--hd-ink); }
+nav#nav > a.active { background: color-mix(in srgb, var(--hd-ink) 10%, transparent); color: var(--hd-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hd-ink) 6%, transparent); }
+nav#nav > a.active::before {
   left: 14px; right: 14px; bottom: -11px; height: 2px; background: var(--amber);
   border-radius: 2px 2px 0 0; box-shadow: 0 -2px 10px color-mix(in srgb, var(--amber) 55%, transparent);
 }
-.navmore > summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .7; font-size: 0; transition: transform var(--dur) var(--ease); }
-.navmore[open] > summary::after { transform: translateY(1px) rotate(225deg); }
-.navmore[open] > summary { background: color-mix(in srgb, var(--hd-ink) 7%, transparent); color: var(--hd-ink); }
 .top :focus-visible { outline-color: var(--hd-ink); outline-offset: 1px; }
 .badge { min-width: 18px; padding: 0 5px; font: 700 var(--t-xs)/18px var(--mono); box-shadow: 0 0 0 2px color-mix(in srgb, var(--hd-bg) 80%, transparent); }
 
@@ -360,21 +357,18 @@ input[type=checkbox], input[type=radio] { accent-color: var(--forest-hi); }
 kbd { font: 500 var(--t-xs) var(--mono); padding: 1px 6px; border-radius: var(--r-s); border: 1px solid var(--line2); border-bottom-width: 2px; background: var(--surface2); color: var(--soft); }
 
 /* menus and popovers */
-.menu-pop, .navpop, .thememenu, .inboxpop {
+.menu-pop, .thememenu, .inboxpop {
   background: var(--glass); -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
   border: 1px solid var(--line2); border-radius: var(--r-l); box-shadow: var(--pop); padding: 5px;
   animation: shell-menu var(--dur-base) var(--ease-out) both; transform-origin: top right;
 }
-.navpop { transform-origin: top left; }
 /* a popover lands with a small overshoot (about 1 percent) so it feels placed, not faded; transform and opacity only, 160ms */
 @keyframes shell-menu { 0% { opacity: 0; transform: translateY(-6px) scale(.96); } 60% { opacity: 1; transform: translateY(1px) scale(1.008); } 100% { opacity: 1; transform: none; } }
-.menuitem, nav#nav .navpop a { border-radius: var(--r-m); padding: 7px 10px; font-size: var(--t-b); transition: background var(--dur) var(--ease); }
-nav#nav .navpop a { height: auto; display: flex; align-items: center; gap: 8px; color: var(--ink); }
-.menuitem:hover, .menuitem:focus-visible, nav#nav .navpop a:hover { background: color-mix(in srgb, var(--forest-hi) 11%, var(--surface2)); color: var(--ink); }
-nav#nav .navpop a.active { background: color-mix(in srgb, var(--forest-hi) 14%, transparent); box-shadow: none; font-weight: 600; }
+.menuitem { border-radius: var(--r-m); padding: 7px 10px; font-size: var(--t-b); transition: background var(--dur) var(--ease); }
+.menuitem:hover, .menuitem:focus-visible { background: color-mix(in srgb, var(--forest-hi) 11%, var(--surface2)); color: var(--ink); }
 
 /* popovers inside the header cannot blur (nested backdrop-filter), so keep them near-opaque */
-.top .menu-pop, .top .navpop, .top .thememenu, .top .inboxpop { background: var(--overlay); }
+.top .menu-pop, .top .thememenu, .top .inboxpop { background: var(--overlay); }
 
 /* modals */
 .modal-bg { background: var(--scrim); -webkit-backdrop-filter: blur(6px) saturate(120%); backdrop-filter: blur(6px) saturate(120%); }
@@ -411,11 +405,9 @@ nav#nav .navpop a.active { background: color-mix(in srgb, var(--forest-hi) 14%, 
 .cmdk-foot kbd { font-size: var(--t-xs); padding: 0 5px; border-bottom-width: 1px; }
 .kbhelp { border-radius: var(--r-l); background: color-mix(in srgb, var(--overlay) 96%, transparent); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
 
-/* mobile: header packs into one row plus nav */
-
 @media (prefers-reduced-motion: reduce) {
-  .live::before, .menu-pop, .navpop, .thememenu, .inboxpop, .modal, .modal-bg, .toast, .cmdk, .cmdk-bg, .kbhelp { animation: none !important; }
-  .btn, .switch, .switch i, .switch .knob, nav#nav > a, .navmore > summary::after { transition: none !important; }
+  .live::before, .menu-pop, .thememenu, .inboxpop, .modal, .modal-bg, .toast, .cmdk, .cmdk-bg, .kbhelp { animation: none !important; }
+  .btn, .switch, .switch i, .switch .knob, nav#nav > a { transition: none !important; }
 }
 
 /* A pill that already carries its own .dot must not also draw polish.css's ::before dot. */
@@ -437,26 +429,26 @@ main.view:focus, main.view:focus-visible, [tabindex="-1"]:focus:not(:focus-visib
 html:not(.kbd) :is(h1, h2)[tabindex="-1"]:focus-visible { outline: none; }
 /* one visible keyboard ring, also where earlier rules removed the outline (3:1 against every surface) */
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 1px; }
-.feed:focus-visible, .jscroll:focus-visible, .gw-canvas:focus-visible, .menuitem:focus-visible, .srow-main:focus-visible, .fcard:focus-visible, nav#nav .navpop a:focus-visible, .cmdk-it:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: -2px; }
+.feed:focus-visible, .jscroll:focus-visible, .gw-canvas:focus-visible, .menuitem:focus-visible, .srow-main:focus-visible, .fcard:focus-visible, .cmdk-it:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: -2px; }
 .composer:focus-within, .box:focus-within { border-color: var(--forest-hi); box-shadow: var(--ring); }
 /* a field drawn inside a bordered wrapper shows its keyboard focus as a 2px ring on the wrapper (the field itself has none) */
 .composer:focus-within, .box:focus-within, .describe:focus-within, .hero-composer:focus-within, .composer-card:focus-within { outline: 2px solid var(--forest-hi); outline-offset: 1px; }
 .cmdk-in:focus-visible { outline: none; }
 .cmdk:focus-within { box-shadow: var(--pop), 0 0 0 2px var(--forest-hi); }
-.top .menu-pop :focus-visible, .top .navpop :focus-visible { outline-color: var(--forest-hi); }
+.top .menu-pop :focus-visible { outline-color: var(--forest-hi); }
 /* things that only show on hover also show when a control inside has focus */
 .msg:focus-within .msg-t, .sx-row:focus-within::before { opacity: 1; }
 
 @media (prefers-contrast: more) {
   :root, :root[data-theme] { --ct: 1; --glass: var(--overlay); --scrim: color-mix(in srgb, var(--shadow-ink) 78%, transparent); }
-  .top, .menu-pop, .navpop, .thememenu, .inboxpop, .cmdk, .kbhelp, .toast, .modal-bg, .cmdk-bg { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .top, .menu-pop, .thememenu, .inboxpop, .cmdk, .kbhelp, .toast, .modal-bg, .cmdk-bg { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .cmdk, .kbhelp { background: var(--overlay); }
   :focus-visible { outline-width: 3px; outline-offset: 2px; }
   .btn, .btn.ghost, .chip, .pill, .step, kbd { border: 1px solid currentColor; }
   .pill, .chip { font-weight: 600; }
   a:not(.btn):not(.newbtn):not(.brand):not(.item):not(.skip-link) { text-decoration: underline; }
-  nav#nav > a, .navmore > summary { border: 1px solid transparent; }
-  nav#nav > a.active, .navmore.active > summary { border-color: currentColor; }
+  nav#nav > a { border: 1px solid transparent; }
+  nav#nav > a.active { border-color: currentColor; }
   .cmdk-it[aria-selected="true"] { outline: 2px solid var(--ink); outline-offset: -2px; }
 }
 
@@ -472,7 +464,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
   .switch .knob, .switch i { background: CanvasText; box-shadow: none; }
   .switch[aria-checked="true"] { background: Highlight; box-shadow: inset 0 0 0 2px CanvasText; }
   .switch[aria-checked="true"] .knob, .switch[aria-checked="true"] i { background: HighlightText; box-shadow: 0 0 0 1px CanvasText; }
-  [aria-current], [aria-selected="true"], [aria-pressed="true"], nav#nav > a.active, .navmore.active > summary { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  [aria-current], [aria-selected="true"], [aria-pressed="true"], nav#nav > a.active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .cmdk-it[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   :focus-visible { outline-width: 3px; }
 }
@@ -663,9 +655,6 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 .top.c-search .cmdk-btn::before { margin: 0; }
 .top.c-inbox .inboxbtn .lbl { display: none; }
 .top.c-inbox .inboxbtn { padding: 0 10px; gap: 6px; }
-.navmore { flex: none; }
-.navmore > summary { white-space: nowrap; }
-.navpop a .badge { margin-left: auto; }
 
 /* ---- banners: one anatomy (icon, words, actions), three tones ---- */
 .banner { flex: none; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 20px; border-bottom: 1px solid; font-size: var(--t-s); line-height: 1.45; background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-line); }
@@ -747,7 +736,7 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 :where(button:disabled, select:disabled, input:disabled, textarea:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
 :where(button:disabled, [aria-disabled="true"]) { opacity: .5; }
 /* chrome is not text: dragging across a toolbar, tab, chip or menu never selects its labels; content (messages, code, diffs, fields) always can be selected and copied */
-.top, nav#nav, .navpop, .tabs, .toolbar, .chip, .pill, .badge, .btn, .cmdk-it, .cmdk-foot, .thememenu button, .menuitem, .statusbtn, .statuspop .sp-k { -webkit-user-select: none; user-select: none; }
+.top, nav#nav, .tabs, .toolbar, .chip, .pill, .badge, .btn, .cmdk-it, .cmdk-foot, .thememenu button, .menuitem, .statusbtn, .statuspop .sp-k { -webkit-user-select: none; user-select: none; }
 .feed, .msg, pre, code, kbd, .md, .sidebody, .dl, input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
 .inboxbtn.ask:hover { filter: brightness(1.05); }
 .statusbtn:active, .inboxbtn:active, .cmdk-btn:active, .themebtn:active { transform: translateY(.5px); }
