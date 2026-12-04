@@ -110,3 +110,24 @@ func TestAdvisorSeesTheGoal(t *testing.T) {
 		t.Fatalf("signals = %q", s)
 	}
 }
+
+func TestSmallChangeNeverTakesAwayFromTheGoal(t *testing.T) {
+	_, a, adv := goalAgent(t, "CHANGE|small\nGOAL|Make login stricter\nDONE|login tests pass\nADD|keep the API\nWHY|first")
+	uiWaitFor(t, "goal", func() bool { return a.goalSnapshot().Done != "" })
+	// The model calls it small but it rewords the job and drops a requirement: it must wait for the person.
+	adv.mu.Lock()
+	adv.out = "CHANGE|small\nGOAL|Make logout stricter\nDONE|login tests pass\nDROP|keep the API\nWHY|narrowed"
+	adv.mu.Unlock()
+	uiWaitState(t, a, "waiting")
+	if _, err := a.submit("forget the API thing, do logout", ""); err != nil {
+		t.Fatal(err)
+	}
+	uiWaitFor(t, "ask", func() bool { return a.goalSnapshot().Ask != nil })
+	g := a.goalSnapshot()
+	if g.Main != "Make login stricter" || len(g.Reqs) != 1 {
+		t.Fatalf("a removal applied itself: %+v", g)
+	}
+	if uiGoalRemoves(uiGoalState{Main: "A", Reqs: []string{"x"}}, uiGoalState{Main: "a", Reqs: []string{"X", "y"}}) {
+		t.Fatal("adding a requirement counted as a removal")
+	}
+}

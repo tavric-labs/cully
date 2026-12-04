@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A task's goal now only grows on its own: a message can add a requirement and the goal updates at once, but rewording the job, dropping a requirement or changing what done means is held until you press Update the goal or Keep the goal, whatever the model called the change. Cully checks this in code, so a model that mislabels a removal as small no longer deletes anything.
 - Agent evals can run each case several times: "Run each 3 times" on the Evals page runs every approved case three times and marks each case Passed all, Flaky (passed some) or Failed all, so a lucky pass no longer looks like a working agent. An attempt that errors because the agent could not run is not counted either way. It uses three times the tokens.
 - Continuing a session that belongs to a task (Resume on Sessions, Continue from a session) now carries on that task: same name instead of "Continue: ...", and the new session joins the task's list of sessions. "Start a new task with a handoff" keeps the task's name too.
 - Task names follow what the session analysis found without being changed behind your back: a weak name (a bare id, a "Continue:" name) is still replaced at once, but when the analysis says the work was something else, the task rail offers the better name and description once for each analysed session, with Use this name and Keep mine. Adds `GET /api/agents/{id}/rename` and `POST /api/agents/{id}/rename/{accept|dismiss}`.
