@@ -9,7 +9,7 @@ import (
 )
 
 func TestCoachParsesOnlyWellFormedSuggestions(t *testing.T) {
-	items := uiParseCoach("SUGGEST|job|Nightly test run|Tests were skipped in 5 sessions|Add a job that runs go test each night\nSUGGEST|banana|x|y|z\nSUGGEST|skill|only three|parts\nnoise\nSUGGEST|habit|Plan first|Two sessions drifted|Start in plan mode")
+	items := uiParseCoach("SUGGEST|job|Nightly test run|Tests were skipped in 5 sessions|Add a job that runs go test each night\nSUGGEST|banana|x|y|z\nSUGGEST|skill|only three|parts\nnoise\nSUGGEST|workflow|Plan first|Two sessions drifted|Start in plan mode")
 	if len(items) != 2 || items[0].Kind != "job" || items[1].Title != "Plan first" {
 		t.Fatalf("items = %+v", items)
 	}
