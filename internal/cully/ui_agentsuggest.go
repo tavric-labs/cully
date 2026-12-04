@@ -182,7 +182,7 @@ func (m *uiManager) agentSuggestRun() (int, error) {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	repeats = append(m.minePatterns(lib, cwd), repeats...) // by meaning first: the same job worded differently is still repeated work
+	repeats = append(m.minedPatterns(lib, cwd), repeats...) // by meaning first: the same job worded differently is still repeated work
 	if len(repeats) == 0 {
 		return 0, nil // nothing repeats enough to justify an agent
 	}

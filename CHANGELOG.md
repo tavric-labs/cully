@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Background job proposals use the same by-meaning look at your sessions as agent proposals (one set of advisor calls, kept for 6 hours and shared), try the next pattern when the strongest is held, and see the commands the repeated sessions really ran, so a chore worded differently each time can still become a fixed-command job.
 - Task rail: a new Requests section lists every message you sent the task, sorted by kind (feature request, debugging, question, review, refactor, tests, docs, deploy and release, other) with a count per kind; clicking one scrolls to it in the chat. The kind comes from a keyword score, so it costs no tokens. Adds `GET /api/agents/{id}/requests`.
 - Agents page: cards in a row now share one height, the role text keeps a common size (the full text is in its tooltip) and every card's actions sit on the same line at the bottom. The empty recommendation box no longer says nothing was found while agents it proposed are listed below it.
 - A reviewed agent's proposed update can no longer ask for more tools than the agent has or change its schedule other than switching it off, whatever its notes or run summaries said; only the instructions can change.

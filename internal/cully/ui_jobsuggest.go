@@ -295,21 +295,39 @@ func (m *uiManager) jobSuggestRun() (int, error) {
 	m.index.LastJobCheck, m.index.JobCheckBased = time.Now().UTC(), lib.Totals.Analyzed
 	m.saveIndexLocked()
 	m.idxMu.Unlock()
-	if len(repeats) == 0 {
-		return 0, nil
-	}
 	if len(m.jobSuggestionsList()) >= uiJobWaitingMax {
 		return 0, nil // answer the one waiting first
 	}
-	repeats = repeats[:1] // only the strongest pattern
-	if v := uiGatePattern(repeats[0], m.gateCatalog()); v != nil {
-		// Too little evidence, a cap, or the same sessions as an agent proposal already waiting or dismissed:
-		// a background job for the same pattern would only be a second proposal for it.
-		if v.Code != gateCap {
-			m.gateHold("job: "+repeats[0].Folder+": "+uiClipWords(strings.Join(repeats[0].Examples, " "), 60), *v)
-		}
+	cwd := ConfigDir()
+	if repos := m.repoList(); len(repos) > 0 {
+		cwd = repos[0].Path
+	}
+	repeats = append(m.minedPatterns(lib, cwd), repeats...) // chores worded differently each time still repeat
+	if len(repeats) == 0 {
 		return 0, nil
 	}
+	gctx := m.gateCatalog()
+	var chosen []uiRepeat
+	for i, r := range repeats {
+		if i >= 4 {
+			break
+		}
+		v := uiGatePattern(r, gctx)
+		if v == nil {
+			chosen = []uiRepeat{r} // the strongest pattern that passes the gate
+			break
+		}
+		// Too little evidence, a cap, or the same sessions as an agent proposal already waiting or dismissed:
+		// a background job for the same pattern would only be a second proposal for it.
+		if v.Code == gateCap {
+			return 0, nil
+		}
+		m.gateHold("job: "+r.Folder+": "+uiClipWords(strings.Join(r.Examples, " "), 60), *v)
+	}
+	if len(chosen) == 0 {
+		return 0, nil
+	}
+	repeats = chosen
 	folders := map[string]string{}
 	var fl, ev []string
 	for _, f := range lib.Folders {
@@ -337,11 +355,7 @@ func (m *uiManager) jobSuggestRun() (int, error) {
 			have = append(have, x.Name+" | proposed, waiting | "+uiShowArgv(x.Command))
 		}
 	}
-	cwd := ConfigDir()
-	if repos := m.repoList(); len(repos) > 0 {
-		cwd = repos[0].Path
-	}
-	data := "REPEATED WORK:\n" + strings.Join(ev, "\n") + "\nFOLDERS:\n" + strings.Join(fl, "\n") + "\nEXISTING JOBS (do not repeat these; to change one, reuse its exact name with the new command or time):\n" + strings.Join(have, "\n") + "\n"
+	data := "REPEATED WORK:\n" + strings.Join(ev, "\n") + "\nRAW CALLS FROM THOSE SESSIONS (the commands really run, secrets removed; a job's command should be one the person already runs):\n" + m.traceExcerpts(repeats[0].Evidence) + "\nFOLDERS:\n" + strings.Join(fl, "\n") + "\nEXISTING JOBS (do not repeat these; to change one, reuse its exact name with the new command or time):\n" + strings.Join(have, "\n") + "\n"
 	out, err := m.adviseWorker("job-proposals", cwd, false, uiJobSuggestPrompt+m.cfg.Tokens.redact(data))
 	if err != nil {
 		return 0, errors.New("Cully could not ask the advisor right now; try again in a few minutes")

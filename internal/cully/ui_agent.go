@@ -173,10 +173,13 @@ type uiAgentView struct {
 }
 
 type uiManager struct {
-	bg    sync.WaitGroup // background work that writes to the database after a task ends
-	voice uiVoice        // speech to text for the page's microphone button
-	cfg   uiConfig
-	repos []string
+	mineMu  sync.Mutex     // guards the cached look for repeated jobs by meaning
+	mineAt  time.Time      // when it was made
+	mineRes []uiRepeat     // what it found, shared by agent and background-job proposals
+	bg      sync.WaitGroup // background work that writes to the database after a task ends
+	voice   uiVoice        // speech to text for the page's microphone button
+	cfg     uiConfig
+	repos   []string
 	// launchAgents are the harnesses Cully was started with (`cully ui --agent codex`): the ones the owner works
 	// in. When Cully needs a model itself it asks one of these first.
 	launchAgents []string

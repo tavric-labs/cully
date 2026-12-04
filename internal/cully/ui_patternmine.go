@@ -193,3 +193,19 @@ func uiMineSample(all []uiIndexed) []uiIndexed {
 	}
 	return out
 }
+
+// uiMineCache is how long a look for repeated jobs is reused. Agent and background-job proposals both start from
+// it, so one set of model calls serves both.
+const uiMineCache = 6 * time.Hour
+
+// minedPatterns returns the repeated jobs the advisor names, from a recent look when there is one.
+func (m *uiManager) minedPatterns(lib uiLibrary, cwd string) []uiRepeat {
+	m.mineMu.Lock()
+	defer m.mineMu.Unlock()
+	if !m.mineAt.IsZero() && time.Since(m.mineAt) < uiMineCache {
+		return append([]uiRepeat(nil), m.mineRes...)
+	}
+	res := m.minePatterns(lib, cwd)
+	m.mineAt, m.mineRes = time.Now(), res
+	return append([]uiRepeat(nil), res...)
+}
