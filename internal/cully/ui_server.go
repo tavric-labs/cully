@@ -1664,7 +1664,13 @@ func (s *uiServer) instructionsGet(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	uiJSON(w, http.StatusOK, map[string]any{"folder": filepath.Base(a.repo), "items": agentsMDAdvice(a.repo)})
+	items := agentsMDAdvice(a.repo)
+	for _, it := range s.m.failureRoadmap() { // what keeps failing in this project's earlier sessions
+		if it.Folder == a.repo {
+			items = append(items, it)
+		}
+	}
+	uiJSON(w, http.StatusOK, map[string]any{"folder": filepath.Base(a.repo), "items": items})
 }
 
 func (s *uiServer) renameGet(w http.ResponseWriter, r *http.Request) {

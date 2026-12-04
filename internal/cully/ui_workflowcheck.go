@@ -121,6 +121,7 @@ func (m *uiManager) workflowAdvice() uiWorkflowAdvice {
 	for _, f := range fs {
 		out.Items = append(out.Items, agentsMDAdvice(f.dir)...)
 	}
+	out.Items = append(out.Items, m.failureRoadmap()...)
 	for _, h := range m.harnessInfo("claude").Hooks {
 		for _, r := range h.Runs {
 			if uiCheckHookProgram.MatchString(r) {
