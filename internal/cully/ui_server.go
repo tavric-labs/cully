@@ -252,6 +252,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/agents/{id}/goal/undo", s.api(s.goalUndoH))
 	mux.Handle("POST /api/agents/{id}/goal/{gid}/{what}", s.api(s.goalDecideH))
 	mux.Handle("POST /api/agents/{id}/asks/{aid}/send", s.api(s.askSend))
+	mux.Handle("POST /api/agents/{id}/asks/{aid}/unhelpful", s.api(s.askUnhelpful))
 	mux.Handle("POST /api/agents/{id}/advice/{aid}/apply", s.api(s.adviceApply))
 	mux.Handle("POST /api/agents/{id}/advice/{aid}/dismiss", s.api(s.adviceDismiss))
 	mux.Handle("POST /api/agents/{id}/relay", s.api(s.relay))
@@ -1624,6 +1625,18 @@ func (s *uiServer) askSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.m.sendAsk(a, r.PathValue("aid")); err != nil {
+		uiError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *uiServer) askUnhelpful(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.agent(w, r)
+	if !ok {
+		return
+	}
+	if err := s.m.rateAsk(a, r.PathValue("aid")); err != nil {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return
 	}

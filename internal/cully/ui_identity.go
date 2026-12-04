@@ -57,6 +57,8 @@ type uiIdentity struct {
 	Pinned       bool            `json:"pinned,omitempty"`    // never goes stale
 	Archived     bool            `json:"archived,omitempty"`  // hidden by default, never deleted
 	Lifecycle    string          `json:"lifecycle,omitempty"` // active, stale or archived; worked out when listed
+	Feedback     []string        `json:"feedback,omitempty"`  // the person's verdicts on its answers, newest last, kept short
+	Reviewed     int             `json:"reviewed,omitempty"`  // runs and answers it had when its instructions were last reviewed
 	Asks         uiAskStats      `json:"asks"`                // how its answers from a task's chat have checked out
 }
 
@@ -153,6 +155,7 @@ func (m *uiManager) saveIdentitiesLocked() {
 func (id *uiIdentity) clone() uiIdentity {
 	c := *id
 	c.Runs = append([]uiIdentityRun{}, id.Runs...)
+	c.Feedback = append([]string(nil), id.Feedback...)
 	c.Groups = make(map[string]bool, len(id.Groups))
 	for k, v := range id.Groups {
 		c.Groups[k] = v

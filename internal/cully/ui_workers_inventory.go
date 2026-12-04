@@ -367,10 +367,10 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 			}
 			return workerPreview{Would: fmt.Sprintf("Start one of the %d scheduled agents that are due. It runs as a full agent session.", due), Items: due}
 		}})
-	r.Register(workerSpec{ID: "agent-proposals", Exempt: m.catchingUp, Label: "Agent proposals", Process: "page", Class: workerCheap, NoCache: true, Every: uiAgentCheckEvery, Budget: 40000, Typical: 3000, Version: "1",
+	r.Register(workerSpec{ID: "agent-proposals", Exempt: m.catchingUp, Label: "Agent proposals", Process: "page", Class: workerCheap, NoCache: true, Every: uiAgentCheckEvery, Budget: 80000, Typical: 14000, Version: "1",
 		Does: "Finds work you have asked agents to do again and again and drafts an agent that could do it.", Why: "Repetition is the clearest sign that a task deserves its own agent.",
-		Schedule: "At most every 3 days, and only after 10 more sessions have been named", Harnesses: workerAllHarnesses,
-		Inv: workerInv{Trigger: "The 2 minute tick, when 72 hours and 10 new sessions have passed", Reads: "Counted repeats from the session library (counted in code first)", Sends: "The strongest repeat with a few examples, about 3,000 tokens", Writes: "At most a few proposals waiting for your approval",
+		Schedule: "At most every 12 hours, and only after 5 more sessions have been named", Harnesses: workerAllHarnesses,
+		Inv: workerInv{Trigger: "The 2 minute tick, when 12 hours and 5 new sessions have passed", Reads: "Counted repeats from the session library, plus the jobs the advisor names from short session lines (checked in code against the sessions it cites)", Sends: "Up to three short looks at your recent sessions (about 4,000 tokens each), then the strongest repeat with a few examples and the calls it really ran", Writes: "At most a few proposals waiting for your approval",
 			Fails: "Tries again at the next tick, then backs off", Pause: "Pause new work or Pause background analysis"},
 		Preview: dueCheck(uiCoachMin, uiAgentCheckEvery, uiAgentCheckNew, func(x workerIdxView) (time.Time, int) { return x.LastAgent, x.AgentBased }, 3000, 6000, "Look for repeated work and, if there is a clear pattern, ask the model to draft an agent for it."),
 		Run: func(rc *workerRun) {
@@ -504,7 +504,7 @@ func (m *uiManager) backgroundTick(rounds int) (analysed int) {
 			rc.Did("started a scheduled agent")
 		}
 	})
-	do("agent-proposals", func(rc *workerRun) { m.agentSuggestIfDue() })
+	do("agent-proposals", func(rc *workerRun) { m.agentSuggestIfDue(); m.agentImproveIfDue() })
 	do("job-proposals", func(rc *workerRun) { m.jobSuggestIfDue() })
 	do("rules-draft", func(rc *workerRun) { m.rulesIfDue() })
 	do("eval-schedule", func(rc *workerRun) {

@@ -28,8 +28,8 @@ const (
 	// A pattern must be strong before it is worth a worker: many sessions, over many days. Proposing
 	// less often and only the strongest keeps the list short enough to read.
 	uiRepeatSimilar   = 0.5 // share of words two goals must have in common
-	uiAgentCheckEvery = 72 * time.Hour
-	uiAgentCheckNew   = 10 // named sessions that must have appeared since the last check
+	uiAgentCheckEvery = 12 * time.Hour
+	uiAgentCheckNew   = 5 // named sessions that must have appeared since the last check
 )
 
 var uiStopWords = map[string]bool{"the": true, "a": true, "an": true, "and": true, "or": true, "to": true, "of": true, "in": true, "on": true, "for": true, "with": true, "is": true, "it": true, "this": true, "that": true, "from": true, "by": true, "as": true, "at": true, "be": true, "are": true, "my": true, "me": true, "our": true, "we": true, "you": true, "your": true, "run": false}

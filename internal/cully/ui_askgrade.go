@@ -67,10 +67,11 @@ func uiAskGrade(answer, worktree string) (cited, real int, note string) {
 
 // uiAskStats is what the answers of one agent have shown so far.
 type uiAskStats struct {
-	Answered int `json:"answered"` // answers given
-	Checked  int `json:"checked"`  // answers that named files, so could be checked
-	Grounded int `json:"grounded"` // of those, answers whose files all exist
-	Sent     int `json:"sent"`     // answers the person passed on to the task
+	Answered  int `json:"answered"`            // answers given
+	Checked   int `json:"checked"`             // answers that named files, so could be checked
+	Grounded  int `json:"grounded"`            // of those, answers whose files all exist
+	Sent      int `json:"sent"`                // answers the person passed on to the task
+	Unhelpful int `json:"unhelpful,omitempty"` // answers the person marked not useful
 }
 
 // noteAsk records one graded answer on the agent that gave it.
@@ -93,15 +94,31 @@ func (m *uiManager) noteAsk(agent string, graded, grounded bool) {
 	}
 }
 
-// noteAskSent counts an answer the person found worth passing on.
-func (m *uiManager) noteAskSent(agent string) {
+// noteAskFeedback records the person's verdict on an answer: a count, a line in the agent's feedback list (which
+// its next review reads) and a note it will read before its next answer. Only the person's own question goes
+// in; the answer, which was shaped by the task's files, never reaches the agent's notes.
+func (m *uiManager) noteAskFeedback(agent, question string, useful bool) {
 	uiIdentityMu.Lock()
 	defer uiIdentityMu.Unlock()
 	for _, id := range m.loadIdentitiesLocked() {
-		if strings.EqualFold(id.Name, agent) {
-			id.Asks.Sent++
-			m.saveIdentitiesLocked()
-			return
+		if !strings.EqualFold(id.Name, agent) {
+			continue
 		}
+		q := uiClipWords(m.cfg.Tokens.redact(strings.TrimSpace(question)), 140)
+		verdict, note := "Not useful: ", "The person did not find the answer to \""+q+"\" useful; be more specific and check files before naming them."
+		if useful {
+			id.Asks.Sent++
+			verdict, note = "Useful: ", "The person passed on the answer to \""+q+"\" to their task; answers like it are what they want."
+		} else {
+			id.Asks.Unhelpful++
+		}
+		id.Feedback = append(id.Feedback, verdict+q)
+		if len(id.Feedback) > 10 {
+			id.Feedback = append([]string(nil), id.Feedback[len(id.Feedback)-10:]...)
+		}
+		id.Memory = uiMergeMemory(id.Memory, "MEMORY: "+note)
+		id.Synced = false
+		m.saveIdentitiesLocked()
+		return
 	}
 }

@@ -585,8 +585,17 @@ func TestWorkerEndToEndAcrossThreeHarnesses(t *testing.T) {
 		prompts = append(prompts, prompt)
 		return proposal, nil
 	}
+	proposalCalls := func() int { // the look for repeated jobs by meaning also asks the advisor; only the proposal prompts count here
+		n := 0
+		for _, p := range prompts {
+			if strings.Contains(p, "You propose named agents") {
+				n++
+			}
+		}
+		return n
+	}
 	n, err := m.agentSuggestRun()
-	if err != nil || n != 1 || len(prompts) != 1 {
+	if err != nil || n != 1 || proposalCalls() != 1 { // one look for repeated jobs by meaning, one proposal
 		t.Fatalf("added %d err %v prompts %d", n, err, len(prompts))
 	}
 	l := m.agentSuggestionsList()
@@ -600,10 +609,11 @@ func TestWorkerEndToEndAcrossThreeHarnesses(t *testing.T) {
 	if len(harnesses) != 3 {
 		t.Fatalf("evidence comes from %v, want all three harnesses", harnesses)
 	}
-	if len(prompts[0]) > 12000 {
-		t.Fatalf("the advisor prompt is %d characters", len(prompts[0]))
+	last := prompts[len(prompts)-1]
+	if len(last) > 12000 {
+		t.Fatalf("the advisor prompt is %d characters", len(last))
 	}
-	t.Logf("one proposal run: 1 advisor call, prompt %d characters (about %d tokens)", len(prompts[0]), len(prompts[0])/4)
+	t.Logf("one proposal run: 2 advisor calls, proposal prompt %d characters (about %d tokens)", len(last), len(last)/4)
 
 	// Dismiss it. The same idea, reworded, is held and recorded; and once the sessions are the same, the
 	// advisor is not even asked.
@@ -623,7 +633,7 @@ func TestWorkerEndToEndAcrossThreeHarnesses(t *testing.T) {
 	if n, _ := m.agentSuggestRun(); n != 0 {
 		t.Fatalf("a dismissed idea came back: %d", n)
 	}
-	if len(prompts) != 1 {
+	if proposalCalls() != 1 {
 		t.Fatalf("the advisor was asked again about sessions already dismissed: %d calls", len(prompts))
 	}
 	held := m.heldList()
@@ -635,7 +645,7 @@ func TestWorkerEndToEndAcrossThreeHarnesses(t *testing.T) {
 	for i := 6; i < 9; i++ {
 		seedSession(m, "sess-"+strconv.Itoa(i), harness[i%3], repo, "Fix the flaky login test", time.Duration(i)*time.Minute, 900)
 	}
-	if n, _ := m.agentSuggestRun(); n != 1 || len(prompts) != 2 {
+	if n, _ := m.agentSuggestRun(); n != 1 || proposalCalls() != 2 {
 		t.Fatalf("new evidence did not reopen the idea: added %d, calls %d", n, len(prompts))
 	}
 }

@@ -24,6 +24,7 @@ type uiAsk struct {
 	Answer   string    `json:"answer,omitempty"`
 	Failed   bool      `json:"failed,omitempty"`
 	Sent     bool      `json:"sent,omitempty"`
+	Rated    bool      `json:"rated,omitempty"` // the person marked it not useful
 	Asked    time.Time `json:"asked"`
 }
 
@@ -163,14 +164,33 @@ func (m *uiManager) sendAsk(a *uiAgent, askID string) error {
 		a.mu.Unlock()
 		return errors.New("there is no answer to send")
 	}
-	who, answer := ask.Agent, ask.Answer
-	first := !ask.Sent
+	who, answer, question := ask.Agent, ask.Answer, ask.Question
+	first := !ask.Sent && !ask.Rated
 	ask.Sent = true
 	a.mu.Unlock()
 	if first {
-		m.noteAskSent(who)
+		m.noteAskFeedback(who, question, true)
 	}
 	a.deliver("Message from "+who+", another agent the person asked about this task:\n\n"+answer+"\n\nUse it if it fits what you are doing; if it does not, say why.",
 		"Sent "+who+"'s answer to this task.")
+	return nil
+}
+
+// rateAsk records that the person found an answer not useful, once. The agent reads it before its next answer
+// and when its instructions are reviewed.
+func (m *uiManager) rateAsk(a *uiAgent, askID string) error {
+	a.mu.Lock()
+	var who, question string
+	for i := range a.asks {
+		if a.asks[i].ID == askID && a.asks[i].Answer != "" && !a.asks[i].Failed && !a.asks[i].Sent && !a.asks[i].Rated {
+			a.asks[i].Rated = true
+			who, question = a.asks[i].Agent, a.asks[i].Question
+		}
+	}
+	a.mu.Unlock()
+	if who == "" {
+		return errors.New("there is no answer to rate")
+	}
+	m.noteAskFeedback(who, question, false)
 	return nil
 }
