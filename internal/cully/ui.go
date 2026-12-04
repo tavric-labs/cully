@@ -3,10 +3,12 @@ package cully
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/mcp-runtime/cully/internal/app"
 	"io"
 	"net"
 	"net/http"
@@ -18,7 +20,7 @@ import (
 	"time"
 )
 
-const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--tokens FILE] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code"
+const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--tokens FILE] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code"
 
 type uiOptions struct {
 	Addr      string
@@ -28,6 +30,7 @@ type uiOptions struct {
 	TLSCert   string
 	TLSKey    string
 	Quiet     bool
+	MCPURL    string // a hosted Cully MCP to use instead of the embedded local service
 
 	NoConflictAlerts bool
 	Agents           []string // agents you launch Cully with; the UI focuses on these
@@ -60,6 +63,7 @@ func parseUIFlags(args []string) (uiOptions, error) {
 	fs.Var(&hide, "hide-sessions-in", "a folder whose sessions are never listed (repeatable; also CULLY_UI_HIDE_SESSIONS_IN, colon separated)")
 	fs.Var(&agents, "agent", "an agent you launch Cully with: claude, codex or cursor (repeatable; the UI focuses on these)")
 	fs.BoolVar(&o.NoConflictAlerts, "no-conflict-alerts", false, "do not warn agents when two of them edit the same file")
+	fs.StringVar(&o.MCPURL, "mcp-url", os.Getenv("CULLY_MCP_URL"), "use this hosted Cully MCP (PostgreSQL and Mem0 elsewhere) instead of the embedded local service")
 	fs.BoolVar(&o.Quiet, "quiet", false, "do not print the sign-in link (another command shows it)")
 	if err := fs.Parse(args); err != nil {
 		return o, fmt.Errorf("%v\n%s", err, uiUsage)
@@ -236,7 +240,22 @@ func RunUI(w io.Writer, args []string) error {
 	if !SetupDone() {
 		fmt.Fprintln(w, "Setup is not finished: open the Setup page in the UI, or run cully setup")
 	}
-	srv := &http.Server{Handler: newUIServer(m, token, uiLoopbackAddr(o.Addr)), ReadHeaderTimeout: 10 * time.Second}
+	handler := newUIServer(m, token, uiLoopbackAddr(o.Addr))
+	if o.MCPURL != "" {
+		if err := validateMCPURL(o.MCPURL); err != nil {
+			return err
+		}
+		fmt.Fprintf(w, "memory: hosted service at %s (the UI embeds no data service)\n", o.MCPURL)
+	} else {
+		mcp, closeMemory, err := app.LocalHandler("embedded", MemoryDBPath(), uiMemoryOwner())
+		if err != nil {
+			return fmt.Errorf("start the embedded memory service: %w", err)
+		}
+		defer closeMemory()
+		handler = uiMountMemory(handler, mcp, token)
+		fmt.Fprintf(w, "memory: embedded local service (SQLite + sqlite-vec) at %s/mcp, sign-in code as Bearer token\n", endpoint.link())
+	}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	// One process indexes at a time. If a curator already holds the lock, this page follows what it writes.
@@ -266,4 +285,29 @@ func RunUI(w io.Writer, args []string) error {
 		return nil
 	}
 	return err
+}
+
+// uiMemoryOwner is who the embedded service stores memory for: the person running Cully.
+func uiMemoryOwner() string {
+	if u := strings.TrimSpace(os.Getenv("USER")); u != "" {
+		return u
+	}
+	return "local"
+}
+
+// uiMountMemory serves the embedded memory service at /mcp on the UI's own listener, behind the same sign-in
+// code the UI uses (as a Bearer token), because the service itself has no accounts.
+func uiMountMemory(ui, mcp http.Handler, token string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/mcp" && !strings.HasPrefix(r.URL.Path, "/mcp/") {
+			ui.ServeHTTP(w, r)
+			return
+		}
+		got, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
+			uiError(w, http.StatusUnauthorized, "send the Cully sign-in code as a Bearer token")
+			return
+		}
+		mcp.ServeHTTP(w, r)
+	})
 }

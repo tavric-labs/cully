@@ -47,6 +47,9 @@ func runUninstall(args []string) error {
 	if err != nil {
 		return err
 	}
+	if exe, err := os.Executable(); err == nil { // the stdio entry that `setup --local` registered
+		endpoints = append(endpoints, cully.StdioEndpoint(exe))
+	}
 	for _, agent := range []string{"claude", "codex", "cursor"} {
 		if err := cully.RemoveMCPIfMatching(agent, endpoints); err != nil {
 			return err

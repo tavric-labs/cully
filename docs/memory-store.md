@@ -1,28 +1,68 @@
 # Memory store: one service, two modes
 
-Cully's memory service answers the same requests whether it runs on your machine or as a shared deployment. The MCP tools, the CLI and the browser UI never learn which one is behind them. This is the idea behind k3s: one program carries the control plane, and a SQLite file stands where a database server would.
+This is the design for where Cully's data lives and how the pieces find it. The rule is the one k3s follows: **one program carries the whole control plane, and a SQLite file stands where a database server would be.** Every client (coding agent, browser UI, CLI) talks to one MCP contract and never learns which mode is behind it.
 
-```mermaid
-flowchart LR
-  Agent[Coding agent] -->|MCP tools| MCP[Cully MCP]
-  UI[Browser UI / CLI] --> MCP
-  MCP --> Svc[memory.Service]
-  Svc -->|local| SQ[(SQLite + FTS5 + sqlite-vec)]
-  Svc -->|hosted| PG[(PostgreSQL)]
-  PG --> M0[Mem0 semantic index]
-```
+## Choosing a mode in setup
 
-| | Local (self-host) | Hosted |
+| | Self mode | Hosted mode |
 | --- | --- | --- |
-| Transport | `cully mcp serve` over stdio, or `--addr` for streamable HTTP | Streamable HTTP, OAuth |
-| Records | One SQLite file, `~/.cully/memory.db` | PostgreSQL |
-| Text search | SQLite FTS5 (BM25) | PostgreSQL full-text |
-| Semantic recall | sqlite-vec, over vectors your coding agent supplies | Mem0 |
+| Setup | `cully setup --local` | `cully setup --mcp-url https://your-cully/mcp` |
+| What the agent starts or calls | `cully mcp serve` over **stdio** | The hosted MCP over **streamable HTTP** (OAuth) |
+| Records | SQLite file `~/.cully/memory.db` | PostgreSQL, behind the Cully data API |
+| Text search | SQLite FTS5 | PostgreSQL full-text |
+| Semantic recall | sqlite-vec, over vectors the coding agent supplies | Mem0 |
+| Who runs it | Nobody: the agent launches it per session | An operator (`cully-mcp`, `cully-data`, PostgreSQL, Mem0) |
 | Owner | The person running the process | The signed-in OAuth subject |
 
-`memory.db` is separate from `cully.db`, which holds only the browser UI's own state (tasks, agents, jobs). They use different SQLite drivers and never open the same file.
+Setup registers exactly one `cully` MCP entry in each agent's own config (a `command` entry for self mode, a `url` entry for hosted mode). It never overwrites a different `cully` entry, and `cully uninstall` removes only an entry it created.
 
-## Running the local service
+## Components
+
+```mermaid
+flowchart TB
+  subgraph self[Self mode: one machine]
+    A1[Coding agent] -->|stdio| S1[cully mcp serve]
+    S1 --> DB1[(memory.db: SQLite + FTS5 + sqlite-vec)]
+    B1[Browser] --> U1[cully start: UI server]
+    U1 -->|/mcp, sign-in code| E1[Embedded memory service]
+    E1 --> DB1
+    U1 --> UDB[(cully.db: UI state)]
+  end
+  subgraph hosted[Hosted mode]
+    A2[Coding agent] -->|HTTPS + OAuth| M2[cully-mcp]
+    B2[Browser] --> U2[cully start --mcp-url]
+    U2 -->|HTTPS| M2
+    M2 -->|data API token| D2[cully-data]
+    D2 --> PG[(PostgreSQL)]
+    D2 --> MEM[Mem0]
+  end
+```
+
+- **`cully start`** (the same command as `cully ui`) serves the browser UI. With no `--mcp-url` it also embeds the memory service at `/mcp` on the same listener, behind the UI's sign-in code sent as a Bearer token, because the local service has no accounts. With `--mcp-url` (or `CULLY_MCP_URL`) it embeds nothing and uses the hosted deployment.
+- **`cully mcp serve`** is the same service on its own: stdio for an agent, or `--addr` for streamable HTTP.
+- **`memory.Service`** is the one request/validation layer. `memory.Repository` is the storage seam: the SQLite store (`internal/store/sqlite`) and the PostgreSQL store (`internal/store/postgres`, with Mem0) both implement it.
+- `memory.db` is a different file from `cully.db`, which holds only the UI's own state (tasks, agents, jobs, live events). They use different SQLite drivers and never open the same file.
+
+## One request, either mode
+
+```mermaid
+sequenceDiagram
+  participant Agent
+  participant MCP as MCP tools
+  participant Svc as memory.Service
+  participant Repo as Repository
+  Agent->>MCP: cully_log(summary, embedding?)
+  MCP->>Svc: Request{log}, owner
+  Svc->>Svc: validate, scope to owner
+  Svc->>Repo: Execute
+  Repo-->>Agent: id and timestamps
+```
+
+## Status
+
+Built: the SQLite store, `cully mcp serve`, the shared tool list (including `cully_tasks`), the embedded service in `cully start`, and setup registering the stdio entry. **Not yet built:** the UI itself still reads its own state from `cully.db` and does not call the embedded service; moving it onto the service, so the browser and the agent share one store, is the next step. Hosted-only tools (`cully_optimization_*`, `cully_workspace_*`) answer "needs the hosted Cully service" in self mode.
+
+## Running it by hand
 
 ```sh
 cully mcp serve                       # MCP on stdin/stdout: what a coding agent launches

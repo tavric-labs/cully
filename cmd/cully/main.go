@@ -189,7 +189,7 @@ func run(args []string) error {
 		sidebar, ui, rest := parseRunFlags(args[1:])
 		cully.MaybeAnnounceUI(ui, args[0], rest, os.Stdin, os.Stdout)
 		return cully.RunAgentOptions(args[0], rest, os.Stdin, os.Stdout, os.Stderr, sidebar)
-	case "ui":
+	case "ui", "start":
 		if len(args) > 1 && args[1] == "stack" {
 			return runUIStack(args[2:])
 		}
@@ -320,8 +320,12 @@ func runSetupFlow(options setupOptions) error {
 		if options.target != "" {
 			targets = append(targets, options.target)
 		}
-		fmt.Println("Local setup: installing the agent integrations; no servers are started and no MCP is registered")
-		return cully.InstallAgentsOnly("", targets...)
+		exe, err := os.Executable()
+		if err != nil {
+			return fmt.Errorf("find the cully program to register its local MCP: %w", err)
+		}
+		fmt.Println("Local setup: installing the agent integrations and a stdio MCP (cully mcp serve) backed by a SQLite file; no servers are started")
+		return cully.InstallAgentsOnly(cully.StdioEndpoint(exe), targets...)
 	}
 	if options.endpoint != "" {
 		fmt.Println("Setting up Cully with an existing MCP server")
@@ -381,7 +385,7 @@ func parseSetup(args []string) (setupOptions, error) {
 	fs.StringVar(&options.endpoint, "mcp-url", "", "connect to an already deployed Cully MCP server")
 	fs.BoolVar(&options.oauth, "oauth", false, "server uses OAuth; print sign-in instructions")
 	fs.BoolVar(&options.terminalOnly, "terminal-only", false, "install the required zsh/Oh My Zsh and font setup without services or agents")
-	fs.BoolVar(&options.local, "local", false, "one machine: install the agent integrations and keep everything local, with no servers or MCP registration")
+	fs.BoolVar(&options.local, "local", false, "one machine: install the agent integrations and keep everything local: agents start `cully mcp serve` over stdio, memory in one SQLite file, no servers")
 	fs.BoolVar(&options.yes, "yes", false, "approve the proposed dev-workflow rules without asking")
 	fs.BoolVar(&options.noInterview, "no-interview", false, "skip the dev-workflow rules questions")
 	fs.StringVar(&options.answers, "answers", "", "answer the rules questions from a JSON file (question id to answer, null to skip) instead of asking")
