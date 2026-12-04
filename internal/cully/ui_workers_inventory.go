@@ -274,6 +274,18 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 				rc.Detail("Nothing was waiting")
 			}
 		}})
+	r.Register(workerSpec{ID: "hook-advisor", Label: "Hook advisor", Process: "page", Class: workerCheap, Every: uiHookAdviceEvery, Budget: 40000, Typical: 1500, Version: "1",
+		Does: "Reads counts and recurring problems for each busy project and suggests hooks: a check when the agent finishes, a formatter after each edit, a guard against risky commands, or a note of how to check at session start.", Why: "A step you keep doing by hand, or a mistake that keeps coming back, is what a hook does for you every time.",
+		Schedule: "At most once every 6 hours, while session analysis is on", Harnesses: workerAllHarnesses,
+		Inv: workerInv{Trigger: "The 2 minute tick, when 6 hours have passed", Reads: "Per project: counts of sessions, edits and shell use, the detected formatter and check, and the problems sessions were marked down for", Sends: "Those lines, redacted, about 1,500 tokens", Writes: "The latest hook advice (one record, replaced). It changes no settings: you accept each hook on the Advisor page",
+			Fails: "Tries again at the next tick; code-found hook suggestions still appear", Pause: "Pause new work or Pause background analysis"},
+		Preview: func() workerPreview {
+			if a := m.hookAdviceGet(); !a.At.IsZero() && time.Since(a.At) < uiHookAdviceEvery {
+				return noModel("Do nothing: it last ran " + workerAgo(a.At) + ".")
+			}
+			return workerPreview{Would: "Send up to 6 project lines to the model and keep up to 8 hook suggestions.", Items: 6, InBytes: 4000, EstTokens: 1500}
+		},
+		Run: func(rc *workerRun) { m.hookAdviceIfDue() }})
 	r.Register(workerSpec{ID: "coach", Label: "Coach", Process: "page", Class: workerCheap, Every: uiCoachEvery, Budget: 60000, Typical: 3000, Version: "1",
 		Does: "Looks across your analysed sessions for patterns (the same task again and again, tests skipped, drift) and suggests up to six changes.", Why: "One person's habits only show up across many sessions, never in one.",
 		Schedule: "At most once an hour, and only when new sessions have been named", Harnesses: workerAllHarnesses,
@@ -496,6 +508,7 @@ func (m *uiManager) backgroundTick(rounds int) (analysed int) {
 		}
 	})
 	do("coach", func(rc *workerRun) { m.coachIfDue() })
+	do("hook-advisor", func(rc *workerRun) { m.hookAdviceIfDue() })
 	do("scout", func(rc *workerRun) {
 		if n := m.scoutIfDue(); n > 0 {
 			rc.Charge(workerScoutSearchTokens * int64(n))

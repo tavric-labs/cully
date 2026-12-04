@@ -2798,7 +2798,7 @@
     svg.append(mk('rtrack'), mk('rarc', score), t);
     return svg;
   }
-  const COACH_KIND = { job: 'Background job', workflow: 'Workflow', skill: 'Skill', mcp: 'MCP server', habit: 'Habit', eval: 'Eval' };
+  const COACH_KIND = { job: 'Background job', workflow: 'Workflow', skill: 'Skill', mcp: 'MCP server' };
   async function coachCard(again, actions) {
     let c = { items: [], at: '' };
     try { c = await api('/api/coach'); } catch (_) { /* optional */ }
@@ -4230,7 +4230,8 @@
       const acts = [];
       if (x.kind === 'job' || x.kind === 'agent') acts.push(h('a', { class: 'btn small', href: x.href }, icon('check'), x.kind === 'job' ? 'Review job' : 'Review agent'));
       else if (x.kind === 'hook') {
-        const add = h('button', { class: 'btn small', onclick: async () => { add.disabled = true; try { const r = await api('/api/hook-suggestions/' + x.id + '/accept', { method: 'POST' }); toast('Hook added to ' + r.file.split('/').slice(-3).join('/') + '. It applies to new Claude Code sessions in that folder.'); again(); } catch (e) { toast(e.message, true); add.disabled = false; } } }, icon('check'), 'Add the hook');
+        const upd = x.title.startsWith('Update hook');
+        const add = h('button', { class: 'btn small', onclick: async () => { add.disabled = true; try { const r = await api('/api/hook-suggestions/' + x.id + '/accept', { method: 'POST' }); toast('Hook ' + (upd ? 'updated in ' : 'added to ') + r.file.split('/').slice(-3).join('/') + '. It applies to new Claude Code sessions in that folder.'); again(); } catch (e) { toast(e.message, true); add.disabled = false; } } }, icon('check'), upd ? 'Update the hook' : 'Add the hook');
         const no = h('button', { class: 'btn ghost small', onclick: async () => { no.disabled = true; try { await api('/api/hook-suggestions/' + x.id + '/dismiss', { method: 'POST' }); again(); } catch (e) { toast(e.message, true); no.disabled = false; } } }, 'Not now');
         acts.push(add, no);
       }

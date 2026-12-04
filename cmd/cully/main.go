@@ -343,6 +343,15 @@ func runInternal(args []string) error {
 		return cully.RunWorkflowOnboarding(os.Stdin, os.Stdout, args[1:])
 	case "terminal":
 		return cully.RunTerminal(os.Stdin, os.Stdout, args[1:])
+	case "hook-run":
+		// cully _internal hook-run KIND --id ID -- ARG : run by a hook Cully added, never by hand.
+		if len(args) != 6 || args[2] != "--id" || args[4] != "--" {
+			return fmt.Errorf("hook-run is run by a hook Cully added")
+		}
+		if code := cully.RunHook(os.Stdin, os.Stdout, os.Stderr, args[1], args[5]); code != 0 {
+			os.Exit(code)
+		}
+		return nil
 	case "hook-check":
 		// cully _internal hook-check stop --id ID -- CHECK : run by an added Stop hook, never by hand.
 		if len(args) != 6 || args[1] != "stop" || args[2] != "--id" || args[4] != "--" {

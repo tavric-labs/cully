@@ -50,7 +50,14 @@ func (m *uiManager) suggestionsRaw() []uiSuggestion {
 		out = append(out, uiSuggestion{ID: s.ID, Kind: "job", Title: "Background job: " + s.Name, Why: s.Why, Command: uiShowArgv(s.Command), After: s.After, At: s.Created, Href: "#/insights/background", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.jobPreview(s), Pinned: s.Pinned, Lifecycle: "active"})
 	}
 	for _, s := range m.hookSuggestionsList() {
-		out = append(out, uiSuggestion{ID: s.ID, Kind: "hook", Title: "Hook: check the work in " + filepath.Base(s.Folder), Why: s.Why, Command: s.Verify, Detail: "Adds a Stop hook to " + s.File + ". It runs `" + s.Verify + "` when the agent finishes and sends a failure back so it keeps working.", At: s.At, Href: "#/insights/advisor", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Lifecycle: "active"})
+		title := "Hook: " + uiHookKinds[s.Kind].Label + " in " + filepath.Base(s.Folder)
+		detail := "Adds a " + s.Event + " hook to " + s.File + " that runs " + s.Verify + "."
+		if s.Action == "update" {
+			title = "Update hook: " + uiHookKinds[s.Kind].Label + " in " + filepath.Base(s.Folder)
+			detail = "Replaces the " + s.Event + " hook Cully added to " + s.File + ", which no longer matches the project. Old: " + s.Before
+			s.Why = uiFirstNonEmpty(s.Why, "The hook Cully added earlier is out of date.")
+		}
+		out = append(out, uiSuggestion{ID: s.ID, Kind: "hook", Title: title, Why: s.Why, Command: s.Command, Detail: detail, At: s.At, Href: "#/insights/advisor", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Lifecycle: "active"})
 	}
 	if c := m.coachGet(); !c.At.IsZero() {
 		for i, it := range c.Items {

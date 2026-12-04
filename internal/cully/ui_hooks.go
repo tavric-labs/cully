@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -39,8 +38,12 @@ const (
 type uiHookSuggestion struct {
 	ID       string       `json:"id"`
 	Folder   string       `json:"folder"`
-	Event    string       `json:"event"`  // Stop
-	Verify   string       `json:"verify"` // the check, as the project's build files give it
+	Kind     string       `json:"kind"`    // check, format, guard or context: a fixed catalog, see ui_hookkinds.go
+	Event    string       `json:"event"`   // the harness moment it runs at: Stop, PostToolUse, PreToolUse or SessionStart
+	Matcher  string       `json:"matcher"` // which tools it applies to, for the tool events
+	Action   string       `json:"action"`  // add, or update when a hook Cully added earlier is out of date
+	Before   string       `json:"before,omitempty"`
+	Verify   string       `json:"verify"` // what the hook runs, in plain words: the project's check, a formatter, or a short label
 	Why      string       `json:"why"`
 	File     string       `json:"file"`    // the settings file it would be added to
 	Command  string       `json:"command"` // the exact hook command
@@ -54,6 +57,7 @@ type uiHookSuggestion struct {
 
 type uiHookDecision struct {
 	ID    string    `json:"id"`
+	Event string    `json:"event,omitempty"`
 	State string    `json:"state"`
 	File  string    `json:"file,omitempty"`
 	At    time.Time `json:"at"`
@@ -67,13 +71,21 @@ func uiHookID(folder, event string) string {
 	return "hk-" + hex.EncodeToString(sum[:])[:12]
 }
 
-// uiHookCommand is the one command a proposed hook runs.
-func uiHookCommand(exe, id, verify string) string {
-	return uiShellQuote(exe) + " _internal hook-check stop --id " + id + " -- " + uiShellQuote(verify)
+// uiHookCommand is the one command a proposed hook runs. The argument is chosen from a fixed list by code.
+func uiHookCommand(exe, kind, id, arg string) string {
+	return uiShellQuote(exe) + " _internal hook-run " + kind + " --id " + id + " -- " + uiShellQuote(arg)
 }
 
-func uiHookSnippet(command string) string {
-	b, _ := json.MarshalIndent(map[string]any{"hooks": map[string]any{"Stop": []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": command}}}}}}, "", "  ")
+func uiHookGroup(matcher, command string) map[string]any {
+	g := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": command}}}
+	if matcher != "" {
+		g["matcher"] = matcher
+	}
+	return g
+}
+
+func uiHookSnippet(event, matcher, command string) string {
+	b, _ := json.MarshalIndent(map[string]any{"hooks": map[string]any{event: []any{uiHookGroup(matcher, command)}}}, "", "  ")
 	return string(b)
 }
 
@@ -81,57 +93,88 @@ func uiHookSettingsFile(folder string) string {
 	return filepath.Join(folder, ".claude", "settings.local.json")
 }
 
-// hookCandidates finds the projects whose sessions keep ending unchecked and that have a known check.
-func (m *uiManager) hookCandidates() []uiHookSuggestion {
-	exe, err := os.Executable()
-	if err != nil {
-		return nil
-	}
+// uiHookFacts is what the analysed sessions of one project show, counted by code.
+type uiHookFacts struct {
+	Folder                          string
+	WithEdits, Unverified, WithBash int
+	Days                            map[string]bool
+	Ev                              []uiEvidence
+	Signals                         map[string]int // plain-language problems the sessions lost points for
+}
+
+func (m *uiManager) hookFacts() []*uiHookFacts {
 	cut := time.Now().AddDate(0, 0, -uiMCPAuditDays)
-	type tally struct {
-		withEdits, unverified int
-		days                  map[string]bool
-		ev                    []uiEvidence
-	}
-	by := map[string]*tally{}
+	by := map[string]*uiHookFacts{}
 	m.idxMu.Lock()
 	m.loadIndexLocked()
 	for _, e := range m.index.Sessions {
-		if e.Updated.Before(cut) || e.Cwd == "" || e.Edits == 0 || uiHidden(e.Cwd, m.cfg.HideSessionsIn) || uiIsCullyCall(e) {
+		if e.Updated.Before(cut) || e.Cwd == "" || !filepath.IsAbs(e.Cwd) || uiHidden(e.Cwd, m.cfg.HideSessionsIn) || uiIsCullyCall(e) {
 			continue
 		}
 		t := by[e.Cwd]
 		if t == nil {
-			t = &tally{days: map[string]bool{}}
+			t = &uiHookFacts{Folder: e.Cwd, Days: map[string]bool{}, Signals: map[string]int{}}
 			by[e.Cwd] = t
 		}
-		t.withEdits++
+		if e.ToolNames["Bash"] > 0 {
+			t.WithBash++
+		}
+		for _, sg := range e.Signals {
+			t.Signals[sg]++
+		}
+		if e.Edits == 0 {
+			continue
+		}
+		t.WithEdits++
 		if e.Unverified {
-			t.unverified++
-			t.days[e.Updated.Format("2006-01-02")] = true
-			if len(t.ev) < 6 {
-				t.ev = append(t.ev, uiEvidence{ID: e.ID, Agent: e.Agent, Title: uiFirstNonEmpty(e.Title, e.Name), At: e.Updated, Sec: e.ActiveSec})
+			t.Unverified++
+			t.Days[e.Updated.Format("2006-01-02")] = true
+			if len(t.Ev) < 6 {
+				t.Ev = append(t.Ev, uiEvidence{ID: e.ID, Agent: e.Agent, Title: uiFirstNonEmpty(e.Title, e.Name), At: e.Updated, Sec: e.ActiveSec})
 			}
 		}
 	}
 	m.idxMu.Unlock()
-	var out []uiHookSuggestion
-	for folder, t := range by {
-		if t.withEdits < uiHookMinSessions || t.unverified*100/t.withEdits < uiHookPercent || !filepath.IsAbs(folder) {
-			continue
-		}
-		verify, _ := uiProjectChecks(folder)
-		if !uiHookSafeVerify.MatchString(verify) {
-			continue
-		}
-		id := uiHookID(folder, "Stop")
-		cmd := uiHookCommand(exe, id, verify)
-		out = append(out, uiHookSuggestion{ID: id, Folder: folder, Event: "Stop", Verify: verify, File: uiHookSettingsFile(folder), Command: cmd, Snippet: uiHookSnippet(cmd),
-			Why:      uiItoa(t.unverified) + " of " + uiItoa(t.withEdits) + " sessions in " + filepath.Base(folder) + " that changed files ended without a check. A hook can run `" + verify + "` when the agent finishes and send a failure back, so it fixes it before stopping.",
-			Evidence: t.ev, Count: t.unverified, Days: len(t.days), State: "new", At: time.Now().UTC()})
+	out := make([]*uiHookFacts, 0, len(by))
+	for _, t := range by {
+		out = append(out, t)
 	}
 	sort.Slice(out, func(i, j int) bool {
-		return out[i].Count > out[j].Count || (out[i].Count == out[j].Count && out[i].Folder < out[j].Folder)
+		return out[i].WithEdits > out[j].WithEdits || (out[i].WithEdits == out[j].WithEdits && out[i].Folder < out[j].Folder)
+	})
+	return out
+}
+
+// hookCandidates is what code alone proposes: the projects whose sessions keep ending unchecked, edit many files
+// with no formatter run, or run many shell commands. The background hook advisor adds model-written reasons and
+// the "context" kind on top (see ui_hookadvisor.go).
+func (m *uiManager) hookCandidates() []uiHookSuggestion {
+	var out []uiHookSuggestion
+	for _, t := range m.hookFacts() {
+		if t.WithEdits >= uiHookMinSessions && t.Unverified*100/t.WithEdits >= uiHookPercent {
+			if s, ok := uiBuildHook(t.Folder, "check", ""); ok {
+				s.Why = uiItoa(t.Unverified) + " of " + uiItoa(t.WithEdits) + " sessions in " + filepath.Base(t.Folder) + " that changed files ended without a check. A hook can run `" + s.Verify + "` when the agent finishes and send a failure back, so it fixes it before stopping."
+				s.Evidence, s.Count, s.Days = t.Ev, t.Unverified, len(t.Days)
+				out = append(out, s)
+			}
+		}
+		if t.WithEdits >= uiHookMinSessions {
+			if s, ok := uiBuildHook(t.Folder, "format", ""); ok {
+				s.Why = uiItoa(t.WithEdits) + " sessions in " + filepath.Base(t.Folder) + " changed files. A hook can run " + s.Verify + " on each file the agent writes, so the code stays formatted without asking."
+				s.Count = t.WithEdits
+				out = append(out, s)
+			}
+		}
+		if t.WithBash >= uiHookGuardSessions {
+			if s, ok := uiBuildHook(t.Folder, "guard", ""); ok {
+				s.Why = uiItoa(t.WithBash) + " sessions in " + filepath.Base(t.Folder) + " ran shell commands. A hook can stop the few that cannot be undone (deleting the home folder, force pushes, piping a download into a shell) before they run."
+				s.Count = t.WithBash
+				out = append(out, s)
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Count > out[j].Count || (out[i].Count == out[j].Count && out[i].Folder+out[i].Kind < out[j].Folder+out[j].Kind)
 	})
 	if len(out) > uiHookMaxFolders {
 		out = out[:uiHookMaxFolders]
@@ -153,15 +196,28 @@ func uiHookDecisionOf(id string) (uiHookDecision, bool) {
 	return d, uiDB().get(uiHookDecisionNS, id, &d)
 }
 
-// hookSuggestionsList is the proposals still waiting: not dismissed, not already added, and not already
-// covered by a hook in the project's settings.
+// hookSuggestionsList is the proposals still waiting: code-found and advisor-found ones, minus those dismissed,
+// already in place unchanged, or in a spot the project already uses for its own hook. A hook Cully added that no
+// longer matches what Cully would write today (the check changed, or the program moved) comes back as an update.
 func (m *uiManager) hookSuggestionsList() []uiHookSuggestion {
 	out := []uiHookSuggestion{}
-	for _, s := range m.hookCandidates() {
-		if d, ok := uiHookDecisionOf(s.ID); ok && d.State != "" {
+	seen := map[string]bool{}
+	for _, s := range m.hookAllCandidates() {
+		if seen[s.ID] {
 			continue
 		}
-		if uiHookPresent(s.File, s.ID) || uiProjectHasStopHook(s.Folder) {
+		seen[s.ID] = true
+		if d, ok := uiHookDecisionOf(s.ID); ok && d.State != "" && d.State != "accepted" {
+			continue
+		}
+		if cur, has := uiHookCurrent(s.File, s.Event, s.ID); has {
+			if cur == s.Command {
+				continue
+			}
+			s.Action, s.Before = "update", cur
+		} else if d, ok := uiHookDecisionOf(s.ID); ok && d.State == "accepted" {
+			continue
+		} else if uiProjectHasOtherHook(s.Folder, s.Event, s.Matcher) {
 			continue
 		}
 		out = append(out, s)
@@ -169,15 +225,40 @@ func (m *uiManager) hookSuggestionsList() []uiHookSuggestion {
 	return out
 }
 
-// uiProjectHasStopHook reports whether the project's settings already run something when the agent stops.
-func uiProjectHasStopHook(folder string) bool {
+// uiHookCurrent returns the command of the hook with this id in the settings file, if there is one.
+func uiHookCurrent(file, event, id string) (string, bool) {
+	cfg, err := loadSettings(file)
+	if err != nil || cfg == nil {
+		return "", false
+	}
+	h, _ := cfg["hooks"].(map[string]any)
+	groups, _ := h[event].([]any)
+	for _, g := range groups {
+		gm, _ := g.(map[string]any)
+		cmds, _ := gm["hooks"].([]any)
+		for _, c := range cmds {
+			cm, _ := c.(map[string]any)
+			if cmd, _ := cm["command"].(string); strings.Contains(cmd, " --id "+id+" ") {
+				return cmd, true
+			}
+		}
+	}
+	return "", false
+}
+
+// uiProjectHasOtherHook reports whether the project's settings already run something of its own at that moment
+// (for the tool events, for the same tools), so Cully does not pile a second one on top.
+func uiProjectHasOtherHook(folder, event, matcher string) bool {
 	for _, n := range []string{"settings.json", "settings.local.json"} {
 		cfg, err := loadSettings(filepath.Join(folder, ".claude", n))
 		if err != nil || cfg == nil {
 			continue
 		}
-		if h, ok := cfg["hooks"].(map[string]any); ok {
-			if stops, ok := h["Stop"].([]any); ok && len(stops) > 0 {
+		h, _ := cfg["hooks"].(map[string]any)
+		groups, _ := h[event].([]any)
+		for _, g := range groups {
+			gm, _ := g.(map[string]any)
+			if gmatch, _ := gm["matcher"].(string); event == "Stop" || event == "SessionStart" || gmatch == matcher {
 				return true
 			}
 		}
@@ -200,7 +281,7 @@ func (m *uiManager) hookApply(id string) (string, error) {
 		if err := uiWriteHook(s); err != nil {
 			return "", err
 		}
-		uiDB().put(uiHookDecisionNS, id, uiHookDecision{ID: id, State: "accepted", File: s.File, At: time.Now().UTC()})
+		uiDB().put(uiHookDecisionNS, id, uiHookDecision{ID: id, Event: s.Event, State: "accepted", File: s.File, At: time.Now().UTC()})
 		return s.File, nil
 	}
 	return "", errors.New("this hook suggestion is not waiting any more")
@@ -268,8 +349,15 @@ func uiWriteHook(s uiHookSuggestion) error {
 	if hooks == nil {
 		hooks = map[string]any{}
 	}
-	stops, _ := hooks["Stop"].([]any)
-	hooks["Stop"] = append(stops, map[string]any{"hooks": []any{map[string]any{"type": "command", "command": s.Command}}})
+	groups, _ := hooks[s.Event].([]any)
+	kept := make([]any, 0, len(groups)+1)
+	for _, g := range groups { // an update replaces the group Cully wrote earlier; the user's own groups stay
+		if b, _ := json.Marshal(g); strings.Contains(string(b), " --id "+s.ID+" ") {
+			continue
+		}
+		kept = append(kept, g)
+	}
+	hooks[s.Event] = append(kept, uiHookGroup(s.Matcher, s.Command))
 	cfg["hooks"] = hooks
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
@@ -291,8 +379,9 @@ func (m *uiManager) hookRemove(id string) error {
 	if err != nil {
 		return err
 	}
+	event := uiFirstNonEmpty(d.Event, "Stop")
 	hooks, _ := cfg["hooks"].(map[string]any)
-	stops, _ := hooks["Stop"].([]any)
+	stops, _ := hooks[event].([]any)
 	var keep []any
 	for _, g := range stops {
 		if b, _ := json.Marshal(g); strings.Contains(string(b), " --id "+id+" ") {
@@ -301,9 +390,9 @@ func (m *uiManager) hookRemove(id string) error {
 		keep = append(keep, g)
 	}
 	if len(keep) == 0 {
-		delete(hooks, "Stop")
+		delete(hooks, event)
 	} else {
-		hooks["Stop"] = keep
+		hooks[event] = keep
 	}
 	if len(hooks) == 0 {
 		delete(cfg, "hooks")
@@ -315,7 +404,7 @@ func (m *uiManager) hookRemove(id string) error {
 	if err := writeMCPConfig(d.File, append(data, '\n')); err != nil {
 		return err
 	}
-	uiDB().put(uiHookDecisionNS, id, uiHookDecision{ID: id, State: "removed", File: d.File, At: time.Now().UTC()})
+	uiDB().put(uiHookDecisionNS, id, uiHookDecision{ID: id, Event: event, State: "removed", File: d.File, At: time.Now().UTC()})
 	return nil
 }
 
@@ -366,41 +455,7 @@ func (s *uiServer) hookSuggestRemove(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// RunHookCheck is what an added Stop hook runs: read the harness's JSON from stdin, do nothing if the agent is
-// already continuing because of this hook (so it cannot loop), run the project's check, and on a failure print
-// the end of its output on stderr and exit 2, which tells Claude Code to keep working and shows it the output.
+// RunHookCheck is what hooks added before the catalog run (hook-check stop): the same check as `hook-run check`.
 func RunHookCheck(stdin *os.File, stderr *os.File, verify string) int {
-	var in struct {
-		StopHookActive bool   `json:"stop_hook_active"`
-		Cwd            string `json:"cwd"`
-	}
-	_ = json.NewDecoder(stdin).Decode(&in)
-	if in.StopHookActive || !uiHookSafeVerify.MatchString(verify) {
-		return 0
-	}
-	cmd := exec.Command("sh", "-c", verify)
-	if in.Cwd != "" {
-		cmd.Dir = in.Cwd
-	}
-	done := make(chan struct{})
-	var out []byte
-	var err error
-	go func() { out, err = cmd.CombinedOutput(); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Minute):
-		_ = cmd.Process.Kill()
-		<-done
-		fmt.Fprintln(stderr, "The check `"+verify+"` took more than 5 minutes and was stopped.")
-		return 0
-	}
-	if err == nil {
-		return 0
-	}
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) > 40 {
-		lines = lines[len(lines)-40:]
-	}
-	fmt.Fprintln(stderr, "The check `"+verify+"` failed. Fix what it reports, then finish.\n"+strings.Join(lines, "\n"))
-	return 2
+	return RunHook(stdin, os.Stdout, stderr, "check", verify)
 }
