@@ -442,6 +442,11 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 		Schedule: "At most every 10 minutes, a few items at a time, each saved once", Harnesses: "Saves summaries of Claude, Codex and Cursor sessions; it never sends transcripts.",
 		Inv: workerInv{Trigger: "The 2 minute tick, at most every 10 minutes", Reads: "Analysed summaries not yet saved", Sends: "A short summary per item to the Cully MCP, not to a model; nothing when it is not connected", Writes: "Notes in Cully memory, and a saved mark in the index",
 			Fails: "Items stay unsaved and are tried again", Pause: "Not pausable; it only copies finished summaries"}})
+	r.Register(workerSpec{ID: "request-summaries", Label: "Request summaries", Process: "page", Class: workerCheap, Budget: 20000, Typical: 600, Version: "1",
+		Does: "Writes a short label for each message you sent a task, so the task rail lists what you asked instead of what you typed.", Why: "A long prompt is hard to scan in a list.",
+		Schedule: "When you open a task that has messages without a label, one call for up to 12 of them", Harnesses: workerAllHarnesses,
+		Inv: workerInv{Trigger: "Opening a task's rail", Reads: "The messages you sent that task, with secrets removed", Sends: "Those messages, about 600 tokens", Writes: "A label for each message; nothing else",
+			Fails: "After two failed tries a plain trimmed first clause is shown instead", Pause: "Pause new work or Pause background analysis"}})
 	r.Register(workerSpec{ID: "task-titles", Label: "Task titles", Process: "page", Class: workerFree,
 		Does: "Replaces a weak task name with the title of its analysed session.", Why: "A task called \"fix\" is no use a month later.", Schedule: "Every 2 minutes, in code only", Harnesses: workerAllHarnesses,
 		Inv: workerInv{Trigger: "The 2 minute tick", Reads: "Task names and session titles", Sends: "Nothing", Writes: "A task's title when a better one exists", Fails: "Skips", Pause: "Not pausable; it is a few comparisons"}})

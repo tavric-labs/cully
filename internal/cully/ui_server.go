@@ -1659,7 +1659,9 @@ func (s *uiServer) requestsGet(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	uiJSON(w, http.StatusOK, a.requests())
+	list := a.requests()
+	s.m.summariseRequests(a, &list)
+	uiJSON(w, http.StatusOK, list)
 }
 
 // instructionsGet is what the research would change in the task's project instruction file (AGENTS.md or

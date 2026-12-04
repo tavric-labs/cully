@@ -1173,7 +1173,7 @@
       const go = (it) => { const el = document.querySelector('#stage .msg.you[data-seq="' + it.seq + '"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('rq-flash'); setTimeout(() => el.classList.remove('rq-flash'), 1600); } else toast('Scroll up in the chat to load older messages first.'); };
       const groups = rq.kinds.filter((k) => rq.counts[k.id]).map((k) => h('div', { class: 'rq-grp' },
         h('div', { class: 'rq-h' }, h('span', { class: 'rq-k k-' + k.id }, k.label), h('span', { class: 'faint small' }, String(rq.counts[k.id]))),
-        ...rq.items.filter((it) => it.kind === k.id).map((it) => h('button', { type: 'button', class: 'rq-item', title: it.text, onclick: () => go(it) }, it.text))));
+        ...rq.items.filter((it) => it.kind === k.id).map((it) => h('button', { type: 'button', class: 'rq-item' + (it.pending ? ' faint' : ''), title: it.summary, onclick: () => go(it) }, it.summary))));
       return sec('Requests', rq.items.length + (rq.items.length === 1 ? ' message' : ' messages') + (top ? ': ' + top : ''), ...groups);
     };
     const parts = [

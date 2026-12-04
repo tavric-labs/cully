@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Task rail, Requests: each message is listed by a short summary written in the background (one cheap advisor call for up to 12 messages), never the plain prompt, which no longer leaves the server for this list. While a summary is being made the row says "Summarising…"; if the advisor is unavailable or fails twice, a trimmed first clause is shown instead. Automatic "You have gone quiet" nudges are no longer listed as requests.
+- Hook suggestions can no longer write through a symbolic link: a linked `.claude` folder, settings file or backup file is refused.
 - Hook suggestions: when many sessions in a project that changed files ended without a check and the project's build files say how to check it, the Advisor proposes a Stop hook that runs the check when the agent finishes and sends a failure back. **Add the hook** writes it to the project's `.claude/settings.local.json` after a backup and keeps other settings; **Hooks Cully added** on Harness removes it. Adds `GET /api/hook-suggestions`, `POST /api/hook-suggestions/{id}/{accept|dismiss|remove}`, `GET /api/hooks-added` and the internal `cully _internal hook-check`.
 - AGENTS.md suggestions: the task rail has an AGENTS.md section for the task's project, and Harness lists them for your busiest projects, from the research on context files: a commands-only starter when there is no file, a line naming the check command, removing a structure tour or README repeats, and trimming long rule lists. Adds `GET /api/agents/{id}/instructions`.
 - Harness roadmap from failure logs: failed tool calls seen in at least 3 sessions on 2 days are grouped by project and kind of call and turned into suggestions (the working command for AGENTS.md, a read-before-edit rule, an MCP server to check).

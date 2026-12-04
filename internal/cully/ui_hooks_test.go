@@ -129,3 +129,41 @@ func TestHookCheckBlocksOnAFailureOnceAndNeverLoops(t *testing.T) {
 		t.Fatal("anything that is not one of Cully's own checks must not run")
 	}
 }
+
+func TestHookIsNeverWrittenThroughASymbolicLink(t *testing.T) {
+	m, repo := hookFixture(t)
+	outside := filepath.Join(t.TempDir(), "victim.json")
+	os.WriteFile(outside, []byte(`{"keep":true}`), 0o600)
+	os.MkdirAll(filepath.Join(repo, ".claude"), 0o700)
+	file := filepath.Join(repo, ".claude", "settings.local.json")
+	if err := os.Symlink(outside, file); err != nil {
+		t.Skip("symlinks unavailable")
+	}
+	if _, err := m.hookApply(m.hookSuggestionsList()[0].ID); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+		t.Fatalf("a linked settings file must be refused: %v", err)
+	}
+	if b, _ := os.ReadFile(outside); string(b) != `{"keep":true}` {
+		t.Fatalf("the file behind the link was changed: %s", b)
+	}
+	os.Remove(file)
+	backupTarget := filepath.Join(t.TempDir(), "backup-target")
+	os.WriteFile(file, []byte(`{}`), 0o600)
+	os.Symlink(backupTarget, file+".cully-backup")
+	if _, err := m.hookApply(m.hookSuggestionsList()[0].ID); err == nil {
+		t.Fatal("a linked backup path must be refused")
+	}
+	if _, err := os.Stat(backupTarget); err == nil {
+		t.Fatal("the backup was written through the link")
+	}
+	os.Remove(file + ".cully-backup")
+	os.Remove(file)
+	os.RemoveAll(filepath.Join(repo, ".claude"))
+	linkDir := t.TempDir()
+	os.Symlink(linkDir, filepath.Join(repo, ".claude"))
+	if _, err := m.hookApply(m.hookSuggestionsList()[0].ID); err == nil {
+		t.Fatal("a linked .claude folder must be refused")
+	}
+	if entries, _ := os.ReadDir(linkDir); len(entries) != 0 {
+		t.Fatalf("something was written behind the .claude link: %v", entries)
+	}
+}

@@ -88,10 +88,14 @@ func uiClassifyRequest(text string) string {
 }
 
 type uiRequestItem struct {
-	Seq  int       `json:"seq"`
-	Kind string    `json:"kind"`
-	Text string    `json:"text"`
-	At   time.Time `json:"t"`
+	Seq  int    `json:"seq"`
+	Kind string `json:"kind"`
+	// Text is what was typed. It stays on the server: the rail shows Summary, a short line made in the
+	// background, never the plain prompt.
+	Text    string    `json:"-"`
+	Summary string    `json:"summary"`
+	Pending bool      `json:"pending,omitempty"` // a summary is still being made
+	At      time.Time `json:"t"`
 }
 
 type uiRequestList struct {
@@ -104,7 +108,7 @@ type uiRequestList struct {
 func (a *uiAgent) requests() uiRequestList {
 	out := uiRequestList{Items: []uiRequestItem{}, Counts: map[string]int{}, Kinds: uiRequestKinds}
 	for _, ev := range a.allEvents() {
-		if ev.Kind != "user" || strings.TrimSpace(ev.Text) == "" {
+		if ev.Kind != "user" || strings.TrimSpace(ev.Text) == "" || uiAutomaticMessage(ev.Text) {
 			continue
 		}
 		k := uiClassifyRequest(ev.Text)
@@ -112,4 +116,9 @@ func (a *uiAgent) requests() uiRequestList {
 		out.Items = append(out.Items, uiRequestItem{Seq: ev.Seq, Kind: k, Text: uiClipWords(strings.Join(strings.Fields(ev.Text), " "), 110), At: ev.Time})
 	}
 	return out
+}
+
+// uiAutomaticMessage is a prompt a tool or the harness sent into the task, not something the person asked for.
+func uiAutomaticMessage(text string) bool {
+	return strings.HasPrefix(strings.TrimSpace(text), "You have gone quiet")
 }

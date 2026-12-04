@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -205,9 +206,34 @@ func (m *uiManager) hookApply(id string) (string, error) {
 	return "", errors.New("this hook suggestion is not waiting any more")
 }
 
+// uiHookPathsSafe refuses to touch the project's settings when the .claude folder, the settings file or the
+// backup is a symlink or not what it should be: a repository can contain a link, and a write through it would
+// land outside the project.
+func uiHookPathsSafe(folder, file string) error {
+	for _, p := range []string{filepath.Dir(file), file, file + ".cully-backup"} {
+		st, err := os.Lstat(p)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if st.Mode()&os.ModeSymlink != 0 {
+			return errors.New(p + " is a symbolic link; Cully will not write through it")
+		}
+		if p == filepath.Dir(file) && !st.IsDir() || p != filepath.Dir(file) && !st.Mode().IsRegular() {
+			return errors.New(p + " is not an ordinary " + map[bool]string{true: "folder", false: "file"}[p == filepath.Dir(file)])
+		}
+	}
+	return nil
+}
+
 func uiWriteHook(s uiHookSuggestion) error {
-	if st, err := os.Stat(s.Folder); err != nil || !st.IsDir() {
+	if st, err := os.Lstat(s.Folder); err != nil || !st.IsDir() {
 		return errors.New("the project folder is gone")
+	}
+	if err := uiHookPathsSafe(s.Folder, s.File); err != nil {
+		return err
 	}
 	cfg, err := loadSettings(s.File)
 	if err != nil {
@@ -222,7 +248,15 @@ func uiWriteHook(s uiHookSuggestion) error {
 			if rerr != nil {
 				return rerr
 			}
-			if werr := os.WriteFile(s.File+".cully-backup", data, 0o600); werr != nil {
+			bf, berr := os.OpenFile(s.File+".cully-backup", os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
+			if berr != nil {
+				return berr
+			}
+			_, werr := bf.Write(data)
+			if cerr := bf.Close(); werr == nil {
+				werr = cerr
+			}
+			if werr != nil {
 				return werr
 			}
 		}
@@ -249,6 +283,9 @@ func (m *uiManager) hookRemove(id string) error {
 	d, ok := uiHookDecisionOf(id)
 	if !ok || d.State != "accepted" || d.File == "" {
 		return errors.New("Cully did not add this hook")
+	}
+	if err := uiHookPathsSafe(filepath.Dir(filepath.Dir(d.File)), d.File); err != nil {
+		return err
 	}
 	cfg, err := loadSettings(d.File)
 	if err != nil {

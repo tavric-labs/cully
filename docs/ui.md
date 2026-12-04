@@ -313,7 +313,7 @@ When an agent needs an answer from you, it ends its message with one line that s
 
 The right-hand rail of a task holds small summaries that cost no model tokens:
 
-- **Requests.** Every message you sent the task, grouped by kind (feature request, debugging, question, review, refactor, tests, docs, deploy and release, other) with a count per kind. The kind comes from a keyword score. Click one to scroll to it in the chat. `GET /api/agents/{id}/requests` returns the same list.
+- **Requests.** Every message you sent the task, grouped by kind (feature request, debugging, question, review, refactor, tests, docs, deploy and release, other) with a count per kind. The kind comes from a keyword score. Each line is a short summary written in the background by a cheap advisor call (never your plain prompt); while it is being made the row says "Summarising…", and if the advisor is unavailable a trimmed first clause is shown. Tool nudges such as "You have gone quiet" are not listed. Click one to scroll to it in the chat. `GET /api/agents/{id}/requests` returns the same list.
 - **Health.** One word for how the work stands, from counts Cully already keeps: On track, Edits not checked, Checks are old, Last check failed or Repeating a failure.
 - **Nudges.** When a turn ends with the same command failing twice or more, or four or more edits and no check run, Cully adds one note saying so, once per kind per task.
 - **Ask @name instead.** When what you type is the job one of your agents does (matched on the words of its name, role and instructions), a hint under the box offers to put `@name` in front.
