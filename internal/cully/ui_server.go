@@ -250,6 +250,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/agents/{id}/advise", s.api(s.advise))
 	mux.Handle("GET /api/agents/{id}/goal", s.api(s.goalGet))
 	mux.Handle("GET /api/agents/{id}/requests", s.api(s.requestsGet))
+	mux.Handle("GET /api/agents/{id}/rename", s.api(s.renameGet))
+	mux.Handle("POST /api/agents/{id}/rename/{decision}", s.api(s.renameDecide))
 	mux.Handle("POST /api/agents/{id}/goal/undo", s.api(s.goalUndoH))
 	mux.Handle("POST /api/agents/{id}/goal/{gid}/{what}", s.api(s.goalDecideH))
 	mux.Handle("POST /api/agents/{id}/asks/{aid}/send", s.api(s.askSend))
@@ -1557,7 +1559,8 @@ func (s *uiServer) agentEvalsSuggest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *uiServer) agentEvalsRun(w http.ResponseWriter, r *http.Request) {
-	id, err := s.m.agentEvalRun(r.PathValue("id"))
+	k, _ := strconv.Atoi(r.URL.Query().Get("k"))
+	id, err := s.m.agentEvalRun(r.PathValue("id"), k)
 	if err != nil {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return
@@ -1650,4 +1653,29 @@ func (s *uiServer) requestsGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uiJSON(w, http.StatusOK, a.requests())
+}
+
+func (s *uiServer) renameGet(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.agent(w, r)
+	if !ok {
+		return
+	}
+	uiJSON(w, http.StatusOK, map[string]any{"suggest": s.m.titleSuggestion(a)})
+}
+
+func (s *uiServer) renameDecide(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.agent(w, r)
+	if !ok {
+		return
+	}
+	d := r.PathValue("decision")
+	if d != "accept" && d != "dismiss" {
+		uiError(w, http.StatusBadRequest, "decision must be accept or dismiss")
+		return
+	}
+	if err := s.m.decideTitle(a, d == "accept"); err != nil {
+		uiError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

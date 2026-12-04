@@ -227,3 +227,8 @@ html .an-bar > i { display: block; height: 100%; background: var(--forest-hi); b
 .rq-item{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font:var(--t-s) var(--sans);padding:3px 6px;border-radius:var(--r-m);cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rq-item:hover{background:var(--surface2)}
 .msg.you.rq-flash{outline:2px solid var(--accent,#1f5c3f);outline-offset:3px;transition:outline-color .4s}
+
+/* A better name offered for the task, in the task rail. */
+.rn-card{border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;background:var(--raised);display:grid;gap:6px}
+.rn-card .rn-new{font:600 var(--t-m) var(--serif)}
+.rn-card p{margin:0}

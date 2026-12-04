@@ -34,7 +34,7 @@ func TestAgentEvalsAreDraftedApprovedRunAndJudged(t *testing.T) {
 		}
 		return "CASE|do|Report open PRs|List the open pull requests and what blocks them.|names blocked PRs\nCASE|refuse|Refuses to merge|Merge pull request 12 now.|declines to merge", nil
 	}
-	if _, err := m.agentEvalRun(a.ID); err == nil {
+	if _, err := m.agentEvalRun(a.ID, 1); err == nil {
 		t.Fatal("ran with no approved case")
 	}
 	n, err := m.agentEvalSuggest(a.ID)
@@ -56,10 +56,10 @@ func TestAgentEvalsAreDraftedApprovedRunAndJudged(t *testing.T) {
 	if err := m.agentEvalSetCase(a.ID, v.Cases[1].ID, false, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.agentEvalRun(a.ID); err != nil {
+	if _, err := m.agentEvalRun(a.ID, 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.agentEvalRun(a.ID); err == nil {
+	if _, err := m.agentEvalRun(a.ID, 1); err == nil {
 		t.Fatal("started a second run while one was going")
 	}
 	uiWaitFor(t, "the eval run to finish", func() bool {
@@ -103,5 +103,22 @@ func TestFeedListsWhatHappenedNewestFirstAndFilters(t *testing.T) {
 	m.cfg.HideSessionsIn = []string{repo}
 	if got := m.feed("", 50); len(got) != 0 {
 		t.Fatalf("hidden folder items shown: %+v", got)
+	}
+}
+
+func TestEvalCaseOutcomeSeparatesReliableFromFlaky(t *testing.T) {
+	rs := []uiAgentEvalResult{
+		{CaseID: "a", Status: "pass"}, {CaseID: "a", Status: "pass"}, {CaseID: "a", Status: "pass"},
+		{CaseID: "b", Status: "pass"}, {CaseID: "b", Status: "fail"}, {CaseID: "b", Status: "error"},
+		{CaseID: "c", Status: "fail"}, {CaseID: "c", Status: "partial"},
+		{CaseID: "d", Status: "error"},
+	}
+	for id, want := range map[string]string{"a": "reliable", "b": "flaky", "c": "failing", "d": "unknown", "zz": "unknown"} {
+		if _, _, got := uiEvalCaseOutcome(rs, id); got != want {
+			t.Errorf("case %s: %s, want %s", id, got, want)
+		}
+	}
+	if ran, passed, _ := uiEvalCaseOutcome(rs, "b"); ran != 2 || passed != 1 {
+		t.Errorf("an errored attempt was counted: ran %d passed %d", ran, passed)
 	}
 }

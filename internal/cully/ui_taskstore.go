@@ -78,6 +78,7 @@ type uiTaskRecord struct {
 	// Summary is what the task did, in a few sentences, written from its analysed sessions by the background
 	// retitler. Empty until a session of the task has been analysed.
 	Summary    string          `json:"summary,omitempty"`
+	Suggest    *uiTitleSuggest `json:"suggest,omitempty"` // a better name drawn from its analysed session, waiting for you to accept it
 	Files      int             `json:"files"`
 	Runs       int             `json:"runs"` // how many times Cully has run it
 	Sessions   []uiTaskSession `json:"sessions"`

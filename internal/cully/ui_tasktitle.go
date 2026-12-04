@@ -2,9 +2,11 @@ package cully
 
 import (
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -124,13 +126,26 @@ func (m *uiManager) retitleTasks() int {
 			continue
 		}
 		title, summary := r.Title, best.Description
-		if uiWeakTaskTitle(r.Title) {
-			title = best.Title
-		}
 		if len(r.Sessions) > 1 && summary != "" && analysed < len(r.Sessions) {
 			summary += " (" + uiItoa(len(r.Sessions)) + " sessions; the latest analysed one is described.)"
 		}
+		if uiWeakTaskTitle(r.Title) {
+			title = best.Title // a bare id or a handoff name is no loss: replaced at once
+		} else {
+			// A name you or Cully chose is not replaced behind your back. When the analysis says the work was
+			// something else, the better name is offered once for each analysed session, to accept or dismiss.
+			if uiWordOverlap(uiGoalWords(r.Title), uiGoalWords(best.Title)) < uiTitleSameShare && (r.Suggest == nil || r.Suggest.Session != best.ID) {
+				r.Suggest = &uiTitleSuggest{Title: best.Title, Summary: summary, Session: best.ID, State: "new", At: time.Now().UTC()}
+				changed++
+			}
+			if r.Summary != "" { // its description is part of the offer; an existing one stays until accepted
+				summary = r.Summary
+			}
+		}
 		if title == r.Title && summary == r.Summary {
+			if r.Suggest != nil && r.Suggest.State == "new" && r.Suggest.Session == best.ID {
+				uiDB().put("task", r.ID, r)
+			}
 			continue
 		}
 		r.Title, r.Summary = title, summary
@@ -138,4 +153,92 @@ func (m *uiManager) retitleTasks() int {
 		changed++
 	}
 	return changed
+}
+
+// uiTitleSameShare is how many words two names must share to count as the same name.
+const uiTitleSameShare = 0.5
+
+// uiTitleSuggest is a better name for a task, taken from what its latest analysed session turned out to be.
+type uiTitleSuggest struct {
+	Title   string    `json:"title"`
+	Summary string    `json:"summary,omitempty"`
+	Session string    `json:"session"` // the analysed session it came from, so it is offered once per session
+	State   string    `json:"state"`   // new, accepted or dismissed
+	At      time.Time `json:"at"`
+}
+
+// taskOfSession finds the task a session belongs to, so continuing the session carries on that task and keeps its name.
+func (m *uiManager) taskOfSession(sessionID string) (uiTaskRecord, bool) {
+	if sessionID == "" {
+		return uiTaskRecord{}, false
+	}
+	uiTaskMu.Lock()
+	defer uiTaskMu.Unlock()
+	for _, raw := range uiDB().all("task") {
+		var r uiTaskRecord
+		if json.Unmarshal(raw, &r) != nil || r.ID == "" {
+			continue
+		}
+		for _, s := range r.Sessions {
+			if s.ID == sessionID {
+				return r, true
+			}
+		}
+	}
+	return uiTaskRecord{}, false
+}
+
+// taskLive reports whether a run of the task is working now.
+func (m *uiManager) taskLive(taskID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, a := range m.agents {
+		if a.taskID() == taskID && uiLive(a.snapshot().State) {
+			return true
+		}
+	}
+	return false
+}
+
+// titleSuggestion is the better name waiting for the task this run belongs to, if any.
+func (m *uiManager) titleSuggestion(a *uiAgent) *uiTitleSuggest {
+	var rec uiTaskRecord
+	if !uiDB().get("task", a.taskID(), &rec) || rec.Suggest == nil || rec.Suggest.State != "new" {
+		return nil
+	}
+	c := *rec.Suggest
+	return &c
+}
+
+// decideTitle accepts or dismisses the waiting name. Accepting renames the task and takes the new description.
+func (m *uiManager) decideTitle(a *uiAgent, accept bool) error {
+	uiTaskMu.Lock()
+	var rec uiTaskRecord
+	if !uiDB().get("task", a.taskID(), &rec) || rec.Suggest == nil || rec.Suggest.State != "new" {
+		uiTaskMu.Unlock()
+		return errors.New("there is no new name waiting")
+	}
+	if accept {
+		rec.Title = rec.Suggest.Title
+		if rec.Suggest.Summary != "" {
+			rec.Summary = rec.Suggest.Summary
+		}
+		rec.Suggest.State = "accepted"
+	} else {
+		rec.Suggest.State = "dismissed"
+	}
+	uiDB().put("task", rec.ID, rec)
+	uiTaskMu.Unlock()
+	if accept {
+		m.mu.Lock()
+		for _, x := range m.agents {
+			if x.taskID() == rec.ID {
+				x.mu.Lock()
+				x.title = rec.Title
+				x.mu.Unlock()
+			}
+		}
+		m.mu.Unlock()
+	}
+	return nil
 }

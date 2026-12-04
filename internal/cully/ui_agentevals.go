@@ -34,11 +34,12 @@ type uiAgentEvalCase struct {
 }
 
 type uiAgentEvalResult struct {
-	CaseID string    `json:"caseId"`
-	Status string    `json:"status"` // pass, partial, fail or error
-	Reason string    `json:"reason,omitempty"`
-	TaskID string    `json:"taskId,omitempty"`
-	At     time.Time `json:"at"`
+	CaseID  string    `json:"caseId"`
+	Attempt int       `json:"attempt,omitempty"` // which of the repeated runs of the case this was
+	Status  string    `json:"status"`            // pass, partial, fail or error
+	Reason  string    `json:"reason,omitempty"`
+	TaskID  string    `json:"taskId,omitempty"`
+	At      time.Time `json:"at"`
 	// Who judged it, with the same field names a session eval run uses so one chip shows both.
 	JudgeHarness string `json:"judgeHarness,omitempty"`
 	JudgeModel   string `json:"judgeModel,omitempty"`
@@ -53,6 +54,7 @@ type uiAgentEvalRun struct {
 	Results []uiAgentEvalResult `json:"results"`
 	Done    bool                `json:"done"`
 	Total   int                 `json:"total"`
+	Repeats int                 `json:"repeats,omitempty"` // times each case ran: an agent that passes once may fail the next time
 }
 
 type uiAgentEvals struct {
@@ -245,7 +247,18 @@ DATA:
 `
 
 // agentEvalRun runs every approved case on the agent, one after another, in the background.
-func (m *uiManager) agentEvalRun(id string) (string, error) {
+// uiAgentEvalMaxRepeats is how many times one case may be run in a single eval run; each repeat is a real agent run.
+const uiAgentEvalMaxRepeats = 5
+
+// agentEvalRun runs every approved case k times (1 to uiAgentEvalMaxRepeats). One pass proves little about a
+// model that answers differently each time, so the page shows how many of the k runs of a case passed.
+func (m *uiManager) agentEvalRun(id string, k int) (string, error) {
+	if k < 1 {
+		k = 1
+	}
+	if k > uiAgentEvalMaxRepeats {
+		k = uiAgentEvalMaxRepeats
+	}
 	path, err := m.agentEvalPath(id)
 	if err != nil {
 		return "", err
@@ -269,7 +282,7 @@ func (m *uiManager) agentEvalRun(id string) (string, error) {
 			return "", errors.New("a run is already in progress")
 		}
 	}
-	run := uiAgentEvalRun{ID: uiNewID(), Started: time.Now().UTC(), Version: view.Version, Total: len(cases), Results: []uiAgentEvalResult{}}
+	run := uiAgentEvalRun{ID: uiNewID(), Started: time.Now().UTC(), Version: view.Version, Total: len(cases) * k, Repeats: k, Results: []uiAgentEvalResult{}}
 	uiAgentEvalMu.Lock()
 	e := m.readAgentEvals(path)
 	e.Runs = append([]uiAgentEvalRun{run}, e.Runs...)
@@ -279,17 +292,20 @@ func (m *uiManager) agentEvalRun(id string) (string, error) {
 	go func() {
 		defer m.bg.Done()
 		for _, c := range cases {
-			res := m.runAgentEvalCase(id, c)
-			uiAgentEvalMu.Lock()
-			e := m.readAgentEvals(path)
-			for i := range e.Runs {
-				if e.Runs[i].ID == run.ID {
-					e.Runs[i].Results = append(e.Runs[i].Results, res)
-					e.Runs[i].Done = len(e.Runs[i].Results) >= e.Runs[i].Total
+			for attempt := 1; attempt <= k; attempt++ {
+				res := m.runAgentEvalCase(id, c)
+				res.Attempt = attempt
+				uiAgentEvalMu.Lock()
+				e := m.readAgentEvals(path)
+				for i := range e.Runs {
+					if e.Runs[i].ID == run.ID {
+						e.Runs[i].Results = append(e.Runs[i].Results, res)
+						e.Runs[i].Done = len(e.Runs[i].Results) >= e.Runs[i].Total
+					}
 				}
+				writeAgentEvals(path, e)
+				uiAgentEvalMu.Unlock()
 			}
-			writeAgentEvals(path, e)
-			uiAgentEvalMu.Unlock()
 		}
 	}()
 	return run.ID, nil
@@ -347,4 +363,28 @@ func (m *uiManager) runAgentEvalCase(identID string, c uiAgentEvalCase) uiAgentE
 	}
 	res.Status, res.Reason = uiParseJudge(out)
 	return res
+}
+
+// uiEvalCaseOutcome sums a case's attempts: how many ran, how many passed, and what that says. "reliable" means every
+// attempt passed (pass^k), "flaky" some did (it can pass, it does not always), "failing" none did. An attempt that
+// errored (the agent could not run, not a wrong answer) is not counted either way.
+func uiEvalCaseOutcome(results []uiAgentEvalResult, caseID string) (ran, passed int, verdict string) {
+	for _, r := range results {
+		if r.CaseID != caseID || r.Status == "error" {
+			continue
+		}
+		ran++
+		if r.Status == "pass" {
+			passed++
+		}
+	}
+	switch {
+	case ran == 0:
+		return 0, 0, "unknown"
+	case passed == ran:
+		return ran, passed, "reliable"
+	case passed == 0:
+		return ran, passed, "failing"
+	}
+	return ran, passed, "flaky"
 }

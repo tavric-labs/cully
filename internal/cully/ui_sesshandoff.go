@@ -142,6 +142,12 @@ func (m *uiManager) continueFromSession(id, next string) (*uiAgent, error) {
 	} else {
 		req.inPlaceDir = e.Cwd
 	}
+	if rec, ok := m.taskOfSession(e.ID); ok && strings.TrimSpace(rec.Title) != "" { // a session of a task carries on that task, under its name
+		req.Title = rec.Title
+		if !m.taskLive(rec.ID) {
+			req.taskRef = rec.ID
+		}
+	}
 	return m.start(req)
 }
 

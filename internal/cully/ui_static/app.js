@@ -1121,6 +1121,15 @@
     const rkey = a.id + ':' + (a.events || 0);
     if (!S.reqs || S.reqs.key !== rkey) { const data = await api('/api/agents/' + a.id + '/requests').catch(() => null); S.reqs = { key: rkey, data }; if (S.route.name !== 'agent' || S.route.id !== a.id) return; }
     const rq = S.reqs.data;
+    // A better name for the task, drawn from what its analysed session turned out to be; nothing changes until you accept.
+    if (!S.ren || S.ren.key !== rkey) { const data = await api('/api/agents/' + a.id + '/rename').catch(() => null); S.ren = { key: rkey, data }; if (S.route.name !== 'agent' || S.route.id !== a.id) return; }
+    const renameCard = () => {
+      const sg = S.ren.data && S.ren.data.suggest; if (!sg) return null;
+      const decide = async (what, btn) => { btn.disabled = true; try { await api('/api/agents/' + a.id + '/rename/' + what, { method: 'POST' }); S.ren = null; if (what === 'accept') { toast('Renamed the task.'); await refresh(); } drawTaskPanel(S.agents.find((x) => x.id === a.id) || a); } catch (e) { toast(e.message, true); btn.disabled = false; } };
+      const yes = h('button', { type: 'button', class: 'btn small', onclick: () => decide('accept', yes) }, icon('check'), 'Use this name');
+      const no = h('button', { type: 'button', class: 'btn ghost small', onclick: () => decide('dismiss', no) }, 'Keep mine');
+      return h('div', { class: 'rn-card' }, h('b', {}, 'A better name for this task'), h('div', { class: 'rn-new', dir: 'auto' }, sg.title), sg.summary ? h('p', { class: 'faint small' }, sg.summary) : null, h('div', { class: 'row' }, yes, no));
+    };
     const requestsSection = () => {
       if (!rq || !rq.items.length) return sec('Requests', 'none yet', h('p', { class: 'faint small' }, 'Each message you send is sorted here by what it asks for.'));
       const top = rq.kinds.filter((k) => rq.counts[k.id]).map((k) => rq.counts[k.id] + ' ' + k.label.toLowerCase()).slice(0, 2).join(', ');
@@ -1131,6 +1140,7 @@
       return sec('Requests', rq.items.length + (rq.items.length === 1 ? ' message' : ' messages') + (top ? ': ' + top : ''), ...groups);
     };
     const parts = [
+      renameCard(),
       requestsSection(),
       sec('Context window', c ? c.percent + '% used' : 'not yet', c ? h('div', { class: 'tp-gauge' }, gauge(c.percent, 68, 'Context'), h('div', {}, kv('Used', fmtTokens(c.used)), kv('Left', fmtTokens(c.left)), kv('Window', fmtTokens(c.window)))) : h('p', { class: 'faint small' }, 'Shows after its first reply.'),
         c && c.model ? h('div', { class: 'faint small' }, c.model) : null,
@@ -1189,7 +1199,7 @@
   async function startFromHandoff(a) {
     try {
       const text = await api('/api/agents/' + a.id + '/handoff');
-      const v = await api('/api/agents', { method: 'POST', body: JSON.stringify({ prompt: text + '\n\nContinue from here: look at the current state of the work, finish what is left, and run the checks.', repo: a.repo, mode: 'edit', context: true, title: 'Continue: ' + a.title }) });
+      const v = await api('/api/agents', { method: 'POST', body: JSON.stringify({ prompt: text + '\n\nContinue from here: look at the current state of the work, finish what is left, and run the checks.', repo: a.repo, mode: 'edit', context: true, title: a.title }) });
       await refresh(); location.hash = '#/task/' + v.id;
     } catch (e) { toast(e.message, true); }
   }
@@ -2805,14 +2815,19 @@
       const approved = v.cases.filter((c) => c.approved);
       const act = (label, ic, path, opts, ok) => h('button', { class: 'btn small' + (opts && opts.ghost ? ' ghost' : ''), disabled: !!(opts && opts.off), onclick: async (e) => { e.target.disabled = true; try { const r = await api(path, { method: opts && opts.method || 'POST' }); if (ok) toast(typeof ok === 'function' ? ok(r) : ok); again(); } catch (x) { toast(x.message, true); e.target.disabled = false; } } }, icon(ic), label);
       const pass = run ? run.results.filter((r) => r.status === 'pass').length : 0;
+      // A run with repeats runs each case several times. Per case: every attempt passed (reliable), some did (flaky), none did.
+      const reps = run && run.repeats > 1 ? run.repeats : 1;
+      const outcome = (cid) => { if (!run) return null; const rs = run.results.filter((r) => r.caseId === cid && r.status !== 'error'); if (!rs.length) return null; const p = rs.filter((r) => r.status === 'pass').length; return { ran: rs.length, p, verdict: p === rs.length ? 'pass' : p === 0 ? 'fail' : 'flaky' }; };
+      const reliable = reps > 1 && run.done ? approved.filter((c) => { const o = outcome(c.id); return o && o.verdict === 'pass'; }).length : 0;
       nodes.push(h('section', { class: 'lib-card' },
         h('div', { class: 'row' }, h('b', {}, a.name),
-          run ? h('span', { class: 'chip ' + (run.done ? (pass === run.total ? 'run-pass' : 'run-partial') : 'run-running') }, run.done ? pass + ' of ' + run.total + ' passed' : 'Running ' + run.results.length + ' of ' + run.total) : h('span', { class: 'chip' }, 'Never run'),
+          run ? h('span', { class: 'chip ' + (run.done ? (pass === run.total ? 'run-pass' : 'run-partial') : 'run-running') }, run.done ? (reps > 1 ? reliable + ' of ' + approved.length + ' cases passed all ' + reps + ' runs' : pass + ' of ' + run.total + ' passed') : 'Running ' + run.results.length + ' of ' + run.total) : h('span', { class: 'chip' }, 'Never run'),
           v.changed ? h('span', { class: 'chip run-partial', title: 'Its instructions or tools changed after the last run' }, 'Changed since last run') : null,
           h('span', { class: 'sp' }), act('Draft cases', 'plus', '/api/identities/' + a.id + '/evals/suggest', { ghost: true, off: v.cases.length >= 8 }, (r) => (r && r.added ? r.added + ' drafted. Approve the ones you want.' : 'Nothing new to add.')),
-          act('Run ' + approved.length, 'send', '/api/identities/' + a.id + '/evals/run', { off: !approved.length || (run && !run.done) }, 'Started. Each case is a short answer-only run.')),
-        v.cases.length ? h('ul', { class: 'hrows' }, ...v.cases.map((c) => { const r = resFor(c.id); return h('li', { class: 'hrow' },
-          h('div', { class: 'hmain' }, h('div', { class: 'ht' }, h('span', { class: 'chip' }, CASE_KIND[c.kind] || c.kind), ' ' + c.name, r ? h('span', { class: 'chip run-' + r.status }, RUN_LABEL[r.status] || r.status) : null, c.approved ? null : h('span', { class: 'chip' }, 'Draft'), ...qBadges(c.id)),
+          act('Run ' + approved.length, 'send', '/api/identities/' + a.id + '/evals/run', { off: !approved.length || (run && !run.done) }, 'Started. Each case is a short answer-only run.'),
+          act('Run each 3 times', 'send', '/api/identities/' + a.id + '/evals/run?k=3', { ghost: true, off: !approved.length || (run && !run.done) }, 'Started. Each case runs three times, so a lucky pass shows up as flaky. This uses three times the tokens.')),
+        v.cases.length ? h('ul', { class: 'hrows' }, ...v.cases.map((c) => { const r = resFor(c.id); const o = reps > 1 ? outcome(c.id) : null; return h('li', { class: 'hrow' },
+          h('div', { class: 'hmain' }, h('div', { class: 'ht' }, h('span', { class: 'chip' }, CASE_KIND[c.kind] || c.kind), ' ' + c.name, o ? h('span', { class: 'chip run-' + o.verdict, title: 'Passed ' + o.p + ' of ' + o.ran + ' runs. Flaky means it passes sometimes, which a single run would not show.' }, o.verdict === 'flaky' ? 'Flaky: passed ' + o.p + ' of ' + o.ran : o.verdict === 'pass' ? 'Passed all ' + o.ran : 'Failed all ' + o.ran) : r ? h('span', { class: 'chip run-' + r.status }, RUN_LABEL[r.status] || r.status) : null, c.approved ? null : h('span', { class: 'chip' }, 'Draft'), ...qBadges(c.id)),
             h('p', { class: 'hdesc' }, c.task),
             c.checks.length ? h('ul', { class: 'files' }, ...c.checks.map((x) => h('li', {}, x))) : null,
             r && r.reason ? h('p', { class: 'faint small' }, r.reason) : null,

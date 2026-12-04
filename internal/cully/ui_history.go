@@ -430,6 +430,14 @@ func (m *uiManager) resumeSessionFor(id, prompt string, fork bool, taskRef strin
 		title = s.Name
 	}
 	req.Title = what + ": " + title
+	if !fork && taskRef == "" { // continuing a session carries on its task: same name, and this session joins it
+		if rec, ok := m.taskOfSession(id); ok && strings.TrimSpace(rec.Title) != "" {
+			req.Title = rec.Title
+			if !m.taskLive(rec.ID) {
+				req.taskRef = rec.ID
+			}
+		}
+	}
 	return m.start(req)
 }
 
