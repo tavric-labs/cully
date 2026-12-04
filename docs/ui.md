@@ -12,12 +12,32 @@ New here? Read [Getting started with the browser page](/getting-started-ui) firs
 ## Start it
 
 ```sh
-cully ui --repo ~/work/myrepo --tokens ~/.cully/tokens.env
+cully ui --repo ~/work/myrepo --mode subscription --token-file ~/.cully/tokens.env
 ```
 
 Open the base URL and paste the browser access code from `cully ui code`. Cully stores a session cookie for that instance. If you prefer the private sign-in link printed by `cully ui`, it still works.
 
-Configure Claude separately. A subscription file contains numbered `CLAUDE_CODE_OAUTH_TOKEN_N` entries from `claude setup-token`. Cully skips exhausted accounts and continues a task on an available one. Without a pool, Claude uses environment credentials such as `ANTHROPIC_API_KEY` or its own CLI login. Cully asks for that CLI login only after an authentication failure.
+Choose how Claude agents sign in with `--mode`, and point `--token-file` at an env file (default `~/.cully/tokens.env`, keep it private, mode 0600). The file holds both kinds of secret under different names, with comments to tell them apart:
+
+```sh
+# Subscription tokens (--mode subscription): flat-rate plan, one per account, made with `claude setup-token`.
+# Cully skips an exhausted account and continues the task on the next one.
+CLAUDE_CODE_OAUTH_TOKEN_1=
+CLAUDE_CODE_OAUTH_TOKEN_2=
+CLAUDE_CODE_OAUTH_TOKEN_3=
+
+# API key (--mode api): billed per token, from console.anthropic.com.
+ANTHROPIC_API_KEY=
+```
+
+| `--mode` | Uses | Fails to start when |
+|---|---|---|
+| `subscription` | the `CLAUDE_CODE_OAUTH_TOKEN_N` entries | the file has none |
+| `api` | `ANTHROPIC_API_KEY` from the file or the environment | there is none |
+| `login` | this machine's own Claude CLI login | never |
+| `auto` (default) | subscription tokens if present, else the file's API key, else the environment | never |
+
+A chosen mode removes the other kinds of credential from Cully's environment, so a stray key cannot override it. Plan versus edit is a per-task setting, not a startup mode.
 
 For separate frontend and task server containers, see [Run the Cully UI with Docker](/ui-docker).
 
