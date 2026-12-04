@@ -25,18 +25,38 @@ func hookFixture(t *testing.T) (*uiManager, string) {
 	return m, repo
 }
 
+// hookOf returns the proposal of one kind: the fixture's busy project also earns a guard proposal.
+func hookOf(list []uiHookSuggestion, kind string) (uiHookSuggestion, bool) {
+	for _, s := range list {
+		if s.Kind == kind {
+			return s, true
+		}
+	}
+	return uiHookSuggestion{}, false
+}
+
+func hookWaiting(m *uiManager, id string) bool {
+	for _, s := range m.hookSuggestionsList() {
+		if s.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 func TestUncheckedSessionsInAProjectGetAStopHookProposal(t *testing.T) {
 	m, repo := hookFixture(t)
 	list := m.hookSuggestionsList()
-	if len(list) != 1 || list[0].Folder != repo || list[0].Verify != "make test" || list[0].Event != "Stop" || len(list[0].Evidence) == 0 {
+	h, ok := hookOf(list, "check")
+	if !ok || h.Folder != repo || h.Verify != "make test" || h.Event != "Stop" || h.Action != "add" || len(h.Evidence) == 0 {
 		t.Fatalf("list = %+v", list)
 	}
-	if !strings.Contains(list[0].Command, "_internal hook-check stop --id "+list[0].ID+" -- 'make test'") || !strings.Contains(list[0].Snippet, `"Stop"`) {
-		t.Fatalf("command/snippet = %q / %q", list[0].Command, list[0].Snippet)
+	if !strings.Contains(h.Command, "_internal hook-run check --id "+h.ID+" -- 'make test'") || !strings.Contains(h.Snippet, `"Stop"`) {
+		t.Fatalf("command/snippet = %q / %q", h.Command, h.Snippet)
 	}
 	found := false
 	for _, s := range m.suggestions() {
-		found = found || (s.Kind == "hook" && s.ID == list[0].ID)
+		found = found || (s.Kind == "hook" && s.ID == h.ID)
 	}
 	if !found {
 		t.Fatal("the hook is not in the Advisor's list")
@@ -64,7 +84,8 @@ func TestAcceptingAHookKeepsOtherSettingsAndCanBeUndone(t *testing.T) {
 	file := filepath.Join(repo, ".claude", "settings.local.json")
 	os.MkdirAll(filepath.Dir(file), 0o700)
 	os.WriteFile(file, []byte(`{"permissions":{"allow":["Bash(ls)"]}}`), 0o600)
-	id := m.hookSuggestionsList()[0].ID
+	h, _ := hookOf(m.hookSuggestionsList(), "check")
+	id := h.ID
 	if _, err := m.hookApply("hk-nope"); err == nil {
 		t.Fatal("an id that is not a waiting proposal must be refused")
 	}
@@ -79,7 +100,7 @@ func TestAcceptingAHookKeepsOtherSettingsAndCanBeUndone(t *testing.T) {
 	if _, err := os.Stat(file + ".cully-backup"); err != nil {
 		t.Fatal("the original file was not backed up")
 	}
-	if len(m.hookSuggestionsList()) != 0 {
+	if hookWaiting(m, id) {
 		t.Fatal("an added hook must not be proposed again")
 	}
 	if err := m.hookRemove(id); err != nil {
@@ -96,8 +117,9 @@ func TestAcceptingAHookKeepsOtherSettingsAndCanBeUndone(t *testing.T) {
 
 func TestDismissedHookIsNotProposedAgain(t *testing.T) {
 	m, _ := hookFixture(t)
-	m.hookDismiss(m.hookSuggestionsList()[0].ID)
-	if len(m.hookSuggestionsList()) != 0 {
+	h, _ := hookOf(m.hookSuggestionsList(), "check")
+	m.hookDismiss(h.ID)
+	if hookWaiting(m, h.ID) {
 		t.Fatal("dismissed")
 	}
 }
