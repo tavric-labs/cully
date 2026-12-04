@@ -7,6 +7,8 @@ description: Install Cully, try a task handoff, and use Mem0 recall and advisor 
 
 Not sure whether you need Postgres and Mem0? Read [One machine or many?](/choose-a-mode), then follow [Set up Cully](/setup) to finish setup from `cully ui` or `cully setup`.
 
+No Docker? `cully setup --local` registers a stdio MCP backed by one SQLite file in your agent, and `cully start` opens the browser UI with the same service embedded. See [Memory store](/memory-store).
+
 Set up Cully on your laptop with Docker Compose and Claude Code, Codex or Cursor. Then try one task and pick it up in a new session. If your memory services already run elsewhere, use the [remote MCP installation path](/installation#connect-to-a-remote-memory-stack); it installs the advisor and agent integration locally without starting Docker.
 
 ## 1. Install Cully

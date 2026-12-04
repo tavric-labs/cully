@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the 0.33 features are now documented (question card, task rail Requests and Health, goal rules, task names, agent proposals, using and improving agents, eval repeats, cost by kind of request), along with self and hosted memory modes in Setup, Choose a mode, Configuration, Privacy and the Quickstart, and a Memory store page in the sidebar.
 ## 0.33.0
 
 - Self-hosted memory service: `cully mcp serve` runs the same MCP tools as the hosted deployment over a SQLite file (`~/.cully/memory.db`) instead of PostgreSQL and Mem0, on stdio for a coding agent or on streamable HTTP with `--addr`. Text search uses FTS5, and recall ranks by meaning with sqlite-vec when the coding agent passes an `embedding` on `cully_log` and `cully_recall` (Cully never runs an embedding model; without one it falls back to text search). Adds `cully_tasks` to list accepted tasks in both modes. Releases stay `CGO_ENABLED=0`. See docs/memory-store.md.

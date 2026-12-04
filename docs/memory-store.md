@@ -1,3 +1,8 @@
+---
+title: Memory store, self and hosted
+description: How Cully keeps memory in a SQLite file on one machine or in PostgreSQL and Mem0 on many, behind one MCP contract.
+---
+
 # Memory store: one service, two modes
 
 This is the design for where Cully's data lives and how the pieces find it. The rule is the one k3s follows: **one program carries the whole control plane, and a SQLite file stands where a database server would be.** Every client (coding agent, browser UI, CLI) talks to one MCP contract and never learns which mode is behind it.

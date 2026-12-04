@@ -21,6 +21,8 @@ Configure Claude separately. A subscription file contains numbered `CLAUDE_CODE_
 
 For separate frontend and task server containers, see [Run the Cully UI with Docker](/ui-docker).
 
+`cully start` is the same command under a shorter name. Unless you give it `--mcp-url`, it also runs the self-hosted memory service inside the same process (see [Memory store](/memory-store)): agents can reach it at `/mcp` on the same address with the browser access code as a Bearer token, and the UI's own saves (agents, task and session links, the records you consent to sync) go to it directly, with no model call. With `--mcp-url https://your-cully/mcp` (or `CULLY_MCP_URL`) it embeds nothing and uses the hosted deployment instead. The address must be https, or http to this machine.
+
 ## Open it from your agent
 
 ```sh
@@ -295,15 +297,44 @@ Every scout result and every piece of advice is kept in the local database (newe
 
 The harness is the program that runs the model (Claude Code). Tasks the page starts run headless, so a tool that is not allowed is refused. **Dashboard, More, Harness permissions** sets what they may do: groups of tools (read, edit, commands, Cully memory read, Cully memory save, web), extra tools by name, and a block list that always wins. Defaults match what agents had before; changes apply to agents started afterwards and are saved in `ui-settings.json`.
 
+## Answering a question
+
+When an agent needs an answer from you, it ends its message with one line that starts with `Question:` and lists any choices as short numbered lines (Cully adds that instruction to Claude tasks). The task then shows a **Cully asks** card at the bottom of the chat: the question, each choice as a button, and a box to write your own answer. Press **Send answer** or Cmd/Ctrl+Enter. While a question waits, the generic Yes / No / Explain chips are hidden so they cannot answer it badly. If a message asks a question but has no `Question:` line, Cully shows the card when the last sentence is a question.
+
+## The task rail
+
+The right-hand rail of a task holds small summaries that cost no model tokens:
+
+- **Requests.** Every message you sent the task, grouped by kind (feature request, debugging, question, review, refactor, tests, docs, deploy and release, other) with a count per kind. The kind comes from a keyword score. Click one to scroll to it in the chat. `GET /api/agents/{id}/requests` returns the same list.
+- **Health.** One word for how the work stands, from counts Cully already keeps: On track, Edits not checked, Checks are old, Last check failed or Repeating a failure.
+- **Nudges.** When a turn ends with the same command failing twice or more, or four or more edits and no check run, Cully adds one note saying so, once per kind per task.
+- **Ask @name instead.** When what you type is the job one of your agents does (matched on the words of its name, role and instructions), a hint under the box offers to put `@name` in front.
+
+## The task goal
+
+Each task keeps a goal: what it is for, what done means and the requirements. A message can add a requirement and the goal updates at once. Rewording the job, dropping a requirement or changing what done means is held until you press **Update the goal** or **Keep the goal**. Cully checks this in code, so a model that mislabels a removal as small deletes nothing.
+
+## Task names and sessions
+
+A task can span many sessions. Continuing a session that belongs to a task (Resume on Sessions, Continue from a session, **Start a new task with a handoff**) carries on that task under its name, and the new session joins its list. A weak name (a bare id, a "Continue:" name) is replaced at once from the session analysis. When the analysis says the work was something else, the rail offers a better name and description once for each analysed session: **Use this name** or **Keep mine**. A name you chose is never replaced silently. The API is `GET /api/agents/{id}/rename` and `POST /api/agents/{id}/rename/{accept|dismiss}`.
+
 ## Agents
 
 An agent is a named worker with a role, instructions on how it works, a set of tools, a folder and short notes it keeps between runs. Create one on the **Agents** page, or start from a template (pull request watcher, test guardian, dependency reviewer, docs keeper). Its name, role and instructions are added to the system prompt at the start of every run, ahead of the task, so that part stays the same and the prompt cache can reuse it. Each run is an ordinary task in its own worktree, shown on the Tasks tab; at the end it saves up to three short facts, kept to 2,200 characters with the newest winning, and the next run reads them first. An agent runs when you press Run now, or every hour or day while the page server is running. Definitions, notes and run history are in `identities.json` in the Cully folder.
 
 Cully also proposes agents. About once an hour while analysis is on, it reads the analysed sessions and suggests agents for work you repeat or skip. A proposal shows what it would do, why, and its tools; nothing exists until you press **Review and create**, change what you like and save.
 
+**Finding repeated work.** The advisor reads one short line per recent session (across all folders, then at each of your busiest folders) and names the jobs you keep doing, such as deploy and verify or diagnosing the same failure. Cully checks each pattern against the sessions it cites (at least 3, on at least 2 days) before it can become a proposal, tries the next pattern when the strongest is held, checks every 12 hours or after 5 new sessions, and shows the proposer the commands the sessions really ran. Background job proposals share the same look.
+
+**Using an agent.** Ask one from a task chat with `@name`. Each answer is checked: when it names files, Cully looks for each in the task's worktree and says under the answer whether they all exist or which were missing. The Agents page shows how many answers an agent gave, how many named only real files and how many you sent on to the task. **Not useful** on an answer teaches the agent: your question, never its answer, is kept as a short note it reads before its next answer.
+
+**Improving an agent.** Every 5 runs or answers, Cully reviews the agent's instructions against how its runs ended and your verdicts and proposes an update you accept or dismiss. An update can change the instructions only: it cannot add tools or change the schedule beyond switching it off, whatever the agent's notes or run summaries said.
+
 Suggestions from the coach can be applied from **Advisor** and **Sessions → Session insights**: to a task started from Cully (sent as a message), as a new task, or copied for a session open in a terminal, which the page cannot write to.
 
 ## Token use and savings
+
+Insights and Savings also list **What each kind of request cost**: tokens, tasks and the average per task for each kind of request (feature request, debugging, question and so on), from the task's first message.
 
 Each finished task writes one line of counts to `usage-log.jsonl` in the Cully folder: turns, fresh input, input served from the prompt cache, output, and whether it loaded every connected MCP server or only the ones you chose. No prompt or reply is stored. The **Savings** page adds these up for the last 7, 14 or 30 days: tokens handled, the share of input that came from the cache, tokens saved by the cache (about nine tenths of the cached tokens, because a cache read costs about a tenth of fresh input), a per-day chart, where the tokens went by folder, and the biggest tasks. Once there are tasks of both kinds it compares the input each turn carries with every server loaded against only the chosen ones, and shows what limiting servers saved.
 
@@ -366,6 +397,8 @@ Rules that keep it learnable:
 `node scripts/ui-contrast.js --cvd` simulates protanopia, deuteranopia and tritanopia (Machado 2009) and lists the colour pairs that come within a distance of 6 (OKLab, times 100) of each other. The chart lightness ladder was chosen by trying all 729 ways of giving six hues three lightness steps and keeping the one whose closest pair, under any of the three simulations and in a light and a dark scheme, is farthest apart (about 5.5). The red mark is darker than the green and amber ones (light themes) so deuteranopia keeps failed apart from done and waiting, and the harness hues (orchid, cyan) sit on the ends of that ladder. What remains: working blue and done green under tritanopia, amber and green under deuteranopia in Harbor and under protanopia in Graphite, the Codex cyan against working blue under tritanopia, and chart series 4 and 6 (violet and teal) under deuteranopia in the dark themes (5.5, just under the 6 line). All of them have a word or shape next to the colour.
 
 ## Evals
+
+**Repeats.** On the Evals page, **Run each 3 times** runs every approved case three times and marks each case Passed all, Flaky (passed some) or Failed all, so a lucky pass does not look like a working agent. An attempt that errors because the agent could not run counts neither way. It uses three times the tokens.
 
 An eval is a small test: a task, a few checks in plain words and a judge that says pass, partly or fail, run again after something changes to show whether it got better or worse. The Evals page explains this and has two parts. **Your agents**: Cully drafts up to eight cases per agent from its role and rules (some where it should do its job, one where it should refuse, one awkward edge case); you approve the ones to keep, run them, and each answer is judged. A run only plans and answers; it never changes files and uses no notes. The page flags an agent whose instructions or tools changed since its last run. **From your sessions**: cases made from finished sessions, as before.
 

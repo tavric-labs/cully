@@ -59,6 +59,7 @@ export default withMermaid(defineConfig({
           { text: 'Advisor', link: '/advisor' },
           { text: 'Task and token guardrails', link: '/guardrails' },
           { text: 'Project memory', link: '/memory' },
+          { text: 'Memory store: self and hosted', link: '/memory-store' },
           { text: 'Connect an agent', link: '/agents' },
           { text: 'Install as a plugin', link: '/plugins' },
           { text: 'Use Cully in T3 Code', link: '/t3code' }

@@ -49,6 +49,10 @@ export CULLY_JOURNAL_PATHS=0
 
 With this set, the journal still records the kind of tool and whether it passed. Replay then shows activity without file names or commands, and says so.
 
+## Self-hosted memory
+
+In self mode, project memory is one SQLite file on your machine, `~/.cully/memory.db` (mode 0600). Nothing leaves it. Cully runs no embedding model: if your coding agent supplies an embedding with a note or a query, the vector is stored beside the note and used only for recall in that file. `cully uninstall --purge-data` deletes the file. The UI's saves to it (agents, task and session links) follow the same limits as hosted sync: settings and one-line summaries, never a transcript, a file's contents, an absolute path or a secret.
+
 ## Project memory is separate
 
 The journal is local and automatic. Project memory is different: your connected agent chooses what is worth keeping and saves a short summary through its own MCP connection. Hooks do not upload transcripts. See [memory](/memory) for what a saved note contains.

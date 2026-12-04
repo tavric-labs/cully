@@ -68,6 +68,10 @@ When you accept a change, Cully records when. `cully apply` records a project ch
 
 `--repeat` only catches nondeterminism inside the evaluators. A stable result still says nothing about quality beyond what the planted ground truth covers.
 
+## Agent evals and repeats
+
+The Evals page also tests your agents, not just Cully. Each case is run on a fresh agent in its own worktree and judged pass, partly or fail. A single run is noisy, so **Run each 3 times** (up to 5 through the API, `?k=`) repeats every approved case and reports each as Passed all, Flaky or Failed all. An attempt that errors because the agent could not run counts neither way.
+
 ## Extend it
 
 Add a memory case in `internal/evals/retrieval.json` when retrieval misses something that mattered. Add a planted loop or waste scenario in `internal/cully/eval.go` when the advisor misses a pattern or raises a false alarm. Plant the answer in the fixture first, so the eval can fail.

@@ -11,13 +11,15 @@ Cully keeps your notes and recall in one of two ways. Pick by how many machines 
 The browser Setup page and `cully setup` wizard described in [Set up Cully](/setup) ask which mode you want. The two modes themselves are described in the [memory modes design](https://github.com/tavric-labs/cully/blob/main/docs/superpowers/specs/2026-11-26-memory-modes-design.md); see the status notes below for what is built.
 :::
 
-## Local mode and MCP mode side by side
+Cully calls them **self mode** (also "local mode": one machine, SQLite) and **hosted mode** (also "MCP mode": many machines). The agents see the same tools either way; only where the records live changes. See [Memory store](/memory-store) for the design.
 
-| | Local mode | MCP mode |
+## Self mode and hosted mode side by side
+
+| | Self mode | Hosted mode |
 | --- | --- | --- |
 | Where memory lives | On this machine, under `~/.cully/` (the browser UI keeps its data in one SQLite file, `cully.db`) | In PostgreSQL behind the Cully MCP, shared by every machine you sign in from |
 | Recall quality | Recency and keyword (SQLite FTS5, no model call), and by meaning with sqlite-vec when your agent supplies embeddings (`cully mcp serve`, see [Memory store](/memory-store)). Agents may read more context and use more tokens | Semantic recall through Mem0, checked against your live records |
-| What you deploy | Nothing. No Docker, Postgres, Mem0 or MCP server | The MCP service, the Cully service, PostgreSQL and Mem0 |
+| What you deploy | Nothing. `cully setup --local` registers `cully mcp serve` (stdio, SQLite) in your agents; `cully start` embeds the same service in the UI. No Docker, Postgres or Mem0 | The MCP service, the Cully service, PostgreSQL and Mem0 |
 | Who it is for | One person on a single machine | One person on many VMs, shared machines and a laptop, or a team where each person keeps private notes |
 | Effort | Lowest: install and set up | Higher: deploy and operate the services once |
 | Works offline | Yes | Needs a reachable, signed-in MCP |

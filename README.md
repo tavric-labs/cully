@@ -33,7 +33,7 @@ Setup is user-wide: run it once, then use Cully in any project. No project `.cul
 
 ## One machine or many?
 
-One machine: local mode is enough. Many machines, VMs and a laptop: MCP mode (the MCP service, the Cully service, Postgres and Mem0) is the preferred way if you can deploy it, with one shared memory and semantic recall. See [One machine or many?](https://docs.cully.net/choose-a-mode) and [Set up Cully](https://docs.cully.net/setup): install, run `cully ui`, and finish setup in the UI or with `cully setup`.
+One machine: self mode is enough (`cully setup --local`: a stdio MCP and one SQLite file, no Docker; `cully start` for the browser UI with the same service embedded; design in [Memory store](https://docs.cully.net/memory-store)). Many machines, VMs and a laptop: MCP mode (the MCP service, the Cully service, Postgres and Mem0) is the preferred way if you can deploy it, with one shared memory and semantic recall. See [One machine or many?](https://docs.cully.net/choose-a-mode) and [Set up Cully](https://docs.cully.net/setup): install, run `cully ui`, and finish setup in the UI or with `cully setup`.
 
 Cully supports native terminals on macOS and Linux with **zsh + Oh My Zsh**. Setup installs the required shell and Nerd Font preset automatically, with backups. Use macOS Terminal, Ghostty, iTerm2, Kitty, WezTerm, Alacritty, Warp or a supported GNOME terminal on Linux. See [terminal setup](https://docs.cully.net/terminal#configure-and-verify-your-terminal).
 

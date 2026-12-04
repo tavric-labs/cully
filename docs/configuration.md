@@ -22,6 +22,17 @@ Run `cully status` to check the integration. The [advisor controls](/advisor#con
 
 Run `cully setup --agent AGENT --all` for the default private stack, or follow the [OAuth guide](/oauth) before adding `--oauth`.
 
+## Self-hosted memory (SQLite)
+
+| Setting | Meaning |
+| --- | --- |
+| `cully mcp serve --db PATH` | The SQLite memory file. Default `~/.cully/memory.db` (inside `CULLY_STATE_DIR` when set). It is separate from `cully.db`, which holds only the UI's own state. |
+| `cully mcp serve --owner NAME` | Whose memory it is. Default `$USER`. Records are scoped to this owner. |
+| `cully mcp serve --addr HOST:PORT` | Serve streamable HTTP at `/mcp` instead of stdio. There is no sign-in: bind to loopback. |
+| `cully start --mcp-url URL`, `CULLY_MCP_URL` | Use a hosted deployment and embed no service. https, or http to this machine. |
+
+The file takes one embedding size, set by the first vector a coding agent supplies; see [Memory store](/memory-store#embeddings).
+
 ## Manual MCP service settings
 
 These variables are for deploying `cully-mcp` and `cully-data` yourself. Docker setup supplies them automatically.

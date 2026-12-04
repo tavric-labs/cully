@@ -24,7 +24,7 @@ If setup is not done yet, the UI sends you to its Setup page. Prefer the termina
 ## 2. The Setup page
 
 1. **Welcome and check.** Cully looks for the agents you have installed and for an existing configuration.
-2. **Mode.** Choose local mode (one machine) or MCP mode (many machines). See [One machine or many?](/choose-a-mode).
+2. **Mode.** Choose self mode (one machine: a SQLite file, no servers) or hosted mode (many machines: the MCP service, the Cully service, Postgres and Mem0). See [One machine or many?](/choose-a-mode).
 3. **Rules interview.** Cully asks a few questions about how you work. Answer or skip each one. Answers are prefilled from an analysis of your sessions.
 4. **Review and approve.** Cully shows the rules it will write as a diff. Nothing is written until you approve.
 5. **Suggestions.** Cully shows your session count, time and token use, and suggests agents and background jobs you could add.
@@ -36,7 +36,17 @@ If setup is not done yet, the UI sends you to its Setup page. Prefer the termina
 cully setup
 ```
 
-On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (local mode, no stack) and `--yes` (apply without a prompt). Two flags are new: `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
+On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully mcp serve` over stdio in each agent, with memory in `~/.cully/memory.db`; no Docker, no servers) and `--yes` (apply without a prompt). Two flags are new: `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
+
+## What each mode registers
+
+| Mode | Command | Entry written in each agent's config |
+| --- | --- | --- |
+| Self | `cully setup --local` | `command = <path to cully>`, `args = ["mcp", "serve"]` (stdio). The agent starts it when it needs it. |
+| Self, with a local stack | `cully setup --all` | `url` of the Docker stack's MCP |
+| Hosted | `cully setup --mcp-url URL` | `url` of your deployment (OAuth if it asks for it) |
+
+Setup keeps your own settings, never overwrites a different `cully` entry (it stops and tells you to edit it), and is safe to run twice. `cully uninstall` removes only the entry it created; `cully uninstall --purge-data` also deletes `memory.db`. Run `cully start` afterwards for the browser UI; in self mode it embeds the same service. The design is in [Memory store](/memory-store).
 
 ## Where things live
 
