@@ -50,3 +50,17 @@ func TestAnswerFeedbackReachesTheAgentsNotesAndCounts(t *testing.T) {
 		t.Fatal("an unchanged proposal was not recognised as unchanged")
 	}
 }
+
+func TestReviewedAgentChangeCannotWidenToolsOrSchedule(t *testing.T) {
+	id := uiIdentity{Groups: map[string]bool{"read": true}, Schedule: "daily"}
+	g, sched := uiNarrowOnly(map[string]bool{"read": true, "commands": true, "edit": true}, "hourly", id)
+	if len(g) != 1 || !g["read"] || sched != "daily" {
+		t.Fatalf("widened: %v %q", g, sched)
+	}
+	if _, sched := uiNarrowOnly(map[string]bool{"read": true}, "", uiIdentity{Groups: map[string]bool{"read": true}}); sched != "" {
+		t.Fatal("a schedule appeared for an agent that had none")
+	}
+	if _, sched := uiNarrowOnly(map[string]bool{"read": true}, "", id); sched != "" {
+		t.Fatalf("turning a schedule off was refused: %q", sched)
+	}
+}

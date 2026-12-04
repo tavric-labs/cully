@@ -77,6 +77,10 @@ func (m *uiManager) improveAgent(id uiIdentity, uses int) {
 		if !strings.EqualFold(f.Name, id.Name) || uiAgentSnapSame(f, id) {
 			continue
 		}
+		f.Groups, f.Schedule = uiNarrowOnly(f.Groups, f.Schedule, id)
+		if uiAgentSnapSame(f, id) && strings.TrimSpace(f.Instructions) == strings.TrimSpace(id.Instructions) {
+			continue
+		}
 		f.Replaces, f.Name, f.Folder = id.ID, id.Name, id.Folder
 		f.Evidence, f.Count, f.Days = ev, len(ev), 1
 		f.Created = time.Now().UTC()
@@ -90,4 +94,25 @@ func (m *uiManager) improveAgent(id uiIdentity, uses int) {
 // uiAgentSnapSame reports whether a proposal would leave the agent as it is.
 func uiAgentSnapSame(f uiAgentSuggestion, id uiIdentity) bool {
 	return strings.TrimSpace(f.Instructions) == strings.TrimSpace(id.Instructions) && uiSameGroups(f.Groups, id.Groups) && f.Schedule == id.Schedule
+}
+
+// uiNarrowOnly keeps a reviewed agent's change from widening what it may do. The review reads the agent's notes
+// and run summaries, which a run wrote and which may carry text from files it read, so a model reply cannot be
+// trusted to ask for more: tools it did not already have are dropped, and the schedule can only stay or become
+// less frequent. The instructions may change; the person still has to accept the update.
+func uiNarrowOnly(groups map[string]bool, schedule string, id uiIdentity) (map[string]bool, string) {
+	kept := map[string]bool{}
+	for g, on := range groups {
+		if on && id.Groups[g] {
+			kept[g] = true
+		}
+	}
+	if schedule != id.Schedule {
+		now, _ := uiScheduleInterval(id.Schedule)
+		next, ok := uiScheduleInterval(schedule)
+		if !ok || (now == 0 && next != 0) || (now != 0 && next != 0 && next < now) {
+			schedule = id.Schedule // never turns on, or speeds up, what runs by itself
+		}
+	}
+	return kept, schedule
 }

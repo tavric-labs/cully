@@ -1103,7 +1103,7 @@
     // Each section shows a one-line hint on its header and opens for the full detail. All start closed; the page
     // remembers what you open.
     const sec = (title, hint, ...kids) => {
-      const saved = lsGet(); const open = title in saved ? saved[title] : false;
+      const saved = lsGet(); const open = title in saved ? saved[title] : title === 'Requests';
       const d = h('details', { class: 'tp-sec', ...(open ? { open: true } : {}) }, h('summary', { class: 'tp-h' }, h('span', {}, title), hint ? h('span', { class: 'tp-hint' }, hint) : null), ...kids);
       d.addEventListener('toggle', () => { const o = lsGet(); o[title] = d.open; lsSet(o); });
       return d;
@@ -1117,7 +1117,21 @@
     const tool = (a.phase === 'tool' && a.phaseLabel && a.phaseLabel.includes(': ')) ? a.phaseLabel.split(': ').pop() : '';
     const nowHint = ['done', 'failed', 'stopped', 'limit', 'closed'].includes(a.phase) ? stateLabel(a)
       : (tool ? 'Running ' + tool : stateLabel(a)) + (quietS >= 300 ? ', no activity for ' + quiet : '');
+    // What you asked this task, sorted into kinds (feature, debugging, question...). Fetched again only when the task has new events.
+    const rkey = a.id + ':' + (a.events || 0);
+    if (!S.reqs || S.reqs.key !== rkey) { const data = await api('/api/agents/' + a.id + '/requests').catch(() => null); S.reqs = { key: rkey, data }; if (S.route.name !== 'agent' || S.route.id !== a.id) return; }
+    const rq = S.reqs.data;
+    const requestsSection = () => {
+      if (!rq || !rq.items.length) return sec('Requests', 'none yet', h('p', { class: 'faint small' }, 'Each message you send is sorted here by what it asks for.'));
+      const top = rq.kinds.filter((k) => rq.counts[k.id]).map((k) => rq.counts[k.id] + ' ' + k.label.toLowerCase()).slice(0, 2).join(', ');
+      const go = (it) => { const el = document.querySelector('#stage .msg.you[data-seq="' + it.seq + '"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('rq-flash'); setTimeout(() => el.classList.remove('rq-flash'), 1600); } else toast('Scroll up in the chat to load older messages first.'); };
+      const groups = rq.kinds.filter((k) => rq.counts[k.id]).map((k) => h('div', { class: 'rq-grp' },
+        h('div', { class: 'rq-h' }, h('span', { class: 'rq-k k-' + k.id }, k.label), h('span', { class: 'faint small' }, String(rq.counts[k.id]))),
+        ...rq.items.filter((it) => it.kind === k.id).map((it) => h('button', { type: 'button', class: 'rq-item', title: it.text, onclick: () => go(it) }, it.text))));
+      return sec('Requests', rq.items.length + (rq.items.length === 1 ? ' message' : ' messages') + (top ? ': ' + top : ''), ...groups);
+    };
     const parts = [
+      requestsSection(),
       sec('Context window', c ? c.percent + '% used' : 'not yet', c ? h('div', { class: 'tp-gauge' }, gauge(c.percent, 68, 'Context'), h('div', {}, kv('Used', fmtTokens(c.used)), kv('Left', fmtTokens(c.left)), kv('Window', fmtTokens(c.window)))) : h('p', { class: 'faint small' }, 'Shows after its first reply.'),
         c && c.model ? h('div', { class: 'faint small' }, c.model) : null,
         c ? h('div', { class: 'faint small' }, c.compactions ? 'Compacted ' + c.compactions + (c.compactions === 1 ? ' time' : ' times') + ' by the harness.' : 'The harness compacts the history by itself before this fills.') : null,
@@ -1881,7 +1895,7 @@
         node.append(msgActions([['Copy', 'copy', () => copy((rendered.innerText || rendered.textContent || '').trim(), 'message')], ['Markdown', 'copy', () => copy(ev.text, 'markdown')]]));
         b.append(node); attachSessionActions(node, ev.text);
       }
-      else if (ev.kind === 'user') { f.lastRole = 'you'; b.append(h('div', { class: 'msg you' }, h('span', { class: 'you-t', dir: 'auto' }, ev.text), when, msgActions([['Copy', 'copy', () => copy(ev.text, 'message')], ['Edit as new message', 'pencil', () => { const t = f.ta; t.value = t.value.trim() ? t.value + '\n' + ev.text : ev.text; t.dispatchEvent(new Event('input')); t.focus(); }]]))); }
+      else if (ev.kind === 'user') { f.lastRole = 'you'; b.append(h('div', { class: 'msg you', 'data-seq': String(ev.seq) }, h('span', { class: 'you-t', dir: 'auto' }, ev.text), when, msgActions([['Copy', 'copy', () => copy(ev.text, 'message')], ['Edit as new message', 'pencil', () => { const t = f.ta; t.value = t.value.trim() ? t.value + '\n' + ev.text : ev.text; t.dispatchEvent(new Event('input')); t.focus(); }]]))); }
       else if (ev.kind === 'error') { f.lastRole = ''; b.append(h('div', { class: 'msg error' }, ev.text)); }
       else if (ev.kind === 'result') { f.lastRole = ''; b.append(h('div', { class: 'rule turnend ' + (ev.failed ? 'bad' : 'ok') }, h('span', { class: 'tglyph' }, ev.failed ? '✗' : '✓'), ev.failed ? 'Turn ended with an error' : 'Turn done', h('span', { class: 'faint' }, new Date(ev.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })))); }
       else if (ev.kind === 'goal') {
@@ -3046,7 +3060,7 @@
         h('div', { class: 'ac-head' }, avatar(a),
           h('div', { class: 'ac-id' }, h('div', { class: 'ac-name' }, a.name, h('span', { class: 'ac-state st-' + st }, STATE_WORD[st]), ...window.CullyLedger.agentChips(a)),
             h('div', { class: 'ac-meta' }, h('span', {}, icon('folder'), a.folder ? a.folder.split('/').pop() : 'Own workspace'), h('span', {}, a.scope === 'global' ? 'All projects' : 'One project'), h('span', {}, a.mode === 'plan' ? 'Read only' : 'Can edit'), a.approved && a.schedule ? h('span', {}, icon('clock'), (a.enabled ? 'Runs ' : 'Paused, ') + a.schedule) : null))),
-        h('p', { class: 'ac-role' }, a.role),
+        h('p', { class: 'ac-role', title: a.role }, a.role),
         groups.length ? h('div', { class: 'ac-tools' }, ...groups.map((g) => h('span', { class: 'tg' }, g))) : null,
         h('div', { class: 'ac-runs' }, runBars(a),
           h('div', { class: 'ac-runtext' },
@@ -3132,8 +3146,8 @@
         kids.push(h('b', {}, st.setupDone ? 'Cully is analysing your sessions' : 'Setup is analysing your sessions'),
           h('p', { class: 'faint small' }, st.analyzed + ' of ' + st.sessions + ' sessions analysed, about ' + (st.perHour || 30) + ' an hour. Your ' + what + ' recommendations will appear on this page once ' + need + ' are done; you can leave this page open or come back later.'), bar, lift);
       } else {
-        kids.push(h('b', {}, 'Nothing to recommend yet'),
-          h('p', { class: 'faint small' }, 'Cully analysed ' + st.analyzed + ' sessions and found no ' + what + ' you repeat often enough. It looks again as more sessions are analysed (' + st.pending + ' still waiting).'));
+        kids.push(h('b', {}, 'Nothing new to recommend right now'),
+          h('p', { class: 'faint small' }, 'Cully analysed ' + st.analyzed + ' sessions and has no other ' + what + ' to suggest beyond the ones you have already seen. It looks again every 12 hours once 5 more sessions are analysed (' + st.pending + ' still waiting), or press Ask Cully for ideas.'));
       }
       box.replaceChildren(...kids);
     };

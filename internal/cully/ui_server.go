@@ -249,6 +249,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("GET /api/agents/{id}/summary", s.api(s.summary))
 	mux.Handle("POST /api/agents/{id}/advise", s.api(s.advise))
 	mux.Handle("GET /api/agents/{id}/goal", s.api(s.goalGet))
+	mux.Handle("GET /api/agents/{id}/requests", s.api(s.requestsGet))
 	mux.Handle("POST /api/agents/{id}/goal/undo", s.api(s.goalUndoH))
 	mux.Handle("POST /api/agents/{id}/goal/{gid}/{what}", s.api(s.goalDecideH))
 	mux.Handle("POST /api/agents/{id}/asks/{aid}/send", s.api(s.askSend))
@@ -1641,4 +1642,12 @@ func (s *uiServer) askUnhelpful(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *uiServer) requestsGet(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.agent(w, r)
+	if !ok {
+		return
+	}
+	uiJSON(w, http.StatusOK, a.requests())
 }
