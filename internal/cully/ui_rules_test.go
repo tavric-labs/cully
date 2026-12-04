@@ -171,7 +171,7 @@ func TestRulesNeedNamedSessions(t *testing.T) {
 
 func TestRulesPageShowsTheDiffAndNotifiesWhenADraftWaits(t *testing.T) {
 	b, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	for _, want := range []string{"function renderRules", "Approve and save", "Proposed update", "What would change", "Review your workflow rules", "/api/rules", "Draft it from my sessions", "SKILL.md.prev"} {
+	for _, want := range []string{"function renderRules", "Approve and save", "Proposed update", "What would change", "Review your dev-workflow skill", "/api/rules", "Draft it from my sessions", "SKILL.md.prev"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app.js lacks %q", want)
 		}
