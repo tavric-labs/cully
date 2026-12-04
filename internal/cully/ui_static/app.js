@@ -2900,12 +2900,12 @@
           act('Run ' + approved.length, 'send', '/api/identities/' + a.id + '/evals/run', { off: !approved.length || (run && !run.done) }, 'Started. Each case is a short answer-only run.'),
           act('Run each 3 times', 'send', '/api/identities/' + a.id + '/evals/run?k=3', { ghost: true, off: !approved.length || (run && !run.done) }, 'Started. Each case runs three times, so a lucky pass shows up as flaky. This uses three times the tokens.')),
         v.cases.length ? h('ul', { class: 'hrows' }, ...v.cases.map((c) => { const r = resFor(c.id); const o = reps > 1 ? outcome(c.id) : null; return h('li', { class: 'hrow' },
-          h('div', { class: 'hmain' }, h('div', { class: 'ht' }, h('span', { class: 'chip' }, CASE_KIND[c.kind] || c.kind), ' ' + c.name, o ? h('span', { class: 'chip run-' + o.verdict, title: 'Passed ' + o.p + ' of ' + o.ran + ' runs. Flaky means it passes sometimes, which a single run would not show.' }, o.verdict === 'flaky' ? 'Flaky: passed ' + o.p + ' of ' + o.ran : o.verdict === 'pass' ? 'Passed all ' + o.ran : 'Failed all ' + o.ran) : r ? h('span', { class: 'chip run-' + r.status }, RUN_LABEL[r.status] || r.status) : null, c.approved ? null : h('span', { class: 'chip' }, 'Draft'), ...qBadges(c.id)),
+          h('div', { class: 'hmain' }, h('div', { class: 'ht' }, h('span', { class: 'chip' }, CASE_KIND[c.kind] || c.kind), ' ' + c.name, o ? h('span', { class: 'chip run-' + o.verdict, title: 'Passed ' + o.p + ' of ' + o.ran + ' runs. Flaky means it passes sometimes, which a single run would not show.' }, o.verdict === 'flaky' ? 'Flaky: passed ' + o.p + ' of ' + o.ran : o.verdict === 'pass' ? 'Passed all ' + o.ran : 'Failed all ' + o.ran) : r ? h('span', { class: 'chip run-' + r.status }, RUN_LABEL[r.status] || r.status) : null, c.approved ? null : h('span', { class: 'chip' }, 'Draft'), c.outdated ? h('span', { class: 'chip run-partial', title: 'The agent changed and this task may no longer fit it. Remove it, or keep it.' }, 'May be outdated') : null, ...qBadges(c.id)),
             h('p', { class: 'hdesc' }, c.task),
             c.checks.length ? h('ul', { class: 'files' }, ...c.checks.map((x) => h('li', {}, x))) : null,
             r && r.reason ? h('p', { class: 'faint small' }, r.reason) : null,
             r && r.judgeHarness ? h('div', { class: 'row' }, ...judgeChips(r)) : null),
-          h('div', { class: 'row hact' }, c.approved ? null : act('Approve', 'check', '/api/identities/' + a.id + '/evals/' + c.id + '/approve', {}), r && r.taskId ? h('a', { class: 'btn ghost small', href: '#/task/' + r.taskId }, 'Open') : null, act('Remove', 'x', '/api/identities/' + a.id + '/evals/' + c.id, { ghost: true, method: 'DELETE' }))); }))
+          h('div', { class: 'row hact' }, c.approved && !c.outdated ? null : act(c.outdated ? 'Keep' : 'Approve', 'check', '/api/identities/' + a.id + '/evals/' + c.id + '/approve', {}), r && r.taskId ? h('a', { class: 'btn ghost small', href: '#/task/' + r.taskId }, 'Open') : null, act('Remove', 'x', '/api/identities/' + a.id + '/evals/' + c.id, { ghost: true, method: 'DELETE' }))); }))
           : h('p', { class: 'faint small' }, 'No cases yet. Draft some from this agent\'s role and rules.')));
     }
     return { nodes, busy };
@@ -4181,7 +4181,7 @@
   // The Advisor's inbox: everything Cully suggests, in one place. The Advisor decides what to
   // suggest; Agents, Background jobs and Workflow rules only show what you approved. A background
   // job is one fixed command at a set time (no model, no tokens); an agent reads and judges.
-  const SUG_LABEL = { agent: 'Agent', job: 'Background job', hook: 'Hook', coach: 'Tip', rules: 'Workflow rules', digest: 'Scouts' };
+  const SUG_LABEL = { agent: 'Agent', job: 'Background job', hook: 'Hook', coach: 'Tip', eval: 'Agent evals', rules: 'Workflow rules', digest: 'Scouts' };
   async function suggestionInbox(again) {
     let list = [];
     const archived = !!S.inboxArchived;
@@ -4229,6 +4229,10 @@
       const it = coachOf(x);
       const acts = [];
       if (x.kind === 'job' || x.kind === 'agent') acts.push(h('a', { class: 'btn small', href: x.href }, icon('check'), x.kind === 'job' ? 'Review job' : 'Review agent'));
+      else if (x.kind === 'eval') {
+        const no = h('button', { class: 'btn ghost small', onclick: async () => { no.disabled = true; try { await api('/api/identities/' + x.id.slice(5) + '/evals/dismiss', { method: 'POST' }); again(); } catch (e) { toast(e.message, true); no.disabled = false; } } }, 'Not now');
+        acts.push(h('a', { class: 'btn small', href: x.href }, icon('check'), 'Review'), no);
+      }
       else if (x.kind === 'hook') {
         const add = h('button', { class: 'btn small', onclick: async () => { add.disabled = true; try { const r = await api('/api/hook-suggestions/' + x.id + '/accept', { method: 'POST' }); toast('Hook added to ' + r.file.split('/').slice(-3).join('/') + '. It applies to new Claude Code sessions in that folder.'); again(); } catch (e) { toast(e.message, true); add.disabled = false; } } }, icon('check'), 'Add the hook');
         const no = h('button', { class: 'btn ghost small', onclick: async () => { no.disabled = true; try { await api('/api/hook-suggestions/' + x.id + '/dismiss', { method: 'POST' }); again(); } catch (e) { toast(e.message, true); no.disabled = false; } } }, 'Not now');

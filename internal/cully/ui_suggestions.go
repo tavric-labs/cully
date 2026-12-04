@@ -52,6 +52,7 @@ func (m *uiManager) suggestionsRaw() []uiSuggestion {
 	for _, s := range m.hookSuggestionsList() {
 		out = append(out, uiSuggestion{ID: s.ID, Kind: "hook", Title: "Hook: check the work in " + filepath.Base(s.Folder), Why: s.Why, Command: s.Verify, Detail: "Adds a Stop hook to " + s.File + ". It runs `" + s.Verify + "` when the agent finishes and sends a failure back so it keeps working.", At: s.At, Href: "#/insights/advisor", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Lifecycle: "active"})
 	}
+	out = append(out, m.agentEvalSuggestions()...)
 	if c := m.coachGet(); !c.At.IsZero() {
 		for i, it := range c.Items {
 			out = append(out, uiSuggestion{ID: "coach-" + uiItoa(i), Kind: "coach", Title: uiClipWords(it.Title, 100), Why: it.Why, Detail: it.How, At: c.At, Href: uiCoachHref(it.Kind)})
