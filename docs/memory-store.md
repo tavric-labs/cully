@@ -58,9 +58,23 @@ sequenceDiagram
   Repo-->>Agent: id and timestamps
 ```
 
+## What the UI sends to the service
+
+In self mode the UI process holds an in-process MCP connection to the embedded service (`mcp.LocalCaller`). Its saves use the same tools an agent calls, with the same validation and owner scoping, but no network and no model call:
+
+| UI event | Tool |
+| --- | --- |
+| An approved agent is saved or changed | `cully_agent_save` |
+| A task is accepted or linked to a session | `cully_session` |
+| Workflow records and task summaries (only after you consent to sync) | `cully_log` |
+
+In hosted mode there is no embedded service; the UI keeps the older path, where one short headless agent call relays the save through the agent's own OAuth sign-in. Because `memory.db` is one file, anything the UI saves is visible to a coding agent running `cully mcp serve`, and the reverse (SQLite file locking serialises the two processes).
+
 ## Status
 
-Built: the SQLite store, `cully mcp serve`, the shared tool list (including `cully_tasks`), the embedded service in `cully start`, and setup registering the stdio entry. **Not yet built:** the UI itself still reads its own state from `cully.db` and does not call the embedded service; moving it onto the service, so the browser and the agent share one store, is the next step. Hosted-only tools (`cully_optimization_*`, `cully_workspace_*`) answer "needs the hosted Cully service" in self mode.
+Built: the SQLite store, `cully mcp serve`, the shared tool list (including `cully_tasks`), the embedded service in `cully start`, the UI's in-process saves, and setup registering the stdio entry.
+
+Still local to the UI, in `cully.db`: its own working state (live task events, queues, evals, jobs, caches). It is not shared memory. Reading other machines' records back (the pull side of sync) still goes through a headless agent call. Hosted-only tools (`cully_optimization_*`, `cully_workspace_*`) answer "needs the hosted Cully service" in self mode.
 
 ## Running it by hand
 

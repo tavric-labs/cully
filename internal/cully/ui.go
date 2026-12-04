@@ -247,11 +247,13 @@ func RunUI(w io.Writer, args []string) error {
 		}
 		fmt.Fprintf(w, "memory: hosted service at %s (the UI embeds no data service)\n", o.MCPURL)
 	} else {
-		mcp, closeMemory, err := app.LocalHandler("embedded", MemoryDBPath(), uiMemoryOwner())
+		mcp, call, closeMemory, err := app.LocalHandler("embedded", MemoryDBPath(), uiMemoryOwner())
 		if err != nil {
 			return fmt.Errorf("start the embedded memory service: %w", err)
 		}
 		defer closeMemory()
+		setEmbeddedMemory(call)
+		defer setEmbeddedMemory(nil)
 		handler = uiMountMemory(handler, mcp, token)
 		fmt.Fprintf(w, "memory: embedded local service (SQLite + sqlite-vec) at %s/mcp, sign-in code as Bearer token\n", endpoint.link())
 	}

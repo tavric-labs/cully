@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -19,16 +20,24 @@ import (
 // LocalHandler is the same service as an http.Handler for embedding in another server (the browser UI mounts it
 // at /mcp): one process carries the UI and the data service, with SQLite where a database server would be.
 // Call the returned function to close the database when the server stops.
-func LocalHandler(version, dbPath, owner string) (http.Handler, func(), error) {
+//
+// The caller runs the same tools in-process (no network, no model), for the UI's own saves.
+func LocalHandler(version, dbPath, owner string) (http.Handler, func(context.Context, string, string) error, func(), error) {
 	owner = strings.TrimSpace(owner)
 	if owner == "" || len(owner) > 512 || strings.IndexFunc(owner, unicode.IsControl) >= 0 {
-		return nil, nil, fmt.Errorf("owner must be 1–512 characters without control characters")
+		return nil, nil, nil, fmt.Errorf("owner must be 1–512 characters without control characters")
 	}
 	store, err := sqlite.Open(dbPath)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return mcpt.Handler(memory.Service{Store: store}, mcpt.AuthConfig{Mode: "none", Owner: owner}, "/mcp", version), func() { _ = store.Close() }, nil
+	service := memory.Service{Store: store}
+	call, closeCall, err := mcpt.LocalCaller(context.Background(), service, owner, version)
+	if err != nil {
+		store.Close()
+		return nil, nil, nil, err
+	}
+	return mcpt.Handler(service, mcpt.AuthConfig{Mode: "none", Owner: owner}, "/mcp", version), call, func() { closeCall(); _ = store.Close() }, nil
 }
 
 func Local(version, dbPath, owner, addr string) error {

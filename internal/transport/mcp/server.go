@@ -4,6 +4,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -236,4 +237,42 @@ type TasksInput struct {
 	SessionRef *string `json:"session_ref,omitempty"`
 	Since      string  `json:"since,omitempty"`
 	Limit      int     `json:"limit,omitempty"`
+}
+
+// LocalCaller calls this server's tools in-process, over an in-memory MCP connection, so a program that embeds
+// the service (the browser UI) uses exactly the validation, owner scoping and tool behaviour an agent gets, with
+// no network and no model call. The returned close function ends the connection.
+func LocalCaller(ctx context.Context, service memory.Service, owner, version string) (call func(ctx context.Context, tool, argsJSON string) error, closeFn func(), err error) {
+	server := NewServer(service, AuthConfig{Mode: "none", Owner: owner}, version)
+	st, ct := sdk.NewInMemoryTransports()
+	ss, err := server.Connect(ctx, st, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	cs, err := sdk.NewClient(&sdk.Implementation{Name: "cully-ui", Version: version}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		ss.Close()
+		return nil, nil, err
+	}
+	call = func(ctx context.Context, tool, argsJSON string) error {
+		var args map[string]any
+		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+			return err
+		}
+		res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: tool, Arguments: args})
+		if err != nil {
+			return err
+		}
+		if res.IsError {
+			msg := "the memory service refused the call"
+			for _, c := range res.Content {
+				if t, ok := c.(*sdk.TextContent); ok && t.Text != "" {
+					msg = t.Text
+				}
+			}
+			return errors.New(msg)
+		}
+		return nil
+	}
+	return call, func() { cs.Close(); ss.Close() }, nil
 }

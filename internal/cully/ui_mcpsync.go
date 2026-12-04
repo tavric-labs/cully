@@ -102,6 +102,9 @@ func (m *uiManager) syncMode() string {
 	case "mcp":
 		return "mcp"
 	}
+	if embeddedMemory() != nil { // self mode: sync saves go to the embedded service, still gated by the person's consent
+		return "mcp"
+	}
 	if m.useLocalRecall() {
 		return "local"
 	}

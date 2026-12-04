@@ -1,6 +1,9 @@
 package cully
 
 import (
+	"context"
+	"github.com/mcp-runtime/cully/internal/memory"
+	"github.com/mcp-runtime/cully/internal/store/sqlite"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -11,7 +14,7 @@ import (
 )
 
 func TestEmbeddedMemoryServiceSitsBehindTheSignInCode(t *testing.T) {
-	mcp, closeDB, err := app.LocalHandler("test", filepath.Join(t.TempDir(), "m.db"), "me")
+	mcp, _, closeDB, err := app.LocalHandler("test", filepath.Join(t.TempDir(), "m.db"), "me")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,5 +52,36 @@ func TestEmbeddedMemoryServiceSitsBehindTheSignInCode(t *testing.T) {
 	}
 	if c, _ := get("/mcp", "Bearer code-123"); c == 401 {
 		t.Fatalf("right code refused: %d", c)
+	}
+}
+
+func TestUISavesGoToTheEmbeddedServiceWithoutAModelAndAreVisibleToOtherProcesses(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "m.db")
+	_, call, closeDB, err := app.LocalHandler("test", path, "me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+	setEmbeddedMemory(call)
+	defer setEmbeddedMemory(nil)
+	if !uiCullyMCPConnected(nil) {
+		t.Fatal("the embedded service counts as connected")
+	}
+	args := `{"agent_id":"agent001","name":"Reviewer","scope":"global","approved":true,"definition":"{\"role\":\"reviews\"}"}`
+	if err := uiCullyToolCall(t.TempDir(), "cully_agent_save", args); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if err := uiCullyToolCall(t.TempDir(), "cully_agent_save", `{"agent_id":"BAD"}`); err == nil {
+		t.Fatal("an invalid save must be refused with the service's message")
+	}
+	// A second process (an agent's `cully mcp serve`) opens the same file and sees the agent.
+	other, err := sqlite.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	res, err := memory.Service{Store: other}.Execute(context.Background(), "me", memory.Request{Operation: "agent_list", AgentQuery: &memory.AgentQueryInput{}})
+	if err != nil || len(res.Agents) != 1 || res.Agents[0].Name != "Reviewer" {
+		t.Fatalf("agents: %v %+v", err, res)
 	}
 }
