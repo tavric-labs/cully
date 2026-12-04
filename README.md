@@ -25,11 +25,12 @@ curl -fsSL https://cully.net/install.sh | sh -s -- --agent codex
 Open a new terminal, then:
 
 ```sh
-cully setup --all      # start local memory services and connect your agents
-cully run codex        # or claude, cursor, another executable
+cully ui              # start the browser UI and finish setup there
 ```
 
-Setup is user-wide: run it once, then use Cully in any project. No project `.cully` folder is required. The local memory stack requires Docker. For an existing server, use `cully setup --mcp-url URL`. See the [quickstart](https://docs.cully.net/quickstart) for prerequisites and other agents.
+Use the UI for everyday work: manage projects, give tasks and talk to your agents. `cully --help` shows the essentials; `cully help --all` lists advanced commands and options. For a terminal session, use `cully run codex` (or `claude`, `cursor`, another executable).
+
+Setup is user-wide: run it once, then use Cully in any project. No project `.cully` folder is required. For setup in the terminal, use `cully setup --local` for local SQLite memory without Docker, `cully setup --all` for the Docker memory stack, or `cully setup --mcp-url URL` for an existing server. See the [quickstart](https://docs.cully.net/quickstart) for prerequisites and other agents.
 
 ## One machine or many?
 

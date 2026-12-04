@@ -20,6 +20,23 @@ var version = "dev"
 
 const help = `Cully — the harness runtime for coding agents and software projects.
 
+Start here:
+  cully ui                    Start the browser UI to manage projects, tasks and agents
+
+Other commands:
+  cully setup                 Set up agent integrations and services
+  cully run AGENT [ARGS...]    Run a coding agent in the terminal
+  cully update                Update Cully
+  cully uninstall             Remove managed Cully setup
+  cully version               Show the installed version
+
+Use the UI for everyday work. Run cully help --all for advanced commands
+and options.
+Docs: https://docs.cully.net
+`
+
+const allHelp = `Cully — the harness runtime for coding agents and software projects.
+
 Usage:
   cully setup                            Guided setup in a terminal: agents, mode, workflow rules, suggestions
   cully setup --local [--agent AGENT]    One machine: install integrations, no servers, no MCP registration
@@ -79,6 +96,17 @@ Works around Claude Code, Codex, Cursor and other coding agents.
 Docs: https://docs.cully.net
 `
 
+func printHelp(w io.Writer, args []string) error {
+	content := help
+	if len(args) == 1 && args[0] == "--all" {
+		content = allHelp
+	} else if len(args) != 0 {
+		return fmt.Errorf("usage: cully help [--all]")
+	}
+	_, err := io.WriteString(w, content)
+	return err
+}
+
 func main() {
 	if err := run(os.Args[1:]); err != nil {
 		var exit *cully.AgentExitError
@@ -130,12 +158,11 @@ func run(args []string) error {
 		}
 	}
 	if len(args) == 0 {
-		fmt.Print(help)
-		return nil
+		return printHelp(os.Stdout, nil)
 	}
 	switch args[0] {
 	case "help", "--help", "-h":
-		fmt.Print(help)
+		return printHelp(os.Stdout, args[1:])
 	case "setup":
 		return runSetup(args[1:])
 	case "terminal":

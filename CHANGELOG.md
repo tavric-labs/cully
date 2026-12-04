@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.34.2
+
+- Simplify top-level CLI help around `cully ui` and essential commands; move the detailed command list to `cully help --all`, keeping existing commands available. Start the README quickstart with the browser UI.
+
 ## 0.34.1
 
 - Remove unused styles for the browser header's retired More menu.
