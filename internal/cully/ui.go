@@ -20,12 +20,13 @@ import (
 	"time"
 )
 
-const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--tokens FILE] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code"
+const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--mode auto|subscription|api|login] [--token-file FILE] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code"
 
 type uiOptions struct {
 	Addr      string
 	Repos     []string
 	Tokens    string
+	Mode      string
 	MaxAgents int
 	TLSCert   string
 	TLSKey    string
@@ -56,7 +57,9 @@ func parseUIFlags(args []string) (uiOptions, error) {
 	o := uiOptions{}
 	fs.StringVar(&o.Addr, "addr", "127.0.0.1:7777", "listen address")
 	fs.Var(&repos, "repo", "git repository agents may work in (repeatable; default: current directory)")
-	fs.StringVar(&o.Tokens, "tokens", defaultUITokensFile(), "file with CLAUDE_CODE_OAUTH_TOKEN_N entries")
+	fs.StringVar(&o.Tokens, "token-file", defaultUITokensFile(), "env file with CLAUDE_CODE_OAUTH_TOKEN_N subscription tokens and/or an ANTHROPIC_API_KEY")
+	fs.StringVar(&o.Tokens, "tokens", defaultUITokensFile(), "same as --token-file")
+	fs.StringVar(&o.Mode, "mode", "auto", "how Claude agents sign in: subscription (tokens from the file), api (ANTHROPIC_API_KEY from the file), login (this machine's own Claude login) or auto")
 	fs.IntVar(&o.MaxAgents, "max-agents", 4, "agents running at once")
 	fs.StringVar(&o.TLSCert, "tls-cert", "", "TLS certificate file")
 	fs.StringVar(&o.TLSKey, "tls-key", "", "TLS key file")
@@ -73,6 +76,11 @@ func parseUIFlags(args []string) (uiOptions, error) {
 	}
 	if (o.TLSCert == "") != (o.TLSKey == "") {
 		return o, errors.New("--tls-cert and --tls-key go together")
+	}
+	switch o.Mode {
+	case "auto", "subscription", "api", "login":
+	default:
+		return o, errors.New("--mode must be auto, subscription, api or login")
 	}
 	if o.MaxAgents < 1 {
 		return o, errors.New("--max-agents must be at least 1")
@@ -197,9 +205,9 @@ func RunUI(w io.Writer, args []string) error {
 			return fmt.Errorf("--mcp-url: %w", err)
 		}
 	}
-	tokens, err := loadUITokens(o.Tokens)
+	tokens, err := applyUIAuthMode(o.Mode, o.Tokens)
 	if err != nil {
-		return fmt.Errorf("read tokens file: %w", err)
+		return err
 	}
 	token, err := loadOrCreateUIToken()
 	if err != nil {

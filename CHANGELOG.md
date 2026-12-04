@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.38.0
+
+- `cully ui --mode subscription|api|login|auto` chooses how Claude agents sign in, with `--token-file` for an env file that holds `CLAUDE_CODE_OAUTH_TOKEN_N` subscription tokens and an `ANTHROPIC_API_KEY` under commented headings. A chosen mode fails fast when its secret is missing and ignores the others. `--tokens` still works.
+
 - Make buttons, icon buttons and tabs the same height across the board, team, task views, modals and composer, including compact density, by using the shared control sizes.
 
 ## 0.37.1
