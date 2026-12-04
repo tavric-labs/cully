@@ -1156,6 +1156,17 @@
       const no = h('button', { type: 'button', class: 'btn ghost small', onclick: () => decide('dismiss', no) }, 'Keep mine');
       return h('div', { class: 'rn-card' }, h('b', {}, 'A better name for this task'), h('div', { class: 'rn-new', dir: 'auto' }, sg.title), sg.summary ? h('p', { class: 'faint small' }, sg.summary) : null, h('div', { class: 'row' }, yes, no));
     };
+    // What the research would change in this project's AGENTS.md. Read from the folder's own files; Cully writes nothing.
+    const ikey = a.id + ':' + Math.floor(Date.now() / 60000);
+    if (!S.instr || S.instr.key !== ikey) { const data = await api('/api/agents/' + a.id + '/instructions').catch(() => null); S.instr = { key: ikey, data }; if (S.route.name !== 'agent' || S.route.id !== a.id) return; }
+    const instructionsSection = () => {
+      const d2 = S.instr.data; if (!d2 || !d2.items) return null;
+      if (!d2.items.length) return sec('Project instructions', 'nothing to change', h('p', { class: 'faint small' }, 'AGENTS.md in ' + d2.folder + ' names what the agent needs and little else.'));
+      return sec('Project instructions', d2.items.length + (d2.items.length === 1 ? ' change' : ' changes'), ...d2.items.map((it) => h('div', { class: 'ins-item' },
+        h('b', { dir: 'auto' }, it.title), h('p', { class: 'faint small', dir: 'auto' }, it.detail),
+        it.snippet ? h('pre', { class: 'ins-snip' }, it.snippet) : null,
+        it.snippet ? h('button', { type: 'button', class: 'btn ghost small', onclick: async (e) => { try { await writeClip(it.snippet); toast('Copied. Paste it into ' + it.where.split('/').pop() + '.'); } catch (_) { toast('Could not copy; select the text and copy it.', true); } } }, icon('copy'), 'Copy') : null)));
+    };
     const requestsSection = () => {
       if (!rq || !rq.items.length) return sec('Requests', 'none yet', h('p', { class: 'faint small' }, 'Each message you send is sorted here by what it asks for.'));
       const top = rq.kinds.filter((k) => rq.counts[k.id]).map((k) => rq.counts[k.id] + ' ' + k.label.toLowerCase()).slice(0, 2).join(', ');
@@ -1168,6 +1179,7 @@
     const parts = [
       renameCard(),
       requestsSection(),
+      instructionsSection(),
       healthSection(),
       sec('Context window', c ? c.percent + '% used' : 'not yet', c ? h('div', { class: 'tp-gauge' }, gauge(c.percent, 68, 'Context'), h('div', {}, kv('Used', fmtTokens(c.used)), kv('Left', fmtTokens(c.left)), kv('Window', fmtTokens(c.window)))) : h('p', { class: 'faint small' }, 'Shows after its first reply.'),
         c && c.model ? h('div', { class: 'faint small' }, c.model) : null,

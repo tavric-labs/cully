@@ -244,3 +244,9 @@ html .an-bar > i { display: block; height: 100%; background: var(--forest-hi); b
 .qc-opts{display:flex;gap:6px;flex-wrap:wrap}
 .qc-row{display:flex;gap:8px;align-items:flex-end}
 .qc-box{flex:1;min-height:44px;resize:vertical;font:var(--t-s) var(--sans);padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface);color:var(--ink)}
+
+/* Project instructions (AGENTS.md suggestions) in the task rail */
+#stage .ins-item:not(#_) { padding: 8px 0; border-top: 1px solid var(--line, #0001); }
+#stage .ins-item:not(#_):first-of-type { border-top: 0; }
+#stage .ins-item:not(#_) p { margin: 4px 0; }
+#stage .ins-snip:not(#_) { margin: 6px 0; padding: 8px; max-height: 160px; overflow: auto; white-space: pre-wrap; font: 12px/1.45 var(--mono, monospace); border: 1px solid var(--line, #0002); border-radius: 6px; }

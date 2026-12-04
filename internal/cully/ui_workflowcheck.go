@@ -44,6 +44,7 @@ type uiWorkflowItem struct {
 	Detail  string `json:"detail"`
 	Snippet string `json:"snippet,omitempty"` // text to paste, never applied by Cully
 	Where   string `json:"where,omitempty"`   // where the snippet goes
+	Folder  string `json:"folder,omitempty"`  // the project folder an instruction-file item is about
 }
 
 type uiWorkflowAdvice struct {
@@ -116,6 +117,9 @@ func (m *uiManager) workflowAdvice() uiWorkflowAdvice {
 			out.Items = append(out.Items, uiWorkflowItem{Kind: "context", Title: f.Name + " (" + f.Scope + ") is long",
 				Detail: uiItoa(f.Lines) + " lines, about " + uiItoa(f.Tokens) + " tokens added to every request. Studies of these files disagree on whether they help, and the one that measured cost found them raising it by over 20%. Keep what the agent cannot find out from the code itself: the commands to run, the rules you have had to repeat."})
 		}
+	}
+	for _, f := range fs {
+		out.Items = append(out.Items, agentsMDAdvice(f.dir)...)
 	}
 	for _, h := range m.harnessInfo("claude").Hooks {
 		for _, r := range h.Runs {

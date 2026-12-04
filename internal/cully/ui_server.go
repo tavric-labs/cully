@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -250,6 +251,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/agents/{id}/advise", s.api(s.advise))
 	mux.Handle("GET /api/agents/{id}/goal", s.api(s.goalGet))
 	mux.Handle("GET /api/agents/{id}/requests", s.api(s.requestsGet))
+	mux.Handle("GET /api/agents/{id}/instructions", s.api(s.instructionsGet))
 	mux.Handle("GET /api/agents/{id}/rename", s.api(s.renameGet))
 	mux.Handle("POST /api/agents/{id}/rename/{decision}", s.api(s.renameDecide))
 	mux.Handle("POST /api/agents/{id}/goal/undo", s.api(s.goalUndoH))
@@ -1653,6 +1655,16 @@ func (s *uiServer) requestsGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uiJSON(w, http.StatusOK, a.requests())
+}
+
+// instructionsGet is what the research would change in the task's project instruction file (AGENTS.md or
+// CLAUDE.md). It reads the project's own files and a few build files; it changes nothing.
+func (s *uiServer) instructionsGet(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.agent(w, r)
+	if !ok {
+		return
+	}
+	uiJSON(w, http.StatusOK, map[string]any{"folder": filepath.Base(a.repo), "items": agentsMDAdvice(a.repo)})
 }
 
 func (s *uiServer) renameGet(w http.ResponseWriter, r *http.Request) {
