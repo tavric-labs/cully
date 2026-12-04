@@ -98,8 +98,7 @@ func uiAgentSnapSame(f uiAgentSuggestion, id uiIdentity) bool {
 
 // uiNarrowOnly keeps a reviewed agent's change from widening what it may do. The review reads the agent's notes
 // and run summaries, which a run wrote and which may carry text from files it read, so a model reply cannot be
-// trusted to ask for more: tools it did not already have are dropped, and the schedule can only stay or become
-// less frequent. The instructions may change; the person still has to accept the update.
+// trusted to ask for more: tools it did not already have are dropped, and the schedule can only stay or be turned off. The instructions may change; the person still has to accept the update.
 func uiNarrowOnly(groups map[string]bool, schedule string, id uiIdentity) (map[string]bool, string) {
 	kept := map[string]bool{}
 	for g, on := range groups {
@@ -107,12 +106,10 @@ func uiNarrowOnly(groups map[string]bool, schedule string, id uiIdentity) (map[s
 			kept[g] = true
 		}
 	}
-	if schedule != id.Schedule {
-		now, _ := uiScheduleInterval(id.Schedule)
-		next, ok := uiScheduleInterval(schedule)
-		if !ok || (now == 0 && next != 0) || (now != 0 && next != 0 && next < now) {
-			schedule = id.Schedule // never turns on, or speeds up, what runs by itself
-		}
+	// A schedule may stay as it is or be switched off, nothing else. Comparing intervals is not enough ("weekdays" and
+	// "daily" share one), so any other change is refused and the person can edit the schedule themselves.
+	if s := strings.ToLower(strings.TrimSpace(schedule)); s != strings.ToLower(strings.TrimSpace(id.Schedule)) && s != "" {
+		schedule = id.Schedule
 	}
 	return kept, schedule
 }

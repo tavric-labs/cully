@@ -60,6 +60,12 @@ func TestReviewedAgentChangeCannotWidenToolsOrSchedule(t *testing.T) {
 	if _, sched := uiNarrowOnly(map[string]bool{"read": true}, "", uiIdentity{Groups: map[string]bool{"read": true}}); sched != "" {
 		t.Fatal("a schedule appeared for an agent that had none")
 	}
+	if _, sched := uiNarrowOnly(map[string]bool{"read": true}, "daily", uiIdentity{Groups: map[string]bool{"read": true}, Schedule: "weekdays"}); sched != "weekdays" {
+		t.Fatalf("weekdays became %q", sched)
+	}
+	if _, sched := uiNarrowOnly(map[string]bool{"read": true}, "every 12h", id); sched != "daily" {
+		t.Fatalf("a schedule change was accepted: %q", sched)
+	}
 	if _, sched := uiNarrowOnly(map[string]bool{"read": true}, "", id); sched != "" {
 		t.Fatalf("turning a schedule off was refused: %q", sched)
 	}
