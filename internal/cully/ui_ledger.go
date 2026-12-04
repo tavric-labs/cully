@@ -683,8 +683,8 @@ func rollbackRules(e *uiLedgerEntry, force bool) (cur, restored json.RawMessage,
 	if !force && text != after.Text {
 		return nil, nil, uiChangedErr("the workflow rules file")
 	}
-	if _, _, _, _, err := uiSplitBlock(before.Text); err != nil {
-		return nil, nil, err
+	if head, err := uiFrontMatter(before.Text); err != nil || !uiFrontDescLine.MatchString(head) || uiFrontNameLine.FindStringSubmatch(head) == nil {
+		return nil, nil, errors.New("the saved skill has no valid header; it was not restored")
 	}
 	targets := uiRulesTargets()
 	if len(targets) == 0 {

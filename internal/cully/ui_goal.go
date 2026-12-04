@@ -398,6 +398,7 @@ type uiRuleHint struct {
 	Text string    `json:"text"`
 	Repo string    `json:"repo,omitempty"`
 	At   time.Time `json:"at"`
+	Used bool      `json:"used,omitempty"` // a draft with it was approved or dismissed
 }
 
 var uiRuleHintMu sync.Mutex
@@ -439,6 +440,24 @@ func uiRuleHintsAdd(out, repo string) {
 	}
 	if len(hs) > uiRuleHintMax {
 		hs = hs[len(hs)-uiRuleHintMax:]
+	}
+	uiDB().put("rules", "hints", hs)
+}
+
+// uiRuleHintsMarkUsed marks the hints with these texts as used by a draft.
+func uiRuleHintsMarkUsed(texts []string) {
+	if len(texts) == 0 {
+		return
+	}
+	uiRuleHintMu.Lock()
+	defer uiRuleHintMu.Unlock()
+	hs := uiRuleHints()
+	for i := range hs {
+		for _, t := range texts {
+			if strings.EqualFold(hs[i].Text, t) {
+				hs[i].Used = true
+			}
+		}
 	}
 	uiDB().put("rules", "hints", hs)
 }

@@ -258,8 +258,7 @@ func uiMakePreview(kind, name string, before, after []byte) *uiChangePreview {
 
 func (m *uiManager) rulesPreview(p *uiRulesProposal, _ string) *uiChangePreview {
 	a, d := 0, 0
-	current := p.OldBlock
-	for _, l := range uiLineDiff(current, p.Block) {
+	for _, l := range uiLineDiff(p.Before, p.Text) {
 		switch l.Op {
 		case "+":
 			a++
@@ -267,8 +266,12 @@ func (m *uiManager) rulesPreview(p *uiRulesProposal, _ string) *uiChangePreview 
 			d++
 		}
 	}
-	sum := "Updates only the block Cully maintains in your dev-workflow skill; the rest of the file is untouched. The original is kept once as SKILL.md.cully-backup."
-	return &uiChangePreview{Action: "update", Summary: sum, Changes: []uiFieldChange{{Field: "dev-workflow skill", Old: strconv.Itoa(len(strings.Split(strings.TrimSpace(current), "\n"))) + " lines", New: strconv.Itoa(a) + " lines added, " + strconv.Itoa(d) + " removed"}}}
+	sum := "Updates your whole dev-workflow skill from your sessions and lasting preferences. The original is kept once as SKILL.md.cully-backup."
+	ch := []uiFieldChange{{Field: "dev-workflow skill", Old: strconv.Itoa(len(strings.Split(strings.TrimSpace(p.Before), "\n"))) + " lines", New: strconv.Itoa(a) + " lines added, " + strconv.Itoa(d) + " removed"}}
+	if len(p.Removed) > 0 {
+		ch = append(ch, uiFieldChange{Field: "Removed rules", Old: strings.Join(p.Removed, "; "), New: "removed"})
+	}
+	return &uiChangePreview{Action: "update", Summary: sum, Changes: ch}
 }
 
 // uiAgentSuggestionView and uiJobSuggestionView carry the preview with the proposal JSON.

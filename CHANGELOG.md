@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The dev-workflow watcher now drafts an update to the whole shared `dev-workflow` skill instead of only the Cully block, from 30 days of sessions plus lasting-preference hints (two new hints draft sooner), with code checks (same name, no secrets, size and shrink limits, no unlisted never/approval rule removed), a diff with a Removed rules list, a changed-file refusal, a one-time backup and whole-file rollback.
 - Every change to a task's living goal now waits for you: after you add something, the chat shows the updated goal with Update the goal / Keep the old goal, instead of applying small changes silently. The dev-workflow watcher worker is described as the one agent watching sessions for both the dev-workflow block and goal changes.
 - Setup now uses one `dev-workflow` skill and drops the separate `dev-workflow-rules` one: the interview writes its answers only into the Cully block of your existing skill (with the one-time backup and your approval), and without a skill setup creates a minimal `dev-workflow` starter with an empty block under `~/.cully/skills/dev-workflow/`. An existing `~/.cully/skills/dev-workflow-rules` folder is left alone.
 - `cully ui --mode subscription|api|login|auto` chooses how Claude agents sign in, with `--token-file` for an env file that holds `CLAUDE_CODE_OAUTH_TOKEN_N` subscription tokens and an `ANTHROPIC_API_KEY` under commented headings. A chosen mode fails fast when its secret is missing and ignores the others. `--tokens` still works.

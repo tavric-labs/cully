@@ -665,6 +665,7 @@ type uiRulesRestoreView struct {
 	Before    string       `json:"before,omitempty"`
 	After     string       `json:"after,omitempty"`
 	Diff      []uiDiffLine `json:"diff,omitempty"`
+	Removed   []string     `json:"removed,omitempty"` // never / must not / do not / approval rules the restore would delete
 	// The tool policy is a separate decision. Only changes that make it stricter are ever imported:
 	// block rules are added, never removed, and asking about risky commands is turned on, never off.
 	PolicyDiff        []uiDiffLine `json:"policyDiff,omitempty"`
@@ -738,6 +739,7 @@ func (m *uiManager) restoreRules(approve, approvePolicy bool) (uiRulesRestoreVie
 	v := uiRulesRestoreView{Machine: rr.Machine, Before: uiClip(cur, 20000), After: rr.Text}
 	if ok {
 		v.Diff = uiLineDiff(cur, rr.Text)
+		v.Removed = uiRulesRemoved(cur, rr.Text)
 	}
 	var merged uiPolicy
 	if hasPol {
@@ -761,7 +763,7 @@ func (m *uiManager) restoreRules(approve, approvePolicy bool) (uiRulesRestoreVie
 		return v, nil
 	}
 	if approve && ok {
-		if err := uiValidRules(rr.Text); err != nil {
+		if _, err := uiValidRulesUpdate(cur, rr.Text, nil, true); err != nil {
 			return v, err
 		}
 		wrote := 0
