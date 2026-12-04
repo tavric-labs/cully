@@ -465,6 +465,15 @@ func runInternal(args []string) error {
 		return fmt.Errorf("missing internal action")
 	}
 	switch args[0] {
+	case "hook-check":
+		// cully _internal hook-check stop --id ID -- CHECK : run by an added Stop hook, never by hand.
+		if len(args) != 6 || args[1] != "stop" || args[2] != "--id" || args[4] != "--" {
+			return fmt.Errorf("hook-check is run by a hook Cully added")
+		}
+		if code := cully.RunHookCheck(os.Stdin, os.Stderr, args[5]); code != 0 {
+			os.Exit(code)
+		}
+		return nil
 	case "usage":
 		forward := ""
 		if len(args) == 3 && args[1] == "--forward" {

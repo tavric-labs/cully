@@ -1161,8 +1161,8 @@
     if (!S.instr || S.instr.key !== ikey) { const data = await api('/api/agents/' + a.id + '/instructions').catch(() => null); S.instr = { key: ikey, data }; if (S.route.name !== 'agent' || S.route.id !== a.id) return; }
     const instructionsSection = () => {
       const d2 = S.instr.data; if (!d2 || !d2.items) return null;
-      if (!d2.items.length) return sec('Project instructions', 'nothing to change', h('p', { class: 'faint small' }, 'AGENTS.md in ' + d2.folder + ' names what the agent needs and little else.'));
-      return sec('Project instructions', d2.items.length + (d2.items.length === 1 ? ' change' : ' changes'), ...d2.items.map((it) => h('div', { class: 'ins-item' },
+      if (!d2.items.length) return sec('AGENTS.md', 'nothing to change', h('p', { class: 'faint small' }, 'AGENTS.md in ' + d2.folder + ' names what the agent needs and little else.'));
+      return sec('AGENTS.md', d2.items.length + (d2.items.length === 1 ? ' change' : ' changes'), ...d2.items.map((it) => h('div', { class: 'ins-item' },
         h('b', { dir: 'auto' }, it.title), h('p', { class: 'faint small', dir: 'auto' }, it.detail),
         it.snippet ? h('pre', { class: 'ins-snip' }, it.snippet) : null,
         it.snippet ? h('button', { type: 'button', class: 'btn ghost small', onclick: async (e) => { try { await writeClip(it.snippet); toast('Copied. Paste it into ' + it.where.split('/').pop() + '.'); } catch (_) { toast('Could not copy; select the text and copy it.', true); } } }, icon('copy'), 'Copy') : null)));
@@ -3767,6 +3767,9 @@
         if (!wf.items.length) out.append(h('p', { class: 'faint small' }, wf.files.length ? 'Your instruction files are a sensible size and your sessions usually end with a check.' : 'No CLAUDE.md or AGENTS.md was found for your projects.'));
         if (wf.files.length) out.append(h('table', { class: 'ptable' }, h('thead', {}, h('tr', {}, ...['File', 'Where', 'Lines', 'Cost per request'].map((t) => h('th', {}, t)))),
           h('tbody', {}, ...wf.files.map((x) => h('tr', {}, h('td', {}, x.name), h('td', {}, x.scope === 'yours' ? 'All your projects' : x.scope), h('td', {}, String(x.lines)), h('td', {}, '~' + x.tokens.toLocaleString() + ' tokens' + (x.long ? ' (long)' : '')))))));
+        const added = await api('/api/hooks-added').catch(() => []);
+        if (added.length) out.append(h('div', { class: 'wf-item' }, h('b', {}, 'Hooks Cully added'), ...added.map((d) => h('div', { class: 'row' }, h('span', { class: 'faint small', dir: 'auto' }, d.file),
+          h('button', { type: 'button', class: 'btn ghost small sp', onclick: async (e) => { e.currentTarget.disabled = true; try { await api('/api/hook-suggestions/' + d.id + '/remove', { method: 'POST' }); toast('Hook removed.'); route(); } catch (x) { toast(x.message, true); e.currentTarget.disabled = false; } } }, 'Remove')))));
         const ask = h('button', { type: 'button', class: 'btn ghost small', title: 'Reads your recent prompts once and compares them with your instruction files', onclick: async () => {
           ask.disabled = true; ask.textContent = 'Reading your prompts…';
           try { const r = await api('/api/harness/workflow/rules', { method: 'POST' });
@@ -4178,7 +4181,7 @@
   // The Advisor's inbox: everything Cully suggests, in one place. The Advisor decides what to
   // suggest; Agents, Background jobs and Workflow rules only show what you approved. A background
   // job is one fixed command at a set time (no model, no tokens); an agent reads and judges.
-  const SUG_LABEL = { agent: 'Agent', job: 'Background job', coach: 'Tip', rules: 'Workflow rules', digest: 'Scouts' };
+  const SUG_LABEL = { agent: 'Agent', job: 'Background job', hook: 'Hook', coach: 'Tip', rules: 'Workflow rules', digest: 'Scouts' };
   async function suggestionInbox(again) {
     let list = [];
     const archived = !!S.inboxArchived;
@@ -4209,7 +4212,7 @@
     const coachOf = (x) => { const m = /^coach-(\d+)$/.exec(x.id); return m ? c.items[Number(m[1])] : null; };
     const labelOf = (x) => { const it = coachOf(x); return it ? (COACH_KIND[it.kind] || it.kind) : (SUG_LABEL[x.kind] || x.kind); };
     // Proposals you can act on come first, then tips, then the scouts' digest.
-    const rank = (x) => (x.kind === 'agent' || x.kind === 'job' || x.kind === 'rules' ? 0 : x.kind === 'coach' ? 1 : 2);
+    const rank = (x) => (x.kind === 'agent' || x.kind === 'job' || x.kind === 'hook' || x.kind === 'rules' ? 0 : x.kind === 'coach' ? 1 : 2);
     const sorted = list.slice().sort((a, b) => rank(a) - rank(b));
     const labels = [...new Set(sorted.map(labelOf))];
     const filter = labels.includes(S.adviceFilter) ? S.adviceFilter : '';
@@ -4226,6 +4229,11 @@
       const it = coachOf(x);
       const acts = [];
       if (x.kind === 'job' || x.kind === 'agent') acts.push(h('a', { class: 'btn small', href: x.href }, icon('check'), x.kind === 'job' ? 'Review job' : 'Review agent'));
+      else if (x.kind === 'hook') {
+        const add = h('button', { class: 'btn small', onclick: async () => { add.disabled = true; try { const r = await api('/api/hook-suggestions/' + x.id + '/accept', { method: 'POST' }); toast('Hook added to ' + r.file.split('/').slice(-3).join('/') + '. It applies to new Claude Code sessions in that folder.'); again(); } catch (e) { toast(e.message, true); add.disabled = false; } } }, icon('check'), 'Add the hook');
+        const no = h('button', { class: 'btn ghost small', onclick: async () => { no.disabled = true; try { await api('/api/hook-suggestions/' + x.id + '/dismiss', { method: 'POST' }); again(); } catch (e) { toast(e.message, true); no.disabled = false; } } }, 'Not now');
+        acts.push(add, no);
+      }
       else if (it) acts.push(h('button', { class: 'btn small', onclick: () => pushSuggestion(it) }, icon('send'), 'Apply'));
       else if (x.href && x.href !== '#/insights/advisor') acts.push(h('a', { class: 'btn small', href: x.href }, x.kind === 'rules' ? 'Review rules' : 'Open'));
       const extra = [];

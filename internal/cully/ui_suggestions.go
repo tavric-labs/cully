@@ -2,6 +2,7 @@ package cully
 
 import (
 	"net/http"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,7 +17,7 @@ import (
 
 type uiSuggestion struct {
 	ID        string           `json:"id"`
-	Kind      string           `json:"kind"` // agent, job, coach, rules, digest
+	Kind      string           `json:"kind"` // agent, job, hook, coach, rules, digest
 	Title     string           `json:"title"`
 	Why       string           `json:"why,omitempty"`
 	Detail    string           `json:"detail,omitempty"`
@@ -47,6 +48,9 @@ func (m *uiManager) suggestionsRaw() []uiSuggestion {
 	}
 	for _, s := range m.jobSuggestionsList() {
 		out = append(out, uiSuggestion{ID: s.ID, Kind: "job", Title: "Background job: " + s.Name, Why: s.Why, Command: uiShowArgv(s.Command), After: s.After, At: s.Created, Href: "#/insights/background", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.jobPreview(s), Pinned: s.Pinned, Lifecycle: "active"})
+	}
+	for _, s := range m.hookSuggestionsList() {
+		out = append(out, uiSuggestion{ID: s.ID, Kind: "hook", Title: "Hook: check the work in " + filepath.Base(s.Folder), Why: s.Why, Command: s.Verify, Detail: "Adds a Stop hook to " + s.File + ". It runs `" + s.Verify + "` when the agent finishes and sends a failure back so it keeps working.", At: s.At, Href: "#/insights/advisor", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Lifecycle: "active"})
 	}
 	if c := m.coachGet(); !c.At.IsZero() {
 		for i, it := range c.Items {

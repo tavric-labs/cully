@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Hook suggestions: when many sessions in a project that changed files ended without a check and the project's build files say how to check it, the Advisor proposes a Stop hook that runs the check when the agent finishes and sends a failure back. **Add the hook** writes it to the project's `.claude/settings.local.json` after a backup and keeps other settings; **Hooks Cully added** on Harness removes it. Adds `GET /api/hook-suggestions`, `POST /api/hook-suggestions/{id}/{accept|dismiss|remove}`, `GET /api/hooks-added` and the internal `cully _internal hook-check`.
+- AGENTS.md suggestions: the task rail has an AGENTS.md section for the task's project, and Harness lists them for your busiest projects, from the research on context files: a commands-only starter when there is no file, a line naming the check command, removing a structure tour or README repeats, and trimming long rule lists. Adds `GET /api/agents/{id}/instructions`.
+- Harness roadmap from failure logs: failed tool calls seen in at least 3 sessions on 2 days are grouped by project and kind of call and turned into suggestions (the working command for AGENTS.md, a read-before-edit rule, an MCP server to check).
 - Docs: the 0.33 features are now documented (question card, task rail Requests and Health, goal rules, task names, agent proposals, using and improving agents, eval repeats, cost by kind of request), along with self and hosted memory modes in Setup, Choose a mode, Configuration, Privacy and the Quickstart, and a Memory store page in the sidebar.
 ## 0.33.0
 
