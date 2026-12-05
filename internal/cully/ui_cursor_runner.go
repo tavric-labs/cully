@@ -247,11 +247,12 @@ func (r *uiCursorRunner) event(m map[string]any) uiParsed {
 		}
 	case "assistant":
 		text := uiCurContent(m)
-		if _, partial := m["timestamp_ms"]; partial {
+		if _, partial := m["timestamp_ms"]; partial && uiCurStr(m, "model_call_id") == "" {
 			r.delta.WriteString(text) // a streamed piece; shown whole when the message or the tool call ends
 			return out
 		}
-		// a complete message replaces what was streamed of it
+		// Cursor also timestamps completed snapshots. model_call_id identifies those;
+		// their text replaces the streamed pieces instead of being appended twice.
 		r.delta.Reset()
 		if strings.TrimSpace(text) != "" {
 			r.lastFinal = strings.TrimSpace(text)

@@ -177,6 +177,9 @@ func (m *uiManager) saveTask(a *uiAgent) {
 		rec.Graph = &g
 	}
 	uiDB().put("task", id, rec)
+	if v.State == uiWaiting || v.State == uiDone || v.State == uiStopped || v.State == uiFailed {
+		a.saveReport()
+	}
 }
 
 // recordSetup keeps how a run was set up with its task. A run that sets nothing leaves what is kept as it

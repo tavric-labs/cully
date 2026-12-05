@@ -565,3 +565,9 @@ Only one process indexes at a time, because two would overwrite each other. A lo
 ## Checkpoints in a folder with no git
 
 A task in a folder with no git still gets checkpoints, diffs and revert. Cully keeps the snapshots in a private git repository under its own folder, pointed at the task's folder, so nothing is added to your folder. It skips dependency and build folders (`node_modules`, `.venv`, `dist`, `build`, `target` and similar) and refuses a folder where a snapshot would be unwise: the root, your home folder or one above it, a path near the top of the disk, and a folder with more than 20,000 files. Revert writes files back into the folder, after taking a safety checkpoint first.
+
+### Patch fixes for task workflows
+
+New task remains available with Codex or Cursor even when Claude is not in use. Python checks such as `python3 -m unittest -v` and `python -m pytest` contribute to verification counts in both task summaries and terminal session feedback.
+
+A task saves a redacted report summary when a turn ends or the task stops. Its report link remains available after the UI restarts for the task history retention period (60 days), including download links. The saved report contains no conversation transcript; `?transcript=1` includes a conversation only while the run is still in memory. Reports from runs completed before this update cannot be reconstructed retroactively. Hidden repositories remain excluded.

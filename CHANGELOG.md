@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.35.1
+
+- Fix task creation for Codex and Cursor when Claude is not in use, recognize Python unittest checks across browser and terminal feedback, and avoid duplicated Cursor progress messages.
+- Keep redacted task report summaries available after a UI restart, and keep composer Options clear of the desktop header. Make the Makefile guard regression deterministic on case-insensitive filesystems.
+
 ## 0.35.0
 
 - Detect AppArmor restrictions on Linux user namespaces during Cursor setup and explain sandbox startup failures. `cully setup --cursor-sandbox` prepares a profile for the actual helper path under user-local Cully data and prints validation and administrator install/load commands, without changing kernel settings or disabling Cursor's sandbox.

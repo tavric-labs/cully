@@ -36,7 +36,7 @@ type toolStats struct {
 var (
 	searchCommand = regexp.MustCompile(`(?i)(^|[;&|[:space:]])(rg|grep|find|ls)([[:space:]]|$)`)
 	commitCommand = regexp.MustCompile(`(?i)(^|[;&|[:space:]])git[[:space:]]+commit([[:space:]]|$)`)
-	checkCommand  = regexp.MustCompile(`(?i)(^|[;&|[:space:]])(go test|go vet|npm test|npm run test|cargo test|pytest)([[:space:]]|$)`)
+	checkCommand  = uiCheckCommand
 )
 
 func signalFile(session string) string {
