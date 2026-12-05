@@ -191,8 +191,11 @@ func (r *uiCursorRunner) turn(text string) {
 		if !intr {
 			msg = "Cursor ended without a result."
 			if tail := stderr.String(); tail != "" {
-				p.Events = append(p.Events, uiEvent{Kind: "error", Text: clipUIText(tail)})
+				p.Events = append(p.Events, uiEvent{Kind: "error", Text: clipUIText(cursorSandboxFailureHint(tail))})
 				msg = "The turn did not complete."
+				if isCursorSandboxFailure(tail) {
+					msg = "Cursor could not start: its sandbox is unavailable on this host."
+				}
 			} else if werr != nil {
 				p.Events = append(p.Events, uiEvent{Kind: "error", Text: "cursor-agent exited: " + werr.Error()})
 			}

@@ -48,6 +48,7 @@ Usage:
                                          Use an existing server; set up integrations and advisor
   cully setup --terminal-only [--skip-terminal-test]
                                          Install zsh/Oh My Zsh, select a Nerd Font and verify the terminal
+  cully setup --cursor-sandbox           Prepare a user-local Cursor AppArmor profile for administrator review
   cully terminal check|configure|shell|test|restore
                                          Inspect, repair, exercise or restore terminal preferences
   cully uninstall [--purge-data]           Stop local stack and remove managed agent setup
@@ -146,7 +147,7 @@ func run(args []string) error {
 		case "setup", "status":
 			onboard = true
 			for _, arg := range args[1:] {
-				if arg == "--help" || arg == "-h" {
+				if arg == "--help" || arg == "-h" || arg == "--cursor-sandbox" {
 					onboard = false
 				}
 			}
@@ -319,7 +320,7 @@ func runSetupWizard(args []string) error {
 // setupRulesAfterFlags records the mode a flag chose and, in a terminal or when
 // answers were supplied, runs the rules and suggestions steps.
 func setupRulesAfterFlags(options setupOptions) error {
-	if options.terminalOnly {
+	if options.terminalOnly || options.cursorSandboxOnly {
 		return nil
 	}
 	mode, url := "local", ""
@@ -339,6 +340,9 @@ func setupRulesAfterFlags(options setupOptions) error {
 }
 
 func runSetupFlow(options setupOptions) error {
+	if options.cursorSandboxOnly {
+		return cully.SetupCursorSandbox(os.Stdout)
+	}
 	if options.terminalOnly {
 		return cully.SetupTerminal(os.Stdin, os.Stdout, options.skipTerminalTest, options.terminal)
 	}
@@ -394,6 +398,7 @@ type setupOptions struct {
 	target, endpoint               string
 	oauth                          bool
 	terminalOnly, skipTerminalTest bool
+	cursorSandboxOnly              bool
 	terminal                       string
 	auth                           mcpAuthOptions
 	all, local, yes, noInterview   bool
@@ -412,6 +417,7 @@ func parseSetup(args []string) (setupOptions, error) {
 	fs.StringVar(&options.endpoint, "mcp-url", "", "connect to an already deployed Cully MCP server")
 	fs.BoolVar(&options.oauth, "oauth", false, "server uses OAuth; print sign-in instructions")
 	fs.BoolVar(&options.terminalOnly, "terminal-only", false, "install the required zsh/Oh My Zsh and font setup without services or agents")
+	fs.BoolVar(&options.cursorSandboxOnly, "cursor-sandbox", false, "prepare a user-local Cursor AppArmor profile; an administrator must review and load it")
 	fs.BoolVar(&options.local, "local", false, "one machine: install the agent integrations and keep everything local: agents start `cully mcp serve` over stdio, memory in one SQLite file, no servers")
 	fs.BoolVar(&options.yes, "yes", false, "approve the proposed dev-workflow rules without asking")
 	fs.BoolVar(&options.noInterview, "no-interview", false, "skip the dev-workflow rules questions")
@@ -433,7 +439,10 @@ func parseSetup(args []string) (setupOptions, error) {
 	if options.terminalOnly && (*all || options.local || options.endpoint != "" || options.target != "" || options.oauth || options.auth.specified()) {
 		return setupOptions{}, fmt.Errorf("--terminal-only cannot be combined with stack or agent setup options")
 	}
-	if !*all && options.endpoint == "" && !options.terminalOnly && !options.local {
+	if options.cursorSandboxOnly && (*all || options.local || options.endpoint != "" || options.target != "" || options.oauth || options.auth.specified() || options.terminalOnly) {
+		return setupOptions{}, fmt.Errorf("--cursor-sandbox cannot be combined with terminal, stack or agent setup options")
+	}
+	if !*all && options.endpoint == "" && !options.terminalOnly && !options.local && !options.cursorSandboxOnly {
 		return setupOptions{}, errSetupNeedsAction
 	}
 	if *all {

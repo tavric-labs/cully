@@ -9,6 +9,10 @@ New here? Read [Getting started with the browser page](/getting-started-ui) firs
 
 `cully ui` serves a page where you describe a task. Cully prepares context, starts a coding agent (Claude Code, Codex or Cursor) in its own git worktree, and lets you keep talking to it. The same page shows what Cully already knows: status, timeline, replay, handoff, suggestions, impact and jobs.
 
+Tasks offers List and Board views with the same flat task styling, search treatment and primary-action colors. Board keeps separate status columns and its queue and move controls.
+
+Cursor edit tasks require a working native sandbox. On a Linux VM where AppArmor prevents that sandbox from starting, edit tasks are unavailable until the host policy is repaired; installing files in the user's home directory cannot load kernel policy. Cully reports the startup failure and keeps the sandbox enabled. See [Cursor sandbox setup](/setup#cursor-sandbox-on-linux-vms).
+
 ## Start it
 
 ```sh

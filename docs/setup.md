@@ -38,6 +38,20 @@ cully setup
 
 On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully mcp serve` over stdio in each agent, with memory in `~/.cully/memory.db`; no Docker, no servers) and `--yes` (apply without a prompt). Two flags are new: `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
 
+## Cursor sandbox on Linux VMs
+
+Cursor browser edit tasks run with its sandbox enabled. On Linux hosts where AppArmor restricts unprivileged user namespaces, setup reports when no matching Cully AppArmor profile was found. This is separate from signing in to the Cully MCP server.
+
+```sh
+cully setup --cursor-sandbox
+```
+
+This prepares a profile in `~/.local/share/cully/apparmor/` for the installed Cursor sandbox helper, including installations outside `/home`. It does not change agent configuration, memory mode, terminal preferences, kernel settings or loaded policy. Review the profile and have an administrator run the printed validation, backed-up installation and load commands. AppArmor 4 and its parser are required. A user-local installation cannot load kernel policy.
+
+The profile applies only to the current helper path. Regenerate and reload it if a Cursor update moves that helper. A profile file on disk does not prove the kernel loaded it; verify by starting a fresh Cursor task. Keep global namespace restrictions enabled. See [Ubuntu's explanation of restricted user namespaces](https://documentation.ubuntu.com/release-notes/24.04/).
+
+For MCP tools that report an authentication failure, sign in separately with `cully cursor mcp login cully`.
+
 ## What each mode registers
 
 | Mode | Command | Entry written in each agent's config |

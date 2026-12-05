@@ -179,6 +179,26 @@ func TestCursorRunnerShowsErrorFromStderr(t *testing.T) {
 	a.stop()
 }
 
+func TestCursorRunnerSandboxFailureReportsUnavailableWithoutRetry(t *testing.T) {
+	m, _, out := uiCursorManager(t)
+	failure := "if \"sandbox-failure\" in prompt:\n    sys.stderr.write(\"Error: Sandbox mode is enabled but not available on this system.\\n\"); sys.exit(1)\n"
+	m.cfg.CursorBin = uiWriteScript(t, strings.Replace(fakeCursor, `if "limit" in prompt:`, failure+`if "limit" in prompt:`, 1))
+	a, err := m.start(uiStartRequest{Prompt: "sandbox-failure", Harness: "cursor"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.stop()
+	uiWaitFor(t, "sandbox startup failure", func() bool { return a.snapshot().State == uiWaiting })
+	events := a.allEvents()
+	if !uiCodexHas(events, "error", "cully setup --cursor-sandbox") || !uiCodexHas(events, "result", "sandbox is unavailable on this host") {
+		t.Fatalf("sandbox failure was not actionable: %+v", events)
+	}
+	log := uiCursorLog(t, out)
+	if strings.Count(log, "args ") != 1 || !strings.Contains(log, "--sandbox enabled") || strings.Contains(log, "--sandbox disabled") {
+		t.Fatalf("sandbox failure retried or changed confinement: %s", log)
+	}
+}
+
 func TestCursorDenyRulesAreWrittenOnceAndFailClosed(t *testing.T) {
 	wt := t.TempDir()
 	msg, ok := uiCursorDenyRules(wt, []string{"Bash(git push:*)", "Bash(rm:*)"})

@@ -143,7 +143,9 @@
   box-shadow: none;
   outline: 0;
 }
-.tasks-page .task-search .bsearch::placeholder { color: var(--faint); }
+.tasks-page .task-search .bsearch::placeholder, #board .task-search .bsearch::placeholder { color: var(--faint); }
+#board .bfilters.task-toolbar { justify-content: space-between; }
+#board .bfilters.task-toolbar .task-search { flex: 0 1 320px; margin-inline-start: auto; }
 .tasks-page .task-list-controls .lbar { margin-top: 8px; }
 .tasks-page .tlane > summary { min-height: 38px; }
 .tasks-page .tlane-attention { border-color: color-mix(in srgb, var(--warn-line) 52%, var(--line)); }
