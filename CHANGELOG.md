@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.35.0
+
+- Detect AppArmor restrictions on Linux user namespaces during Cursor setup and explain sandbox startup failures. `cully setup --cursor-sandbox` prepares a profile for the actual helper path under user-local Cully data and prints validation and administrator install/load commands, without changing kernel settings or disabling Cursor's sandbox.
+- Match the task Board to List with flat task rows, shared search styling, quieter status columns and consistent primary actions and empty states.
+
 ## 0.34.2
 
 - Simplify top-level CLI help around `cully ui` and essential commands; move the detailed command list to `cully help --all`, keeping existing commands available. Start the README quickstart with the browser UI.

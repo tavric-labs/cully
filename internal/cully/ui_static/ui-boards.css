@@ -73,8 +73,8 @@
 }
 #board .bcol {
   --lane: var(--st-queue); container: lane / inline-size;
-  min-width: 0; max-width: none; padding: var(--sp-2); border: 1px solid var(--line);
-  border-radius: var(--r-l); background: color-mix(in srgb, var(--surface2) 62%, var(--bg));
+  min-width: 0; max-width: none; padding: 0; border: 0;
+  border-radius: var(--r-l); background: transparent;
   transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 @media (max-width: 1050px) {
@@ -85,37 +85,33 @@
 }
 html #board .bcol { gap: 0; }
 #board .bcol.queued { --lane: var(--st-queue); } #board .bcol.working { --lane: var(--st-work); }
-#board .bcol.waiting { --lane: var(--st-wait); background: color-mix(in srgb, var(--state-waiting) 8%, var(--surface2)); border-color: color-mix(in srgb, var(--state-waiting) 36%, var(--line)); }
+#board .bcol.waiting { --lane: var(--st-wait); }
 #board .bcol.finished { --lane: var(--st-done); }
-#board .bcol-h { min-height: 34px; align-items: center; padding: var(--sp-2) var(--sp-2) 2px; gap: var(--sp-2); }
+#board .bcol-h { min-height: 38px; align-items: center; padding: var(--sp-2) 0; gap: var(--sp-2); }
 #board .bcol-h h3 { font: 600 var(--t-b)/1.2 var(--sans); letter-spacing: -.005em; display: inline-flex; align-items: center; gap: var(--sp-2); }
-#board .bcol-h h3::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--lane); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lane) 22%, transparent); }
-#board .bcol.queued h3::before { background: transparent; box-shadow: none; border: 1.5px solid var(--state-stopped); }
 #board .bcol.waiting .bcol-h h3 { color: var(--ink); }
 #board .bcount { background: color-mix(in srgb, var(--ink) 7%, transparent); border: 0; border-radius: var(--r-pill); padding: 1px 8px; font: 600 var(--t-xs) var(--sans); color: var(--soft); font-variant-numeric: tabular-nums; }
 #board .bcol .iconbtn { width: var(--d-ctl-s); height: var(--d-ctl-s); align-items: center; justify-content: center; border-radius: var(--r-s); color: var(--soft); transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
 #board .bcol .iconbtn:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
 /* cards keep their full height and the lane scrolls, instead of squashing the cards (and clipping their buttons) */
-#board .bcol-body { gap: var(--sp-2); max-height: calc(100vh - 270px); min-height: 96px; padding: 2px; overscroll-behavior: contain; }
+#board .bcol-body { gap: 0; max-height: calc(100vh - 270px); min-height: 96px; padding: 0; overscroll-behavior: contain; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-l); }
 #board .bcol-body > * { flex-shrink: 0; }
 #board .bcol.over { background: var(--tint-hi); outline: 0; border-color: var(--forest-hi); box-shadow: inset 0 0 0 1px var(--forest-hi), var(--ring); }
 #board .bcol.over .bcol-body { opacity: .92; }
 
 #board .bcard {
-  position: relative; padding: var(--sp-3) var(--sp-3) var(--sp-2); border-radius: var(--r-m); background: var(--raised);
-  border: 1px solid var(--line); box-shadow: var(--lift); color: inherit; text-decoration: none; overflow: hidden;
-  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  position: relative; padding: var(--sp-3) var(--workspace-gap); border-radius: 0; background: transparent;
+  border: 0; box-shadow: none; color: inherit; text-decoration: none; overflow: hidden;
+  transition: background var(--dur) var(--ease);
 }
-#board .bcard::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--lane); opacity: .85; }
-#board .bcol.waiting .bcard { border-color: color-mix(in srgb, var(--state-waiting) 45%, var(--line)); }
-#board .bcard:hover { border-color: var(--line2); box-shadow: var(--lift-hi); transform: translateY(-1px); }
-#board .bcard:active { transform: none; box-shadow: var(--lift); }
+#board .bcard + .bcard { border-top: 1px solid var(--line); }
+#board .bcard:hover { background: var(--control-hover); }
 #board .bcard[draggable="true"] { cursor: grab; }
 #board .bcard[draggable="true"]:active { opacity: .55; cursor: grabbing; }
 #board .bcard.dragging { opacity: .45; transform: scale(.985); box-shadow: none; }
 #board .bcard .r1 { gap: var(--sp-2); align-items: flex-start; font-weight: 600; }
 #board .bcard .r1 .dot { margin-top: 5px; flex: none; width: 9px; height: 9px; }
-#board .bcard .r1 .t { flex: 1 1 auto; min-width: 0; font-size: var(--t-b); letter-spacing: -.005em; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; text-overflow: clip; }
+#board .bcard .r1 .t { flex: 1 1 auto; min-width: 0; font-size: var(--t-b); line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; text-overflow: clip; }
 /* the card is a container; its title is the one link, stretched over the whole card so a click opens the task. Buttons sit above it. */
 #board .bcard .bcard-link { color: inherit; text-decoration: none; }
 #board .bcard .bcard-link::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
@@ -136,12 +132,12 @@ html #board .bcol { gap: 0; }
 /* a warning chip may need two lines ("Stuck: repeating a command" in a narrow lane); it wraps instead of being cut off */
 #board .bcard .row .chip.warn { white-space: normal; align-items: flex-start; line-height: 1.45; padding: 2px 8px; border-radius: var(--r-m); background: color-mix(in srgb, var(--amber) 22%, var(--raised)); color: var(--ink); border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent); font-weight: 500; }
 #board .bcard .row .chip.warn svg { flex: none; margin-top: 2px; }
-#board .bcard .bactions { margin: 0 0 0 10px; padding: var(--sp-2) 0 0; gap: 2px; border-top: 1px solid var(--line); flex-wrap: wrap; row-gap: 2px; align-items: center; }
-#board .bcard .bactions .btn { box-shadow: none; min-height: var(--d-ctl-s); padding: 2px 8px; border-color: transparent; color: var(--soft); background: transparent; font-weight: 500; font-size: var(--t-xs); gap: 5px; }
+#board .bcard .bactions { margin: 0 0 0 10px; padding: var(--sp-2) 0 0; gap: 6px; border: 0; flex-wrap: wrap; row-gap: 2px; align-items: center; }
+#board .bcard .bactions .btn { box-shadow: none; min-height: var(--d-ctl-s); padding: 2px 8px; border-color: transparent; color: var(--soft); background: transparent; font-weight: 500; font-size: var(--t-s); gap: 5px; }
 #board .bcard .bactions .btn:hover { background: var(--surface2); color: var(--ink); border-color: transparent; }
 #board .bcard .bactions .btn:not(.ghost) { font-weight: 600; }
-#board .bcard.queued .bactions .btn:first-child { background: var(--forest); color: var(--on-primary); padding: 2px 10px; }
-#board .bcard.queued .bactions .btn:first-child:hover { background: var(--btn-hi); }
+#board .bcard.queued .bactions .btn:first-child, #board .bcard .bactions .btn.reply { background: var(--green); color: var(--green-ink); padding: 2px 10px; }
+#board .bcard.queued .bactions .btn:first-child:hover, #board .bcard .bactions .btn.reply:hover { background: color-mix(in srgb, var(--green) 82%, var(--forest)); }
 /* Board lanes are containers. When the actions would not fit on one line, the quiet buttons keep their icon only (a card
    with four or more actions under 340px, any card under 262px). The label stays the button's accessible name and its
    tooltip; the main action keeps its words. */

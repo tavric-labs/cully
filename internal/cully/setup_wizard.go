@@ -103,6 +103,9 @@ func (w *wizard) harnesses() {
 			ver = " " + h.Version
 		}
 		w.say("  %-12s installed%s, %s", h.Name, ver, link)
+		if h.Sandbox != nil && h.Sandbox.NeedsProfile {
+			w.say("  %s", h.Sandbox.Detail)
+		}
 	}
 	if !any {
 		w.say("  No coding agent was found. Install Claude Code, Codex or Cursor, then run cully setup again.")

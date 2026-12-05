@@ -243,6 +243,9 @@ func installCodex() error {
 }
 
 func installCursor() error {
+	if sandbox := cursorSandboxCheck(); sandbox != nil && sandbox.NeedsProfile {
+		fmt.Println(sandbox.Detail)
+	}
 	if err := installCursorContinuityHooks(); err != nil {
 		return fmt.Errorf("configure Cursor continuity hooks: %w", err)
 	}

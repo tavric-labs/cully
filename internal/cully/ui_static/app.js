@@ -2698,7 +2698,7 @@
     const search = h('input', { type: 'text', inputmode: 'search', role: 'searchbox', class: 'bsearch', placeholder: 'Search tasks, branches, files', title: 'Search words, or filter with state:failed harness:codex folder:web is:needs-you; put - in front to exclude', 'aria-label': 'Search the board', value: prefs.q, autocomplete: 'off' });
     search.addEventListener('input', () => { saveBoardPrefs({ ...boardPrefs(), q: search.value }); renderBoard().then(() => { const el = document.querySelector('.bsearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); });
     const sel = repos.length > 1 ? pickControl({ label: 'Folder', value: repoNow, options: [['', 'All folders', null], ...repos.map((r) => [r, repoName(r), r])].map(([v, t, hint]) => [v, t, hint && hint !== t ? hint : null]), onChange: (v) => { saveBoardPrefs({ ...boardPrefs(), repo: v }); renderBoard(); } }) : null;
-    const filterBar = h('div', { class: 'bfilters' }, search, sel);
+    const filterBar = h('div', { class: 'bfilters task-toolbar' }, sel, h('div', { class: 'task-search' }, icon('search'), search));
     const filtering = !!(q || repoNow);
     const noMatch = filtering && S.agents.length && !COLS.some(([k]) => k !== 'queued' && listOf(k).length) ? h('div', { class: 'card ssempty bnomatch' }, h('b', {}, q ? 'No task matches "' + prefs.q.trim() + '"' : 'No tasks in this folder'), h('p', { class: 'faint small' }, 'The board is filtered' + (q ? ' by your search' : '') + (q && repoNow ? ' and' : '') + (repoNow ? ' to ' + repoName(repoNow) : '') + '.'), h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { saveBoardPrefs({ ...boardPrefs(), q: '', repo: '' }); S.boardSig = ''; renderBoard(); } }, 'Clear search and folder'))) : null;
     const errBanner = S.boardErr ? h('div', { class: 'err', role: 'alert' }, 'Could not refresh the queue: ' + S.boardErr + ' ', h('button', { type: 'button', class: 'linkbtn', onclick: () => { S.boardSig = ''; renderBoard(); } }, 'Try again')) : null;
@@ -2737,7 +2737,7 @@
       sec.addEventListener('drop', (e) => { sec.classList.remove('over'); dropOn(key === 'working' ? 'preparing' : key, e); });
       return sec;
     }));
-    const empty = !S.agentsLoaded ? h('div', { class: 'skeleton', 'aria-busy': 'true', 'aria-label': 'Loading tasks' }, h('i'), h('i'), h('i')) : !S.agents.length && !queue.length ? h('div', { class: 'empty-state' }, window.CullyArt.svg('board'), h('h2', {}, 'No tasks yet'), h('p', { class: 'faint' }, 'Give Cully a task and it shows up here, moving from Working to Finished.'), h('a', { class: 'btn', href: '#/new' }, icon('plus'), 'New task')) : null;
+    const empty = !S.agentsLoaded ? h('div', { class: 'skeleton', 'aria-busy': 'true', 'aria-label': 'Loading tasks' }, h('i'), h('i'), h('i')) : !S.agents.length && !queue.length ? emptyCard('No tasks yet', 'Describe what you want done and Cully starts an agent on it.', 'New task', '#/new') : null;
     if (!box.dataset.dnd) { // one pair of listeners for every card: they remember what is being dragged so a redraw waits
       box.dataset.dnd = '1';
       box.addEventListener('dragstart', (e) => { const c = e.target.closest && e.target.closest('.bcard'); if (!c) return; S.dragging = c.dataset.drag || 'other'; box.dataset.drag = S.dragging; c.classList.add('dragging'); });
@@ -4724,6 +4724,7 @@
     const row = (ok, title, sub, ...act) => h('li', { class: 'sx-row' + (ok ? ' ok' : '') }, h('span', { class: 'sx-tick' }, ok ? icon('check') : null), h('div', { class: 'sx-main' }, h('b', {}, title), sub ? h('span', { class: 'faint small' }, sub) : null), h('div', { class: 'row' }, ...act));
     const go = (label, step, primary) => h('button', { class: primary ? 'btn small' : 'btn ghost small', onclick: () => goStep(step) }, label);
     const todo = [];
+    for (const x of hs) if (x.sandbox && x.sandbox.needsProfile) todo.push(row(false, 'Check the Cursor sandbox', x.sandbox.detail, copyBox('cully setup --cursor-sandbox')));
     if (window.CullySync && st.mode === 'mcp') todo.push(row(window.CullySync.synced(), 'Sync from your Cully memory', 'Find session summaries and settings from your other machines.', go('Open sync', 'sync')));
     if (!st.mode) todo.push(row(false, 'Choose where memory lives', 'This computer, or a shared Cully server.', go('Choose', 'mode', true)));
     if (pending) todo.push(row(false, 'Review your drafted rules', 'Nothing is saved until you approve.', go('Review', 'review', true)));

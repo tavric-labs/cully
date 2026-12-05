@@ -29,6 +29,26 @@ func TestSetupNewFlagsParseAndKeepOldRules(t *testing.T) {
 	}
 }
 
+func TestCursorSandboxSetupIsSeparateFromAgentAndMemorySetup(t *testing.T) {
+	stateDir := t.TempDir()
+	t.Setenv("CULLY_STATE_DIR", stateDir)
+	o, err := parseSetup([]string{"--cursor-sandbox"})
+	if err != nil || !o.cursorSandboxOnly || o.local || o.all || o.endpoint != "" {
+		t.Fatalf("parsed: %+v, %v", o, err)
+	}
+	if err := setupRulesAfterFlags(o); err != nil {
+		t.Fatal(err)
+	}
+	if entries, err := os.ReadDir(stateDir); err != nil || len(entries) != 0 {
+		t.Fatalf("sandbox preparation changed memory/setup state: %v, %v", entries, err)
+	}
+	for _, extra := range [][]string{{"--local"}, {"--all"}, {"--agent", "cursor"}, {"--mcp-url", "https://example.com/mcp"}, {"--terminal-only"}, {"--oauth"}} {
+		if _, err := parseSetup(append([]string{"--cursor-sandbox"}, extra...)); err == nil {
+			t.Fatalf("accepted incompatible setup options: %v", extra)
+		}
+	}
+}
+
 func TestSetupLocalWithAnswersFileWritesRulesWithoutATerminal(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

@@ -48,12 +48,13 @@ type setupStep struct {
 }
 
 type setupHarness struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Installed bool   `json:"installed"`
-	Version   string `json:"version"`
-	Linked    bool   `json:"linked"`
-	SkillPath string `json:"skillPath"`
+	ID        string              `json:"id"`
+	Name      string              `json:"name"`
+	Installed bool                `json:"installed"`
+	Version   string              `json:"version"`
+	Linked    bool                `json:"linked"`
+	SkillPath string              `json:"skillPath"`
+	Sandbox   *cursorSandboxState `json:"sandbox,omitempty"`
 }
 
 type setupRulesInfo struct {
@@ -190,6 +191,9 @@ func setupHarnesses() []setupHarness {
 		sh := setupHarness{ID: h.ID, Name: h.Name, Installed: codingAgentInstalled(h.ID)}
 		if sh.Installed {
 			sh.Version = uiHarnessVersionNow(h.ID)
+			if h.ID == "cursor" {
+				sh.Sandbox = cursorSandboxCheck()
+			}
 		}
 		sh.Linked, sh.SkillPath = setupLinkState(h)
 		out = append(out, sh)
