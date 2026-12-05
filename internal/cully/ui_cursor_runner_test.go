@@ -8,8 +8,8 @@ import (
 )
 
 // fakeCursor speaks the stream-json shapes of `cursor-agent -p --output-format stream-json
-// --stream-partial-output`. The tool_call and result shapes follow Cursor's published format; they
-// could not be recorded for real (the account's usage limit was reached), see docs/ui.md.
+// --stream-partial-output`. The fixture covers deterministic runner transitions; the
+// timestamped completed-message regression also follows the live 2026-12-06 verification.
 const fakeCursor = `#!/usr/bin/env python3
 import json, os, sys, time
 out = os.environ["FAKE_OUT"]
