@@ -452,6 +452,9 @@ func TestSetupStateCountsSessionsHoursAndTokens(t *testing.T) {
 	m.idxMu.Lock()
 	m.index.Sessions["seed-0"].File, m.index.Sessions["seed-0"].Agent = tr, "claude"
 	m.index.Sessions["seed-1"].File, m.index.Sessions["seed-1"].Agent = codex, "codex"
+	// Twenty hours can still be the same calendar day after 20:00.
+	// This test requires two distinct local dates, independent of the clock.
+	m.index.Sessions["seed-1"].Updated = m.index.Sessions["seed-0"].Updated.AddDate(0, 0, -1)
 	m.idxMu.Unlock()
 	s := e.State().Sessions
 	if s.Count != 2 || s.Hours != 1 || s.Days != 2 {

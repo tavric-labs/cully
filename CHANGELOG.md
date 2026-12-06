@@ -5,7 +5,7 @@
 ## 0.35.1
 
 - Fix task creation for Codex and Cursor when Claude is not in use, recognize Python unittest checks across browser and terminal feedback, and avoid duplicated Cursor progress messages.
-- Keep redacted task report summaries available after a UI restart, and keep composer Options clear of the desktop header. Make the Makefile guard regression deterministic on case-insensitive filesystems.
+- Keep redacted task report summaries available after a UI restart, and keep composer Options clear of the desktop header. Make the Makefile guard regression deterministic on case-insensitive filesystems and session-count fixtures independent of the current hour.
 
 ## 0.35.0
 
