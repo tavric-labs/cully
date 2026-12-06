@@ -248,7 +248,11 @@
   }, true);
   document.addEventListener('focusout', (e) => {
     const d = e.target.closest && e.target.closest('details.menu[open]');
-    if (d && e.relatedTarget && !d.contains(e.relatedTarget)) d.open = false;
+    if (d && e.relatedTarget && !d.contains(e.relatedTarget)) {
+      // A label's pointer activation can briefly focus the surrounding main before
+      // forwarding focus to its checkbox. Let that default action finish first.
+      setTimeout(() => { if (d.isConnected && !d.contains(document.activeElement)) d.open = false; }, 0);
+    }
   });
 
   // ---------- role=menu popovers: arrow keys between items ----------

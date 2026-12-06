@@ -30,6 +30,7 @@ type uiReportData struct {
 	Stopped                                                                             string
 	Turns                                                                               []uiTurn // only with ?transcript=1
 	Redacted                                                                            int
+	Archived                                                                            bool
 }
 
 type uiPlanItem struct {
@@ -77,14 +78,14 @@ code{font:13px ui-monospace,monospace;background:var(--bg);padding:1px 6px;borde
 {{if .Files}}<section><h2>Files changed</h2><ul>{{range .Files}}<li><code>{{.}}</code></li>{{end}}</ul>{{if .MoreFiles}}<p>and {{.MoreFiles}} more</p>{{end}}</section>{{end}}
 {{if .Tools}}<section><h2>Tools used</h2><ul>{{range .Tools}}<li>{{.Name}} <span class="chip">{{.Count}}</span></li>{{end}}</ul></section>{{end}}
 {{if .Turns}}<section><h2>Conversation, {{len .Turns}} turns{{if .Redacted}}, {{.Redacted}} items redacted{{end}}</h2>{{range .Turns}}<div class="turn"><p><b>{{.N}}.</b> {{if .Ask}}{{.Ask}}{{else}}(opening prompt){{end}}</p>{{if .Reply}}<p class="reply">{{.Reply}}</p>{{end}}<p class="meta">{{.ToolN}} tool calls{{if .Failed}}, {{.Failed}} failed{{end}}; {{if .Duration}}{{.Duration}}{{else}}time not recorded{{end}}; {{.Status}}{{range .Files}}; <code>{{.}}</code>{{end}}</p></div>{{end}}</section>{{end}}
-<footer>Made with Cully. {{if .Turns}}The conversation is included with secrets-like strings removed; check it before you share it.{{else}}This report holds no file contents, secrets or folder paths beyond the folder's name.{{end}}</footer>
+<footer>{{if .Archived}}Saved at the end of this run; conversation is not retained in this report. {{end}}Made with Cully. {{if .Turns}}The conversation is included with secrets-like strings removed; check it before you share it.{{else}}This report holds no file contents, secrets or folder paths beyond the folder's name.{{end}}</footer>
 </main></body></html>
 `))
 
 func (a *uiAgent) report() uiReportData {
 	v := a.snapshot()
 	sum := a.summary()
-	d := uiReportData{Title: v.Title, Folder: filepath.Base(v.Repo), Branch: strings.TrimPrefix(v.Branch, "cully/"), Harness: "Claude Code", FileCount: sum.FileCount, Added: sum.Added, Removed: sum.Removed}
+	d := uiReportData{Title: v.Title, Folder: filepath.Base(v.Repo), Branch: strings.TrimPrefix(v.Branch, "cully/"), Harness: uiHarnessName(uiHarnessID(a.req.Harness)), FileCount: sum.FileCount, Added: sum.Added, Removed: sum.Removed}
 	if v.Branch == "no git" {
 		d.Branch = ""
 	}
@@ -198,27 +199,67 @@ func uiShortDuration(d time.Duration) string {
 	return strconv.FormatFloat(d.Hours(), 'f', 1, 64) + " h"
 }
 
+// Only the redacted summary is durable. Raw events and optional conversations stay in memory.
+type uiSavedReport struct {
+	Repo   string
+	At     time.Time
+	Report uiReportData
+}
+
+func (a *uiAgent) saveReport() {
+	rep := a.report()
+	red := newUIRedactor(a)
+	rep.Title, rep.Goal, rep.Ended = red.clean(rep.Title), red.clean(rep.Goal), red.clean(rep.Ended)
+	for i := range rep.Plan {
+		rep.Plan[i].Text = red.clean(rep.Plan[i].Text)
+	}
+	rep.Turns = nil
+	uiDB().put("run-report", a.id, uiSavedReport{Repo: a.snapshot().Repo, At: time.Now().UTC(), Report: rep})
+}
+
 func (s *uiServer) reportGet(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.agent(w, r)
-	if !ok {
-		return
+	var rep uiReportData
+	a, live := s.m.get(r.PathValue("id"))
+	if live {
+		rep = a.report()
+		if r.URL.Query().Get("transcript") == "1" {
+			tr := a.transcript()
+			red := newUIRedactor(a)
+			rep.Goal, rep.Ended = red.clean(rep.Goal), red.clean(rep.Ended)
+			rep.Turns, rep.Redacted = tr.Turns, tr.Redacted+red.total()
+		}
+	} else {
+		var saved uiSavedReport
+		allowed := false
+		hidden := append([]string(nil), s.m.cfg.HideSessionsIn...)
+		for i, path := range hidden {
+			if real, err := canonicalDir(path); err == nil {
+				hidden[i] = real
+			}
+		}
+		if uiDB().get("run-report", r.PathValue("id"), &saved) && !uiHidden(saved.Repo, hidden) && time.Since(saved.At) <= uiTaskKeepDays*24*time.Hour {
+			for _, repo := range s.m.repoList() {
+				if filepath.Clean(repo.Path) == filepath.Clean(saved.Repo) {
+					allowed = true
+					break
+				}
+			}
+		}
+		if !allowed {
+			uiError(w, http.StatusNotFound, "no such report")
+			return
+		}
+		rep = saved.Report
+		rep.Archived = true
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// Styles are inline in the report and it has no scripts, so it may carry its own styles but nothing else.
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'")
 	if r.URL.Query().Get("download") == "1" {
-		name := uiSlug(a.snapshot().Title)
+		name := uiSlug(rep.Title)
 		if name == "" {
 			name = "task"
 		}
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`-report.html"`)
-	}
-	rep := a.report()
-	if r.URL.Query().Get("transcript") == "1" {
-		tr := a.transcript()
-		red := newUIRedactor(a)
-		rep.Goal, rep.Ended = red.clean(rep.Goal), red.clean(rep.Ended)
-		rep.Turns, rep.Redacted = tr.Turns, tr.Redacted+red.total()
 	}
 	_ = uiReportTmpl.Execute(w, rep)
 }

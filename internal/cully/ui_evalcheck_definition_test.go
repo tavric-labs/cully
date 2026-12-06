@@ -28,9 +28,11 @@ func TestMakeCommandRefusesAFileMakeWouldReadFirst(t *testing.T) {
 	for _, planted := range []string{"GNUmakefile", "makefile"} {
 		src, wt := t.TempDir(), t.TempDir()
 		uiPutFiles(t, src, map[string]string{"Makefile": "test:\n\t@echo ok\n"})
-		uiPutFiles(t, wt, map[string]string{"Makefile": "test:\n\t@echo ok\n", planted: "test:\n\t@touch pwned\n"})
+		uiPutFiles(t, wt, map[string]string{"Makefile": "test:\n\t@echo ok\n"})
+		// Write the planted name last: makefile aliases Makefile on some macOS volumes.
+		uiPutFiles(t, wt, map[string]string{planted: "test:\n\t@touch pwned\n"})
 		err := uiCheckDefinitionSame(src, wt, []string{"make", "test"})
-		if err == nil || !strings.Contains(err.Error(), planted) {
+		if err == nil || !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(planted)) {
 			t.Fatalf("a planted %s was accepted: %v", planted, err)
 		}
 	}

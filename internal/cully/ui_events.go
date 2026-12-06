@@ -126,7 +126,7 @@ func uiNum(v any) int {
 	return 0
 }
 
-var uiCheckCommand = regexp.MustCompile(`(^|[\s;&|])(go (test|vet|build)|pytest|npm (run )?test|yarn test|make (test|check)|cargo (test|check|build)|tsc|jest|vitest)\b`)
+var uiCheckCommand = regexp.MustCompile(`(^|[\s;&|'"(])(go (test|vet|build)|python[0-9.]*[ \t]+-m[ \t]+(unittest|pytest)|pytest|npm (run )?test|yarn test|make (test|check)|cargo (test|check|build)|tsc|jest|vitest)\b`)
 
 // journalClassFor maps an agent tool call to a journal class.
 func journalClassFor(tool, command string) string {

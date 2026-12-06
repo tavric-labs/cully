@@ -745,17 +745,7 @@
   }
 
   function mountHome() {
-    S.homeGate = !claudeInUse();
     window.CullyPrefs.seedOpts(S);
-    if (S.homeGate) {
-      const used = mcpUsed();
-      const name = AGENT_NAMES[(used[0] || {}).agent] || 'your agent';
-      $('stage').className = 'stage';
-      $('stage').replaceChildren(h('div', { class: 'home' }, h('h1', {}, 'Your ' + name + ' sessions'),
-        h('p', { class: 'sub' }, 'This page was opened from ' + name + ". Starting new agents from the page supports Claude only so far, so here you see your " + name + ' sessions, setup and history.'),
-        h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/sessions' }, 'See sessions'), h('a', { class: 'btn ghost', href: '#/insights' }, 'Open the dashboard'))));
-      return;
-    }
     const ta = h('textarea', { id: 'prompt', placeholder: 'Describe the task… (Ctrl+Enter to start)', 'aria-label': 'Task' });
     try { if (!S.draft) S.draft = localStorage.getItem('cully-draft-new') || ''; } catch (_) { /* optional */ }
     ta.value = S.draft;
@@ -5119,7 +5109,6 @@
     if (document.hidden) return;
     try { const m = await api('/api/mcp'); S.mcp = Array.isArray(m) ? m : []; } catch (_) { return; }
     drawAuth();
-    if (S.route.name === 'home' && S.homeGate !== !claudeInUse()) mountHome();
     drawMCPChip();
     drawMCPBanner();
     if (mcpModalOpen()) renderModal();
@@ -6469,12 +6458,13 @@
   // A composer popover (Options, the tool menu, How should it work?, More ways to start) is sized to the room under its button;
   // when that is too little and there is more room above, it opens upward instead of running off the window.
   function fitPop(pop) {
-    pop.style.maxHeight = ''; pop.style.top = ''; pop.style.bottom = ''; pop.style.transformOrigin = ''; // CSSOM: the page policy forbids inline style attributes
+    pop.style.minHeight = '0'; pop.style.maxHeight = ''; pop.style.top = ''; pop.style.bottom = ''; pop.style.transformOrigin = ''; // CSSOM: the page policy forbids inline style attributes
     const op = pop.offsetParent; const below = window.innerHeight - pop.getBoundingClientRect().top - 12;
-    const above = op ? op.getBoundingClientRect().top - 18 : 0;
+    const ceiling = Math.max(12, ...[document.querySelector('.top'), document.querySelector('.where')].filter(Boolean).map((el) => el.getBoundingClientRect().bottom + 12));
+    const above = op ? op.getBoundingClientRect().top - ceiling : 0;
     const need = pop.scrollHeight + 2;
-    if (need > below && above > below + 40) { pop.style.top = 'auto'; pop.style.bottom = 'calc(100% + 6px)'; pop.style.transformOrigin = 'bottom'; pop.style.maxHeight = Math.max(160, above) + 'px'; }
-    else pop.style.maxHeight = Math.max(160, below) + 'px';
+    if (need > below && above > below + 40) { pop.style.top = 'auto'; pop.style.bottom = 'calc(100% + 6px)'; pop.style.transformOrigin = 'bottom'; pop.style.maxHeight = Math.max(0, above) + 'px'; }
+    else pop.style.maxHeight = Math.max(0, below) + 'px';
   }
   window.CullyFitPop = fitPop;
   // Sized when it opens and when the window is resized.
