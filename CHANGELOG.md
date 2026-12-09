@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-- Keep advisor reports owned by their harness when `cully apply` or a task suggestion rewrites them from an unwrapped terminal, and make the harness a required argument across the advisor APIs. Start only one advisor daemon per state directory, with an atomic pid file that is removed only by its owner. Keep session reports, snapshots, logs and the state directory private to the user (0600/0700).
+## 0.35.2
 
+- Keep advisor reports owned by their harness when `cully apply` or a task suggestion rewrites them from an unwrapped terminal, and make the harness a required argument across the advisor APIs. Start only one advisor daemon per state directory, with an atomic pid file that is removed only by its owner. Keep session reports, snapshots, logs and the state directory private to the user (0600/0700).
 - Keep the advisor inside the harness that launched the session. Panes, reports, hooks, queued jobs and panel status now carry the owning harness (Claude, Codex or Cursor), so one harness's skills, agents, plugins, MCP servers and advice no longer appear in another's. Codex MCP servers are read from `config.toml`, disabled servers are skipped, and Codex no longer inherits Claude's project `.mcp.json`.
+- Store SQLite memory timestamps in a fixed-width UTC format so time-range filters and ordering stay chronological within a single second.
 
 ## 0.35.1
 
