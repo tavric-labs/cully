@@ -7,7 +7,7 @@ description: Start Cully's private memory service with Docker Compose and connec
 
 Deploying for use from many machines and VMs? See [One machine or many?](/choose-a-mode) for when MCP mode is worth it, and [Set up Cully](/setup) for the guided setup.
 
-Cully's memory service runs on your laptop for the default single-user setup. Your connected agents use it to save and find notes across sessions. You do not need OAuth, a domain name or an identity provider for this setup.
+Cully's memory service runs on your laptop for the default single-user setup. Your connected agents use it to save and find notes across sessions. You do not need OAuth, a domain name or an identity provider for this setup. If you work on one machine and do not want Docker, `cully setup --local` registers a stdio MCP backed by one SQLite file instead; see [One machine or many?](/choose-a-mode) and [Memory store](/memory-store).
 
 ## One-command full stack
 

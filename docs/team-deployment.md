@@ -116,11 +116,11 @@ Set `CULLY_MCP_AUTH_MODE=oauth` on the MCP service. IC requires OAuth and reject
 
 Private memory tools stay owner-scoped. Workspace tools require OAuth and project authorization; they do not expose private notes. Keep the deployment issuer stable: one MCP deployment trusts one issuer, and its subject IDs define ownership. Changing issuer or identity mapping requires an explicit owner migration.
 
-Schema version 8 removes project/classification metadata and queues a Mem0 projection rebuild. Follow the [schema upgrade steps](/memory#upgrade-the-private-schema), use matching service versions and refresh agent skills. A service-image rollback alone cannot restore dropped columns; keep a database backup.
+The current schema is version 11. Version 8 removed project/classification metadata and queued a Mem0 projection rebuild; later versions add optimization and agent records. Follow the [schema upgrade steps](/memory#upgrade-the-private-schema), use matching service versions and refresh agent skills. A service-image rollback alone cannot restore dropped columns; keep a database backup.
 
 ## Enable the team workspace
 
-Apply the current schema migration (version 8) before starting the updated data service. Gate `cully_workspace_read` with `tools:read` and `cully_workspace_write` with `tools:write`; both require OAuth even though they are discoverable in no-OAuth mode. Existing owners and note content remain private; schema 8 removes obsolete private metadata as described above.
+Apply the current schema migration (version 11, which includes the workspace tables from version 6) before starting the updated data service. Gate `cully_workspace_read` with `tools:read` and `cully_workspace_write` with `tools:write`; both require OAuth even though they are discoverable in no-OAuth mode. Existing owners and note content remain private; schema 8 removed obsolete private metadata as described above.
 
 Each person calls `whoami` to obtain their workspace principal, bound to the verified issuer and subject. The team creator becomes its first admin. Admins explicitly add team members and projects; project maintainers or team admins grant project roles. Team membership alone does not grant project reads. See [team workflows](/team-workflows).
 

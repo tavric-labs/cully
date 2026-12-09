@@ -7,7 +7,7 @@ description: Session intelligence, private memory, recovery and an evidence-base
 
 **Session intelligence. Private memory. A better harness.**
 
-Cully gives your coding agents a wider view of the work: live session health, loop detection, private recall, recovery and an evaluation loop that proposes improvements you approve. Run Claude Code, Codex, Cursor or another agent in the same terminal harness. Each agent keeps its own reasoning, model and tools.
+Cully gives your coding agents a wider view of the work: live session health, loop detection, private recall, recovery and an evaluation loop that proposes improvements you approve. Run Claude Code, Codex, Cursor or another agent from the same browser UI (`cully ui`). Each agent keeps its own reasoning, model and tools.
 
 Cully observes the session, keeps useful context between agents, shows what was checked, and helps you recover when work stalls. It evaluates its setup and guidance every five hours, turns failing checks into proposals, and lets you inspect the results after an approved change.
 
@@ -21,13 +21,13 @@ Works across agents. Learns across sessions.
 | --- | --- |
 | Install Cully and run your first agent | [Quickstart](/quickstart) |
 | Decide between one machine and many | [One machine or many?](/choose-a-mode) |
-| Finish setup from the browser or terminal | [Set up Cully](/setup) |
+| Finish setup in the browser UI | [Set up Cully](/setup) |
 | Audit instructions, skills, hooks and memory setup | [Audit your harness](/harness) |
 | Inspect lookup overhead and recent output | [Measure token impact](/token-impact) |
 | Read your own work on a phone | [Mobile developer preview](/mobile) |
 | Update an existing CLI or add workflow context | [Installation and updates](/installation) |
 | See how the parts fit together | [How Cully works](/how-cully-works) |
-| Run any agent with a live health bar and advisor | [The Cully terminal](/terminal) |
+| Advanced: run an agent in the terminal wrapper | [The Cully terminal](/terminal) |
 | Replay a session, hand it off or get unstuck | [Session intelligence](/session-intelligence) |
 | Put sessions on the record: forensics, review, playbooks | [Use cases](/use-cases) |
 | Review and approve what Cully proposes for itself | [Let Cully improve itself](/self-improvement) |
@@ -39,7 +39,8 @@ Works across agents. Learns across sessions.
 
 | Concept | In one line |
 | --- | --- |
-| [Terminal](/terminal) | One wrapper for every agent, with a health bar and an advisor panel |
+| [Browser UI](/ui) | The supported way to give tasks, run agents and see session health |
+| [Terminal (advanced)](/terminal) | Optional wrapper with a health bar and advisor panel |
 | [Session intelligence](/session-intelligence) | A private journal of what the agent did, turned into loops, health, replay and handoff |
 | [Harness](/harness) | Read-only setup detection and historical output estimates |
 | [Token impact](/token-impact) | Observed events, estimated overhead and diagnostic comparisons |

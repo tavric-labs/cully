@@ -13,7 +13,10 @@ cully eval memory --mcp-url http://127.0.0.1:3393/mcp
 cully eval advisor --project my-project --live 2 --agent claude
 cully eval --repeat 3          # run setup, harness and improve three times; fail if results differ
 cully eval --json
+cully eval memory --mcp-url http://127.0.0.1:3393/mcp --semantic-min 0.6
 ```
+
+`--semantic-min` fails the memory suite when semantic recall is below that value (0 only reports). Advisor flags: `--project`, `--days`, `--max`, `--agent`, `--dir` and `--live N`.
 
 It exits nonzero when any check fails, so it can gate a script or CI job. Setup, harness and the planted advisor checks run in a scratch home, restore your environment afterwards and never touch your agent configuration or start a process.
 

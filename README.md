@@ -8,7 +8,7 @@
 
 [Website](https://cully.net) · [Documentation](https://docs.cully.net)
 
-Cully runs Claude Code, Codex, Cursor and other coding agents inside one terminal runtime, adding session health, advisor guidance, private project memory and shared team workflows. Each agent keeps its own reasoning and tools; Cully supplies the session around it. It also scores itself every five hours and proposes fixes, which it writes only after you approve them.
+Cully runs Claude Code, Codex, Cursor and other coding agents from one browser UI, adding session health, advisor guidance, private project memory and shared team workflows. Each agent keeps its own reasoning and tools; Cully supplies the session around it. It also scores itself every five hours and proposes fixes, which it writes only after you approve them.
 
 ## Why Cully
 
@@ -28,7 +28,7 @@ Open a new terminal, then:
 cully ui              # start the browser UI and finish setup there
 ```
 
-Use the UI for everyday work: manage projects, give tasks and talk to your agents. `cully --help` shows the essentials; `cully help --all` lists advanced commands and options. For a terminal session, use `cully run codex` (or `claude`, `cursor`, another executable).
+Use the UI for everyday work: manage projects, give tasks and talk to your agents. `cully --help` shows the essentials; `cully help --all` lists advanced commands and options. The terminal wrapper (`cully run codex`) remains available as an advanced option; the browser UI is the supported way to work.
 
 Setup is user-wide: run it once, then use Cully in any project. No project `.cully` folder is required. For setup in the terminal, use `cully setup --local` for local SQLite memory without Docker, `cully setup --all` for the Docker memory stack, or `cully setup --mcp-url URL` for an existing server. See the [quickstart](https://docs.cully.net/quickstart) for prerequisites and other agents.
 

@@ -49,7 +49,7 @@ flowchart TB
       handoff["<b>Handoff · rescue</b><br/>continue or unstick"]
     end
 
-    guard["<b>Guardrails</b><br/>planned"]:::planned
+    guard["<b>Blocking guardrails</b><br/>planned"]:::planned
   end
 
   subgraph memory[Project memory]
@@ -79,7 +79,9 @@ flowchart TB
   classDef planned stroke-dasharray: 5 4,fill:#f7f7f7,color:#6b7280
 ```
 
-Solid boxes ship today. The dashed box is planned and described in [product direction](/product-direction).
+Solid boxes ship today. The dashed box is planned and described in [product direction](/product-direction). Cully's shipped [guardrails](/guardrails) are advisory: check-in prompts, pre-tool nudges and an advisor request budget. They never block a tool call.
+
+Beyond the terminal, `cully ui` serves a browser UI with tasks, agents and sessions, and `cully curator` keeps its session library current without a browser. See [architecture](/architecture).
 
 Two arrows matter most:
 

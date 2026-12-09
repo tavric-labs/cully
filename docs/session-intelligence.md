@@ -79,6 +79,16 @@ Only measured values appear. Context shows when the agent reports a window size.
 
 The Task row appears only for an explicitly accepted task. Cully does not infer task intent or progress from missing events. Before any tool event arrives, verification is unknown rather than clean.
 
+## `cully task`
+
+```sh
+cully task              # show this session's task
+cully task NAME         # set it
+cully task --clear      # clear it locally
+```
+
+The task is a short title stored locally for the current session of this directory. The advisor includes it (bounded to 60 characters) so guidance and memory recall can relate to the task. Cully does not infer a task from prompts. The command prints a reminder for the agent to link or unlink the durable record with `cully_session` (`clear_task` to unlink). It fails with "no session found for this directory" when no session was recorded there.
+
 ## `cully timeline`
 
 A grouped history of a session, not terminal output.
@@ -120,6 +130,8 @@ In a terminal, replay is a step player beside the file list:
 cully replay                     # newest session of this project
 cully replay --session ID        # a specific session (a unique prefix works)
 cully replay --files             # file activity only
+cully replay --steps             # step-by-step view
+cully replay --speed 2           # playback speed (up to 100)
 cully replay --instant           # print the transcript, no animation
 cully replay --json              # a versioned JSON document for other tools
 cully replay --html [FILE]       # one self-contained HTML file

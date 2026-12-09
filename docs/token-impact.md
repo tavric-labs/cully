@@ -21,9 +21,10 @@ cully impact
 cully impact --days 7 --log
 cully impact --explain
 cully impact --days 30 --json
+cully impact --agent codex --dir /path/to/codex/sessions
 ```
 
-The default window is 14 days. The report counts lookups returning prior work, empty lookups, analyses skipped by cadence, loops caught and oversized output flagged. `--log` includes up to eight recent aggregate events. Events contain counters and token estimates, not retrieved notes or tool output.
+`--agent` and `--dir` select the history used for the transcript comparison, as for `cully savings`. The default window is 14 days. The report counts lookups returning prior work, empty lookups, analyses skipped by cadence, loops caught and oversized output flagged. `--log` includes up to eight recent aggregate events. Events contain counters and token estimates, not retrieved notes or tool output.
 
 “Memory used” means a lookup returned prior work. It does not prove the agent used it correctly or avoided rework. “Analysis avoided” estimates the instructions and signals not sent when an analysis was skipped. A loop count describes detection, not how much the loop cost or whether it was fixed.
 
@@ -69,4 +70,4 @@ cully eval advisor --project personal --max 10 --live 2 --agent claude
 2. Identify one concrete cost, such as empty lookups or repeated whole-file reads. Change one workflow component.
 3. After comparable work, rerun the same reports. Check correctness and successful verification alongside the token estimates.
 
-The advisor’s token-spend recommendations must cite measured signal figures; unsupported token advice should remain quiet. That prompt rule does not make every generated recommendation correct. See [advisor](/advisor), [privacy](/privacy) and the engineering [token-efficiency plan](/token-efficiency-plan).
+The advisor’s token-spend recommendations must cite measured signal figures; unsupported token advice should remain quiet. That prompt rule does not make every generated recommendation correct. See [advisor](/advisor), [privacy](/privacy).

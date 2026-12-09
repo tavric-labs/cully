@@ -26,6 +26,19 @@ Everything Cully does without you asking, what it reads, what it sends to a mode
 
 Not background work: the task queue (starts queued tasks when there is room) is governed by the header's Pause new work. `cully update` is manual; there is no background update check or notification poll.
 
+## `cully curator`
+
+The workers marked "page or curator" run while the browser UI is open. `cully curator` runs the same loop with no browser: it indexes sessions, names and summarises them, retitles weak task names, refreshes suggestions and saves summaries to memory. Analysis follows the switch on the Sessions page.
+
+```sh
+cully curator                          # keep running until Ctrl+C
+cully curator --once                   # one pass, then exit (suits a scheduled job)
+cully curator --quiet                  # no status output
+cully curator --hide-sessions-in DIR   # leave sessions under DIR out of the library
+```
+
+Only one process indexes at a time, decided by a lock file (`indexer.lock`). If the UI or another curator holds it, `cully curator` says so and exits; the UI then re-reads what the indexer wrote every few seconds.
+
 ## Pause, in words
 
 - **Pause new work** (header): nothing starts on its own: queued tasks, scheduled agents and jobs, and all background analysis.

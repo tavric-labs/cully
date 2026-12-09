@@ -39,7 +39,7 @@ For example, one teammate investigates an authentication failure, another implem
 
 ## Connect and create a project
 
-Apply migration 006 and configure OAuth as described in [team deployment](/team-deployment). Agents use their configured sign-in with `tools:read`/`tools:write`; no-OAuth mode cannot identify workspace members.
+Run the current `cully-data migrate` (workspace tables arrive in migration 006) and configure OAuth as described in [team deployment](/team-deployment). Agents use their configured sign-in with `tools:read`/`tools:write`; no-OAuth mode cannot identify workspace members.
 
 1. Each person calls `cully_workspace_read` with `{"action":"whoami"}`. Share the returned issuer/subject-scoped principal with the admin, never an access token.
 2. The lead calls `cully_workspace_write` with `{"action":"team_create","name":"Engineering"}`. Keep the returned `team_id`; the creator becomes its first admin.

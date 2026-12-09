@@ -50,6 +50,8 @@ Entry types are `work`, `issue`, `learning` and `decision`; `work` is the defaul
 
 ## Upgrade the private schema
 
+The hosted service requires schema version 11 (`cully-data migrate` applies every step in order; version 11 adds named agents). Back up the database before migrating; normal startup refuses an older schema. The steps below describe what the earlier versions changed.
+
 Schema version 8 removes the obsolete classification columns and `cully_projects` tool, while preserving note IDs, authenticated owners, content, timestamps and session/task links. It adds a native agent session ID to session records. Back up the database, stop old data-service writers, run the new `cully-data migrate`, then start matching data/MCP versions and refresh agent integrations with `cully setup` using your existing options. Old clients that send removed fields must be refreshed. Migration is explicit; normal startup refuses an outdated database.
 
 The migration queues a rebuild of each owner's Mem0 metadata. PostgreSQL text lookup remains available while the worker catches up; semantic recall may lag. Mem0 owns embeddings, and no extraction model is used (`infer=false`). The advisor may save bounded workflow evidence and proposals; ordinary task notes and explicit decisions remain with the foreground agent. See [Mem0](/mem0) and [privacy](/privacy).
