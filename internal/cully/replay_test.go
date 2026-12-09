@@ -26,6 +26,12 @@ func TestMain(m *testing.M) {
 	// A service-managed state directory in the developer's environment would
 	// send fixtures to live state instead of each test's temporary HOME.
 	os.Unsetenv("CULLY_STATE_DIR")
+	// On macOS the default temp directory is reached through a symlink
+	// (/var -> /private/var). Cully resolves paths, so fixtures must start from
+	// the resolved location or every path comparison sees two spellings.
+	if real, err := filepath.EvalSymlinks(os.TempDir()); err == nil {
+		os.Setenv("TMPDIR", real)
+	}
 	// PTY fixtures must not inherit an unsupported terminal from the developer
 	// running the suite. Rejection tests supply their own terminal profile.
 	program := "gnome-terminal"
