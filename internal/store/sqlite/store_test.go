@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mcp-runtime/cully/internal/memory"
 )
@@ -180,5 +181,15 @@ func TestTwoStoresOnOneFileWriteWithoutLockErrors(t *testing.T) {
 	close(errs)
 	for err := range errs {
 		t.Fatalf("a concurrent write failed: %v", err)
+	}
+}
+
+func TestTimestampsSortChronologicallyWithinOneSecond(t *testing.T) {
+	// RFC3339Nano trims trailing zeros, so ".5Z" would sort after ".25Z" as text.
+	a := time.Date(2026, 1, 1, 0, 0, 0, 250_000_000, time.UTC).Format(tsLayout)
+	b := time.Date(2026, 1, 1, 0, 0, 0, 500_000_000, time.UTC).Format(tsLayout)
+	c := time.Date(2026, 1, 1, 0, 0, 1, 0, time.UTC).Format(tsLayout)
+	if !(a < b && b < c) || len(a) != len(c) {
+		t.Fatalf("timestamps must be fixed width and sort chronologically: %q %q %q", a, b, c)
 	}
 }

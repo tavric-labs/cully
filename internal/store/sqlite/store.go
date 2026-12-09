@@ -136,7 +136,12 @@ func (s *Store) Close() error { return s.db.Close() }
 
 var errUnsupported = errors.New("this needs the hosted Cully service")
 
-func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+// tsLayout is a fixed-width UTC layout (always nine fractional digits). Stored
+// timestamps are compared and sorted as text, which is only chronological when
+// every value has the same width; RFC3339Nano trims trailing zeros.
+const tsLayout = "2006-01-02T15:04:05.000000000Z"
+
+func now() string { return time.Now().UTC().Format(tsLayout) }
 
 // Execute implements memory.Repository.
 func (s *Store) Execute(ctx context.Context, owner string, r memory.Request) (memory.Result, error) {
@@ -223,7 +228,7 @@ func (s *Store) log(ctx context.Context, owner string, v *memory.LogInput) (memo
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `INSERT INTO entries(id,owner,session_ref,agent_session_id,entry_type,summary,approach,outcome,issue,learning,next_steps,assistant,occurred_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		id, owner, v.SessionRef, v.AgentSessionID, v.EntryType, v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps, v.Assistant, when.Format(time.RFC3339Nano), stamp, stamp)
+		id, owner, v.SessionRef, v.AgentSessionID, v.EntryType, v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps, v.Assistant, when.UTC().Format(tsLayout), stamp, stamp)
 	if err != nil {
 		return memory.Result{}, err
 	}
@@ -304,7 +309,7 @@ func where(owner string, session, kind *string, since string) (string, []any) {
 	}
 	if since != "" {
 		if t, err := time.Parse(time.RFC3339, since); err == nil {
-			parts, args = append(parts, "e.occurred_at>=?"), append(args, t.UTC().Format(time.RFC3339Nano))
+			parts, args = append(parts, "e.occurred_at>=?"), append(args, t.UTC().Format(tsLayout))
 		}
 	}
 	return strings.Join(parts, " AND "), args
@@ -331,7 +336,7 @@ func (s *Store) recent(ctx context.Context, owner string, v *memory.RecentInput)
 	w, args := where(owner, v.SessionRef, v.EntryType, v.Since)
 	if v.Until != "" {
 		if t, err := time.Parse(time.RFC3339, v.Until); err == nil {
-			w, args = w+" AND e.occurred_at<?", append(args, t.UTC().Format(time.RFC3339Nano))
+			w, args = w+" AND e.occurred_at<?", append(args, t.UTC().Format(tsLayout))
 		}
 	}
 	args = append(args, v.Limit)
