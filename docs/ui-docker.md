@@ -29,11 +29,11 @@ The code grants access to this Cully instance, including its tasks and workspace
 
 | Credential source | Configuration |
 | --- | --- |
-| Subscription file | Set `CULLY_UI_TOKENS_FILE` to an existing file with one `CLAUDE_CODE_OAUTH_TOKEN_N` entry per account. The server mounts it read-only. Cully skips exhausted accounts and resumes a blocked task on an available one. |
+| Subscription file | Set `CULLY_UI_TOKENS_FILE` to an existing file with one `CLAUDE_CODE_OAUTH_TOKEN_N` entry per account (from `claude setup-token`). The server mounts it read-only. Cully skips exhausted accounts and resumes a blocked task on an available one. |
 | Single subscription token or API credentials | Give the server `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, or `ANTHROPIC_AUTH_TOKEN` through the private configuration. Cully passes the credentials directly to Claude Code when there is no subscription pool. |
 | Claude Code login | If there are no configured credentials, the server uses the CLI's stored login. If Claude reports an authentication failure, Cully tells you to sign into Claude Code in the environment that runs it. |
 
-The browser access code only authorizes browser access. It is separate from the credentials used by Claude Code and from any Cully MCP login. If you use an existing remote Cully MCP endpoint, connect it through Setup in the browser. The endpoint must be reachable from `cully-server`.
+Precedence and behavior match native `cully ui`: see [Claude credentials](/ui#claude-credentials-subscription-vs-api). The browser access code only authorizes browser access. It is separate from the credentials used by Claude Code and from any Cully MCP login. If you use an existing remote Cully MCP endpoint, connect it through Setup in the browser. The endpoint must be reachable from `cully-server`.
 
 The image installs Claude Code. Set `CULLY_UI_CLAUDE_VERSION` in the configuration to select another version.
 

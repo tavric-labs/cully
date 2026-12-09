@@ -21,11 +21,21 @@ cully ui --repo ~/work/myrepo --tokens ~/.cully/tokens.env
 
 Open the base URL and paste the browser access code from `cully ui code`. Cully stores a session cookie for that instance. If you prefer the private sign-in link printed by `cully ui`, it still works.
 
-Configure Claude separately. A subscription file contains numbered `CLAUDE_CODE_OAUTH_TOKEN_N` entries from `claude setup-token`. Cully skips exhausted accounts and continues a task on an available one. Without a pool, Claude uses environment credentials such as `ANTHROPIC_API_KEY` or its own CLI login. Cully asks for that CLI login only after an authentication failure.
+Claude credentials are configured separately from the browser access code; see [Claude credentials: subscription vs API](#claude-credentials-subscription-vs-api).
 
 For separate frontend and task server containers, see [Run the Cully UI with Docker](/ui-docker).
 
-`cully start` is the same command under a shorter name. Unless you give it `--mcp-url`, it also runs the self-hosted memory service inside the same process (see [Memory store](/memory-store)): agents can reach it at `/mcp` on the same address with the browser access code as a Bearer token, and the UI's own saves (agents, task and session links, the records you consent to sync) go to it directly, with no model call. With `--mcp-url https://your-cully/mcp` (or `CULLY_MCP_URL`) it embeds nothing and uses the hosted deployment instead. The address must be https, or http to this machine.
+`cully start` is the same command under another name. Other flags: `--agent claude|codex|cursor` (repeatable; the agents the UI focuses on), `--max-agents N` (default 4), `--no-conflict-alerts`, `--quiet`. Unless you give it `--mcp-url`, it also runs the self-hosted memory service inside the same process (see [Memory store](/memory-store)): agents can reach it at `/mcp` on the same address with the browser access code as a Bearer token, and the UI's own saves (agents, task and session links, the records you consent to sync) go to it directly, with no model call. With `--mcp-url https://your-cully/mcp` (or `CULLY_MCP_URL`) it embeds nothing and uses the hosted deployment instead. The address must be https, or http to this machine.
+
+## Claude credentials: subscription vs API
+
+Tasks that run on Claude Code need a credential. Native `cully ui` and the Docker stack read the same sources. Cully picks the first that applies:
+
+1. **Subscription pool (`--tokens FILE`).** An env-style file with one `CLAUDE_CODE_OAUTH_TOKEN_N` line per account (N is a number; create each token with `claude setup-token`). The default file is `~/.cully/tokens.env`, or the path in `CULLY_UI_TOKENS_FILE`; a missing file means no pool. Each task gets one account as `CLAUDE_CODE_OAUTH_TOKEN`, Cully skips exhausted accounts and continues a blocked task on an available one, and any `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` in the server's environment is removed from the task. The header shows the account count and tasks show only an account number, never a value.
+2. **Single token or API credentials in the environment.** With no pool, Claude inherits `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` (API billing) or `CLAUDE_CODE_OAUTH_TOKEN` (one subscription). If an API variable is set the header shows API-key mode; a lone `CLAUDE_CODE_OAUTH_TOKEN` counts as one subscription account.
+3. **Claude CLI login.** With none of the above, Claude uses this machine's stored login. Sign in with `claude auth login` where Cully runs Claude (on a VM or in a container, in that environment). Cully tells you to do this only after an authentication failure.
+
+Codex and Cursor tasks never receive these Claude variables; they use their own login. Credential values are scrubbed from agent output. In Docker, pass the variables through the private env file and set `CULLY_UI_TOKENS_FILE` for a pool; see [Run the Cully UI with Docker](/ui-docker#configure-claude).
 
 ## Open it from your agent
 
@@ -37,12 +47,12 @@ Before the agent starts, Cully prints a link. The first time, it also starts `cu
 
 Run `cully ui status` to list the browser URLs of UI servers already running on this machine. The command does not start a server or include sign-in tokens.
 
-- **One server per repository.** Its address and process id are recorded in a small file in Cully's log directory, and its output goes to `ui.log`. Neither contains the sign-in token, which stays in `ui-token` (mode 0600).
+- **One server per user.** Its address and process id are recorded in `ui.json` in Cully's folder, and its output goes to `ui.log`. Neither contains the sign-in token, which stays in `ui-token` (mode 0600).
 - **Localhost only.** The background server listens on `127.0.0.1` with a free port. Over SSH, Cully adds the `ssh -L` command to forward that port.
 - **Opt in.** Only `--ui`, or `CULLY_UI=1` in your environment, starts it. Utility commands such as `--version`, `mcp` and `-p` never print a link, and a failure to start the UI is reported without stopping the agent.
 - **Needs a git repository,** because agents work in worktrees.
 
-Stop the background server with `kill` on the process id in that record, or leave it running; it holds no agent state beyond what you start from the page.
+There is no `cully ui stop`. Stop the background server with `kill` on the process id in `ui.json` in Cully's folder, or leave it running; it holds no agent state beyond what you start from the page. `cully ui stack ... stop` stops the Docker or systemd stack only (see [Run the Cully UI with Docker](/ui-docker)).
 
 ## Reach it on a VM
 
@@ -76,7 +86,7 @@ Deep link: `#/mcp/claude`, `#/mcp/codex` or `#/mcp/cursor` opens the dialog dire
 
 ## Every session on this machine
 
-The **Sessions** tab lists every Claude, Codex and Cursor session open on this computer, in any folder and however it was started. Sessions are grouped by folder, with the git branch and remote. **New agent here** starts a new agent in that folder, and **View history** shows that folder in the Dashboard.
+The **Sessions** tab lists every Claude, Codex and Cursor session open on this computer, in any folder and however it was started. Sessions are grouped by folder, with the git branch and remote. **New agent here** starts a new agent in that folder, and **View history** shows that folder in Insights.
 
 - **How they are found.** Cully looks at your own running processes: the command line, the working folder, and whether the Cully terminal started it. It reads no conversation and no environment values. Sessions the UI started yourself are on the Agents tab, not here. By default the list shows only the agents you started Cully with (`cully run --ui claude` marks Claude; the agents the page starts count as Claude), and only sessions with a live terminal. **Show sessions from other agents** and **Show sessions whose terminal was closed** reveal the rest.
 - **Terminal closed.** A session whose terminal window has been closed but whose process is still running is listed as detached. Background daemons and headless runs are not listed.
@@ -122,7 +132,7 @@ Task chat links to individual messages and shows a summary of longer conversatio
 
 ## Advisor and Scout
 
-The Dashboard has an **Advisor** and a **Scout** section.
+Insights has an **Advisor** and a **Scout** section.
 
 - **Advisor.** Ask the advisor to review an agent's work. It gives up to three pieces of advice, each marked as a warning, a caution or a suggestion and tied to the agent it is for. **Send to task** passes the advice to that agent as a message; **Dismiss** removes it. The advisor follows Cully's usual limits: at most six requests an hour, two minutes apart.
 - **Scout.** When you start a task with Scout turned on, Cully searches the web for current practice. The Scout section shows it working, each search and page it reads as it happens, and the findings with their sources. Clicking the scout or recall step on an agent opens it. Recall shows what Cully memory returned.
@@ -133,11 +143,11 @@ Everything below can be done here as well as in the terminal. Each button calls 
 
 | In the terminal | On the page |
 | --- | --- |
-| `cully setup --agent claude` (without an MCP) | Dashboard, Setup: **Set up Claude**. A dialog says what changes: Cully adds its session-tracking entries and skill to the agent's user settings and leaves your other settings as they are. |
+| `cully setup --agent claude` (without an MCP) | Setup: **Set up Claude**. A dialog says what changes: Cully adds its session-tracking entries and skill to the agent's user settings and leaves your other settings as they are. |
 | `cully mcp add --agent claude --url URL` | Setup or the header: **Connect the Cully MCP**, then **Authenticate MCP** to sign in |
 | Start the advisor | Setup: **Start the advisor** |
-| `cully jobs run NAME` | Dashboard, Background work (Scheduled jobs): **Run now** (only the program name is shown, never its arguments) |
-| Run a scout | Dashboard, Scout: **Start a scout**, with live searches and findings; **Use in a new task** carries them into a new task |
+| `cully jobs run NAME` | Insights, Background work (Scheduled jobs): **Run now** (only the program name is shown, never its arguments) |
+| Run a scout | Insights, Scout: **Start a scout**, with live searches and findings; **Use in a new task** carries them into a new task |
 | `cully suggestions` | Advisor, From terminal sessions (read only) |
 | `cully handoff` | **Copy for another agent** on Activity and on an agent's Summary tab |
 | `cully status`, `cully rescue` | Overview and Setup |
@@ -223,7 +233,7 @@ Cully is a supervisor over harnesses: it does not run the model loop, it steers 
 
 ## Navigation
 
-The top bar has three places you use every day: **Tasks**, **Board** and **Sessions**. **Agents**, **Harness** and **Dashboard** are under **More**, which lights up when you are in one of them and shows the Dashboard's unread count. **Needs you** (right of the bar) is where approvals and replies wait. The addresses are unchanged, so existing links and bookmarks still work.
+The top bar has five pages: **Tasks** (List and Board views), **Sessions**, **Agents**, **Insights** and **Setup**. Setup holds the checklist, Harness, Improve and Preferences. The header's **Inbox** button (right of the bar) is where approvals and replies wait, and **Status** shows the connection.
 
 ## Tasks that outlast the page
 
@@ -299,7 +309,7 @@ Every scout result and every piece of advice is kept in the local database (newe
 
 ## Harness permissions
 
-The harness is the program that runs the model (Claude Code). Tasks the page starts run headless, so a tool that is not allowed is refused. **Dashboard, More, Harness permissions** sets what they may do: groups of tools (read, edit, commands, Cully memory read, Cully memory save, web), extra tools by name, and a block list that always wins. Defaults match what agents had before; changes apply to agents started afterwards and are saved in `ui-settings.json`.
+The harness is the program that runs the model (Claude Code). Tasks the page starts run headless, so a tool that is not allowed is refused. **Setup, Harness, Permissions** sets what they may do: groups of tools (read, edit, commands, Cully memory read, Cully memory save, web), extra tools by name, and a block list that always wins. Defaults match what agents had before; changes apply to agents started afterwards and are saved in `ui-settings.json`.
 
 ## Hooks, AGENTS.md and your failure log
 
@@ -358,7 +368,7 @@ Each task has a panel down the left side: what it is doing, how full its context
 
 ## Workflow rules and reviewing agents
 
-**Workflow rules** keeps one skill, `dev-workflow-rules`, that tells every harness how you work: the projects you are on, the harnesses you use, habits that help and things to avoid. About once a day, when several new sessions have been named, Cully drafts an update from your sessions and shows exactly what would change as a diff. Nothing is written until you press **Approve and save**; then it is written to the skills folder of each harness that has one (Claude, Codex, and Cursor if it has a skills folder), and the file it replaces is kept beside it as `SKILL.md.prev`. A draft with a secret in it, or without a proper skill header, is refused. While a draft waits, the Dashboard badge, the Overview and a browser notification ask you to review it. The page can only notify while it is open.
+**Workflow rules** keeps one skill, `dev-workflow-rules`, that tells every harness how you work: the projects you are on, the harnesses you use, habits that help and things to avoid. About once a day, when several new sessions have been named, Cully drafts an update from your sessions and shows exactly what would change as a diff. Nothing is written until you press **Approve and save**; then it is written to the skills folder of each harness that has one (Claude, Codex, and Cursor if it has a skills folder), and the file it replaces is kept beside it as `SKILL.md.prev`. A draft with a secret in it, or without a proper skill header, is refused. While a draft waits, the Insights badge, the Overview and a browser notification ask you to review it. The page can only notify while it is open.
 
 **Reviewing agents.** When you start a task with *Keep going until checked*, you can ask up to two of your approved agents to review the finished work. A reviewer is read only, sees the task's goal and change and may read the task's worktree, and ends with `VERDICT: ok` or `VERDICT: concerns`. Concerns are sent back into the task as a message and count as a round; if there are none the task finishes.
 
@@ -370,11 +380,10 @@ In local mode an agent is a record in the database (its workspace folder stays o
 
 ## Look and keyboard
 
-One shared layer (`polish.css`, loaded after `style.css`) gives every page the same spacing, 6/10/14 px corners, pill-shaped chips, one input and button look, a focus ring on every control, and short 150 to 200 ms motion that stops when the system asks for reduced motion. The top bar and left rail mark the current page with a fill and an underline, and the buttons that only show an icon carry a label for screen readers. On narrow screens the navigation, tabs and buttons grow to a 44 px touch size.
-
+One shared layer (`polish.css`, loaded after `style.css`) gives every page the same spacing, 6/10/14 px corners, pill-shaped chips, one input and button look, a focus ring on every control, and short 150 to 200 ms motion that stops when the system asks for reduced motion. The top bar and left rail mark the current page with a fill and an underline, and the buttons that only show an icon carry a label for screen readers.
 A final pass at the end of `ui-insight.css` settles the differences between pages: one page frame (1320 px wide, the same side padding), one page header (title, one-line description, actions on the right, a hairline below), one heading scale (24, 20, 15 px, with 11.5 px uppercase section labels), one stat tile (big bold number over a small muted label), one table style (sticky quiet header, numbers right-aligned in tabular figures), no card inside a card, and one sans plus one mono typeface. `--link` is the accent used as text, kept above 4.5:1 on every surface in all three themes.
 
-Press **Ctrl+K** (**Cmd+K** on a Mac), or use the Search button in the top bar, to open the command palette: type to filter (letters in order also match, so `dsh` finds Dashboard), Up and Down to move, Enter to choose, Esc to close. Start with `>` for commands only, `#` for tasks only or `/` for pages only. With nothing typed it lists what you chose last, then the pages, New task, Status, Notification settings, the three themes, the two densities and your recent tasks by title. **g then a letter** goes to a page from anywhere outside a text field: `g t` Tasks, `g n` New task, `g b` Board, `g s` Sessions, `g d` Dashboard, `g a` Agents, `g h` Harness, `g i` Improve Cully, `g c` Setup. The header never overflows: when the window is narrow, Search shrinks to its icon, the Needs you button to its count, and then Sessions and Board move into **More**. Messages that pop up appear in one stack under the header, three at a time; the bell keeps the last twenty. Press **?** outside a text field for the list of shortcuts: Ctrl or Cmd+Enter starts a task from the new-task box, Enter sends a message in a task window, **y** and **n** answer the first waiting question, Home and End jump in a task feed.
+Press **Ctrl+K** (**Cmd+K** on a Mac), or use the Search button in the top bar, to open the command palette: type to filter (letters in order also match, so `ins` finds Insights), Up and Down to move, Enter to choose, Esc to close. Start with `>` for commands only, `#` for tasks only or `/` for pages only. With nothing typed it lists what you chose last, then the pages, New task, Status, Notification settings, the three themes, the two densities and your recent tasks by title. **g then a letter** goes to a page from anywhere outside a text field: `g t` Tasks, `g n` New task, `g b` Board, `g s` Sessions, `g d` Insights, `g a` Agents, `g h` Harness, `g p` Preferences, `g i` Improve Cully, `g c` Setup. Messages that pop up appear in one stack under the header, three at a time; the bell keeps the last twenty. Press **?** outside a text field for the list of shortcuts: Ctrl or Cmd+Enter starts a task from the new-task box, Enter sends a message in a task window, **y** and **n** answer the first waiting question, Home and End jump in a task feed.
 
 **Accessibility.** `a11y.js` adds the keyboard and screen-reader behaviour on top of the views. The first Tab on any page shows **Skip to content**. Every page has one h1 (a hidden one where the page shows none), a labelled main region, and the tab title reads `<Page> · Cully` (with the waiting count in front); on a page change focus moves to that heading. The palette is a combobox with a listbox: Up and Down move the highlighted result without leaving the input, the number of results is announced, Tab stays inside, and Esc closes and returns focus to where you were. Dialogs are labelled and modal, keep Tab inside, close with Esc (or a click on the backdrop) and give focus back to the button that opened them. In a menu, Esc closes it and returns to its button, and Up, Down, Home and End move between items. The conversation is a polite live log that announces new messages without taking focus, errors are announced as alerts, and a status dot carries its state as text. Under `prefers-reduced-motion` all animation stops, scripted smooth scrolling included; under `prefers-contrast: more` borders and secondary text strengthen and blur effects go. Targets are at least 24x24 CSS px at either density (WCAG 2.2 target size), the sticky header never covers a focused or anchor-jumped item (`scroll-padding-top`, `scroll-margin-top`), and every drag has a non-drag way: the resizers take the arrow keys, Home and End, and each Board card has a **Move to...** menu (arrow keys, Enter, Esc) that does what a drop does and says so in the same toast.
 
@@ -424,7 +433,7 @@ Activity opens on a feed of cards, newest first and grouped by day: tasks that f
 
 **Overview** opens with **What to look at**: servers that need you to sign in or failed to connect, a warning when tasks load many tools (each tool description is sent every turn), servers not checked yet, and a missing instruction file, each with a button to the place to fix it. Under it the three harnesses sit side by side (model, permission mode, servers connected, skills, hooks, plugins, instruction files).
 
-**Connected servers** is a list in the style of other MCP clients (Claude Desktop connectors, Cursor's MCP settings): one row per server with a state dot, name and address, tool count, a button for the one thing to do (How to sign in, Check again) and the switch for whether tasks load it. Servers that need you are grouped first; connectors you added in claude.ai sit in a collapsed group, since tasks do not need them. A row opens in place to say why a server is in its state and what to do: a server with no header credentials set uses OAuth sign-in, which only Claude Code can do (`claude`, then `/mcp`), and the steps and commands are there to copy; a server with headers set whose sign-in failed says its headers (names only, never values) were refused; a server that failed to connect says that is often temporary. States are checked when the page opens if they are over ten minutes old, and the top of the page says how old they are, with Check now. Before this change a server shown as a card had a coloured edge for its state (connected, needs sign-in, failed, not checked), whether it is a web address or a program, how many tools and prompts it offers, and what to do when it is not connected. Ones that need you come first; filter by state or search by name. The switch on a card decides whether tasks load that server, and the line above the cards counts the tools tasks will carry.
+**Connected servers** is a list in the style of other MCP clients (Claude Desktop connectors, Cursor's MCP settings): one row per server with a state dot, name and address, tool count, a button for the one thing to do (How to sign in, Check again) and the switch for whether tasks load it. Servers that need you are grouped first; connectors you added in claude.ai sit in a collapsed group, since tasks do not need them. A row opens in place to say why a server is in its state and what to do: a server with no header credentials set uses OAuth sign-in, which only Claude Code can do (`claude`, then `/mcp`), and the steps and commands are there to copy; a server with headers set whose sign-in failed says its headers (names only, never values) were refused; a server that failed to connect says that is often temporary. States are checked when the page opens if they are over ten minutes old, and the top of the page says how old they are, with Check now. Filter by state or search by name. The line above the list counts the tools tasks will carry.
 
 Opening a server shows its state and address, then its tools. A long list is grouped by service (for example `jira` and `confluence`) or, when there is no such prefix, by what the tools do. Each tool is marked **Reads**, **Changes things** or **Deletes**, a guess from its name that is there to help you scan a list of ninety; filter by it, search by name or description, and **Copy tool name** gives the `mcp__server__tool` name to use on the Permissions page. **Load descriptions and parameters** asks your Claude once to read the definitions.
 
@@ -436,19 +445,13 @@ On the Harness page each connected MCP server is a card with a switch for whethe
 
 When Codex is installed, the new-task page shows a **Harness** picker (Claude Code, Codex, Cursor; see Tasks on Cursor below). Pick Codex and the task runs `codex app-server` over stdio JSON-RPC in its own worktree, like a Claude task: edit mode uses the `workspace-write` sandbox, plan mode `read-only`, with the `on-request` approval policy. When Codex asks to run a command outside the sandbox or change files, the same permission card appears (risk label, exact command, allow once, allow for this task, deny). Allow maps to `accept`, allow for this task to `acceptForSession`, deny to `decline`. High-risk calls are still allowed one at a time. `GET /api/harness/available` lists the installed harnesses; the API accepts `{"harness":"codex"}` and `{"resumeThread":"<thread id>"}` on `POST /api/agents`. Follow-up messages sent during a turn are queued and sent when it ends (no steering). What a harness can do comes from the capability matrix (`/api/harness/capabilities`), not from its name. Codex loads the MCP servers from its own config; Cully's server choice and tool groups apply to Claude only.
 
-Message shapes recorded from codex-cli 0.172.0 (full notes in the spike file `notes.md`, kept under `/twbuild/proshan/tmp/codex-spike`):
-
-- `initialize {clientInfo, capabilities}`, then the notification `initialized`; `thread/start {cwd, approvalPolicy, sandbox}` returns `{thread:{id}, model}`; `thread/resume {threadId, ...}` returns the same; `turn/start {threadId, input:[{type:"text", text}]}`; `turn/interrupt {threadId, turnId}`.
-- Notifications: `turn/started`, `item/started` and `item/completed` (types `agentMessage` with phase `commentary` or `final_answer`, `commandExecution` with `command`, `aggregatedOutput`, `exitCode`, `status`, `fileChange` with `changes`), `item/agentMessage/delta`, `thread/tokenUsage/updated` (`total` and `last` breakdowns, `modelContextWindow`; `inputTokens` includes cached and cache-write tokens), `turn/completed {turn:{status}}`.
-- Approval: Codex sends the request `item/commandExecution/requestApproval` (or `item/fileChange/requestApproval`) with an integer `id`; the answer is `{"id": <same>, "result": {"decision": "accept" | "acceptForSession" | "decline" | "cancel"}}`.
-
 ## Tasks on Cursor
 
 When `cursor-agent` (or `agent`) is installed, **Cursor** appears in the same Harness picker. A Cursor task runs `cursor-agent -p --output-format stream-json --stream-partial-output --trust --workspace <worktree>` in its own worktree; `POST /api/agents` accepts `{"harness":"cursor"}` and `{"resumeThread":"<chat id>"}`. The CLI takes one prompt per process, so each turn is a process: the first turn records the chat id from the `system/init` event, and every follow-up starts a new process with `--resume <chatId>` once the turn has ended. A message sent mid-turn waits for the turn to end (matrix: midturn is "partial"). Interrupt sends SIGINT to the process group, stop kills it; the task stays open after an interrupt.
 
 What Cully can and cannot control. Cursor never asks Cully before acting, so there is no permission card. Plan mode (or an edit group that is switched off) runs `--mode plan`, which is read only, and never passes `--force`. Edit mode passes `--force --sandbox enabled` so commands run at all in print mode, and every edit-mode task says so in a task note and in its run info. Cully's block list cannot be checked against commands Cursor runs itself; Cully writes the simple `Bash(prefix:*)` rules as `Shell(prefix)` deny rules into the worktree's `.cursor/cli.json` (git-excluded, skipped if the project has its own), because Cursor documents that `--force` runs commands "unless explicitly denied". Cursor's own MCP servers load unfiltered. Usage limits and context size are not reported; tokens show only when the result event carries a `usage` object.
 
-Live verification (2026-12-06, macOS): Cursor started through Cully, inspected a temporary project, edited its invoice calculator and ran its unit tests successfully; an independent test run confirmed the fix. Assistant deltas, timestamped completed messages carrying `model_call_id`, tool calls and the final result were observed. Completed messages replace buffered deltas instead of repeating them. A real Cursor resume and restricted Linux VM execution remain unverified. The earlier 2026.11.22 spike was blocked by account quota; quota and authentication failures are still reported as task errors rather than successful turns.
+Quota and authentication failures are reported as task errors, not successful turns.
 
 ### Out of tokens, and switching harness mid-task
 
@@ -505,7 +508,7 @@ Lifecycle: agents and proposals are active, stale or archived, and can be pinned
 
 ## Setup
 
-A guided Setup page, new in the next release, walks you through mode, the dev-workflow rules and suggestions. See [Set up Cully](/setup) and [One machine or many?](/choose-a-mode).
+The Setup page walks you through mode, the dev-workflow rules and suggestions. See [Set up Cully](/setup) and [One machine or many?](/choose-a-mode).
 
 
 ## Factory mode
@@ -566,8 +569,4 @@ Only one process indexes at a time, because two would overwrite each other. A lo
 
 A task in a folder with no git still gets checkpoints, diffs and revert. Cully keeps the snapshots in a private git repository under its own folder, pointed at the task's folder, so nothing is added to your folder. It skips dependency and build folders (`node_modules`, `.venv`, `dist`, `build`, `target` and similar) and refuses a folder where a snapshot would be unwise: the root, your home folder or one above it, a path near the top of the disk, and a folder with more than 20,000 files. Revert writes files back into the folder, after taking a safety checkpoint first.
 
-### Patch fixes for task workflows
-
-New task remains available with Codex or Cursor even when Claude is not in use. Python checks such as `python3 -m unittest -v` and `python -m pytest` contribute to verification counts in both task summaries and terminal session feedback.
-
-A task saves a redacted report summary when a turn ends or the task stops. Its report link remains available after the UI restarts for the task history retention period (60 days), including download links. The saved report contains no conversation transcript; `?transcript=1` includes a conversation only while the run is still in memory. Reports from runs completed before this update cannot be reconstructed retroactively. Hidden repositories remain excluded.
+A task saves a redacted report summary when a turn ends or the task stops. Its report link, including download, remains available after the UI restarts for the task history retention period (60 days). The saved report contains no conversation transcript; `?transcript=1` includes a conversation only while the run is still in memory. Hidden repositories remain excluded.

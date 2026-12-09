@@ -43,6 +43,8 @@ Terminal and hooks ──► Session journal ──► Session intelligence ─�
 | `cully rescue` | Evidence and recovery steps when a session is stuck |
 | `cully status` | Measured session health and a rule-based risk label |
 | [Session forensics](/use-cases) | Flight-recorder postmortems, audit-grade review and replayable playbooks from the same record |
+| [Self mode](/memory-store) | One-machine memory in a SQLite file with no Docker (`cully setup --local`, `cully start`) |
+| Pre-tool guards | Warnings before large whole-file reads and repeated failing commands; see [guardrails](/guardrails) |
 | Project workflow hint | "You usually run checks after editing here" |
 | Team workspace through CLI/MCP | Authorized project roles, stable tasks, board/inbox, claims and selected checkpoints |
 | Task acceptance | Reported evidence for each criterion and revision/version-pinned maintainer approval |
@@ -54,7 +56,7 @@ Work that builds on the journal and needs moderate additions.
 
 ### Approved task plans
 
-The installed Cully skill guides agents to show the intended outcome, work items and verification checks, then seek approval when the user has not already authorized the work. A structured gate bound to a task, project and plan revision remains proposed. Keep routine work within the approved scope moving without repeated questions. Team should build on its existing task criteria, versioned claims and review. Native host capabilities determine whether a gate can be enforced or only suggested. See the [harness review](/harness-review) for sources and implementation boundaries.
+The installed Cully skill guides agents to show the intended outcome, work items and verification checks, then seek approval when the user has not already authorized the work. A structured gate bound to a task, project and plan revision remains proposed. Keep routine work within the approved scope moving without repeated questions. Team should build on its existing task criteria, versioned claims and review. Native host capabilities determine whether a gate can be enforced or only suggested.
 
 ### Guardrails
 
@@ -63,7 +65,7 @@ The installed Cully skill guides agents to show the intended outcome, work items
 | User problem | An agent can run a destructive command or touch a protected path before you notice. |
 | Experience | A short rule file in the project. When a tool call matches, Cully warns in the health bar, and for agents with pre-tool hooks it can ask before the call runs. |
 | Reuses | The hook path, the journal, the advisor panel. |
-| Missing | Pre-tool hooks for each agent, a rule format, an approval prompt in the terminal. |
+| Missing | A user-written rule format and an approval prompt; fixed pre-tool guards already ship. |
 | Complexity | Medium. |
 | Differentiation | High. Observation becomes control. |
 
@@ -77,17 +79,6 @@ The installed Cully skill guides agents to show the intended outcome, work items
 | Missing | A task suite, a harness, a way to score continuation correctness. |
 | Complexity | Medium to high. |
 | Differentiation | Credibility. Replaces "ship faster" with numbers. |
-
-### A lighter local install
-
-| | |
-| --- | --- |
-| User problem | Trying Cully starts PostgreSQL, Mem0, a data API and MCP in Docker. |
-| Experience | A single-binary mode that needs no Docker for the terminal, journal, replay, handoff and rescue, with memory added when you want it. |
-| Reuses | Everything in the terminal and journal already runs without the memory stack. |
-| Missing | A lightweight memory store, or a clear "terminal only" install path. |
-| Complexity | Medium. |
-| Differentiation | Lowers the first-run cost. |
 
 ### Session report
 

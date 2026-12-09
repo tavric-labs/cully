@@ -7,9 +7,7 @@ description: Choose local mode for a single machine or MCP mode for many machine
 
 Cully keeps your notes and recall in one of two ways. Pick by how many machines you work on.
 
-::: tip New in the next release
-The browser Setup page and `cully setup` wizard described in [Set up Cully](/setup) ask which mode you want. The two modes themselves are described in the [memory modes design](https://github.com/tavric-labs/cully/blob/main/docs/superpowers/specs/2026-11-26-memory-modes-design.md); see the status notes below for what is built.
-:::
+The browser Setup page and `cully setup` wizard described in [Set up Cully](/setup) ask which mode you want. The design is in the [memory modes design](https://github.com/tavric-labs/cully/blob/main/docs/superpowers/specs/2026-11-26-memory-modes-design.md).
 
 Cully calls them **self mode** (also "local mode": one machine, SQLite) and **hosted mode** (also "MCP mode": many machines). The agents see the same tools either way; only where the records live changes. See [Memory store](/memory-store) for the design.
 

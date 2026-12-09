@@ -107,7 +107,7 @@ Show setup, listening, transcription, model work and errors as their real states
 
 ## Delivery and validation
 
-The current PR implements dated bounded retrieval, local reflection, personal
+The preview implements dated bounded retrieval, local reflection, personal
 tasks, a shared voice dock and the first continuation/recall/learning surfaces.
 It requires updated MCP and private data services; mixed-version deployments
 must refuse unsupported date windows rather than echo a filter not applied.

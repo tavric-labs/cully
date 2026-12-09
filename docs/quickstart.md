@@ -5,7 +5,7 @@ description: Install Cully, try a task handoff, and use Mem0 recall and advisor 
 
 # Quickstart
 
-Not sure whether you need Postgres and Mem0? Read [One machine or many?](/choose-a-mode), then follow [Set up Cully](/setup) to finish setup from `cully ui` or `cully setup`.
+Not sure whether you need Postgres and Mem0? Read [One machine or many?](/choose-a-mode), then follow [Set up Cully](/setup) to finish setup from `cully ui` or `cully setup`. For the browser page, see [Getting started with the browser page](/getting-started-ui).
 
 No Docker? `cully setup --local` registers a stdio MCP backed by one SQLite file in your agent, and `cully start` opens the browser UI with the same service embedded. See [Memory store](/memory-store).
 

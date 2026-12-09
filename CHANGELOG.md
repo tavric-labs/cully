@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Refresh the documentation and website against the current CLI: document Claude subscription and API credentials for `cully ui`, `cully task`, `cully curator` and newer `replay`, `impact` and `eval` flags, correct stale schema versions, Codex setup notes and roadmap items, lead the website with `cully ui` and `cully setup --local`, and remove the dated harness review and token-efficiency plan pages.
 - Resolve symlinks in the task worktree directory so agents that report their physical path, as on macOS temp and home paths, show project-relative file paths and resume correctly, and make the Go test suite start from a resolved temporary directory so it passes on macOS.
 
 ## 0.35.2

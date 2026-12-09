@@ -21,7 +21,7 @@ This page separates what ships today from what is planned. Cully's other pages d
 | Cursor shell exit codes | Partial | Cursor's shell hook reports no exit code, so a failed Cursor command is not marked failed. Loop detection is weaker for Cursor. |
 | Native usage instruments | Partial | Codex footer and Claude session-only callback; Cursor model and labeled pre-compaction context samples. Missing native values stay unavailable. |
 | Context pressure | Partial | Codex and Claude Code. Other agents show none. |
-| Cost and cache values | Planned | Shown only if an agent reports them. |
+| Cost and cache values | Partial | Shown only when an agent reports them (Claude Code does; Codex and Cursor provide no billable cost). Never estimated or invented. |
 
 ## Understand
 
@@ -52,6 +52,7 @@ This page separates what ships today from what is planned. Cully's other pages d
 | Project workflow hint | Shipped | After three earlier sessions with edits where checks usually followed, it warns when the current session has unchecked edits. |
 | Private workflow profile | Shipped | Optional `dev-workflow-rules` skill. The installer adds a starter with hint comments and example reference files; bounded redacted context (hint comments removed) goes to the configured advisor model. |
 | Token-spend evidence rule | Shipped | Advisor prompt requires measured figures; generated advice still needs review. |
+| [Advisory guardrails](/guardrails) | Shipped | On-track check-ins, whole-file-read and repeated-failure nudges, and an automatic advisor request budget. Advice only; never blocks a call. |
 | Guardrails that block or approve actions | Planned | |
 
 ## Continue and review

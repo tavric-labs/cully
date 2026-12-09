@@ -48,6 +48,8 @@ export default withMermaid(defineConfig({
       { text: 'One machine or many?', link: '/choose-a-mode' },
       { text: 'Set up Cully', link: '/setup' },
       { text: 'The browser page: a tour', link: '/getting-started-ui' },
+      { text: 'The browser UI reference', link: '/ui' },
+      { text: 'Run the UI with Docker', link: '/ui-docker' },
       { text: 'Solo mode', link: '/solo' },
       { text: 'Team mode', link: '/team-workflows' },
       {
@@ -73,7 +75,10 @@ export default withMermaid(defineConfig({
           { text: 'Measure token impact', link: '/token-impact' },
           { text: 'Evaluate Cully', link: '/evals' },
           { text: 'Let Cully improve itself', link: '/self-improvement' },
-          { text: 'Harness review and next steps', link: '/harness-review' },
+          { text: 'Scheduled jobs', link: '/scheduled-jobs' },
+          { text: 'Background work', link: '/background-work' },
+          { text: 'Use cases', link: '/use-cases' },
+          { text: 'Research behind the recipes', link: '/research' },
           { text: 'Mobile Self preview', link: '/mobile' },
           { text: 'Privacy', link: '/privacy' },
           { text: 'Work across people and agents', link: '/team-workflows' }

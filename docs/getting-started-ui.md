@@ -23,7 +23,7 @@ What you need:
 
 - At least one coding tool installed and working in a terminal: Claude Code (`claude`), Codex (`codex`) or Cursor (`cursor-agent`). If only one is installed, the page uses it and names it next to the task box. If none is found, the task box says so.
 - A git repository is best. In a folder with no git, the agent works directly in the folder (there is no separate branch), and Cully takes snapshots you can go back to. A brand-new repository with no commits works too: the agent's branch starts empty, so its diff is everything it creates.
-- Browser access and coding-agent credentials are separate. Claude uses a configured subscription pool or API credentials directly. Otherwise it uses its CLI login and Cully tells you how to sign in if needed.
+- Browser access and coding-agent credentials are separate. Claude uses a subscription pool (`--tokens FILE`) or API credentials from the environment, otherwise its CLI login (`claude auth login`). See [Claude credentials](/ui#claude-credentials-subscription-vs-api).
 
 If the page says **Signed out**, your browser has not opened the full link yet (or the link changed): open the link again, or run `cully ui url`. If the terminal says the port is in use, a `cully ui` is probably already running: run `cully ui url` to get its link, or start another on a free port with `--addr 127.0.0.1:0`.
 
@@ -31,7 +31,7 @@ If the page says **Signed out**, your browser has not opened the full link yet (
 
 The first screen is the task box: "What should we do?". Type a job in plain words, press **Ctrl+Enter** (or the arrow button), and a task starts. Everything else on the page is optional.
 
-A banner may say that Setup is not finished. Setup is optional: it links shared rules and skills into your coding tools and picks where Cully keeps its memory. You can start a task without it, and come back through **More**, then **Setup**.
+A banner may say that Setup is not finished. Setup is optional: it links shared rules and skills into your coding tools and picks where Cully keeps its memory. You can start a task without it, and come back through **Setup**.
 
 ## 3. Your first task
 
@@ -85,7 +85,7 @@ No answer for ten minutes counts as Deny. The **Needs you** button in the header
 
 **Queue for later** (under the arrow beside the start button) holds a task until a slot is free; Cully runs up to four tasks at once by default. Queued tasks keep the tool, limits and Done when you chose. Best of N cannot be queued because it starts several runs together.
 
-The **Board** shows tasks as columns: Up next, Working, Needs you and Finished. Drag a card to Working to start it, or to Finished to stop it, or use the **Move to...** menu on the card. It also warns when two agents edited the same file.
+The **Board** view of Tasks shows tasks as columns: Up next, Working, Needs you and Finished. Drag a card to Working to start it, or to Finished to stop it, or use the **Move to...** menu on the card. It also warns when two agents edited the same file.
 
 ## 6. The result
 

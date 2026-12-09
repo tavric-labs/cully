@@ -5,10 +5,6 @@ description: Install Cully, start cully ui and finish setup from the browser or 
 
 # Set up Cully
 
-::: warning New in the next release
-This page describes the target behaviour of the guided Setup page and the interactive `cully setup` wizard. They are being built; the flags and screens below may change before release.
-:::
-
 Setup connects your agents, picks a mode and writes one shared dev-workflow rules skill. You can finish it in the browser or in the terminal. Both do the same thing.
 
 ## 1. Install and start
@@ -36,7 +32,7 @@ If setup is not done yet, the UI sends you to its Setup page. Prefer the termina
 cully setup
 ```
 
-On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully mcp serve` over stdio in each agent, with memory in `~/.cully/memory.db`; no Docker, no servers) and `--yes` (apply without a prompt). Two flags are new: `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
+On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully mcp serve` over stdio in each agent, with memory in `~/.cully/memory.db`; no Docker, no servers) and `--yes` (apply without a prompt). `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
 
 ## Cursor sandbox on Linux VMs
 
