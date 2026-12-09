@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Resolve symlinks in the task worktree directory so agents that report their physical path, as on macOS temp and home paths, show project-relative file paths and resume correctly, and make the Go test suite start from a resolved temporary directory so it passes on macOS.
+
 ## 0.35.2
 
 - Keep advisor reports owned by their harness when `cully apply` or a task suggestion rewrites them from an unwrapped terminal, and make the harness a required argument across the advisor APIs. Start only one advisor daemon per state directory, with an atomic pid file that is removed only by its owner. Keep session reports, snapshots, logs and the state directory private to the user (0600/0700).

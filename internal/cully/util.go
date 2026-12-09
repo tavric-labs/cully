@@ -100,11 +100,32 @@ func cullyDir() string {
 	return d
 }
 
+// uiWorktreesDir is where task worktrees live. It is returned symlink-resolved
+// (macOS temp and home paths are often symlinks such as /var -> /private/var),
+// because agents report their physical working directory and Cully strips the
+// worktree prefix from those paths.
 func uiWorktreesDir() string {
 	if os.Getenv("CULLY_STATE_DIR") != "" {
-		return filepath.Join(cullyDir(), "ui-worktrees")
+		return resolveExistingPath(filepath.Join(cullyDir(), "ui-worktrees"))
 	}
-	return filepath.Join(ConfigDir(), "ui-worktrees")
+	return resolveExistingPath(filepath.Join(ConfigDir(), "ui-worktrees"))
+}
+
+// resolveExistingPath resolves symlinks in the longest existing prefix of path
+// and keeps the rest as given, so it works before the directory is created.
+func resolveExistingPath(path string) string {
+	rest := ""
+	for p := filepath.Clean(path); ; {
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(real, rest)
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return path
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+		p = parent
+	}
 }
 
 func debugFile() string { return filepath.Join(cullyDir(), ".cully-debug.log") }
