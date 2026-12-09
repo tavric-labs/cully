@@ -315,9 +315,10 @@ func parseSignalInt(sig, key string) int {
 type suggestionReport struct {
 	sessionStamp
 	Lines []string `json:"lines"`
+	Agent string   `json:"agent,omitempty"` // harness the advice was written for; empty for legacy reports
 }
 
-func writeSuggestionReport(session, cwd string, lines []classifiedSuggestion) error {
+func writeSuggestionReport(session, cwd string, lines []classifiedSuggestion, agent ...string) error {
 	if len(lines) == 0 || session == "" {
 		return nil
 	}
@@ -325,11 +326,15 @@ func writeSuggestionReport(session, cwd string, lines []classifiedSuggestion) er
 	for i, l := range lines {
 		texts[i] = l.Level.String() + "|" + l.Text
 	}
-	return writeReportLines(session, cwd, texts)
+	return writeReportLines(session, cwd, texts, agent...)
 }
 
-func writeReportLines(session, cwd string, texts []string) error {
-	b, err := json.Marshal(suggestionReport{sessionStamp{session, cwd}, texts})
+func writeReportLines(session, cwd string, texts []string, agent ...string) error {
+	host := firstString(agent)
+	if host == "" {
+		host = os.Getenv("CULLY_AGENT") // rewrites by apply/task keep the launching harness
+	}
+	b, err := json.Marshal(suggestionReport{sessionStamp{session, cwd}, texts, host})
 	if err != nil {
 		return err
 	}
@@ -411,7 +416,9 @@ func leverKey(text string) string {
 //   - an applyable lever already suggested this session (seen store) is muted,
 //
 // and returns what was stored. The seen store records newly surfaced levers.
-func mergeSuggestions(session, cwd string, incoming []classifiedSuggestion) []classifiedSuggestion {
+func mergeSuggestions(session, cwd string, incoming []classifiedSuggestion, agent ...string) []classifiedSuggestion {
+	host := firstString(agent)
+	incoming = scopeSuggestions(host, incoming)
 	snap := readSnapshot(session)
 	st, _ := readState()
 
@@ -421,7 +428,7 @@ func mergeSuggestions(session, cwd string, incoming []classifiedSuggestion) []cl
 	}
 
 	var out []classifiedSuggestion
-	for _, ln := range readSuggestionsLimit(session, maxReportLines) {
+	for _, ln := range readSuggestionsLimit(session, maxReportLines, host) {
 		c := classifySuggestion(ln, snap, st)
 		if !isApplyable(c) || staleInstrumentClaim(c.Text, snap) {
 			continue
@@ -451,7 +458,7 @@ func mergeSuggestions(session, cwd string, incoming []classifiedSuggestion) []cl
 		_ = os.Remove(sessionReportFile(session))
 		return nil
 	}
-	if err := writeSuggestionReport(session, cwd, out); err != nil {
+	if err := writeSuggestionReport(session, cwd, out, host); err != nil {
 		logf(session, "mergeSuggestions: write report: %v", err)
 	}
 	return out

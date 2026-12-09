@@ -116,7 +116,7 @@ func buildAgentCatalog() []agentSpec {
 				return agentConfigPaths{
 					ProjectDirs: []string{sharedSkillRoot(cwd), filepath.Join(cwd, ".codex", "agents"), filepath.Join(cwd, ".codex", "skills"), filepath.Join(cwd, ".agents")},
 					UserDirs:    []string{filepath.Join(codexDir, "agents"), filepath.Join(codexDir, "skills"), filepath.Join(codexDir, "plugins"), filepath.Join(codexDir, "prompts")},
-					MCPFiles:    []string{filepath.Join(cwd, ".mcp.json"), filepath.Join(codexDir, "mcp.json")},
+					MCPFiles:    []string{filepath.Join(codexDir, "mcp.json"), filepath.Join(codexDir, "config.toml")},
 				}
 			},
 			Present: func(cwd string) bool {

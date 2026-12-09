@@ -73,6 +73,10 @@ func runWorkerContext(parent context.Context, sigPath, session, cwd string) {
 	researchState := "skipped"
 	failureReason := ""
 	agent := advisorAgent(string(sig))
+	if paneBelongsToOtherHarness(session, agent) {
+		logf(session, "worker: job for %s does not match this pane's harness; dropped", agent)
+		return
+	}
 	prompt := sharedAdvisorInstructions + "\nACTIVE AGENT: " + agent + "\n\nSIGNALS:\n" + string(sig)
 	discoveryState, discoveryAt := "", ""
 	if seen := readSeen(session).Texts; len(seen) > 0 {
@@ -168,7 +172,7 @@ func runWorkerContext(parent context.Context, sigPath, session, cwd string) {
 			return
 		}
 	}
-	stored := mergeSuggestions(session, cwd, classified)
+	stored := mergeSuggestions(session, cwd, classified, agent)
 	snap := readSnapshot(session)
 	snap.AdvisorOK = !reversionary
 	snap.AdvisorAgent = agent

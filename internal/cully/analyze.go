@@ -346,10 +346,10 @@ func collectSignals(in stopInput, turns int) Signals {
 		GraphifyGraph:       graph,
 		RepoSourceFiles:     files,
 		EstGraphBuild:       est,
-		AvailableSkills:     listSkills(in.Cwd),
-		AvailableAgents:     listAgents(in.Cwd),
-		AvailableMCPServers: listMCPServers(in.Cwd),
-		AvailablePlugins:    listPlugins(in.Cwd),
+		AvailableSkills:     listSkills(in.Cwd, "claude"),
+		AvailableAgents:     listAgents(in.Cwd, "claude"),
+		AvailableMCPServers: listMCPServers(in.Cwd, "claude"),
+		AvailablePlugins:    listPlugins(in.Cwd, "claude"),
 		RecentPrompts:       prompts,
 		TokenWaste:          waste.String(),
 	}
@@ -568,8 +568,8 @@ func graphETA(files int) string {
 	}
 }
 
-func listSkills(cwd string) string {
-	return listDirs(allProjectDirs(cwd, func(agent codingAgent) []string {
+func listSkills(cwd string, scope ...string) string {
+	return listDirs(allProjectDirs(cwd, firstString(scope), func(agent codingAgent) []string {
 		var dirs []string
 		for _, d := range append(agent.ProjectDirs, agent.UserDirs...) {
 			if strings.Contains(d, string(filepath.Separator)+"skills") {
@@ -580,8 +580,8 @@ func listSkills(cwd string) string {
 	}))
 }
 
-func listAgents(cwd string) string {
-	return listDirs(allProjectDirs(cwd, func(agent codingAgent) []string {
+func listAgents(cwd string, scope ...string) string {
+	return listDirs(allProjectDirs(cwd, firstString(scope), func(agent codingAgent) []string {
 		var dirs []string
 		for _, d := range append(agent.ProjectDirs, agent.UserDirs...) {
 			if strings.Contains(d, string(filepath.Separator)+"agents") || strings.HasSuffix(d, string(filepath.Separator)+".agents") {
@@ -613,13 +613,13 @@ func listDirs(dirs []string) string {
 	return strings.Join(names, " ")
 }
 
-func listMCPServers(cwd string) string {
+func listMCPServers(cwd string, scope ...string) string {
 	type mcpConfig struct {
 		MCPServers map[string]any `json:"mcpServers"`
 	}
 	set := map[string]bool{}
 	var paths []string
-	for _, agent := range codingAgents(cwd) {
+	for _, agent := range scopedAgents(cwd, firstString(scope)) {
 		paths = append(paths, agent.MCPFiles...)
 	}
 	for _, p := range paths {
@@ -628,6 +628,12 @@ func listMCPServers(cwd string) string {
 		}
 		b, err := os.ReadFile(p)
 		if err != nil || len(b) > 512*1024 {
+			continue
+		}
+		if strings.HasSuffix(p, ".toml") {
+			for _, name := range tomlMCPServers(b) {
+				set[name] = true
+			}
 			continue
 		}
 		var cfg mcpConfig
@@ -641,9 +647,9 @@ func listMCPServers(cwd string) string {
 	return sortedNames(set)
 }
 
-func listPlugins(cwd string) string {
+func listPlugins(cwd string, scope ...string) string {
 	set := map[string]bool{}
-	for _, root := range allProjectDirs(cwd, func(agent codingAgent) []string {
+	for _, root := range allProjectDirs(cwd, firstString(scope), func(agent codingAgent) []string {
 		var dirs []string
 		for _, d := range append(agent.ProjectDirs, agent.UserDirs...) {
 			if strings.Contains(d, string(filepath.Separator)+"plugins") || strings.Contains(d, string(filepath.Separator)+"skills") {

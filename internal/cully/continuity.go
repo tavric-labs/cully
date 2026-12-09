@@ -104,6 +104,9 @@ func cursorSessionID(in continuityHookInput) string {
 // It never sends a transcript or calls MCP itself: OAuth credentials stay with
 // the agent, and the agent chooses a concise record from work it actually did.
 func RunContinuityHook(agent, event string, r io.Reader, w io.Writer) {
+	if foreignHarness(agent) {
+		return // another harness's hook running inside this wrapped session
+	}
 	if !wrappedSessionActive() {
 		return
 	}
