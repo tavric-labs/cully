@@ -3,7 +3,11 @@ title: The Cully terminal
 description: Run Claude Code, Codex, Cursor or any coding agent in one terminal with a live health bar and advisor.
 ---
 
-# The Cully terminal
+# The Cully terminal (advanced)
+
+::: tip The browser UI is the supported way to work
+Start tasks and talk to your agents from `cully ui` ([browser UI](/ui)). This terminal wrapper is an optional advanced mode for people who want the health bar and advisor inside a terminal session.
+:::
 
 `cully run` starts a coding agent inside a terminal that Cully owns. The agent gets a slightly smaller screen. Cully uses the rest for a health bar and the advisor, so the agent's own clear-screen and cursor codes can never erase them.
 

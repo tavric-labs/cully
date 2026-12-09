@@ -38,7 +38,7 @@ export default withMermaid(defineConfig({
       { text: 'Solo', link: '/solo' },
       { text: 'Team', link: '/team-workflows' },
       { text: 'How it works', link: '/how-cully-works' },
-      { text: 'Terminal', link: '/terminal' },
+      { text: 'Browser UI', link: '/ui' },
       { text: 'Advisor', link: '/advisor' },
       { text: 'Self-host', link: '/hosting' },
       { text: 'Website', link: 'https://cully.net' }
@@ -56,7 +56,6 @@ export default withMermaid(defineConfig({
         text: 'Core concepts',
         items: [
           { text: 'How Cully works', link: '/how-cully-works' },
-          { text: 'The Cully terminal', link: '/terminal' },
           { text: 'Session intelligence', link: '/session-intelligence' },
           { text: 'Advisor', link: '/advisor' },
           { text: 'Task and token guardrails', link: '/guardrails' },
@@ -96,6 +95,7 @@ export default withMermaid(defineConfig({
         text: 'Reference',
         collapsed: true,
         items: [
+          { text: 'The Cully terminal (advanced)', link: '/terminal' },
           { text: 'Installer and PATH', link: '/installation' },
           { text: 'Configuration', link: '/configuration' },
           { text: 'Mem0 recall', link: '/mem0' },

@@ -42,7 +42,7 @@
           <div id="install" class="hero-try">
             <div class="hero-try-heading"><strong>Get started with Solo</strong><span>macOS and Linux</span></div>
             <div class="hero-command"><code>curl -fsSL https://cully.net/install.sh | sh</code><button class="copy-button" type="button" aria-label="Copy Cully install command">Copy</button></div>
-            <p>Install Cully, open a new terminal and run <code>cully ui</code> to finish setup and give tasks from the browser. Prefer the terminal? Run <code>cully setup --local</code> (no Docker) or <code>cully setup --all</code> (Docker memory stack), then <code>cully run claude</code>, <code>cully run codex</code> or <code>cully run cursor</code>. Setup once for your user, then work across projects—no project <code>.cully</code> folder needed. <a href="https://docs.cully.net/installation">Installation options ↗</a></p>
+            <p>Install Cully, open a new terminal and run <code>cully ui</code> to finish setup and give tasks from the browser. Setup also runs from the CLI with <code>cully setup --local</code> (no Docker) or <code>cully setup --all</code> (Docker memory stack). Setup once for your user, then work across projects—no project <code>.cully</code> folder needed. <a href="https://docs.cully.net/installation">Installation options ↗</a></p>
           </div>
           <div class="hero-actions">
             <a class="button button-primary" href="https://docs.cully.net/solo">Start Solo <span aria-hidden="true">↗</span></a>
@@ -69,7 +69,7 @@
         </div>
       </section>
 
-      <section class="agent-strip" aria-label="Supported agents"><div class="section-wrap agent-strip-inner"><span>One terminal for every agent</span><div><span class="agent-symbol">✳</span> Claude Code</div><div><span class="agent-symbol codex-symbol">◈</span> Codex</div><div><span class="agent-symbol cursor-symbol">▰</span> Cursor CLI</div><div><span class="agent-symbol">＋</span> Any agent you add</div></div></section>
+      <section class="agent-strip" aria-label="Supported agents"><div class="section-wrap agent-strip-inner"><span>One browser UI for every agent</span><div><span class="agent-symbol">✳</span> Claude Code</div><div><span class="agent-symbol codex-symbol">◈</span> Codex</div><div><span class="agent-symbol cursor-symbol">▰</span> Cursor CLI</div><div><span class="agent-symbol">＋</span> Any agent you add</div></div></section>
 
       <section id="loop" class="section-wrap product-section" aria-labelledby="loop-title">
         <div class="section-intro"><div><div class="kicker">01 / THE LOOP</div><h2 id="loop-title">Observe. Understand.<br><em>Remember. Advise. Improve.</em></h2></div><p>Coding agents are powerful, but each one mostly sees the task in front of it. Cully keeps track of the broader development process around them.</p></div>
@@ -125,10 +125,10 @@
       </section>
 
       <section id="terminal" class="section-wrap architecture-section" aria-labelledby="terminal-title">
-        <div class="section-intro"><div><div class="kicker">04 / THE TERMINAL</div><h2 id="terminal-title">One terminal.<br><em>Every agent.</em></h2></div><p>Cully is not another terminal emulator to learn. It is the observation surface that lets it understand what any agent is doing, using the agent exactly as before.</p></div>
+        <div class="section-intro"><div><div class="kicker">04 / ADVANCED: THE TERMINAL</div><h2 id="terminal-title">Prefer a terminal?<br><em>It is optional.</em></h2></div><p>The browser UI is the supported way to work. The optional terminal wrapper adds a health bar and advisor panel to a terminal session, using the agent exactly as before.</p></div>
         <div class="optimization-panel">
           <div class="optimization-grid">
-            <article><span>01</span><h4>Same wrapper everywhere</h4><p><code>cully run claude</code>, <code>codex</code>, <code>cursor</code> or any executable on your PATH gets the same health bar and advisor panel.</p></article>
+            <article><span>01</span><h4>Same wrapper everywhere</h4><p>Advanced: <code>cully run claude</code>, <code>codex</code>, <code>cursor</code> or any executable on your PATH gets the same health bar and advisor panel.</p></article>
             <article><span>02</span><h4>Harness and session together</h4><p>The Harness column shows readiness and gaps. Session keeps context, tokens, quota and Git changes beside observed memory use, analyses avoided and estimated net tokens.</p></article>
             <article><span>03</span><h4>An advisor you can click</h4><p>Click the panel or press Ctrl+] to open every suggestion. Press Enter to put a setup request in your prompt; nothing runs until you send it. Once an hour it can also research current agent techniques from public sources, without your private task details.</p></article>
           </div>
