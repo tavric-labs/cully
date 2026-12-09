@@ -78,10 +78,31 @@ func listCodingAgents(cwd string) string {
 	return strings.Join(parts, " ")
 }
 
-func allProjectDirs(cwd string, pick func(codingAgent) []string) []string {
+// scopedAgents returns the coding agents whose capabilities apply. An empty
+// scope means every known agent (workspace-wide views); a named scope keeps only
+// that harness, and an unknown harness keeps none.
+func scopedAgents(cwd, scope string) []codingAgent {
+	all := codingAgents(cwd)
+	if strings.TrimSpace(scope) == "" {
+		return all
+	}
+	id := normalizeAgentID(scope)
+	var out []codingAgent
+	for _, a := range all {
+		if a.ID == id {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func allProjectDirs(cwd, scope string, pick func(codingAgent) []string) []string {
 	var dirs []string
-	for _, agent := range codingAgents(cwd) {
+	for _, agent := range scopedAgents(cwd, scope) {
 		dirs = append(dirs, pick(agent)...)
+	}
+	if scope != "" {
+		dirs = append(dirs, sharedSkillRoot(cwd)) // shared skills serve every harness
 	}
 	return dirs
 }

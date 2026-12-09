@@ -47,6 +47,7 @@ type paneRegistration struct {
 	Session string `json:"session"`
 	Cwd     string `json:"cwd"`
 	PID     int    `json:"pid"`
+	Agent   string `json:"agent,omitempty"` // launching harness; empty for legacy registrations
 }
 
 func paneRegistrationFile(session string) string {
@@ -57,8 +58,10 @@ func paneBindingFile(session string) string {
 	return filepath.Join(cullyDir(), safeSession(session)+".codex-pane-session")
 }
 
-func registerPane(session, cwd string) error {
-	b, err := json.Marshal(paneRegistration{Session: session, Cwd: filepath.Clean(cwd), PID: os.Getpid()})
+// registerPane records a live pane. The optional agent names the harness that
+// owns it, so another harness's hooks never attach to this pane.
+func registerPane(session, cwd string, agent ...string) error {
+	b, err := json.Marshal(paneRegistration{Session: session, Cwd: filepath.Clean(cwd), PID: os.Getpid(), Agent: firstString(agent)})
 	if err != nil {
 		return err
 	}
@@ -92,7 +95,8 @@ func soleActiveCodexPane(cwd string) (paneRegistration, bool) {
 		}
 		var pane paneRegistration
 		if json.Unmarshal(b, &pane) != nil || pane.Session == "" || pane.PID <= 0 ||
-			filepath.Clean(pane.Cwd) != filepath.Clean(cwd) || !processAlive(pane.PID) {
+			filepath.Clean(pane.Cwd) != filepath.Clean(cwd) || !processAlive(pane.PID) ||
+			(pane.Agent != "" && pane.Agent != "codex") {
 			continue
 		}
 		if match.Session != "" {
@@ -154,6 +158,9 @@ func RunSignalHook(r io.Reader) { RunPaneSignalHook("codex", r) }
 // inactive outside the opt-in terminal, so ordinary agent sessions have no
 // local advisor artifacts.
 func RunPaneSignalHook(agent string, r io.Reader) {
+	if foreignHarness(agent) {
+		return
+	}
 	if !wrappedSessionActive() && os.Getenv("MODEL_HINT_GUARD") == "" {
 		return
 	}
@@ -328,7 +335,7 @@ func readToolStats(session string) toolStats {
 	return stats
 }
 
-func statsAdvice(stats toolStats) []string {
+func statsAdvice(stats toolStats, agent ...string) []string {
 	var lines []string
 	if stats.Errors >= 3 {
 		lines = append(lines, "CAUT|⚠️ Several tool calls failed. Inspect the first failure before retrying.")
@@ -341,7 +348,7 @@ func statsAdvice(stats toolStats) []string {
 	}
 	if len(lines) == 0 {
 		if stats.Tools == 0 {
-			return []string{"MEMO|Awaiting Codex tool signals. Workflow checks are unavailable until a tool event arrives."}
+			return []string{"MEMO|Awaiting " + agentDisplayName(fallback(firstString(agent), "codex")) + " tool signals. Workflow checks are unavailable until a tool event arrives."}
 		}
 		return []string{"MEMO|No workflow warning in the observed tool signals."}
 	}

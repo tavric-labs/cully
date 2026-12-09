@@ -36,7 +36,14 @@ func readSuggestions(session string) []string {
 	return readSuggestionsLimit(session, 4)
 }
 
-func readSuggestionsLimit(session string, limit int) []string {
+// readSuggestionsLimit reads the report for the optional harness (default: the
+// launching harness). Reports written for another harness are ignored, and
+// lines naming another harness are dropped.
+func readSuggestionsLimit(session string, limit int, agent ...string) []string {
+	host := firstString(agent)
+	if host == "" {
+		host = os.Getenv("CULLY_AGENT")
+	}
 	if session == "" {
 		return nil
 	}
@@ -60,9 +67,12 @@ func readSuggestionsLimit(session string, limit int) []string {
 	if rep.Session != session {
 		return nil
 	}
+	if host != "" && rep.Agent != host {
+		return nil // another harness's, or a legacy unattributed, report
+	}
 	var out []string
 	for _, ln := range rep.Lines {
-		if ln = strings.TrimSpace(ln); ln != "" {
+		if ln = strings.TrimSpace(ln); ln != "" && advisorAdviceFits(host, stripSeverityPrefix(ln)) {
 			out = append(out, ln)
 		}
 		if len(out) >= limit {

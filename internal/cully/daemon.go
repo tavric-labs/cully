@@ -357,6 +357,9 @@ func dispatchAdvisor(signals, session, cwd string) {
 	if os.Getenv("CULLY_ANALYZE_DISABLE") == "1" {
 		return
 	}
+	if foreignHarness(advisorAgent(signals)) {
+		return // work for another harness must not queue in this session
+	}
 	signals = advisorTaskContext(signals, readTask(session))
 	// The daemon may predate this terminal's environment. Carry its discovery
 	// opt-out with the job instead of relying on the worker's inherited env.

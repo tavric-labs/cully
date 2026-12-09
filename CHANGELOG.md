@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the advisor inside the harness that launched the session. Panes, reports, hooks, queued jobs and panel status now carry the owning harness (Claude, Codex or Cursor), so one harness's skills, agents, plugins, MCP servers and advice no longer appear in another's. Codex MCP servers are read from `config.toml`, disabled servers are skipped, and Codex no longer inherits Claude's project `.mcp.json`.
+
 ## 0.35.1
 
 - Fix task creation for Codex and Cursor when Claude is not in use, recognize Python unittest checks across browser and terminal feedback, and avoid duplicated Cursor progress messages.

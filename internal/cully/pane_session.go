@@ -70,7 +70,7 @@ func newPaneSession(ctx context.Context, agent paneAgent, args []string, name st
 		return nil, fmt.Errorf("%s is not installed or not on PATH", agent.Binary)
 	}
 	id := uuid.NewString()
-	if err := registerPane(id, currentDir()); err != nil {
+	if err := registerPane(id, currentDir(), agent.Name); err != nil {
 		return nil, fmt.Errorf("register %s advisor pane: %w", agent.Name, err)
 	}
 	ctx, cancel := context.WithCancel(ctx)
