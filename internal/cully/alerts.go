@@ -315,10 +315,10 @@ func parseSignalInt(sig, key string) int {
 type suggestionReport struct {
 	sessionStamp
 	Lines []string `json:"lines"`
-	Agent string   `json:"agent,omitempty"` // harness the advice was written for; empty for legacy reports
+	Agent string   `json:"agent"` // harness the advice was written for
 }
 
-func writeSuggestionReport(session, cwd string, lines []classifiedSuggestion, agent ...string) error {
+func writeSuggestionReport(session, cwd string, lines []classifiedSuggestion, agent string) error {
 	if len(lines) == 0 || session == "" {
 		return nil
 	}
@@ -326,19 +326,15 @@ func writeSuggestionReport(session, cwd string, lines []classifiedSuggestion, ag
 	for i, l := range lines {
 		texts[i] = l.Level.String() + "|" + l.Text
 	}
-	return writeReportLines(session, cwd, texts, agent...)
+	return writeReportLines(session, cwd, texts, agent)
 }
 
-func writeReportLines(session, cwd string, texts []string, agent ...string) error {
-	host := firstString(agent)
-	if host == "" {
-		host = os.Getenv("CULLY_AGENT") // rewrites by apply/task keep the launching harness
-	}
-	b, err := json.Marshal(suggestionReport{sessionStamp{session, cwd}, texts, host})
+func writeReportLines(session, cwd string, texts []string, agent string) error {
+	b, err := json.Marshal(suggestionReport{sessionStamp{session, cwd}, texts, agent})
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(sessionReportFile(session), b, 0o644)
+	return os.WriteFile(sessionReportFile(session), b, 0o600)
 }
 
 // ---- suggestion memory: stop the advisor nagging the same lever every run ----
@@ -378,7 +374,7 @@ func appendSeen(session string, texts []string) {
 		s.Texts = s.Texts[len(s.Texts)-maxSeenTexts:]
 	}
 	if b, err := json.Marshal(s); err == nil {
-		_ = os.WriteFile(sessionSeenFile(session), b, 0o644)
+		_ = os.WriteFile(sessionSeenFile(session), b, 0o600)
 	}
 }
 
@@ -416,8 +412,7 @@ func leverKey(text string) string {
 //   - an applyable lever already suggested this session (seen store) is muted,
 //
 // and returns what was stored. The seen store records newly surfaced levers.
-func mergeSuggestions(session, cwd string, incoming []classifiedSuggestion, agent ...string) []classifiedSuggestion {
-	host := firstString(agent)
+func mergeSuggestions(session, cwd string, incoming []classifiedSuggestion, host string) []classifiedSuggestion {
 	incoming = scopeSuggestions(host, incoming)
 	snap := readSnapshot(session)
 	st, _ := readState()

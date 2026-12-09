@@ -17,7 +17,7 @@ func TestLiveCullyAdvisorCounter(t *testing.T) {
 	}
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	cwd := currentDir()
-	registerPane("live-counter", cwd)
+	registerPane("live-counter", cwd, "codex")
 	bindPane(cwd, "live-counter-thread")
 	defer clearCodexCullyStats("live-counter")
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
@@ -44,7 +44,7 @@ func TestLiveCullyAdvisorCounter(t *testing.T) {
 func TestCullyCounterUpgradeSurvivesOlderWrapperWrites(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	cwd := t.TempDir()
-	registerPane("upgrade", cwd)
+	registerPane("upgrade", cwd, "codex")
 	bindPane(cwd, "thread")
 	recordCodexCullyOriginCall("upgrade", "cully_session_get", "healthy", "authenticated", "advisor", false)
 	path := sessionStateFile("upgrade")
@@ -69,7 +69,7 @@ func TestCullyCounterUpgradeSurvivesOlderWrapperWrites(t *testing.T) {
 	}
 	clearCodexCullyStats("upgrade")
 	os.Remove(paneBindingFile("upgrade"))
-	registerPane("upgrade-resumed", cwd)
+	registerPane("upgrade-resumed", cwd, "codex")
 	bindPane(cwd, "thread")
 	if readToolStats("upgrade-resumed").Cully.Advisor != 1 {
 		t.Fatal("upgrade details did not survive resume")
@@ -102,7 +102,7 @@ func TestCullyEveryToolAndOriginPersist(t *testing.T) {
 	t.Setenv("CULLY_PANE_SESSION", "every")
 	t.Setenv("MODEL_HINT_GUARD", "")
 	cwd := t.TempDir()
-	registerPane("every", cwd)
+	registerPane("every", cwd, "codex")
 	bindPane(cwd, "native-thread")
 	for _, tool := range []string{"cully_log", "cully_context", "cully_search", "cully_recall", "cully_get", "cully_update", "cully_delete", "cully_recent", "cully_session_get", "cully_future_tool"} {
 		RunSignalHook(strings.NewReader(`{"tool_name":"mcp__cully__` + tool + `","tool_response":{"content":[{"text":"private-result"}]}}`))
@@ -124,7 +124,7 @@ func TestCullyEveryToolAndOriginPersist(t *testing.T) {
 	}
 	clearCodexCullyStats("every")
 	os.Remove(paneBindingFile("every"))
-	registerPane("resumed", cwd)
+	registerPane("resumed", cwd, "codex")
 	bindPane(cwd, "native-thread")
 	if after := readToolStats("resumed"); after.Cully.Calls != 12 || after.Cully.ByTool["cully_session_get"] != 1 || after.Cully.Advisor != 1 {
 		t.Fatal("resume lost counts", after)
@@ -134,7 +134,7 @@ func TestCullyEveryToolAndOriginPersist(t *testing.T) {
 func TestCullyScopedConcurrentOriginsAndLegacyCounts(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	cwd := t.TempDir()
-	registerPane("origins", cwd)
+	registerPane("origins", cwd, "codex")
 	bindPane(cwd, "thread")
 	updateCodexSessionState("origins", func(s *sessionState) { s.Stats.Cully = cullyStats{Calls: 5, Log: 2, Context: 1, Other: 2} })
 	var wg sync.WaitGroup

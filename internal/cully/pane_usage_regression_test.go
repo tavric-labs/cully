@@ -48,7 +48,7 @@ func TestCursorPaneUsesNativeHookModel(t *testing.T) {
 	t.Setenv("CULLY_RUN_ACTIVE", "1")
 	t.Setenv("CULLY_PANE_SESSION", "cursor-usage")
 	t.Setenv("MODEL_HINT_GUARD", "")
-	if err := registerPane("cursor-usage", "/work"); err != nil {
+	if err := registerPane("cursor-usage", "/work", "cursor"); err != nil {
 		t.Fatal(err)
 	}
 	RunPaneSignalHook("cursor", strings.NewReader(`{"hook_event_name":"afterShellExecution","conversation_id":"native-cursor","workspace_roots":["/work"],"model":"legacy-model","model_id":"claude-opus-4-7","command":"pwd","output":"private-output"}`))

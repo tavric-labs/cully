@@ -59,10 +59,10 @@ func sessionSeenFile(session string) string {
 // logf appends a timestamped line to the session's log file. Always on (this is
 // the durable record the user asked for); failures are swallowed.
 func logf(session, format string, args ...any) {
-	if err := os.MkdirAll(logDir(), 0o755); err != nil {
+	if err := os.MkdirAll(logDir(), 0o700); err != nil {
 		return
 	}
-	f, err := os.OpenFile(sessionLogFile(session), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(sessionLogFile(session), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return
 	}

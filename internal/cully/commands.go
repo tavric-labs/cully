@@ -104,19 +104,19 @@ func writeIntegrations(w io.Writer, cwd string) {
 		graphMark = "✓"
 	}
 	fmt.Fprintf(w, "  graphify:   %s graphify-out\n", graphMark)
-	mcp := listMCPServers(cwd)
+	mcp := listMCPServers(cwd, "")
 	if mcp == "" {
 		fmt.Fprintln(w, "  mcp:        (none)")
 	} else {
 		fmt.Fprintf(w, "  mcp:        %s\n", mcp)
 	}
-	skills := listSkills(cwd)
+	skills := listSkills(cwd, "")
 	if skills == "" {
 		fmt.Fprintln(w, "  skills:     (none)")
 	} else {
 		fmt.Fprintf(w, "  skills:     %s\n", skills)
 	}
-	agents := listAgents(cwd)
+	agents := listAgents(cwd, "")
 	if agents == "" {
 		fmt.Fprintln(w, "  agents:     (none)")
 	} else {
@@ -194,7 +194,7 @@ func RunStatus(w io.Writer, cwd string) {
 	if hasState && st.CtxPct >= 75 {
 		fmt.Fprintf(w, "  ○ context at %d%% — consider /compact\n", st.CtxPct)
 	}
-	if mcp := listMCPServers(cwd); mcp == "" {
+	if mcp := listMCPServers(cwd, ""); mcp == "" {
 		fmt.Fprintln(w, "  ○ no MCP servers in project")
 	}
 	if snap.PlanAnchor == "" && snap.Phase == string(PhasePreflight) {

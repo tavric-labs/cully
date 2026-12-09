@@ -28,41 +28,6 @@ func advisorAdviceFits(agent, line string) bool {
 	return true
 }
 
-func advisorScopedLines(agent string, lines []string) []string {
-	var out []string
-	for _, line := range lines {
-		if advisorAdviceFits(agent, line) {
-			out = append(out, line)
-		}
-	}
-	return out
-}
-
-func advisorReportAgent(agents []string) string {
-	if len(agents) > 0 {
-		return agents[0]
-	}
-	return os.Getenv("CULLY_AGENT")
-}
-
-func advisorCommandHint(agent string) string {
-	switch agent {
-	case "", "codex":
-		return "/prompts:cully"
-	case "claude", "cursor":
-		return "/cully"
-	default:
-		return "cully suggestions"
-	}
-}
-
-func firstString(v []string) string {
-	if len(v) > 0 {
-		return v[0]
-	}
-	return ""
-}
-
 func scopeSuggestions(agent string, in []classifiedSuggestion) []classifiedSuggestion {
 	var out []classifiedSuggestion
 	for _, c := range in {
@@ -118,4 +83,17 @@ func paneBelongsToOtherHarness(session, agent string) bool {
 	}
 	var pane paneRegistration
 	return json.Unmarshal(b, &pane) == nil && pane.Agent != "" && normalizeAgentID(pane.Agent) != normalizeAgentID(agent)
+}
+
+// existingReportAgent returns the harness recorded in the session's current report.
+func existingReportAgent(session string) string {
+	b, err := os.ReadFile(sessionReportFile(session))
+	if err != nil {
+		return ""
+	}
+	var rep suggestionReport
+	if json.Unmarshal(b, &rep) != nil || rep.Session != session {
+		return ""
+	}
+	return rep.Agent
 }

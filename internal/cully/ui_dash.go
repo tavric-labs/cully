@@ -177,9 +177,9 @@ func uiSetupFor(keep func(agent string) bool) uiSetupView {
 	}
 	v.AllReady = v.AllReady && anyInstalled
 	v.Agents = agents
-	v.Tools.MCP = len(strings.Fields(listMCPServers(cwd)))
-	v.Tools.Skills = len(strings.Fields(listSkills(cwd)))
-	v.Tools.Agents = len(strings.Fields(listAgents(cwd)))
+	v.Tools.MCP = len(strings.Fields(listMCPServers(cwd, "")))
+	v.Tools.Skills = len(strings.Fields(listSkills(cwd, "")))
+	v.Tools.Agents = len(strings.Fields(listAgents(cwd, "")))
 	return v
 }
 

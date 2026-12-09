@@ -58,7 +58,7 @@ func writeSnapshot(session string, s cullySnapshot) {
 	if err != nil {
 		return
 	}
-	_ = os.WriteFile(sessionSnapshotFile(session), b, 0o644)
+	_ = os.WriteFile(sessionSnapshotFile(session), b, 0o600)
 }
 
 func readSnapshot(session string) cullySnapshot {

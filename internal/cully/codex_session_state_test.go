@@ -18,7 +18,7 @@ func TestCodexResumeRestoresThreadMetrics(t *testing.T) {
 	cwd := t.TempDir()
 	open := func(pane, thread string) {
 		t.Helper()
-		if err := registerPane(pane, cwd); err != nil {
+		if err := registerPane(pane, cwd, "codex"); err != nil {
 			t.Fatal(err)
 		}
 		bindPane(cwd, thread)
@@ -95,7 +95,7 @@ func TestCodexStartupHealthProbeCountsCullyWithoutForegroundActivity(t *testing.
 	t.Setenv("MODEL_HINT_GUARD", "")
 	t.Setenv("CULLY_PANE_SESSION", "probe")
 	cwd := t.TempDir()
-	registerPane("probe", cwd)
+	registerPane("probe", cwd, "codex")
 	bindPane(cwd, "native-thread")
 	RunSignalHook(strings.NewReader(`{"tool_name":"apply_patch","tool_response":{}}`))
 	t.Setenv("MODEL_HINT_GUARD", "1")
@@ -123,7 +123,7 @@ func TestCodexHealthProbeCannotTrustWorkerClaims(t *testing.T) {
 	t.Setenv("CODEX_HOME", root)
 	t.Setenv("PATH", root)
 	t.Setenv("CULLY_ANALYZE_DISABLE", "")
-	registerPane("probe-claims", root)
+	registerPane("probe-claims", root, "codex")
 	bindPane(root, "thread")
 	script := `#!/bin/sh
 [ "$CULLY_MCP_PROBE_SESSION" = probe-claims ] || exit 10
@@ -143,7 +143,7 @@ func TestCodexDurableTotalsSurviveConcurrentHooksAndWindow(t *testing.T) {
 	t.Setenv("CULLY_PANE_SESSION", "durable")
 	t.Setenv("MODEL_HINT_GUARD", "")
 	cwd := t.TempDir()
-	if err := registerPane("durable", cwd); err != nil {
+	if err := registerPane("durable", cwd, "codex"); err != nil {
 		t.Fatal(err)
 	}
 	bindPane(cwd, "thread")
@@ -178,7 +178,7 @@ func TestCodexDurableTotalsSurviveConcurrentHooksAndWindow(t *testing.T) {
 
 func TestCodexSessionStateRejectsMalformedBinding(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	registerPane("bad", t.TempDir())
+	registerPane("bad", t.TempDir(), "codex")
 	for _, value := range []string{"../../other", strings.Repeat("z", 32), ""} {
 		os.WriteFile(paneBindingFile("bad"), []byte(value), 0o600)
 		if sessionStateFile("bad") != "" {
@@ -191,7 +191,7 @@ func TestCodexSessionStateMigratesActiveLegacyPane(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "legacy")
 	t.Setenv("MODEL_HINT_GUARD", "")
-	registerPane("legacy", t.TempDir())
+	registerPane("legacy", t.TempDir(), "codex")
 	os.WriteFile(paneBindingFile("legacy"), []byte(codexSessionKey("thread")), 0o600)
 	os.WriteFile(signalFile("legacy"), []byte("E.\nO.\n"), 0o600)
 	os.WriteFile(cullyStatsFile("legacy"), []byte(`{"Calls":1,"Context":1,"Health":"healthy","Auth":"authenticated"}`), 0o600)

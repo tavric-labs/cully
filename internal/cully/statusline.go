@@ -33,17 +33,13 @@ func reportAge(session string) time.Duration {
 // size and staleness. Only that session's report is ever consulted — there is
 // deliberately no global fallback, so another session's advice cannot appear.
 func readSuggestions(session string) []string {
-	return readSuggestionsLimit(session, 4)
+	return readSuggestionsLimit(session, 4, os.Getenv("CULLY_AGENT"))
 }
 
-// readSuggestionsLimit reads the report for the optional harness (default: the
-// launching harness). Reports written for another harness are ignored, and
+// readSuggestionsLimit reads the report for a harness; an empty host (an unwrapped
+// terminal) reads any. Reports written for another harness are ignored, and
 // lines naming another harness are dropped.
-func readSuggestionsLimit(session string, limit int, agent ...string) []string {
-	host := firstString(agent)
-	if host == "" {
-		host = os.Getenv("CULLY_AGENT")
-	}
+func readSuggestionsLimit(session string, limit int, host string) []string {
 	if session == "" {
 		return nil
 	}
@@ -68,7 +64,7 @@ func readSuggestionsLimit(session string, limit int, agent ...string) []string {
 		return nil
 	}
 	if host != "" && rep.Agent != host {
-		return nil // another harness's, or a legacy unattributed, report
+		return nil // another harness's report
 	}
 	var out []string
 	for _, ln := range rep.Lines {

@@ -207,3 +207,22 @@ func TestAdvisorWorkerRejectsJobForAnotherHarness(t *testing.T) {
 		t.Fatalf("foreign job wrote advice: %v", got)
 	}
 }
+
+func TestReportRewriteKeepsOwnerFromUnwrappedTerminal(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv("CULLY_AGENT", "")
+	const session = "owner-kept"
+	if err := writeReportLines(session, "/project", []string{"ADV|One.", "ADV|Two."}, "claude"); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeSuggestion(session, 1); err != nil { // plain terminal: no CULLY_AGENT
+		t.Fatal(err)
+	}
+	if got := readSuggestionsLimit(session, maxReportLines, "claude"); len(got) != 1 {
+		t.Fatalf("wrapped Claude lost its report after an unwrapped rewrite: %v", got)
+	}
+	info, err := os.Stat(sessionReportFile(session))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("report must be private: %v %v", info, err)
+	}
+}

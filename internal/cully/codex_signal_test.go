@@ -29,11 +29,11 @@ func TestCodexSignalHookStoresCountersWithoutPayloads(t *testing.T) {
 	if stats.Edits != 3 || stats.Checks != 1 || stats.EditsSinceCheck != 3 {
 		t.Fatalf("unexpected stats after edits: %+v", stats)
 	}
-	if got := statsAdvice(stats); len(got) != 1 || !strings.Contains(got[0], "focused check") {
+	if got := statsAdvice(stats, "codex"); len(got) != 1 || !strings.Contains(got[0], "focused check") {
 		t.Fatalf("unexpected advice: %v", got)
 	}
 	RunSignalHook(strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"go test ./..."},"tool_response":{"exit_code":0}}`))
-	if got := statsAdvice(readToolStats("pane-a")); len(got) != 1 || !strings.HasPrefix(got[0], "MEMO|") {
+	if got := statsAdvice(readToolStats("pane-a"), "codex"); len(got) != 1 || !strings.HasPrefix(got[0], "MEMO|") {
 		t.Fatalf("successful check did not clear edit advice: %v", got)
 	}
 }
@@ -52,7 +52,7 @@ func TestCodexSignalHookBindsOnlyOneLivePaneForCwd(t *testing.T) {
 	t.Setenv("CULLY_PANE_SESSION", "")
 	t.Setenv("MODEL_HINT_GUARD", "")
 	cwd := t.TempDir()
-	if err := registerPane("pane-a", cwd); err != nil {
+	if err := registerPane("pane-a", cwd, "codex"); err != nil {
 		t.Fatal(err)
 	}
 	start := fmt.Sprintf(`{"cwd":%q,"session_id":"thread-a"}`, cwd)
@@ -74,7 +74,7 @@ func TestCodexSignalHookBindsOnlyOneLivePaneForCwd(t *testing.T) {
 		t.Fatalf("another Codex session reached the pane: %q", data)
 	}
 
-	if err := registerPane("pane-b", cwd); err != nil {
+	if err := registerPane("pane-b", cwd, "codex"); err != nil {
 		t.Fatal(err)
 	}
 	RunSignalHook(strings.NewReader(event))
@@ -101,7 +101,7 @@ func TestCodexSignalHookBindsOnlyOneLivePaneForCwd(t *testing.T) {
 }
 
 func TestCodexAdviceUsesBoundedCounters(t *testing.T) {
-	got := statsAdvice(toolStats{Tools: 20, Errors: 3, Searches: 11, Edits: 2, EditsSinceCheck: 2})
+	got := statsAdvice(toolStats{Tools: 20, Errors: 3, Searches: 11, Edits: 2, EditsSinceCheck: 2}, "codex")
 	if len(got) != 3 || !strings.Contains(got[0], "failed") || !strings.Contains(got[1], "searches") || !strings.Contains(got[2], "check") {
 		t.Fatalf("unexpected advice: %v", got)
 	}

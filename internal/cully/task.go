@@ -104,14 +104,16 @@ func ensureTaskSuggestion(session, cwd string, events []journalEvent) {
 	if name == "" {
 		return
 	}
-	lines := readSuggestionsLimit(session, maxReportLines)
+	host := os.Getenv("CULLY_AGENT")
+	owner := fallback(existingReportAgent(session), host)
+	lines := readSuggestionsLimit(session, maxReportLines, host)
 	for _, ln := range lines {
 		if strings.Contains(ln, taskSuggestionPrefix) {
 			return
 		}
 	}
 	text := fmt.Sprintf("%s%q. Add it as the task to Cully", taskSuggestionPrefix, name)
-	_ = writeReportLines(session, cwd, append(lines, text))
+	_ = writeReportLines(session, cwd, append(lines, text), owner)
 }
 
 // taskNameFromSuggestion extracts the quoted name from a task suggestion.

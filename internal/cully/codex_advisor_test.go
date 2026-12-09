@@ -46,7 +46,7 @@ func TestAdvisorSignalsPreserveHostAndEvidenceLimits(t *testing.T) {
 func TestCodexCombinedAdviceKeepsWarningsAndDeepFindings(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	session := "combined"
-	if err := writeReportLines(session, "/project", []string{"ADV|🔌 Audit a relevant integration."}); err != nil {
+	if err := writeReportLines(session, "/project", []string{"ADV|🔌 Audit a relevant integration."}, "codex"); err != nil {
 		t.Fatal(err)
 	}
 	writeSnapshot(session, cullySnapshot{AdvisorOK: true, AdvisorAgent: "codex", AdvisorAt: time.Now().UTC().Format(time.RFC3339), AdvisorMemory: "checked", AdvisorResearch: "skipped"})
@@ -70,7 +70,7 @@ func TestCodexAdvicePreservesWorkflowWarnings(t *testing.T) {
 }
 
 func TestCodexAdviceReportsUnavailableSignals(t *testing.T) {
-	got := statsAdviceWithStatus(toolStats{}, sessionView{ContextKnown: true, ContextLeft: 80})
+	got := statsAdviceWithStatus(toolStats{}, sessionView{Agent: "codex", ContextKnown: true, ContextLeft: 80})
 	if len(got) != 1 || !strings.Contains(got[0], "Awaiting Codex tool signals") || strings.Contains(got[0], "steady") {
 		t.Fatalf("no events must not imply healthy workflow: %v", got)
 	}

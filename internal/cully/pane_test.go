@@ -439,7 +439,7 @@ func TestCodexPaneEnterAddsRequestToPromptAndPreservesDraft(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	received := filepath.Join(dir, "received")
-	line := statsAdvice(toolStats{Tools: 1, Edits: 1, EditsSinceCheck: 1})[0]
+	line := statsAdvice(toolStats{Tools: 1, Edits: 1, EditsSinceCheck: 1}, "codex")[0]
 	expected := "draft\x1b[200~\n" + advisorRequest(line, "") + "\x1b[201~"
 	t.Setenv("CULLY_TEST_RECEIVED", received)
 	t.Setenv("CULLY_TEST_BYTES", fmt.Sprint(len(expected)))
