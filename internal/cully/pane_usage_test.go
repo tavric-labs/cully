@@ -18,7 +18,7 @@ func usageTestPane(t *testing.T, agent string) *paneSession {
 	t.Setenv("CULLY_PANE_SESSION", "usage-pane")
 	t.Setenv("CULLY_AGENT", agent)
 	t.Setenv("MODEL_HINT_GUARD", "")
-	if err := registerPane("usage-pane", "/work"); err != nil {
+	if err := registerPane("usage-pane", "/work", agent); err != nil {
 		t.Fatal(err)
 	}
 	return &paneSession{id: "usage-pane", agent: paneAgent{Name: agent}, view: sessionView{Agent: agent}}

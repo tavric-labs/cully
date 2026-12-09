@@ -27,9 +27,10 @@ type advisorJob struct {
 	Cwd         string `json:"cwd"`
 }
 
-func daemonPIDFile() string { return filepath.Join(cullyDir(), ".cully-daemon.pid") }
-func daemonLogFile() string { return filepath.Join(cullyDir(), ".cully-daemon.log") }
-func jobDir() string        { return filepath.Join(cullyDir(), "cully-jobs") }
+func daemonPIDFile() string  { return filepath.Join(cullyDir(), ".cully-daemon.pid") }
+func daemonLockFile() string { return filepath.Join(cullyDir(), ".cully-daemon.lock") }
+func daemonLogFile() string  { return filepath.Join(cullyDir(), ".cully-daemon.log") }
+func jobDir() string         { return filepath.Join(cullyDir(), "cully-jobs") }
 
 func isDaemonRunning() bool {
 	b, err := os.ReadFile(daemonPIDFile())
@@ -132,11 +133,27 @@ func RunDaemon() {
 		fmt.Fprintln(os.Stderr, "daemon:", err)
 		os.Exit(1)
 	}
-	if err := os.WriteFile(daemonPIDFile(), []byte(strconv.Itoa(os.Getpid())), 0o644); err != nil {
+	// One daemon per state directory: the lock is held for the process lifetime,
+	// so concurrent starts cannot both run or clobber each other's pid file.
+	lock, err := os.OpenFile(daemonLockFile(), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "daemon:", err)
 		os.Exit(1)
 	}
-	defer os.Remove(daemonPIDFile())
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return // another daemon already owns this state directory
+	}
+	pid := strconv.Itoa(os.Getpid())
+	if err := writeAdvisorFile(daemonPIDFile(), []byte(pid)); err != nil {
+		fmt.Fprintln(os.Stderr, "daemon:", err)
+		os.Exit(1)
+	}
+	defer func() {
+		if b, err := os.ReadFile(daemonPIDFile()); err == nil && strings.TrimSpace(string(b)) == pid {
+			_ = os.Remove(daemonPIDFile())
+		}
+	}()
 
 	daemonLog("daemon: start pid=%d (acquisition + advisor LRU)", os.Getpid())
 

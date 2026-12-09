@@ -153,7 +153,7 @@ printf 'SOURCE|MEMORY|checked\nCAUT|🔍 Inspect the repeated failure before ret
 				t.Fatal(err)
 			}
 			const session = "discovery-fallback"
-			if err := registerPane(session, root); err != nil {
+			if err := registerPane(session, root, "codex"); err != nil {
 				t.Fatal(err)
 			}
 			path := sessionSignalsFile(session)
@@ -216,7 +216,7 @@ esac
 		t.Fatal(err)
 	}
 	const session = "discovery-task"
-	if err := registerPane(session, root); err != nil {
+	if err := registerPane(session, root, "codex"); err != nil {
 		t.Fatal(err)
 	}
 	path := sessionSignalsFile(session)

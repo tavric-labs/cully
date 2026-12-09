@@ -95,7 +95,8 @@ func cullyDir() string {
 		return d
 	}
 	d := filepath.Join(ConfigDir(), "cully-logs")
-	_ = os.MkdirAll(d, 0o755)
+	_ = os.MkdirAll(d, 0o700)
+	_ = os.Chmod(d, 0o700) // session reports, snapshots and logs are private to the user
 	return d
 }
 

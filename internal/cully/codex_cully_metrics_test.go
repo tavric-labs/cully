@@ -13,7 +13,7 @@ func TestCullyMetricsCountOnlyObservedSessionTools(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "mcp-pane")
 	t.Setenv("MODEL_HINT_GUARD", "")
-	if err := registerPane("mcp-pane", t.TempDir()); err != nil {
+	if err := registerPane("mcp-pane", t.TempDir(), "codex"); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"mcp__cully__cully_log", "functions.mcp__cully__cully_context", "mcp__cully.cully_recall", "mcp.cully.cully_search", "mcp__cully__cully_get", "mcp__cully__cully_projects"} {
@@ -66,7 +66,7 @@ func TestCullyMetricsResponseEvidenceAndRecovery(t *testing.T) {
 		}
 	}
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	if err := registerPane("recovery", t.TempDir()); err != nil {
+	if err := registerPane("recovery", t.TempDir(), "codex"); err != nil {
 		t.Fatal(err)
 	}
 	recordCodexCullyCall("recovery", "cully_context", "unhealthy", "unauthenticated")
@@ -81,7 +81,7 @@ func TestCullyMetricsResponseEvidenceAndRecovery(t *testing.T) {
 
 func TestCullyMetricsConcurrentHooksAndEndedPane(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	if err := registerPane("concurrent", t.TempDir()); err != nil {
+	if err := registerPane("concurrent", t.TempDir(), "codex"); err != nil {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
@@ -102,7 +102,7 @@ func TestCullyMetricsConcurrentHooksAndEndedPane(t *testing.T) {
 
 func TestCullyMetricsShutdownDuringConcurrentEvents(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	if err := registerPane("closing", t.TempDir()); err != nil {
+	if err := registerPane("closing", t.TempDir(), "codex"); err != nil {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
@@ -121,7 +121,7 @@ func TestCullyMetricsBackgroundWorkerDoesNotCount(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "worker")
 	t.Setenv("MODEL_HINT_GUARD", "1")
-	if err := registerPane("worker", t.TempDir()); err != nil {
+	if err := registerPane("worker", t.TempDir(), "codex"); err != nil {
 		t.Fatal(err)
 	}
 	RunSignalHook(strings.NewReader(`{"tool_name":"mcp__cully__cully_context","tool_response":{"content":[{"text":"success"}]}}`))

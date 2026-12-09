@@ -52,7 +52,7 @@ func RunList(w io.Writer) {
 	if sess, evs, ok := latestJournal(cwd); ok && sess.Session == session {
 		ensureTaskSuggestion(session, cwd, evs)
 	}
-	lines := readSuggestionsLimit(session, maxReportLines)
+	lines := readSuggestionsLimit(session, maxReportLines, os.Getenv("CULLY_AGENT"))
 	if len(lines) == 0 {
 		fmt.Fprintln(w, "No cully suggestions for this session.")
 		writeSelfImproveHint(w)
@@ -126,7 +126,7 @@ func shortSession(session string) string {
 
 // applyableReportLines returns suggestions cully apply can act on, in report order.
 func applyableReportLines(session string) []string {
-	lines := readSuggestionsLimit(session, maxReportLines)
+	lines := readSuggestionsLimit(session, maxReportLines, os.Getenv("CULLY_AGENT"))
 	snap := readSnapshot(session)
 	st, _ := readState()
 	var out []string
@@ -143,7 +143,7 @@ func applyableReportIndex(session string, n int) (int, error) {
 	if n < 1 {
 		return 0, fmt.Errorf("suggestion number must be >= 1")
 	}
-	lines := readSuggestionsLimit(session, maxReportLines)
+	lines := readSuggestionsLimit(session, maxReportLines, os.Getenv("CULLY_AGENT"))
 	snap := readSnapshot(session)
 	st, _ := readState()
 	applyN := 0
@@ -443,7 +443,7 @@ func readSessionSignals(session string) string {
 
 // removeSuggestion drops line n (1-based) from the session's report.
 func removeSuggestion(session string, n int) error {
-	lines := readSuggestionsLimit(session, maxReportLines)
+	lines := readSuggestionsLimit(session, maxReportLines, os.Getenv("CULLY_AGENT"))
 	if n < 1 || n > len(lines) {
 		return nil
 	}
@@ -453,5 +453,5 @@ func removeSuggestion(session string, n int) error {
 		return nil
 	}
 	st, _ := readSessionStamp(sessionReportFile(session))
-	return writeReportLines(session, st.Cwd, lines)
+	return writeReportLines(session, st.Cwd, lines, existingReportAgent(session))
 }

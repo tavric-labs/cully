@@ -571,13 +571,13 @@ func TestMultiAgentDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := listAgents(dir); !strings.Contains(got, "planner") || !strings.Contains(got, "reviewer") || !strings.Contains(got, "legacy") {
+	if got := listAgents(dir, ""); !strings.Contains(got, "planner") || !strings.Contains(got, "reviewer") || !strings.Contains(got, "legacy") {
 		t.Fatalf("multi-agent discovery missed agents: %q", got)
 	}
-	if got := listSkills(dir); !strings.Contains(got, "audit") || !strings.Contains(got, "ship") {
+	if got := listSkills(dir, ""); !strings.Contains(got, "audit") || !strings.Contains(got, "ship") {
 		t.Fatalf("multi-agent discovery missed skills: %q", got)
 	}
-	if got := listMCPServers(dir); !strings.Contains(got, "browser") {
+	if got := listMCPServers(dir, ""); !strings.Contains(got, "browser") {
 		t.Fatalf("Cursor MCP discovery missed server: %q", got)
 	}
 	if got := listCodingAgents(dir); !strings.Contains(got, "claude:ready") || !strings.Contains(got, "codex:ready") || !strings.Contains(got, "cursor:ready") {
@@ -646,7 +646,7 @@ func TestReadSuggestionsBoundedAndStale(t *testing.T) {
 
 	// six lines stored -> capped at 4 for the bar.
 	many := []string{"ADV|1️⃣ a", "ADV|2️⃣ b", "ADV|3️⃣ c", "ADV|4️⃣ d", "ADV|5️⃣ e", "ADV|6️⃣ f"}
-	if err := writeReportLines("sess-a", "/proj/a", many); err != nil {
+	if err := writeReportLines("sess-a", "/proj/a", many, "claude"); err != nil {
 		t.Fatal(err)
 	}
 	got := readSuggestions("sess-a")
@@ -678,12 +678,12 @@ func TestSuggestionSessionIsolation(t *testing.T) {
 
 	if err := writeSuggestionReport("sess-a", "/proj/a", []classifiedSuggestion{
 		{Level: AlertCaut, Text: "🔄 mTLS scenario loop — use /loop"},
-	}); err != nil {
+	}, "claude"); err != nil {
 		t.Fatal(err)
 	}
 	if err := writeSuggestionReport("sess-b", "/proj/b", []classifiedSuggestion{
 		{Level: AlertAdv, Text: "🔍 use graphify query"},
-	}); err != nil {
+	}, "claude"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -763,7 +763,7 @@ func TestMergeSuggestionsDedup(t *testing.T) {
 		{Level: AlertCaut, Text: "🔄 repeated mTLS runs — use /loop to batch them"},
 		{Level: AlertWarn, Text: "⚠️ Context at 91% — run /compact now"}, // note: not applyable
 	}
-	stored := mergeSuggestions("s", "/proj/a", run1)
+	stored := mergeSuggestions("s", "/proj/a", run1, "claude")
 	if len(stored) != 2 || countApplyable(stored) != 1 {
 		t.Fatalf("run1 stored=%d applyable=%d want 2/1", len(stored), countApplyable(stored))
 	}
@@ -774,7 +774,7 @@ func TestMergeSuggestionsDedup(t *testing.T) {
 		{Level: AlertAdv, Text: "🔍 use graphify query for architecture questions"},
 		{Level: AlertWarn, Text: "⚠️ Context at 93% — run /compact now"},
 	}
-	stored = mergeSuggestions("s", "/proj/a", run2)
+	stored = mergeSuggestions("s", "/proj/a", run2, "claude")
 	joined := strings.Join(rawTexts(stored), "\n")
 	if strings.Count(joined, "/loop") != 1 {
 		t.Fatalf("duplicate /loop lever must be muted:\n%s", joined)
@@ -789,7 +789,7 @@ func TestMergeSuggestionsDedup(t *testing.T) {
 	// run 3: only the duplicate again -> standing fixes survive, no new dup.
 	stored = mergeSuggestions("s", "/proj/a", []classifiedSuggestion{
 		{Level: AlertCaut, Text: "🔄 use /loop for the mTLS scenario loop"},
-	})
+	}, "claude")
 	joined = strings.Join(rawTexts(stored), "\n")
 	if strings.Count(joined, "/loop") != 1 || !strings.Contains(joined, "graphify") {
 		t.Fatalf("run3 merge wrong:\n%s", joined)
@@ -841,10 +841,10 @@ func TestResolveSession(t *testing.T) {
 
 	// two live sessions in different projects -> cwd picks the right one, and a
 	// third project gets NOTHING rather than someone else's session.
-	if err := writeReportLines("sess-a", "/proj/a", []string{"ADV|🅰️ a"}); err != nil {
+	if err := writeReportLines("sess-a", "/proj/a", []string{"ADV|🅰️ a"}, "claude"); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeReportLines("sess-b", "/proj/b", []string{"ADV|🅱️ b"}); err != nil {
+	if err := writeReportLines("sess-b", "/proj/b", []string{"ADV|🅱️ b"}, "claude"); err != nil {
 		t.Fatal(err)
 	}
 	if got := resolveSession("/proj/a"); got != "sess-a" {
@@ -1191,9 +1191,9 @@ func TestRunCleanupRemovesOnlyThisSession(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 
 	os.WriteFile(stateFile(), []byte(`{"five_h":53,"seven_d":9}`), 0o644)
-	writeReportLines("clean-session", "/proj/a", []string{"ADV|🧹 x"})
+	writeReportLines("clean-session", "/proj/a", []string{"ADV|🧹 x"}, "claude")
 	writeSnapshot("clean-session", cullySnapshot{Cwd: "/proj/a", Phase: "cruise"})
-	writeReportLines("other-session", "/proj/b", []string{"ADV|🅱️ keep"})
+	writeReportLines("other-session", "/proj/b", []string{"ADV|🅱️ keep"}, "claude")
 	writeSnapshot("other-session", cullySnapshot{Cwd: "/proj/b", Phase: "cruise"})
 	bumpCounter("clean-session")
 
@@ -1242,7 +1242,7 @@ func TestCullyDirConsolidatesState(t *testing.T) {
 func TestRemoveSuggestion(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	if err := writeReportLines("s", "/proj/a", []string{"🔍 one", "💰 two", "🔄 three"}); err != nil {
+	if err := writeReportLines("s", "/proj/a", []string{"🔍 one", "💰 two", "🔄 three"}, "claude"); err != nil {
 		t.Fatal(err)
 	}
 

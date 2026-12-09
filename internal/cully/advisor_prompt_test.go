@@ -106,7 +106,7 @@ func TestSuggestionsRequestPrintsGuardedRequestForNumberedFix(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_SESSION", "")
 	t.Setenv("CLAUDE_SESSION_ID", "")
-	if err := writeReportLines("sess-req", "/proj/a", []string{"ADV|🔌 Configure Graphify for this repo to cut repeated reads. https://github.com/safishamsi/graphify"}); err != nil {
+	if err := writeReportLines("sess-req", "/proj/a", []string{"ADV|🔌 Configure Graphify for this repo to cut repeated reads. https://github.com/safishamsi/graphify"}, "claude"); err != nil {
 		t.Fatal(err)
 	}
 	var out strings.Builder

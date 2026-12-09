@@ -32,7 +32,7 @@ printf 'SOURCE|MEMORY|checked\nCAUT|🔍 Narrow repeated searches.\nTOOLGAP: bro
 		t.Fatal(err)
 	}
 	session := "adapter-test"
-	if err := registerPane(session, root); err != nil {
+	if err := registerPane(session, root, "codex"); err != nil {
 		t.Fatal(err)
 	}
 	path := sessionSignalsFile(session)
@@ -68,7 +68,7 @@ printf 'SOURCE|MEMORY|checked\nCAUT|🔍 Narrow repeated searches.\nTOOLGAP: bro
 		t.Fatal(err)
 	}
 	const session = "unavailable-research"
-	if err := registerPane(session, root); err != nil {
+	if err := registerPane(session, root, "codex"); err != nil {
 		t.Fatal(err)
 	}
 	path := sessionSignalsFile(session)
@@ -95,7 +95,7 @@ func TestWorkerStartupFailureDoesNotBlameMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 	session := "startup-failure"
-	if err := registerPane(session, root); err != nil {
+	if err := registerPane(session, root, "codex"); err != nil {
 		t.Fatal(err)
 	}
 	path := sessionSignalsFile(session)
@@ -271,10 +271,10 @@ func TestExtendedAdviceDoesNotCrowdNativeStatusline(t *testing.T) {
 	for i := 0; i < maxReportLines; i++ {
 		lines = append(lines, fmt.Sprintf("ADV|Suggestion %d", i))
 	}
-	if err := writeReportLines("many", "/project", lines); err != nil {
+	if err := writeReportLines("many", "/project", lines, "claude"); err != nil {
 		t.Fatal(err)
 	}
-	if len(readSuggestions("many")) != 4 || len(readSuggestionsLimit("many", maxReportLines)) != 12 {
+	if len(readSuggestions("many")) != 4 || len(readSuggestionsLimit("many", maxReportLines, "")) != 12 {
 		t.Fatal("wrong native/full report limits")
 	}
 	if err := os.WriteFile(sessionReportFile("other"), []byte(`{"session":"many","lines":["ADV|wrong session"]}`), 0600); err != nil {
