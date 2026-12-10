@@ -283,8 +283,10 @@ func RunUI(w io.Writer, args []string) error {
 	// One process indexes at a time. If a curator already holds the lock, this page follows what it writes.
 	if release, ok := uiIndexerLock(); ok {
 		defer release()
+		m.indexerRole = "indexer"
 		go m.runIndexer(ctx)
 	} else {
+		m.indexerRole = "follower"
 		fmt.Fprintln(w, "A Cully curator is keeping the library up to date; this page shows its work.")
 		go m.followIndexer(ctx)
 	}

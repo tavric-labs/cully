@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.39.0
+
+- Show your words as you speak. While the microphone is listening, the text box fills in about every second and a half from what has been said so far, then the final pass replaces it when you stop. Text already in the box is kept, and a recording that catches nothing puts the box back as it was.
+- Make the Setup session-analysis panel live. It refreshes every few seconds and shows the session being analysed now, how many are done out of the total with a progress bar, how many are waiting, the rate over the last hour and the time left, a 24-hour chart of sessions analysed per hour, progress by agent, the sessions finished lately, any that could not be read and why, and the token budget used today. When nothing is running it says why: analysis is off, paused, at its limit, between checks, finished, or run by another Cully process.
+
 ## 0.38.2
 
 - Set up voice from a popup. Clicking the microphone before the speech model is installed now opens a **Set up voice** popup that explains the one-time download, lists the three steps (Python environment, faster-whisper, speech model) and shows a progress bar with how much of the model has arrived. When setup finishes, the popup closes itself and the microphone starts listening. Closing it early leaves setup running and the Speak button shows its progress, and a failed setup shows the reason with a **Try again** button.

@@ -735,7 +735,7 @@
     if (st.state === 'installing') poll();
   }
   // Records until you stop talking (or press the button again). Resolves with the audio, or null.
-  function voiceRecord(btn, onLevel) {
+  function voiceRecord(btn, onLevel, onPartial) {
     return new Promise(async (resolve, reject) => {
       let stream;
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { reject(new Error(e && e.name === 'NotAllowedError' ? 'Microphone access was refused. Allow it for this page and try again.' : 'No microphone found.')); return; }
@@ -749,13 +749,20 @@
       const buf = new Uint8Array(an.fftSize);
       const t0 = Date.now(); let spoke = false; let quietSince = 0; let done = false;
       const finish = (keep) => {
-        if (done) return; done = true; clearInterval(timer); document.removeEventListener('keydown', onKey);
+        if (done) return; done = true; clearInterval(timer); clearInterval(live); document.removeEventListener('keydown', onKey);
         rec.onstop = () => { stream.getTracks().forEach((t) => t.stop()); ctx.close().catch(() => {}); resolve(keep && chunks.length ? new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' }) : null); };
         if (rec.state !== 'inactive') rec.stop(); else rec.onstop();
       };
       const onKey = (e) => { if (e.key === 'Escape') finish(false); };
       document.addEventListener('keydown', onKey);
       btn.onclick = () => finish(true);
+      // Live words: every 1.5 s the audio so far goes for a quick pass, one at a time, so the text appears while you talk.
+      let inflight = false;
+      const live = setInterval(() => {
+        if (done || inflight || !onPartial || !spoke || !chunks.length) return;
+        inflight = true;
+        Promise.resolve(onPartial(new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' }))).catch(() => {}).finally(() => { inflight = false; });
+      }, 1500);
       const timer = setInterval(() => {
         an.getByteTimeDomainData(buf);
         let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
@@ -796,16 +803,23 @@
         return;
       }
       btn.disabled = false; btn.className = compact ? 'btn round mic rec' : 'btn mic rec'; btn.title = 'Listening. Click to stop.'; btn.replaceChildren(icon('stop'), word('Listening… click to stop'));
-      let blob;
-      try { blob = await voiceRecord(btn, (l) => { fillBar.style.width = Math.round(l * 100) + '%'; }); } catch (e) { toast(e.message, true); rest(); return; }
-      if (!blob) { toast('Nothing was recorded'); rest(); return; }
+      let blob; const before = ta.value.trim(); let finalAt = false;
+      const partial = async (b) => {
+        const res = await fetch('/api/voice/transcribe', { method: 'POST', credentials: 'same-origin', headers: { 'X-Cully-UI': '1', 'Content-Type': b.type || 'audio/webm' }, body: b });
+        const j = await res.json();
+        if (finalAt || !res.ok || !j.text) return;
+        ta.value = (before ? before + ' ' : '') + j.text; ta.dispatchEvent(new Event('input')); ta.scrollTop = ta.scrollHeight;
+      };
+      try { blob = await voiceRecord(btn, (l) => { fillBar.style.width = Math.round(l * 100) + '%'; }, partial); } catch (e) { toast(e.message, true); rest(); return; }
+      finalAt = true;
+      if (!blob) { ta.value = before; ta.dispatchEvent(new Event('input')); toast('Nothing was recorded'); rest(); return; }
       btn.disabled = true; btn.className = base; btn.title = 'Turning it into text…'; btn.replaceChildren(icon('refresh'), word('Turning it into text…'));
       try {
         const res = await fetch('/api/voice/transcribe', { method: 'POST', credentials: 'same-origin', headers: { 'X-Cully-UI': '1', 'Content-Type': blob.type || 'audio/webm' }, body: blob });
         const j = await res.json();
         if (!res.ok) throw new Error(j.error || 'Could not turn that recording into text. Try recording again.');
-        if (!j.text) { toast('I did not catch anything. Try again.'); rest(); return; }
-        ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + j.text; ta.dispatchEvent(new Event('input'));
+        if (!j.text) { ta.value = before; ta.dispatchEvent(new Event('input')); toast('I did not catch anything. Try again.'); rest(); return; }
+        ta.value = (before ? before + ' ' : '') + j.text; ta.dispatchEvent(new Event('input'));
         rest();
         if (auto.checked && !reviewFirst) form.requestSubmit(); else { ta.focus(); toast(reviewFirst ? 'Check it, then send it' : 'Check it, then start the task'); }
       } catch (e) { toast(e.message, true); rest(); }
@@ -3275,6 +3289,35 @@
     const poll = () => { if (S.route.name !== 'team') return; if (document.querySelector('#modal-root .modal')) { S.teamTimer = setTimeout(poll, 4000); return; } again(); };
     if (live) S.teamTimer = setTimeout(poll, 4000);
   }
+  // The live part of the analysis notice: where it is, what it is on now, how fast it goes and what it finished lately.
+  function anLive(st) {
+    const p = st.progress; if (!p) return null;
+    const total = Math.max(st.sessions, 1); const pct = Math.round((st.analyzed / total) * 100);
+    const bar = h('div', { class: 'an-bar wide', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(st.sessions), 'aria-valuenow': String(st.analyzed), 'aria-label': 'Sessions analysed' }, h('i', {}));
+    bar.firstChild.style.width = Math.max(pct, st.analyzed ? 1 : 0) + '%';
+    const eta = p.etaMinutes ? (p.etaMinutes >= 120 ? 'about ' + Math.round(p.etaMinutes / 60) + ' hours left' : 'about ' + p.etaMinutes + ' minutes left') : 'time left unknown yet';
+    const stat = (n, label) => h('div', { class: 'an-stat' }, h('b', {}, String(n)), h('span', { class: 'faint small' }, label));
+    const stats = h('div', { class: 'an-stats' }, stat(st.analyzed, 'analysed'), stat(st.pending, 'waiting'), stat(p.lastHour, 'in the last hour'), stat(eta.replace(' left', ''), p.etaMinutes ? 'left' : 'to finish'),
+      p.failed ? stat(p.failed, 'could not be read') : null);
+    const dot = h('span', { class: 'an-dot ' + p.state, 'aria-hidden': 'true' });
+    const head = h('div', { class: 'an-head' }, dot, h('b', {}, { running: 'Running', waiting: 'Between checks', limited: 'Resting at its limit', paused: 'Paused', off: 'Off', following: 'Running in another Cully process', done: 'Finished' }[p.state] || p.state), h('span', { class: 'faint small' }, p.reason));
+    const nowList = p.now.length ? h('div', { class: 'an-now' }, ...p.now.map((n) => h('div', { class: 'an-row' }, h('span', { class: 'an-spin', 'aria-hidden': 'true' }), h('span', { class: 'an-title' }, n.title), h('span', { class: 'faint small' }, n.agent + ' in ' + n.folder))))
+      : null;
+    // 24 hourly bars: the number analysed in each hour, oldest on the left.
+    const peak = Math.max(1, ...p.hourly.map((x) => x.n));
+    const chart = h('div', { class: 'an-chart', role: 'img', 'aria-label': 'Sessions analysed in each of the last 24 hours' }, ...p.hourly.map((x) => {
+      const col = h('i', { title: x.n + ' at ' + new Date(x.hour).toLocaleTimeString([], { hour: 'numeric' }) }); col.style.height = (x.n ? Math.max(6, Math.round((x.n / peak) * 100)) : 2) + '%'; if (!x.n) col.className = 'zero'; return col;
+    }));
+    const chartBox = h('div', { class: 'an-box' }, h('b', { class: 'small' }, 'Analysed per hour, last 24 hours'), chart, h('div', { class: 'an-axis faint small' }, h('span', {}, '24 hours ago'), h('span', {}, 'now')));
+    const harness = h('div', { class: 'an-box' }, h('b', { class: 'small' }, 'By agent'), ...p.byHarness.map((x) => {
+      const f = h('i', {}); f.style.width = Math.round((x.analyzed / Math.max(x.total, 1)) * 100) + '%';
+      return h('div', { class: 'an-hrow' }, h('span', { class: 'an-hname' }, x.agent), h('div', { class: 'an-bar mini' }, f), h('span', { class: 'faint small' }, x.analyzed + ' of ' + x.total));
+    }));
+    const recent = p.recent.length ? h('div', { class: 'an-box' }, h('b', { class: 'small' }, 'Finished lately'), ...p.recent.map((r) => h('div', { class: 'an-row' }, h('span', { class: 'an-title' }, r.title), h('span', { class: 'faint small' }, r.agent + (r.outcome ? ', ' + r.outcome : ''))))) : null;
+    const fails = p.failReasons && p.failReasons.length ? h('p', { class: 'faint small' }, 'Why some could not be read: ' + p.failReasons.map((x) => x.reason + ' (' + x.n + ')').join('; ')) : null;
+    const budget = p.dailyBudget ? h('p', { class: 'faint small' }, 'Tokens used today: ' + p.tokensToday.toLocaleString() + ' of ' + p.dailyBudget.toLocaleString() + (st.catchUp ? ' (the budget is skipped until every session is analysed)' : '')) : null;
+    return h('div', { class: 'an-live' }, head, h('div', { class: 'an-count' }, h('b', {}, st.analyzed + ' of ' + st.sessions), h('span', { class: 'faint small' }, ' sessions analysed, ' + pct + '%')), bar, stats, nowList, h('div', { class: 'an-grid' }, chartBox, harness), recent, fails, budget);
+  }
   // Shown on Agents and Background work while there is nothing to recommend yet: it says whether
   // analysis is on, how far it has got, and that the recommendations will land on this page.
   async function analysisNotice(what, haveItems) {
@@ -3294,8 +3337,10 @@
         const lift = st.catchUp ? h('p', { class: 'faint small' }, 'Finishing the first pass: the hourly limit and daily token budget are skipped until every session is analysed.')
           : h('button', { class: 'btn ghost small', title: 'Analysis uses more of your Claude or Codex plan until it is done', onclick: async (e) => { e.currentTarget.disabled = true; try { await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ catchUp: true }) }); toast('Analysis now runs without its hourly limit or token budget until it finishes.'); redraw(); } catch (err) { toast(err.message, true); e.currentTarget.disabled = false; } } }, icon('spark'), 'Finish faster, skip the limits');
         bar.firstChild.style.width = Math.round((Math.min(st.analyzed, need) / need) * 100) + '%';
+        const live = anLive(st);
+        const intro = h('p', { class: 'faint small' }, 'Your ' + what + ' recommendations will appear on this page once ' + need + ' are done; you can leave this page open or come back later.');
         kids.push(h('b', {}, st.setupDone ? 'Cully is analysing your sessions' : 'Setup is analysing your sessions'),
-          h('p', { class: 'faint small' }, st.analyzed + ' of ' + st.sessions + ' sessions analysed, about ' + (st.perHour || 30) + ' an hour. Your ' + what + ' recommendations will appear on this page once ' + need + ' are done; you can leave this page open or come back later.'), bar, lift);
+          ...(live ? [live, intro] : [h('p', { class: 'faint small' }, st.analyzed + ' of ' + st.sessions + ' sessions analysed, about ' + (st.perHour || 30) + ' an hour. Your ' + what + ' recommendations will appear on this page once ' + need + ' are done; you can leave this page open or come back later.'), bar]), lift);
       } else {
         kids.push(h('b', {}, 'Nothing new to recommend right now'),
           h('p', { class: 'faint small' }, 'Cully analysed ' + st.analyzed + ' sessions and has no other ' + what + ' to suggest beyond the ones you have already seen. It looks again every 12 hours once 5 more sessions are analysed (' + st.pending + ' still waiting), or press Ask Cully for ideas.'));
@@ -3304,7 +3349,7 @@
     };
     const redraw = async () => { try { draw(await api('/api/sessions/analysis')); } catch (_) { /* keep what is shown */ } };
     draw(first);
-    const t = setInterval(() => { if (!box.isConnected) { clearInterval(t); return; } redraw(); }, 10000);
+    const t = setInterval(() => { if (!box.isConnected) { clearInterval(t); return; } redraw(); }, 4000);
     return box;
   }
   const uiShort = (t, n) => (t.length > n ? t.slice(0, n) + '…' : t);

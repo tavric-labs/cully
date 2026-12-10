@@ -221,7 +221,9 @@ type uiManager struct {
 	index         *uiIndexFile
 	analyzedAt    []time.Time
 	anaPrio       map[string]bool // sessions the owner opened; analysed first (guarded by idxMu)
-	anaBusy       map[string]bool // sessions being analysed now (guarded by idxMu)
+	indexerRole   string          // "indexer" when this process runs the background analysis, "follower" when another one does
+
+	anaBusy map[string]bool // sessions being analysed now (guarded by idxMu)
 
 	policyMu     sync.Mutex
 	policy       uiPolicy
