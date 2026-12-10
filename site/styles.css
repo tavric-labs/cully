@@ -471,3 +471,5 @@ h1 em { color: #54926b; }
 .task-analysis{margin-top:2.5rem;padding:2rem;border:1px solid rgba(0,0,0,.12);border-radius:1.25rem;background:rgba(255,255,255,.5)}
 .task-analysis h3{margin:.5rem 0 1rem;font-size:1.5rem}
 .task-analysis ol{margin:0;padding-left:1.25rem;display:grid;gap:.6rem}
+
+.local-files{margin:1rem 0 0;padding-left:1.1rem;display:grid;gap:.45rem;font-size:.95em;opacity:.85}

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.37.1
+
+- Add the Tavric Labs contact email, admin@tavric-labs.net, to the website footer, the Team mode roadmap card and the product direction page.
+- Make the website say where local mode keeps your data: SQLite files on disk (`cully.db` for the UI and `memory.db` for notes), with keyword search and sqlite-vec recall by meaning from agent-supplied vectors, and correct the memory section, which described semantic recall as Mem0-only.
+
 ## 0.37.0
 
 - Rework the website homepage around the browser product: one task can span many sessions across Claude Code, Codex and Cursor, with a short explanation of how Cully reads a task first. Say plainly that Cully is a solo meta-harness today and that Team mode is a possible future direction, pursued only if community adoption shows a clear need.

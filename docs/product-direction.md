@@ -19,6 +19,8 @@ The local runtime around your coding agent. Understand session health, notice lo
 
 The following is a conditional product idea. Its development and launch depend on demonstrated adoption and community need.
 
+Tell us what you need on [GitHub issues](https://github.com/tavric-labs/cully/issues) or by email at [admin@tavric-labs.net](mailto:admin@tavric-labs.net).
+
 A project management harness runtime for people and AI agents building software together. Keep your team's agent work moving, whoever picks it up next. A task outlives any session, person or agent: its outcome, accountable person, attempts, decisions, checkpoint, review evidence and useful lessons remain connected. Members claim work and hand it off; a noncontributing maintainer accepts delivery and adopts explicitly published guidance. Private solo notes and journals remain separate.
 
 An experimental [coordination foundation](/team-workflows) exists in CLI/MCP with manual agent launch. It is technical groundwork, not a second launched product mode. It implements issuer-scoped OAuth identity, explicit project roles, atomic versioned claims, dependencies, board/inbox, checkpoints, reported review evidence and project lessons/playbooks. Managed execution and automatic learning remain planned.
