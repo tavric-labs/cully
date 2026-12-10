@@ -11,7 +11,7 @@ The [quickstart](/quickstart) starts Cully and connects your first agent. To con
 
 Pick your agent and use the URL printed by your server. Restart your agent after setup. In Codex, review and trust the Cully hooks in `/hooks` when prompted. For an OAuth-enabled HTTPS server, append `--oauth` and sign in using the steps below.
 
-Setup connects **memory and hooks**. To get the **health bar, advisor panel, loop detection, replay and handoff**, start the agent through the [Cully terminal](/terminal):
+The browser UI (`cully ui`) is the main task workspace: a task can hold several sessions and switch between supported harnesses. Setup connects native agents to **memory and hooks**. For a native CLI session with Cully’s **health bar, advisor panel, loop detection, replay and handoff**, use the optional [Cully terminal](/terminal):
 
 ```sh
 cully run claude
@@ -26,9 +26,13 @@ cully run my-agent   # any other agent on your PATH
 | Codex | `cully run codex` | Run `codex mcp login cully`. |
 | Cursor | `cully run cursor` (the `cursor-agent` CLI) | Use Cursor's MCP settings. |
 
-The Cursor editor itself is not a terminal program, so the Cully terminal wraps the `cursor-agent` CLI. The editor keeps Cully's hooks, command and MCP tools.
+The Cursor editor itself is not a terminal program, so the Cully terminal wraps the `cursor-agent` CLI. The editor can use its configured MCP tools and user command. Automatic terminal hooks activate only when the CLI runs through Cully; setup does not add runtime guidance to every native editor session.
 
 Prefer the agent's plugin marketplace? See [install as a plugin](/plugins). Use one route per agent.
+
+## Choose execution separately from installation
+
+`cully setup --agent codex --local` selects the Codex integration to install. It does not select the global execution default. Choose **Setup → Preferences → Behaviour → Default harness** for new browser tasks, advisors and other background AI work. One task can override that choice. Native commands such as `cully run claude` explicitly select the foreground harness; an advisor can execute on the global default while its report remains attached to the originating session. Auto retains the previous automatic selection rules.
 
 ## What setup installs
 
@@ -46,7 +50,7 @@ If the server uses OAuth, add `--oauth` to setup and sign in as shown in the tab
 
 ## Claude Code
 
-Run `cully setup --agent claude --mcp-url URL`, using the URL printed by your private stack or supplied by your team. Restart Claude Code, then start it with `cully run claude`. Analysis jobs use the shared background worker through the Claude CLI. The worker consults configured Cully memory read-only and can research a concrete tool or documentation gap. The foreground session owns durable handoff writes.
+Run `cully setup --agent claude --mcp-url URL`, using the URL printed by your private stack or supplied by your team. Restart Claude Code, then start it with `cully run claude`. Analysis jobs use the shared background worker through the global default harness when one is selected, or the originating Claude CLI in Auto. The worker consults configured Cully memory read-only and can research a concrete tool or documentation gap. The foreground session owns durable handoff writes.
 
 Cully installs no status line for Claude Code. Its own status line, settings and shortcuts are unchanged.
 
@@ -56,13 +60,13 @@ Run `cully setup --agent codex --mcp-url URL`, then restart Codex and start it w
 
 The terminal reads Codex's native footer from the rendered screen in memory, never a transcript, and shows its model, reasoning effort, context, tokens and quota in the Cully panel. Your Codex configuration file stays unchanged. Cost and cache usage are unavailable from Codex and are shown as such. Exiting the wrapper stops its Codex child. `cully run codex resume` restores a thread's saved metrics.
 
-The Codex wrapper also dispatches bounded session signals to the shared worker through an ephemeral Codex CLI process. Its findings are combined with immediate context and tool warnings. Worker availability never replaces those local checks.
+The Codex wrapper also dispatches bounded session signals to the shared worker. In Auto the analysis uses an ephemeral Codex process; an explicit global default selects its executor while preserving the Codex session’s report ownership. Its findings are combined with immediate context and tool warnings. Worker availability never replaces those local checks.
 
 ## Cursor
 
 Run `cully setup --agent cursor --mcp-url URL`, then restart Cursor. Start the CLI agent with `cully run cursor`. With an OAuth server, sign in from Cursor's MCP settings. User-level hooks on your laptop do not run in Cursor cloud agents. Connected cloud agents can still use the Cully MCP tools.
 
-Cursor's shell hook reports no exit code, so a failed Cursor command is not marked failed, and loop detection is weaker for Cursor. The continuity stop hook can dispatch coarse session metadata to the shared worker through `cursor-agent` print and ask mode. It does not read transcripts. Cursor has no native model, context or rate-limit feed for the terminal panel, so those rows show unavailable instead of waiting for an agent signal that will not arrive. Use Cursor's own UI for model and context.
+Cursor's shell hook reports no exit code, so a failed Cursor command is not marked failed, and loop detection is weaker for Cursor. The continuity stop hook can dispatch coarse session metadata to the shared worker. In Auto it uses Cursor print/ask mode; an explicit global default selects the background executor. Cursor’s alternate `agent` executable is detected when `cursor-agent` is unavailable. It does not read transcripts. Cursor has no native model, context or rate-limit feed for the terminal panel, so those rows show unavailable instead of waiting for an agent signal that will not arrive. Use Cursor's own UI for model and context.
 
 ## Any other agent
 

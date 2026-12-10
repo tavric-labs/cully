@@ -154,7 +154,15 @@ func (w *wizard) chooseMode() error {
 	if install == nil {
 		install = func(endpoint string) error { return InstallAgentsOnly(endpoint) }
 	}
-	if err := install(url); err != nil {
+	endpoint := url
+	if mode == "local" {
+		var err error
+		endpoint, err = setupLocalMCPEndpoint()
+		if err != nil {
+			return err
+		}
+	}
+	if err := install(endpoint); err != nil {
 		return err
 	}
 	w.e.RecordMode(mode, url)

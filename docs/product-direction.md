@@ -1,13 +1,15 @@
 ---
 title: Product vision
-description: Cully is the coding-agent harness runtime. Solo provides session intelligence and private memory. Team mode connects people and agents through tasks, handoffs, review and learning.
+description: Cully is a solo meta-harness for tasks across coding agents and sessions. Team mode is conditional on adoption and demonstrated community demand.
 ---
 
 # Product vision
 
-**The harness runtime for coding agents and software projects.**
+**The solo meta-harness for tasks that outlast an agent session.**
 
-Cully has two product modes around the coding agents people already use. They share the same CLI, terminal and services; these are workflows, not new `--solo` or `--team` setup flags.
+Cully focuses on one developer using the coding agents they already trust. A task can span multiple sessions and harnesses; Cully keeps its goal, context, checks and handoffs connected. The browser UI is the primary workspace, with a terminal wrapper available as an advanced option. There are no `--solo` or `--team` setup flags.
+
+**Solo is the product today. Team mode is a conditional future direction.** We will pursue it only if people adopt Cully and the community demonstrates a clear need for shared workflows. There is no promised Team launch date. Multi-machine private memory for one developer does not require Team mode.
 
 ## Solo mode
 
@@ -15,9 +17,11 @@ The local runtime around your coding agent. Understand session health, notice lo
 
 ## Team mode
 
+The following is a conditional product idea. Its development and launch depend on demonstrated adoption and community need.
+
 A project management harness runtime for people and AI agents building software together. Keep your team's agent work moving, whoever picks it up next. A task outlives any session, person or agent: its outcome, accountable person, attempts, decisions, checkpoint, review evidence and useful lessons remain connected. Members claim work and hand it off; a noncontributing maintainer accepts delivery and adopts explicitly published guidance. Private solo notes and journals remain separate.
 
-The first [team workflow](/team-workflows) uses CLI/MCP and manual agent launch. It implements issuer-scoped OAuth identity, explicit project roles, atomic versioned claims, dependencies, board/inbox, checkpoints, reported review evidence and project lessons/playbooks. Managed execution and automatic learning remain planned.
+An experimental [coordination foundation](/team-workflows) exists in CLI/MCP with manual agent launch. It is technical groundwork, not a second launched product mode. It implements issuer-scoped OAuth identity, explicit project roles, atomic versioned claims, dependencies, board/inbox, checkpoints, reported review evidence and project lessons/playbooks. Managed execution and automatic learning remain planned.
 
 The adoption hypothesis is that connected tasks reduce repeated investigation and explicit evidence improves review confidence. Validate those outcomes with real teams before claiming savings or fixing pricing. Measure handoff time, review waiting time, reopened tasks and lesson usefulness, with counts and limitations.
 
@@ -46,9 +50,6 @@ Terminal and hooks ──► Session journal ──► Session intelligence ─�
 | [Self mode](/memory-store) | One-machine memory in a SQLite file with no Docker (`cully setup --local`, `cully start`) |
 | Pre-tool guards | Warnings before large whole-file reads and repeated failing commands; see [guardrails](/guardrails) |
 | Project workflow hint | "You usually run checks after editing here" |
-| Team workspace through CLI/MCP | Authorized project roles, stable tasks, board/inbox, claims and selected checkpoints |
-| Task acceptance | Reported evidence for each criterion and revision/version-pinned maintainer approval |
-| Explicit project learning | Private drafts, publication/withdrawal and maintained source-linked playbooks |
 
 ## Next
 
@@ -93,7 +94,7 @@ The installed Cully skill guides agents to show the intended outcome, work items
 
 ## Team workspace target
 
-The [manual-launch workflow](/team-workflows) is the shipped Team slice. Existing private sessions and task links remain owner-scoped. Team work uses separate records and explicit authorization; Cully does not intercept model traffic.
+The [manual-launch workflow](/team-workflows) is an existing experimental foundation. A Team product remains conditional on demonstrated community demand. Existing private sessions and task links remain owner-scoped. Team work uses separate records and explicit authorization; Cully does not intercept model traffic.
 
 ### Demo and commercial validation
 

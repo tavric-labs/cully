@@ -766,3 +766,7 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 #toasts .toast-more { flex: none; border: 0; background: transparent; color: inherit; opacity: .75; font: inherit; font-size: var(--t-xs); text-decoration: underline; cursor: pointer; padding: 0 2px; }
 #toasts .toast-more:hover { opacity: 1; }
 #toasts .toast-msg.open ~ .toast-more { flex-basis: 100%; text-align: right; }
+
+.modechip { text-decoration: none; }
+.modechip b { font-weight: 650; color: var(--hd-ink); }
+.modechip .sub { opacity: .7; }

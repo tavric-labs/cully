@@ -5,7 +5,7 @@ description: A one-page tour of cully ui, from the first task to the board, sess
 
 # Getting started with the browser page
 
-`cully ui` is a web page on your own computer. You describe a job, Cully starts a coding agent (Claude Code, Codex or Cursor) on its own copy of your repository, and you follow, steer and review the work from the page. This page walks through it once, in the order a new person meets things. The full reference is [The browser UI](/ui).
+`cully ui` is a web page on your own computer. You describe a task, Cully starts a coding agent (Claude Code, Codex or Cursor) on its own copy of your repository, and you follow, steer and review the work from the page. This page walks through it once, in the order a new person meets things. The full reference is [The browser UI](/ui).
 
 ## 1. Start it
 
@@ -21,7 +21,7 @@ If you start your agent with `cully run --ui claude` (or `codex`, `cursor`), Cul
 
 What you need:
 
-- At least one coding tool installed and working in a terminal: Claude Code (`claude`), Codex (`codex`) or Cursor (`cursor-agent`). If only one is installed, the page uses it and names it next to the task box. If none is found, the task box says so.
+- At least one coding tool installed and working in a terminal: Claude Code (`claude`), Codex (`codex`) or Cursor (`cursor-agent`). The task box shows the global default and lets you override it for that task. With Auto selected, Cully detects an installed harness; an unavailable explicit choice is reported. If none is found, the task box says so.
 - A git repository is best. In a folder with no git, the agent works directly in the folder (there is no separate branch), and Cully takes snapshots you can go back to. A brand-new repository with no commits works too: the agent's branch starts empty, so its diff is everything it creates.
 - Browser access and coding-agent credentials are separate. Claude uses a subscription pool (`--tokens FILE`) or API credentials from the environment, otherwise its CLI login (`claude auth login`). See [Claude credentials](/ui#claude-credentials-subscription-vs-api).
 
@@ -29,7 +29,9 @@ If the page says **Signed out**, your browser has not opened the full link yet (
 
 ## 2. The first screen
 
-The first screen is the task box: "What should we do?". Type a job in plain words, press **Ctrl+Enter** (or the arrow button), and a task starts. Everything else on the page is optional.
+The first screen is **Tasks**, with List and Board views. Choose **New task** to open "What should we do?". Type a task in plain words and press **Ctrl+Enter** (or the arrow button) to start it.
+
+A [task](/tasks) is the work you want finished. A session is one agent conversation or run inside that work. One task can contain several sessions across Claude Code, Codex and Cursor; its goal, recorded checks and handoffs help the next run continue.
 
 A banner may say that Setup is not finished. Setup is optional: it links shared rules and skills into your coding tools and picks where Cully keeps its memory. You can start a task without it, and come back through **Setup**.
 
@@ -41,7 +43,7 @@ A banner may say that Setup is not finished. Setup is optional: it links shared 
 
 Cully gathers context (your last saved session summary and what git says has changed), makes a worktree (a second copy of the repository on its own branch, so your files stay untouched), and starts the agent there. A failed preparation step is shown and skipped; it never blocks the agent.
 
-The task window opens. You can type to talk to the agent while it works. **Enter** sends a message now; **Alt+Enter** holds it until the agent finishes its current turn. Messages waiting for their turn are on the **Queue** tab. Codex and Cursor cannot take a message in the middle of a turn: yours waits and goes out when the turn ends. **Stop** ends the task; what it did stays on its branch.
+The task window opens. You can type to talk to the agent while it works. **Enter** sends a message now; **Alt+Enter** holds it until the agent finishes its current turn. Messages waiting for their turn are on the **Queue** tab. The current Codex and Cursor adapters queue messages sent in the middle of a turn: yours waits and goes out when the turn ends. **Stop** ends the task; what it did stays on its branch.
 
 ### Choosing a recipe
 
@@ -61,14 +63,14 @@ Each recipe shows a badge: **Strong**, **Mixed** or **Weak evidence**. It says h
 
 **Done when** is how you will know the task is finished, one check per line, for example `the login test passes`. Some recipes require it (Best of N, Factory). With it, Cully compares the finished work with your lines and sends the agent back for up to three rounds if they are not met. **Keep these checks hidden from the agent** means the agent only hears what is still missing, so it cannot write code that merely satisfies a check it has seen.
 
-Under **Options** you can also turn on **Context**, **Recall** (what Cully remembers about similar work, which needs the Cully MCP signed in), **Scout** (a web search for current practice), **Keep going until checked**, a dollar or turn limit, and voice input.
+Under **Options** you can also turn on **Context**, **Recall** (what Cully remembers about similar work, which needs the Cully MCP signed in), **Scout** (a web search for current practice), **Keep going until checked**, a dollar or turn limit, and voice input. Preparation is optional; the agent still needs to run the project’s checks and you review the result.
 
 ### Which tool runs it
 
-If more than one of Claude Code, Codex and Cursor is installed, a small menu next to the task box chooses which runs the task. A tool that has run out of tokens is hidden with a note saying when it is back. Every recipe works with all three tools, with these limits:
+**Setup → Preferences → Behaviour → Default harness** saves one choice for new tasks, named agents and background AI work. The menu next to the task box shows that default and can override it for this task. Choose **Use global default** to inherit again. After starting or queuing the task, the next new task returns to the global default. Changing the default leaves running and resumed work on its existing harness. A tool that has run out of tokens is hidden with a note saying when it is back. Every recipe works with all three tools, with these limits:
 
-- Claude Code and Codex show an approval card before a risky action. **Cursor never asks**: its plan mode is read only, and its edit mode runs inside Cursor's own sandbox with no cards, so use Plan only when you want a guarantee that nothing changes.
-- The check that compares work with **Done when** runs on Claude, so it needs Claude to be installed.
+- Claude Code and Codex show an approval card before a risky action. **Cursor does not use per-tool permission cards here**: its plan mode is read only and edit mode uses Cursor’s native sandbox. Choose Plan only for an intentionally read-only run.
+- The check that compares work with **Done when** uses the configured global harness default. Eval-case judges have their own setting.
 - Cursor does not report token use, limits or context size, so those numbers are missing for Cursor tasks.
 
 ## 4. Approvals
@@ -79,7 +81,7 @@ When an agent wants to do something it is not already allowed to (a command such
 - **Allow for this task** lets the same exact call through again for the rest of the task. It is not offered for high-risk calls.
 - **Deny** (press `n` or `Esc`) refuses it and the agent carries on without it.
 
-No answer for ten minutes counts as Deny. The **Needs you** button in the header lists every task waiting on you.
+No answer for ten minutes counts as Deny. The header’s **Inbox** collects permissions, questions and proposed changes that need you.
 
 ## 5. Queue and the board
 
@@ -93,9 +95,13 @@ Open a finished task and use its tabs:
 
 - **Changes** shows the whole change against the commit the task started from, and the snapshots Cully took after each turn that changed something. **Revert files to here** puts the files back (stop the task first).
 - **Summary** shows what the task did, step by step, with a handoff: a short summary of where the task stands, so you or another agent can carry on. **Copy for another agent** copies it, and **Continue in a new task** starts from it, which you can edit first.
-- **Calls** and **Graph** show every tool the agent used.
+- **Graph** shows the observed task flow, tool calls, checks and handoffs. **Task details** also opens the Summary, Checkpoints and Changes views.
 
 The task's branch is named `cully/<title>-<id>`. Cully does not merge it for you: review the changes, then merge or cherry-pick the branch with git like any other.
+
+### Carry the same task into another session
+
+Use **Continue** or **Reopen and continue** on a saved task. To move a running task to another harness, open **More → Switch harness** (or its harness chip). Cully prepares a handoff and starts a run in the same worktree and branch; the earlier run stays visible and read only. The task’s session list records which harness did each part. This carries task context, not the provider’s hidden conversation state. See [Tasks across sessions and harnesses](/tasks).
 
 ## 7. Sessions
 
@@ -109,10 +115,16 @@ Open **Insights** in the top bar.
 
 - **Overview** shows what needs your attention, what is running, token savings and usage limits.
 - **Savings** shows tokens Cully estimates it saved, for example by skipping repeated analysis or answering from memory. It is empty until there is something to count.
-- **Advisor** reviews an agent's work and gives up to three pieces of advice you can send to the agent or dismiss. It uses Claude, and is limited to six requests an hour.
+- **Advisor** reviews an agent's work and gives up to three pieces of advice you can send to the agent or dismiss. It uses the global default when you selected one; automatic selection uses an installed harness. Live session analysis is limited to six requests an hour.
 - **Background work** lists everything that runs by itself, including scheduled jobs: fixed commands such as running the tests.
 
-Memory: with no Cully MCP connected, Cully runs in **local mode** and keeps everything in a SQLite file on this computer. That works with nothing to install, but recall is by keyword only, so agents may be given more context than they need. Connect the Cully MCP from the header's Status button to get smarter recall that uses fewer tokens. See [One machine or many?](/choose-a-mode).
+Memory: without a hosted `--mcp-url`, the UI embeds a local MCP memory service. UI state lives in `cully.db`; durable notes live in `memory.db`. Local session lookup uses keywords, and memory tools can recall by meaning when the agent supplies compatible embeddings. A hosted MCP deployment can keep your private notes available across machines. These are storage choices for your solo work, not Team mode. See [Memory store](/memory-store) and [One machine or many?](/choose-a-mode).
+
+## Personal agents, setup and settings
+
+**Agents** creates reusable personal workers with a role, instructions, tools and an optional schedule. You approve a draft before it runs. You can ask one from a task with `@name`, review its answer and inspect its evals. This is part of solo Cully, not a shared Team workspace.
+
+**Setup** contains the setup checklist, Harness inspection, Improve Cully and Preferences. Use **Harness** to inspect configured agents, connected servers and tools; use **Improve Cully** to inspect evaluations and review proposals before accepting a change. The [full UI reference](/ui#find-a-feature) maps every area to its instructions.
 
 ## 9. Shortcuts and help
 

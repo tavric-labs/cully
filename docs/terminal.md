@@ -46,6 +46,14 @@ Cully forwards native errors too: a subcommand unsupported by the installed agen
 
 Interactive panel requirements: a terminal at least 20 columns by 8 rows, macOS or Linux. Exiting the panel stops the agent's process group.
 
+## Tasks, sessions and the default harness
+
+A task is the outcome you want; a session is one run of a coding agent. In the browser UI, Cully keeps a task record across sessions and can hand it from Claude Code to Codex or Cursor in the same worktree. Goals, checks, checkpoints, summaries and handoff context help the next session continue the work. See [tasks in the browser](/ui#tasks-that-outlast-the-page).
+
+For terminal work, `cully task "Fix the login flow"` sets an accepted local task title for this session. The agent links it to durable memory with `cully_session` and saves a concise result through `cully_log`; `cully handoff --print` summarizes live verification and Git state. These commands do not silently merge unrelated native conversations into a browser task.
+
+**Default harness** in browser Preferences selects the executor for new browser tasks and background AI work. `cully run codex` still explicitly launches Codex in the foreground. A background advisor may use another selected harness, but its signals, report and task context stay attached to the original session. Changing the default does not switch a running foreground process.
+
 ## Sessions
 
 A sidebar down the left edge of the window lists the named sessions running in that window. It is opt-in: start with `cully run --sidebar AGENT` (or set `CULLY_SIDEBAR=1`). Click **+ New** to start another session of the same agent, click a name to switch to it, and click **Rename** then type a name and press Enter. Each session keeps its own agent process, input and scroll position, so switching back returns you to where you were. Sessions belong to the window: closing it ends them, and nothing runs in the background. The sidebar hides itself in windows narrower than 60 columns.
@@ -103,6 +111,27 @@ All agents get the health bar, harness overview, check and edit state, loops, Gi
 | Other agents | Process and Git state only, until it has an adapter | None needed |
 
 Cost and cache values are shown only when an agent reports them. Cully never invents them.
+
+## Command map
+
+Run `cully help --all` for the complete command list. These commands complement the live panel:
+
+| Command | Use |
+| --- | --- |
+| `cully status [directory]` / `cully suggestions` | Inspect measured session health, daemon status and pending advice. |
+| `cully task [NAME]` / `cully task --clear` | Show, set or clear this session’s accepted task title; the agent separately links/unlinks it through MCP. |
+| `cully timeline --cwd DIR` / `cully replay --instant` | Inspect the journal; replay also supports `--files`, `--steps`, `--json` and `--html [FILE]`. |
+| `cully rescue --no-ai` | Read local recovery evidence without a model call; omit `--no-ai` to request model-backed diagnosis, or select an executor with `--agent`. |
+| `cully handoff --print` | Print a handoff without launching another terminal. `cully handoff AGENT` is an interactive user action. |
+| `cully apply 1 --dry-run` | Preview a numbered setup suggestion before applying it. |
+| `cully harness --cwd DIR` | Audit setup and supported local history; unavailable measurements stay unavailable. |
+| `cully eval` / `cully improve` | Evaluate Cully and review proposed changes; these are separate from a task’s own tests. |
+| `cully impact` / `cully savings` | Inspect observed activity and estimated token effects; see [measurement limits](/token-impact). |
+| `cully jobs` / `cully jobs run NAME` | List or explicitly run configured scheduled commands. See [scheduled jobs](/scheduled-jobs). |
+| `cully curator --once` | Refresh session names and task titles without leaving the browser open; see [the library curator](/ui#keeping-the-library-current-without-the-page-open). |
+| `cully ui url` / `cully ui status` / `cully ui code` | Find browser servers and their sign-in controls. Treat the printed access code as private. |
+
+Commands that read a session cannot invent one: start through `cully run` and make a real tool call first. A configured connection, a live daemon and a working per-agent signal feed are separate checks.
 
 ## What the terminal records
 

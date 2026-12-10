@@ -36,6 +36,11 @@ func (m *uiManager) defaultTaskHarness() string {
 	if h := defaultHarness(); h != "" {
 		return h
 	}
+	// Subscription tokens only sign in Claude Code, so a server started with a
+	// token file defaults to Claude until a default is chosen explicitly.
+	if m.cfg.Tokens.count() > 0 {
+		return "claude"
+	}
 	if len(m.launchAgents) == 0 && m.cfg.ClaudeBin != "" {
 		return "claude"
 	}

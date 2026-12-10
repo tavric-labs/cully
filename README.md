@@ -4,11 +4,11 @@
 
 # Cully
 
-**A self-improving harness for coding agents and software projects.**
+**A solo meta-harness for coding agents, tasks and private context.**
 
 [Website](https://cully.net) · [Documentation](https://docs.cully.net)
 
-Cully runs Claude Code, Codex, Cursor and other coding agents from one browser UI, adding session health, advisor guidance, private project memory and shared team workflows. Each agent keeps its own reasoning and tools; Cully supplies the session around it. It also scores itself every five hours and proposes fixes, which it writes only after you approve them.
+Cully runs Claude Code, Codex, Cursor and other coding agents from one browser UI, keeping a task connected across sessions with session health, advisor guidance and private project memory. Each agent keeps its own reasoning and tools; Cully supplies the session around it. It also scores itself every five hours and proposes fixes, which it writes only after you approve them.
 
 ## Why Cully
 
@@ -67,12 +67,13 @@ cully update --check   # check for a newer CLI
 
 Signals depend on the agent's integrations. Token figures are estimates, not billing totals or proof of savings. See [current capabilities](https://docs.cully.net/capabilities).
 
-## Solo and Team
+## One task, several sessions
 
-- **[Solo](https://docs.cully.net/solo):** a coding-agent harness runtime with session guidance, replay and private owner-scoped memory.
-- **[Team](https://docs.cully.net/team-workflows):** a project management harness runtime for people and AI agents, with shared tasks, checkpoints, independent review and explicitly published lessons. Requires OAuth and project membership; agents launch manually.
+A task is the piece of work you want finished; a session is one agent's attempt to move it forward. A browser task can continue across multiple Claude Code, Codex and Cursor sessions. Cully keeps its goal, workspace, checks and handoff connected, while memory, the advisor and optional verification loops help you work through it. [Follow a task across sessions](https://docs.cully.net/tasks).
 
-Both use the same CLI. Private notes and local journals stay separate from shared project records.
+## Solo today; Team only if the community needs it
+
+Cully's product focus is the **solo meta-harness**. Team mode is a possible future product, conditional on real adoption and a clear community need for shared workflows. It has no promised launch date. Existing experimental CLI/MCP coordination APIs are documented for technical evaluation; they are not a commitment to launch Team mode. [Product direction](https://docs.cully.net/product-direction) explains the distinction. Private memory across your own machines remains a Solo use case.
 
 ## Privacy
 

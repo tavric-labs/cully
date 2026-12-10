@@ -5,21 +5,22 @@ description: Session intelligence, private memory, recovery and an evidence-base
 
 # Cully docs
 
-**Session intelligence. Private memory. A better harness.**
+**One task. Several sessions. A solo meta-harness.**
 
 Cully gives your coding agents a wider view of the work: live session health, loop detection, private recall, recovery and an evaluation loop that proposes improvements you approve. Run Claude Code, Codex, Cursor or another agent from the same browser UI (`cully ui`). Each agent keeps its own reasoning, model and tools.
 
 Cully observes the session, keeps useful context between agents, shows what was checked, and helps you recover when work stalls. It evaluates its setup and guidance every five hours, turns failing checks into proposals, and lets you inspect the results after an approved change.
 
-Use it on your own machine or as an individual contributor on shared infrastructure. Saved memory stays private to your identity. Solo and IC describe those uses; there is no mode flag. Existing [Team workflows](/team-workflows) separately coordinate project tasks, checkpoints, review and explicitly shared lessons.
+Use it on your own machine or as an individual contributor on shared infrastructure. Saved memory stays private to your identity. Solo and IC describe those uses; there is no mode flag. Team mode is a conditional future product: it will be pursued only if real adoption and community feedback demonstrate a clear need. Existing [experimental coordination APIs](/team-workflows) are technical foundations, not a promised Team launch.
 
-Works across agents. Learns across sessions.
+A [task](/tasks) is the work you want finished. A session is one agent run. Cully keeps browser tasks connected across Claude Code, Codex and Cursor sessions, with goals, workspace state, checks, memory and handoff context. Each agent keeps its own reasoning and tools.
 
 ## Start here
 
 | What you want to do | Guide |
 | --- | --- |
 | Install Cully and run your first agent | [Quickstart](/quickstart) |
+| Carry a task across sessions and harnesses | [Tasks and sessions](/tasks) |
 | Decide between one machine and many | [One machine or many?](/choose-a-mode) |
 | Finish setup in the browser UI | [Set up Cully](/setup) |
 | Audit instructions, skills, hooks and memory setup | [Audit your harness](/harness) |
@@ -33,7 +34,6 @@ Works across agents. Learns across sessions.
 | Review and approve what Cully proposes for itself | [Let Cully improve itself](/self-improvement) |
 | Know what is built and what is planned | [Current capabilities](/capabilities) |
 | Share infrastructure while keeping each contributor's memory private | [Contributor deployment](/team-deployment) |
-| Coordinate project tasks, handoffs and review | [Team workflows](/team-workflows) |
 
 ## Core concepts
 
@@ -51,7 +51,6 @@ Works across agents. Learns across sessions.
 | [Private memory](/memory) | Decisions, attempts, results and session links that outlive the conversation |
 | [Agent integration](/agents) | How Claude Code, Codex, Cursor and others connect |
 | [Install as a plugin](/plugins) | Add Cully's hooks and skill from an agent's plugin marketplace |
-| [Team workspace](/team-workflows) | Project roles, task ownership, portable checkpoints, review and explicitly published lessons |
 
 ## Run Cully
 
@@ -67,6 +66,6 @@ Solo's default stack runs on your laptop with one stable owner and no sign-in. S
 
 For project work, see [development](/development), the [roadmap](/roadmap) and the [changelog](https://github.com/tavric-labs/cully/blob/main/CHANGELOG.md).
 
-## Work across people and agents
+## Solo first, with a demand-led roadmap
 
-Cully already supports [Team workflows](/team-workflows): project access, task ownership, portable checkpoints, review evidence and explicitly published lessons. Private notes remain separate. Broader Team enhancements are planned; see [product direction](/product-direction).
+Cully is built for an individual developer working across agents and sessions. Team mode is a future possibility only if adoption and community demand justify it. The [experimental Team reference](/team-workflows) documents existing technical foundations separately from the current product focus. See [product direction](/product-direction).

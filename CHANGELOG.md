@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.37.0
+
+- Rework the website homepage around the browser product: one task can span many sessions across Claude Code, Codex and Cursor, with a short explanation of how Cully reads a task first. Say plainly that Cully is a solo meta-harness today and that Team mode is a possible future direction, pursued only if community adoption shows a clear need.
+- Audit the documentation against the UI screens, terminal commands and setup: correct the UI tour's first screen and stale storage and harness descriptions, document local setup paths, and note that hosted-memory exact-call saves run on Claude only, with a guard so a Codex or Cursor default no longer silently launches Claude for them.
+- Show how agents sign in and the default harness in a chip at the top right of the browser UI (Subscription, API key or CLI login, plus Claude Code, Codex or Cursor), linked to Preferences. When `cully ui` starts with a subscription token file and no default harness has been chosen, tasks and background work default to Claude Code, because the tokens only sign in Claude; an explicit default still wins.
+
 ## 0.36.0
 
 - Stabilize release checks by waiting for scheduled-job workers before restoring the test clock and isolating setup tests from cached harness-version probes.

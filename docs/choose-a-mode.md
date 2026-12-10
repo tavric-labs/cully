@@ -5,7 +5,7 @@ description: Choose local mode for a single machine or MCP mode for many machine
 
 # One machine or many?
 
-Cully keeps your notes and recall in one of two ways. Pick by how many machines you work on.
+Cully is a solo meta-harness. It keeps your private notes and recall in one of two ways; pick by how many machines you work on. Hosted memory across your own machines is separate from a shared Team product. Team mode is a conditional future direction, driven by adoption and a clear community need; see [product direction](/product-direction).
 
 The browser Setup page and `cully setup` wizard described in [Set up Cully](/setup) ask which mode you want. The design is in the [memory modes design](https://github.com/tavric-labs/cully/blob/main/docs/superpowers/specs/2026-11-26-memory-modes-design.md).
 
@@ -15,10 +15,10 @@ Cully calls them **self mode** (also "local mode": one machine, SQLite) and **ho
 
 | | Self mode | Hosted mode |
 | --- | --- | --- |
-| Where memory lives | On this machine, under `~/.cully/` (the browser UI keeps its data in one SQLite file, `cully.db`) | In PostgreSQL behind the Cully MCP, shared by every machine you sign in from |
+| Where memory lives | Private memory in `~/.cully/memory.db`; browser/task settings in `cully.db` under the Cully state directory (normally `~/.claude/cully-logs/`, or `CULLY_STATE_DIR`) | In PostgreSQL behind the Cully MCP, shared by every machine you sign in from |
 | Recall quality | Recency and keyword (SQLite FTS5, no model call), and by meaning with sqlite-vec when your agent supplies embeddings (`cully mcp serve`, see [Memory store](/memory-store)). Agents may read more context and use more tokens | Semantic recall through Mem0, checked against your live records |
 | What you deploy | Nothing. `cully setup --local` registers `cully mcp serve` (stdio, SQLite) in your agents; `cully start` embeds the same service in the UI. No Docker, Postgres or Mem0 | The MCP service, the Cully service, PostgreSQL and Mem0 |
-| Who it is for | One person on a single machine | One person on many VMs, shared machines and a laptop, or a team where each person keeps private notes |
+| Who it is for | One person on a single machine | One person on multiple VMs and a laptop; an authenticated deployment can also isolate each contributor’s private notes |
 | Effort | Lowest: install and set up | Higher: deploy and operate the services once |
 | Works offline | Yes | Needs a reachable, signed-in MCP |
 
@@ -26,7 +26,7 @@ Cully calls them **self mode** (also "local mode": one machine, SQLite) and **ho
 
 **You work on one machine.** Local mode is enough. Your sessions, notes and handoffs stay on that machine, and nothing needs deploying.
 
-**You work on many machines.** If you move between several VMs, shared machines and a local laptop, use MCP mode. It is the preferred way if you can deploy it, because it is more efficient:
+**You work on many machines.** If you move between several VMs, shared machines and a local laptop, consider MCP mode if you can operate the services:
 
 - One shared memory and recall across every machine. A decision saved on a VM is found from your laptop.
 - Semantic recall through Mem0, so an agent retrieves only what is relevant instead of re-reading recent notes.
@@ -45,7 +45,7 @@ Deploy four things:
 
 ## Switching later
 
-- **Local to MCP.** `cully mcp add --url URL --oauth` registers an MCP, and after you sign in MCP mode is available.
+- **Local to MCP.** `cully mcp add --agent AGENT --url URL --oauth` registers an MCP. If that agent already has a different `cully` entry, first review and edit it explicitly; Cully refuses to overwrite it. Restart the agent and sign in when required.
 - **Keeping your local notes.** The design is that a reconciliation job pushes local notes to the MCP with an idempotency key, so a retry or a second machine never duplicates a note, and asks before deleting any local copy. This is designed but not built yet: the design document states that nothing in it is built. Do not rely on automatic note migration until it ships.
 - **MCP to local.** Syncing in that direction is a stated non-goal.
 

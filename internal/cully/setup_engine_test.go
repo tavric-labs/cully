@@ -2,6 +2,7 @@ package cully
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -331,9 +332,15 @@ func TestSetupModeValidationAndRegistration(t *testing.T) {
 	if err != nil || st.Mode != "local" {
 		t.Fatalf("local: %+v %v", st, err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(ConfigDir(), ".claude.json")); strings.Contains(string(b), "mcpServers") {
-		t.Fatal("local mode registered an MCP server")
+	assertLocalSetupMCP(t)
+	if _, err := e.SetMode("local", ""); err != nil {
+		t.Fatalf("repeated local setup: %v", err)
 	}
+	if _, err := e.SetMode("mcp", "https://mcp.example.com/mcp"); err == nil {
+		t.Fatal("replaced local memory without an explicit config change")
+	}
+	m, _ = setupFixture(t)
+	e = newSetupEngine(m)
 	st, err = e.SetMode("mcp", "https://mcp.example.com/mcp")
 	if err != nil || st.Mode != "mcp" {
 		t.Fatalf("mcp: %+v %v", st, err)
@@ -742,5 +749,51 @@ func TestCatchUpLiftsAnalysisLimitsAndClearsItself(t *testing.T) {
 	m.setAnalysis(false)
 	if m.catchingUp() {
 		t.Fatal("turning analysis off must end catch-up")
+	}
+}
+
+// Check all supported transport formats without starting the registered program.
+func assertLocalSetupMCP(t *testing.T) {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, agent := range []string{"claude", "codex", "cursor"} {
+		spec, _ := lookupAgentSpec(agent)
+		path, err := spec.MCPPath()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("%s local MCP: %v", agent, err)
+		}
+		if !strings.Contains(string(b), exe) || !strings.Contains(string(b), `"mcp"`) || !strings.Contains(string(b), `"serve"`) || strings.Contains(string(b), `"url"`) {
+			t.Fatalf("%s does not register local stdio memory: %s", agent, b)
+		}
+	}
+}
+
+func TestSetupLocalPreservesExistingMCPAndReportsRegistrationErrors(t *testing.T) {
+	for _, body := range []string{`{"mcpServers":{"cully":{"url":"https://existing.example/mcp"},"other":{"command":"other-tool"}}}`, `{invalid-json}`} {
+		t.Run(body[:1]+fmt.Sprint(len(body)), func(t *testing.T) {
+			m, _ := setupFixture(t)
+			path := filepath.Join(ConfigDir(), ".claude.json")
+			if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+				t.Fatal(err)
+			}
+			e := newSetupEngine(m)
+			if _, err := e.SetMode("local", ""); err == nil {
+				t.Fatal("failed registration reported success")
+			}
+			if e.State().Mode != "" {
+				t.Fatal("failed registration stored the mode")
+			}
+			got, _ := os.ReadFile(path)
+			if string(got) != body {
+				t.Fatal("changed existing or malformed user config")
+			}
+		})
 	}
 }

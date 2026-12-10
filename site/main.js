@@ -250,3 +250,34 @@ document.getElementById('share-testimonial')?.addEventListener('submit', async e
     button.disabled = false
   }
 })
+
+
+// The homepage example demonstrates one task across sessions. It does not start an agent.
+const taskSessions = {
+  claude: { name: 'Claude Code', symbol: '✳', stage: 'Session 1 · Investigate the cause', status: 'Handoff ready', summary: 'The return URL is lost after sign-in. I traced the redirect path and left the relevant files and a proposed regression check for the next session.', label: 'HANDOFF', evidence: 'Cause, files and next step preserved', command: 'auth/redirect.go → validate the return URL' },
+  codex: { name: 'Codex', symbol: '◈', stage: 'Session 2 · Implement the fix', status: 'Check next', summary: 'The previous session traced the redirect loop. I’m using that handoff to fix the return URL and add a regression test.', label: 'VERIFICATION', evidence: 'Run the login regression test', command: 'go test ./auth/...' },
+  cursor: { name: 'Cursor', symbol: '▰', stage: 'Session 3 · Review and finish', status: 'Review changes', summary: 'The fix and regression check are in place. I’m reviewing the changes against the original goal and preparing the task summary.', label: 'TASK OUTCOME', evidence: 'Review the result against “Done when”', command: 'Changes + checks + remaining limits' }
+}
+const sessionTabs = [...document.querySelectorAll('[data-demo-session]')]
+function showTaskSession(button) {
+  const session = taskSessions[button.dataset.demoSession]
+  if (!session) return
+  sessionTabs.forEach(tab => { const selected = tab === button; tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1 })
+  const panel = document.getElementById('demo-session')
+  panel.setAttribute('aria-labelledby', button.id)
+  for (const [key, value] of Object.entries({ agent: session.name, symbol: session.symbol, stage: session.stage, status: session.status, summary: session.summary, 'evidence-label': session.label, evidence: session.evidence, command: session.command })) {
+    panel.querySelector('[data-demo-' + key + ']').textContent = value
+  }
+}
+sessionTabs.forEach((button, index) => {
+  button.addEventListener('click', () => showTaskSession(button))
+  button.addEventListener('keydown', event => {
+    let next
+    if (event.key === 'ArrowRight') next = (index + 1) % sessionTabs.length
+    if (event.key === 'ArrowLeft') next = (index - 1 + sessionTabs.length) % sessionTabs.length
+    if (event.key === 'Home') next = 0
+    if (event.key === 'End') next = sessionTabs.length - 1
+    if (next === undefined) return
+    event.preventDefault(); showTaskSession(sessionTabs[next]); sessionTabs[next].focus()
+  })
+})

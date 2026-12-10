@@ -1,6 +1,6 @@
 ---
 title: The browser UI
-description: Give Cully a task, let it spawn agents on your tokens, talk to them, and see the Cully dashboard in a browser.
+description: Run tasks across coding-agent sessions, review changes and checks, and manage your solo meta-harness from a desktop browser.
 ---
 
 # The browser UI
@@ -9,14 +9,35 @@ New here? Read [Getting started with the browser page](/getting-started-ui) firs
 
 `cully ui` serves a page where you describe a task. Cully prepares context, starts a coding agent (Claude Code, Codex or Cursor) in its own git worktree, and lets you keep talking to it. The same page shows what Cully already knows: status, timeline, replay, handoff, suggestions, impact and jobs.
 
+A [task](/tasks) can span multiple sessions across Claude Code, Codex and Cursor. Cully keeps its goal, saved state, checks and handoffs together while the agent carries out the work. The browser’s named **Agents** are reusable personal workers; they are not a shared Team mode.
+
 Tasks offers List and Board views with the same flat task styling, search treatment and primary-action colors. Board keeps separate status columns and its queue and move controls.
 
 Cursor edit tasks require a working native sandbox. On a Linux VM where AppArmor prevents that sandbox from starting, edit tasks are unavailable until the host policy is repaired; installing files in the user's home directory cannot load kernel policy. Cully reports the startup failure and keeps the sandbox enabled. See [Cursor sandbox setup](/setup#cursor-sandbox-on-linux-vms).
 
+## Find a feature
+
+| Area | What you can do | Reference |
+| --- | --- | --- |
+| Tasks (`#/`) and New task (`#/new`) | List or board, search and filter, choose a harness, queue work, select recipes or compare options | [Starting work](#what-a-task-does), [recipes](#recipes), [board](#board-diff-handoff) |
+| Task window | Chat, steer/follow up, answer questions and permissions, inspect goal and requests, ask `@agents`, view usage and tool activity | [Task window](#the-task-window-and-the-board), [goal](#the-task-goal), [rail](#the-task-rail) |
+| Task details | Graph, handoff summary, file changes, review and checkpoints | [Review](#reviewing-what-the-agent-changed), [checkpoints](#checkpoints), [graph](#task-graph) |
+| Task continuity | Continue or reopen work, resume supported sessions, switch harness and retain its session history | [Tasks](/tasks), [saved tasks](#tasks-that-outlast-the-page), [switching](#out-of-tokens-and-switching-harness-mid-task) |
+| Sessions | Session library, live sessions, analysis, search, resume/fork, continue as a task and eval cases | [Sessions](#every-session-on-this-machine), [session insights](#sessions-and-health), [evals](#evals) |
+| Agents | Define, approve, schedule, ask, evaluate and improve reusable personal workers | [Agents](#agents), [reviewers](#workflow-rules-and-reviewing-agents) |
+| Insights | Overview, usage/savings, advisor, scout/history, activity and background work | [Advisor/Scout](#advisor-and-scout), [token use](#token-use-and-savings), [background work](/background-work) |
+| Inbox and Status | Answer permissions/questions, review proposals, inspect connection/authentication and pause new work | [Inbox](#the-inbox), [connection](#connection-panels-and-filters) |
+| Setup | Setup interview and approval, memory storage, integrations, suggested agents/jobs and installed skills | [Setup](#setup), [setup guide](/setup) |
+| Harness | Agent configuration, permissions, connected servers, tools/prompts, skills, hooks and failure-log suggestions | [Harness page](#the-harness-page), [servers/tools](#servers-tools-and-prompts), [hooks](#hooks-agentsmd-and-your-failure-log) |
+| Improve Cully | Read evaluations and proposals, inspect a plan and approve or dismiss it | [Self-improvement](/self-improvement) |
+| Preferences | Global harness default, appearance, shortcuts, notifications and browser data | [Preferences](#preferences-the-checklist-and-about), [keyboard](#look-and-keyboard) |
+
+The UI targets desktop browsers. Cully’s mobile developer preview is a separate application; it is not a narrow version of this page.
+
 ## Start it
 
 ```sh
-cully ui --repo ~/work/myrepo --tokens ~/.cully/tokens.env
+cully ui --repo ~/work/myrepo
 ```
 
 Open the base URL and paste the browser access code from `cully ui code`. Cully stores a session cookie for that instance. If you prefer the private sign-in link printed by `cully ui`, it still works.
@@ -45,6 +66,8 @@ cully run --ui claude      # or: cully claude --ui, cully codex --ui, cully curs
 
 Before the agent starts, Cully prints a link. The first time, it also starts `cully ui` in the background for the current repository; later runs in the same repository print the same link. Open it in a browser and start using it. `cully ui url` prints the link at any time and starts the UI if it is not running.
 
+An optional `--tokens ~/.cully/tokens.env` selects a Claude subscription pool; it is not required for Codex, Cursor or Claude’s own CLI login.
+
 Run `cully ui status` to list the browser URLs of UI servers already running on this machine. The command does not start a server or include sign-in tokens.
 
 - **One server per user.** Its address and process id are recorded in `ui.json` in Cully's folder, and its output goes to `ui.log`. Neither contains the sign-in token, which stays in `ui-token` (mode 0600).
@@ -52,7 +75,7 @@ Run `cully ui status` to list the browser URLs of UI servers already running on 
 - **Opt in.** Only `--ui`, or `CULLY_UI=1` in your environment, starts it. Utility commands such as `--version`, `mcp` and `-p` never print a link, and a failure to start the UI is reported without stopping the agent.
 - **Needs a git repository,** because agents work in worktrees.
 
-There is no `cully ui stop`. Stop the background server with `kill` on the process id in `ui.json` in Cully's folder, or leave it running; it holds no agent state beyond what you start from the page. `cully ui stack ... stop` stops the Docker or systemd stack only (see [Run the Cully UI with Docker](/ui-docker)).
+There is no `cully ui stop`. Stop the background server with `kill` on the process id in `ui.json` in Cully's folder, or leave it running; its durable task and session records remain in the local database for the next start. `cully ui stack ... stop` stops the Docker or systemd stack only (see [Run the Cully UI with Docker](/ui-docker)).
 
 ## Reach it on a VM
 
@@ -75,6 +98,8 @@ The agent shows as **needs you** when it has finished a turn and is waiting. Pic
 
 ## Sign in to the Cully MCP
 
+The chip at the top right of the header shows how agents sign in (**Subscription**, **API key** or **CLI login**) and the default harness (Claude Code, Codex or Cursor); click it to open Preferences. When you start `cully ui` with `--tokens` and have not chosen a default harness, tasks and background work default to Claude Code, because subscription tokens only sign in Claude. A default you choose explicitly always wins.
+
 The header's **Status** button (Live, Offline, Signed out, Sign in or Paused) opens a small panel with the server connection, the **Cully MCP** state, the pause switch and which account agents use. When Claude, Codex or Cursor reports that the Cully MCP needs authentication, the Status button turns amber, the home page shows a banner, and an agent that started without access shows a warning. **Authenticate MCP** opens a dialog for the three agents Cully wraps. Status comes from the same probes `cully status` uses.
 
 The dialog runs the agent's own login command on the machine running Cully and shows the sign-in link it prints:
@@ -88,9 +113,9 @@ Deep link: `#/mcp/claude`, `#/mcp/codex` or `#/mcp/cursor` opens the dialog dire
 
 The **Sessions** tab lists every Claude, Codex and Cursor session open on this computer, in any folder and however it was started. Sessions are grouped by folder, with the git branch and remote. **New agent here** starts a new agent in that folder, and **View history** shows that folder in Insights.
 
-- **How they are found.** Cully looks at your own running processes: the command line, the working folder, and whether the Cully terminal started it. It reads no conversation and no environment values. Sessions the UI started yourself are on the Agents tab, not here. By default the list shows only the agents you started Cully with (`cully run --ui claude` marks Claude; the agents the page starts count as Claude), and only sessions with a live terminal. **Show sessions from other agents** and **Show sessions whose terminal was closed** reveal the rest.
+- **How they are found.** Cully looks at your own running processes: the command line, working folder and whether the Cully terminal started it. It reads no conversation or environment values for process discovery. Tasks started by this UI are also available under Tasks, with their actual harness. Session filters let you include other harnesses or detached sessions; historical library analysis is separate from live process discovery.
 - **Terminal closed.** A session whose terminal window has been closed but whose process is still running is listed as detached. Background daemons and headless runs are not listed.
-- **Any folder.** Add a git repository with **Use another folder**, or start from a session's folder. Agents only run in repositories you have added, and the folder must be yours.
+- **Any folder.** Add a git repository with **Use another folder**, or start from a session's folder. The folder must be accessible to the account running Cully. Tasks can use a repository worktree or work directly in a folder without git; see [folders](#any-folder-with-or-without-git).
 - **One UI per user.** `cully run --ui` from any folder prints the same link; the folder you launched from is added to it.
 - **Hiding folders.** `cully ui --hide-sessions-in /path` (repeatable, or `CULLY_UI_HIDE_SESSIONS_IN` with colon-separated paths) keeps sessions started in those folders out of the list, before any command runs there. Use it to keep work you do not want on a shared page, for example a separate company workspace.
 - Detection works on Linux. On macOS it is best effort and untested.
@@ -141,7 +166,7 @@ Insights has an **Advisor** and a **Scout** section.
 
 ## Do it from the page
 
-Everything below can be done here as well as in the terminal. Each button calls the same code as the command.
+The browser and terminal expose related operations. Use the browser paths below for their UI flows; not every CLI flag has a browser equivalent.
 
 | In the terminal | On the page |
 | --- | --- |
@@ -149,14 +174,14 @@ Everything below can be done here as well as in the terminal. Each button calls 
 | `cully mcp add --agent claude --url URL` | Setup or the header: **Connect the Cully MCP**, then **Authenticate MCP** to sign in |
 | Start the advisor | Setup: **Start the advisor** |
 | `cully jobs run NAME` | Insights, Background work (Scheduled jobs): **Run now** (only the program name is shown, never its arguments) |
-| Run a scout | Insights, Scout: **Start a scout**, with live searches and findings; **Use in a new task** carries them into a new task |
+| Run a scout | Insights → Advisor → Scout: **Start a scout**, with live searches and findings; **Use in a new task** carries them into a new task |
 | `cully suggestions` | Advisor, From terminal sessions (read only) |
-| `cully handoff` | **Copy for another agent** on Activity and on an agent's Summary tab |
-| `cully status`, `cully rescue` | Overview and Setup |
-| `cully timeline` | Activity (replay playback is not on the page yet) |
+| `cully handoff` | **Copy for another agent** in task details → Summary |
+| `cully status`, `cully rescue` | Insights → Overview and Setup |
+| `cully timeline` | Session details and the task graph; terminal replay playback remains a CLI feature |
 | `cully impact` | Savings |
 
-Not on the page yet: `cully apply N`, `cully improve`, `cully eval`, `cully update`, `cully task`, `cully workflow` and `cully terminal`.
+Use **Setup → Improve Cully** for Cully’s own proposals and **Sessions → Evals** for task/session eval cases. The latter differs from the CLI’s built-in `cully eval` self-check suites. Updates (`cully update`), the terminal’s accepted task title (`cully task`) and terminal configuration (`cully terminal`) remain CLI operations. The setup interview manages your shared workflow rules; `cully workflow` separately installs or locates the starter skill.
 
 These actions change your own agent settings, so they need the same login token as everything else, and a token holder can already run commands through an agent. The page is still plain HTTP on a network address by default; use `--tls-cert` and `--tls-key`, or an SSH tunnel to localhost, on a network you do not trust.
 
@@ -178,7 +203,11 @@ Handoff is a plain summary: what was asked, where the agent stopped, what change
 
 ## Memory mode and sign-in
 
-The header says how agents sign in: Claude subscription accounts (with a count) when you give a tokens file, or this machine's own Claude login. If no Cully MCP is registered for the agents you use, the header says **Local mode (SQLite)**: everything the UI keeps (session library, agents and their notes, evals, advice, usage) lives in one SQLite database, `cully.db` in the Cully folder, with mode 0600; nothing needs Postgres or Mem0 and nothing asks you to sign in. Local mode is less efficient than the Cully MCP: it recalls by keyword only, so agents can receive more context and use more tokens, and the page says so and shows how to connect the MCP. Files from earlier versions are imported once and renamed `*.imported`. Set `CULLY_MEMORY=local` or `mcp` to pin it. The sign-in dialog focuses on the agents you launch Cully with (`cully run --ui AGENT`, or `--agent`), and the others are tucked under Show other agents.
+Browser access, the coding agents’ own logins and Cully MCP authentication are separate. Status reports each connection; see [Claude credentials](#claude-credentials-subscription-vs-api) and [MCP sign-in](#sign-in-to-the-cully-mcp).
+
+The UI keeps its library, task records, named agents, evals, advice, settings and usage in `cully.db` in the Cully data directory. Without `--mcp-url`, it also embeds the local MCP service, whose durable notes live in `memory.db`. Local session lookup is keyword based; memory-tool semantic recall is available when the agent supplies compatible embeddings. With `--mcp-url` it uses the hosted memory deployment instead. See [Memory store](/memory-store) for the two stores and their limits.
+
+Earlier JSON state files are imported once and renamed `*.imported`. `CULLY_MEMORY=local` or `mcp` overrides which recall path the UI uses. These settings choose storage and recall for your private work, not a Team product mode. The sign-in dialog can focus on agents selected with `--agent`, with the others under **Show other agents**.
 
 ## Agents working together
 
@@ -239,11 +268,11 @@ The top bar has five pages: **Tasks** (List and Board views), **Sessions**, **Ag
 
 ## Tasks that outlast the page
 
-The **Tasks** overview (`#/tasks`, linked from the home page's "All tasks and sessions") groups every task by where it stands, under a summary strip with the three counts: **Needs attention** (waiting for your reply, a tool waiting for approval, stuck, failed, or stopped at a cost or turn limit or by a server restart), **Running** (working or starting) and **Finished** (done or closed). Needs attention comes first when it has anything in it; each group has a count and folds. The Today, This week and All time filter and the search apply to all three. Each card has **Continue** (or **Reopen and continue**) and **Close**, and an expandable **Sessions (N)** list: a task is made of sessions, and each row shows its harness (Claude Code, Codex or Cursor), a short session id, when it started and ended, its state, and its turns and cost when known, with an **Open** link when its run is still in this server. Closing stops any run still going and moves the task to Finished; nothing is deleted, and continuing a closed task reopens it. The status comes with `GET /api/tasks` (`status`, `why`, and each session's `run`, `state`, `ended`, `turns`, `cost`); a task that was going when the server stopped is listed as stopped and needing attention, never as running. Records saved before sessions carried these fields still load.
+The **Tasks** overview (`#/`; `#/tasks` is a compatibility alias) groups every task by where it stands, under a summary strip with the three counts: **Needs attention** (waiting for your reply, a tool waiting for approval, stuck, failed, or stopped at a cost or turn limit or by a server restart), **Running** (working or starting) and **Finished** (done or closed). Needs attention comes first when it has anything in it; each group has a count and folds. The Today, This week and All time filter and the search apply to all three. Each card has **Continue** (or **Reopen and continue**) and **Close**, and an expandable **Sessions (N)** list: a task is made of sessions, and each row shows its harness (Claude Code, Codex or Cursor), a short session id, when it started and ended, its state, and its turns and cost when known, with an **Open** link when its run is still in this server. Closing stops any run still going and moves the task to Finished; nothing is deleted, and continuing a closed task reopens it. The status comes with `GET /api/tasks` (`status`, `why`, and each session's `run`, `state`, `ended`, `turns`, `cost`); a task that was going when the server stopped is listed as stopped and needing attention, never as running. Records saved before sessions carried these fields still load.
 
-**Saved to Cully memory.** When the Cully MCP is connected, tasks and sessions are also saved to PostgreSQL, where Mem0 indexes them by meaning, so a later session on any machine can find them. A task that has settled (finished, failed, stopped or closed and quiet for five minutes, or waiting on you for half an hour) is saved once: each of its sessions is registered with `cully_session` (harness, the harness's own session id, the branch and the task name), which is how memory counts a task's sessions, and one summary note is written with `cully_log`, made from the task's goal and ending and the analysed summary of each session. Analysed sessions that belong to no task are saved one note each, a few every ten minutes, newest first, so a long history fills in over hours instead of in one burst. A changed task is saved again; an unchanged one never is. Nothing holds a prompt beyond the ask, a file's contents, a folder path or a token, and nothing is sent in local mode. The relay is the same one that saves agents: a short headless Claude call allowed one tool and verified afterwards, a few tokens each.
+**Saved to Cully memory.** When the Cully MCP is connected, tasks and sessions are also saved to PostgreSQL, where Mem0 indexes them by meaning, so a later session on any machine can find them. A task that has settled (finished, failed, stopped or closed and quiet for five minutes, or waiting on you for half an hour) is saved once: each of its sessions is registered with `cully_session` (harness, the harness's own session id, the branch and the task name), which is how memory counts a task's sessions, and one summary note is written with `cully_log`, made from the task's goal and ending and the analysed summary of each session. Analysed sessions that belong to no task are saved one note each, a few every ten minutes, newest first, so a long history fills in over hours instead of in one burst. A changed task is saved again; an unchanged one never is. The saved record excludes file contents, machine-local folder paths and tokens. Embedded mode saves through the local memory service directly; hosted mode uses the configured Cully MCP. Hosted saves use the exact-call relay described under [Saving agents to Cully memory](#saving-agents-to-cully-memory); local records stay available if a save cannot run.
 
-A task is the unit of work you care about, and it can be more than one session on more than one harness: the run Cully started, the session you resumed later, a Cursor or Codex session it was continued from. Cully keeps each task in its local database (state, title, what it was last doing, how many files it changed, and every session it has had with the harness of each), so work from today and this week is still there after the server restarts. The home page lists them under **Your tasks** (Today, This week, Earlier) as cards with harness badges. **Continue** resumes the task's last Claude session so the conversation carries on; when the work began in another harness, or that session is gone, a new run starts from a handoff of the task (what it was asked, where it stood, the sessions it had) in the folder it worked in, and it is added to the same task.
+A task is the unit of work you care about, and it can be more than one session on more than one harness: the run Cully started, the session you resumed later, a Cursor or Codex session it was continued from. Cully keeps each task in its local database (state, title, what it was last doing, how many files it changed, and every session it has had with the harness of each), so work from today and this week is still there after the server restarts. The Tasks page offers List and Board views, with time/status filters, search and harness badges. **Continue** resumes the task's last Claude session so the conversation carries on; when the work began in another harness, or that session is gone, a new run starts from a handoff of the task (what it was asked, where it stood, the sessions it had) in the folder it worked in, and it is added to the same task.
 
 ## The task window and the board
 
@@ -263,7 +292,7 @@ The **Tools** page of the Harness lists every tool on the servers tasks connect 
 
 The suggested replies under a task's message box come from that task: if its last message asked something, Yes and No; after edits with no test run, Run the tests; after a failing check, Fix the failing check; after a passing check, Commit; near a full context, Wrap up and hand off. They are worked out from facts the page already has, so they cost no tokens.
 
-The task window hides its Changes and Summary column until a task has changed a file, so the chat fills the window, and keeps its secondary actions under a More menu. Task names are made from the first sentence of what you asked, without the "can you please", at most eight words.
+The task window keeps chat beside its sidebar and puts Graph, Summary, Checkpoints and Changes in **Task details**. Secondary actions live under **More**. Task names are made from the first sentence of what you asked, without the "can you please", at most eight words.
 
 The "Analysing your sessions" bar in **Session insights** counts a session still in use as waiting and says so (this page's own session is one): a session is analysed 15 minutes after its last activity. Cully's own throwaway calls, such as the server check, are left out of the library.
 
@@ -297,7 +326,7 @@ The browser lets a page use the microphone only over https or on localhost, so o
 
 ## Continue any session as a task
 
-Every session on the Sessions page, from Claude, Codex or Cursor, has **Continue as a task**. It starts a new task in the harness Cully runs tasks in (the one you opened the page with, Claude by default) and gives it the session's handoff as its first message: the goal, what it did, where it ended, whether it drifted or left changes untested, what would have gone better, and the path to the full record, which the task is allowed to read. You can add what to do next. The handoff is built from the analysis the library already did in the background; a session not analysed yet gets only its size and checks, and the dialog says so. The original session is not touched, so work begun in Cursor carries on in Claude. A folder with no git works too: the task runs in it directly, with no worktree. Resume and Fork of a Claude session also work in a folder with no git, for the same reason.
+Every session on the Sessions page, from Claude, Codex or Cursor, has **Continue as a task**. It starts or continues a task using the selected task harness and gives it the session's handoff as its first message: the goal, what it did, where it ended, whether it drifted or left changes untested, what would have gone better, and the path to the full record, which the task is allowed to read. You can add what to do next. The handoff is built from the analysis the library already did in the background; a session not analysed yet gets only its size and checks, and the dialog says so. The original session is not touched; work can continue through a handoff on a different harness. A folder with no git works too: the task runs in it directly, with no worktree. Resume and Fork of a Claude session also work in a folder with no git, for the same reason.
 
 ## Suggestions, background jobs and the Advisor
 
@@ -344,7 +373,7 @@ A task can span many sessions. Continuing a session that belongs to a task (Resu
 
 ## Agents
 
-An agent is a named worker with a role, instructions on how it works, a set of tools, a folder and short notes it keeps between runs. Create one on the **Agents** page, or start from a template (pull request watcher, test guardian, dependency reviewer, docs keeper). Its name, role and instructions are added to the system prompt at the start of every run, ahead of the task, so that part stays the same and the prompt cache can reuse it. Each run is an ordinary task in its own worktree, shown on the Tasks tab; at the end it saves up to three short facts, kept to 2,200 characters with the newest winning, and the next run reads them first. An agent runs when you press Run now, or every hour or day while the page server is running. Definitions, notes and run history are in `identities.json` in the Cully folder.
+An agent is a named worker with a role, instructions on how it works, a set of tools, a folder and short notes it keeps between runs. Create one on the **Agents** page, or start from a template (pull request watcher, test guardian, dependency reviewer, docs keeper). Its name, role and instructions are added to the system prompt at the start of every run, ahead of the task, so that part stays the same and the prompt cache can reuse it. Each run is an ordinary task in its own worktree, shown on the Tasks tab; at the end it saves up to three short facts, kept to 2,200 characters with the newest winning, and the next run reads them first. An agent runs when you press Run now, or every hour or day while the page server is running. Definitions and run history are saved in the Cully database (`cully.db`); each agent also has its own workspace and notes.
 
 Cully also proposes agents. About once an hour while analysis is on, it reads the analysed sessions and suggests agents for work you repeat or skip. A proposal shows what it would do, why, and its tools; nothing exists until you press **Review and create**, change what you like and save.
 
@@ -360,13 +389,13 @@ Suggestions from the coach can be applied from **Advisor** and **Sessions → Se
 
 Insights and Savings also list **What each kind of request cost**: tokens, tasks and the average per task for each kind of request (feature request, debugging, question and so on), from the task's first message.
 
-Each finished task writes one line of counts to `usage-log.jsonl` in the Cully folder: turns, fresh input, input served from the prompt cache, output, and whether it loaded every connected MCP server or only the ones you chose. No prompt or reply is stored. The **Savings** page adds these up for the last 7, 14 or 30 days: tokens handled, the share of input that came from the cache, tokens saved by the cache (about nine tenths of the cached tokens, because a cache read costs about a tenth of fresh input), a per-day chart, where the tokens went by folder, and the biggest tasks. Once there are tasks of both kinds it compares the input each turn carries with every server loaded against only the chosen ones, and shows what limiting servers saved.
+Each finished task saves a usage record in the Cully database: turns, fresh input, input served from the prompt cache, output, and whether it loaded every connected MCP server or only the ones you chose. No prompt or reply is stored. The **Savings** page adds these up for the last 7, 14 or 30 days: tokens handled, the share of input that came from the cache, tokens saved by the cache (about nine tenths of the cached tokens, because a cache read costs about a tenth of fresh input), a per-day chart, where the tokens went by folder, and the biggest tasks. Once there are tasks of both kinds it compares the input each turn carries with every server loaded against only the chosen ones, and shows what limiting servers saved.
 
 ## The harness
 
-The **Harness** page is about the program that runs the model (Claude Code, Codex or Cursor). Tasks run in the one the page was opened through; sessions, the library, the advisor and the scout cover all three, and each session is marked with its harness. For each harness the page lists what it has set up on this machine: its version and model, its own permission mode, the MCP servers it has connected (with their status once a task has reported it, and whether tasks load each one), its skills, hooks, plugins, slash commands, subagents and instruction files. Only names and counts are read: headers, environment values, command arguments and URL queries are never shown. For the harness tasks run in there is also a **Permissions** tab: the groups of tools a task may use, the connected servers it loads, extra allowed tools and the always-blocked list.
+The **Harness** page is about the program that runs the model (Claude Code, Codex or Cursor). New tasks inherit the global default unless you override it in the task box; sessions, the library, the advisor and the scout cover all three, and each session is marked with its harness. For each harness the page lists what it has set up on this machine: its version and model, its own permission mode, the MCP servers it has connected (with their status once a task has reported it, and whether tasks load each one), its skills, hooks, plugins, slash commands, subagents and instruction files. Only names and counts are read: headers, environment values, command arguments and URL queries are never shown. For the harness tasks run in there is also a **Permissions** tab: the groups of tools a task may use, the connected servers it loads, extra allowed tools and the always-blocked list.
 
-Each task has a panel down the left side: what it is doing, how full its context window is and how many tokens are left, the harness's own 5-hour and 7-day usage limits with their reset times (as the harness reports them), tokens used by the task, today and this week, how much came from the prompt cache, the list price so far, and a link to how the harness underneath was set up. When the context passes 80 percent the panel and the task header offer a new task that starts from a handoff. Sessions of every harness show a context percentage where the harness records one (Claude estimates the window from the model name; Codex records the real one; Cursor records none).
+Each task has a panel down the left side: what it is doing, how full its context window is and how many tokens are left, the harness's own 5-hour and 7-day usage limits with their reset times (as the harness reports them), tokens used by the task, today and this week, how much came from the prompt cache, the list price so far, and a link to how the harness underneath was set up. After three or more compactions, the panel offers **Start clean from a handoff** so you can continue with a fresh context. Sessions of every harness show a context percentage where the harness records one (Claude estimates the window from the model name; Codex records the real one; Cursor records none).
 
 ## Workflow rules and reviewing agents
 
@@ -378,7 +407,11 @@ Claude Code compacts its own history before the context window fills, so a full 
 
 ## Saving agents to Cully memory
 
-In local mode an agent is a record in the database (its workspace folder stays on disk). When the Cully MCP is connected, Cully also saves each approved agent to Cully memory (Postgres) through the new `cully_agent_save` tool, so it follows you to another machine; `cully_agents` lists your agents and `cully_agent_delete` removes one. The page has no MCP login of its own: a short headless Claude call, allowed to use only that one tool, makes the save, at most every ten minutes and only for agents that changed. The local database stays the source of truth, a failed save is retried, and the saved definition never includes a path on this machine. Migration 011 adds the table; it is private to the owner like every other record. Restoring agents from memory onto a new machine is not built yet.
+Approved agent definitions and finished task/session summaries can also be saved to Cully memory. The UI database remains the source of truth, and a failed save stays pending for retry. Definitions exclude machine-local paths; restoring an agent definition into a new machine’s workspace is not built yet.
+
+With the embedded memory service, these saves call the memory tool directly, with no model relay. Hosted exact-call saves currently require the verified Claude relay: one named MCP tool, the exact supplied arguments and a successful tool result. Auto or an explicit Claude default can use it. When Codex or Cursor is explicitly selected as the global default, Cully reports the hosted-sync capability limit before starting any Claude process; it does not silently spend tokens on another harness. Choose Claude for hosted exact-call sync, or use embedded memory for direct saves. This limit does not change task/advisor execution through Codex or Cursor.
+
+This relay also serves the opt-in cross-machine sync of reduced records. Review what the sync page proposes to send; private notes are never published as shared Team records by choosing a memory backend.
 
 ## Look and keyboard
 
@@ -502,7 +535,7 @@ Every create, update, delete, approve, pause or resume of an agent, a background
 
 - `GET /api/ledger?kind=agent|job|rule|policy` lists entries with a plain field diff.
 - `POST /api/ledger/{id}/rollback` puts the before snapshot back (a created item is removed, a deleted one is re-created). It answers 409 when the subject changed since the entry, unless the body is `{"force": true}`. Restored agents pass `validateIdentity` and restored jobs pass the command allowlist. A rollback is itself recorded and is not rolled back again.
-- The page is `#/dashboard/history`, linked from the Agents page, the Background work page and the advisor inbox.
+- The page is `#/insights/advisor/changes`, linked from the Agents page, the Background work page and the advisor inbox.
 
 Proposals carry a `preview` ("What will change": fields, old to new) worked out from the same snapshots before you approve.
 
@@ -542,7 +575,7 @@ A recipe is a way to run one task, chosen when you start it. Factory is one of t
 - **Best of N never picks a winner for you.** It needs 2 to 4 options and a Done when. When every option has ended, Cully reports which ones passed their checks (their loop ended done) and says to compare them; you look at the diffs and choose. It costs N times one run. A badly written check will pass bad options, so write scenarios a person could observe.
 - **Queue and Options.** Queue holds a task until a slot is free; every recipe can be queued except Best of N, which starts now. A queued task keeps the request as typed and the recipe is applied when it starts. Options runs the same task as several options in parallel: every recipe allows it, and Best of N requires it.
 - **The recipe chip.** A task started with a recipe carries its name, so you can tell afterwards how it was run; a task that continues it keeps the name. Choosing a recipe in the start form also shows its hint, how strong its evidence is, and the notes for the harness you picked.
-- **Harness notes.** The judge that checks Done when runs on Claude, whichever harness runs the task. Cursor runs edit recipes without permission cards: it does not ask per tool call here. Claude runs in accept-edits mode and asks before tool calls outside the allowed groups; Codex runs in its workspace sandbox with Cully's block list.
+- **Harness notes.** The judge that checks Done when uses the global default harness. Eval-case judges retain their separate setting. Cursor runs edit recipes without permission cards: it does not ask per tool call here. Claude runs in accept-edits mode and asks before tool calls outside the allowed groups; Codex runs in its workspace sandbox with Cully's block list.
 
 The evidence for each recipe, and what Cully chose not to build, is on [the research page](research.md#task-recipes-what-the-research-supports).
 

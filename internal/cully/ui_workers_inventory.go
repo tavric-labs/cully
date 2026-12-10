@@ -97,7 +97,7 @@ func registerDaemonWorkers(r *workerRegistry) {
 		Live: jobsLive})
 	r.Register(workerSpec{ID: "daemon-self-eval", Label: "Cully self-check", Process: "daemon", Class: workerFree, Every: 24 * time.Hour,
 		Does: "Re-runs Cully's own checks (setup, hooks, memory) and lists what failed as improvement proposals.", Why: "So a broken hook or a missing registration shows up instead of silently costing you.",
-		Schedule: "At most once a day (CULLY_EVAL_INTERVAL changes it, or off)", Harnesses: "Checks the Claude, Codex and Cursor integrations that are installed.",
+		Schedule: "Every five hours by default (CULLY_EVAL_INTERVAL changes it, or off)", Harnesses: "Checks the Claude, Codex and Cursor integrations that are installed.",
 		Inv: workerInv{Trigger: "A 10 minute ticker in the daemon, due once the interval has passed", Reads: "Cully's own configuration and the agents' settings files", Sends: "Nothing to a model; a plan is only written after you approve a proposal",
 			Writes: "The eval history (bounded) and the improvement proposals", Fails: "Logs the reason and tries again at the next tick", Pause: "Pause background analysis"},
 		Live: func() workerLive {
@@ -399,7 +399,7 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 		}})
 	r.Register(workerSpec{ID: "rules-draft", Label: "Workflow rules draft", Process: "page", Class: workerCheap, Every: uiRulesEvery, Budget: 40000, Typical: 5000, Version: "1",
 		Does: "Drafts an update to your workflow rules (how you work, which projects, what to avoid) and shows exactly what would change.", Why: "Every agent should know how you work, and the rules drift as you do.",
-		Schedule: "At most once a day, after 5 more sessions have been named", Harnesses: "Writes the same rules for Claude, Codex and Cursor, wherever each has a skills folder.",
+		Schedule: "Every five hours by default, after 5 more sessions have been named", Harnesses: "Writes the same rules for Claude, Codex and Cursor, wherever each has a skills folder.",
 		Inv: workerInv{Trigger: "The 2 minute tick, when 24 hours and 5 new sessions have passed", Reads: "The current rules file, folder and tool counts, and up to 25 session lines", Sends: "Those, redacted, about 5,000 tokens", Writes: "One draft waiting for approval; nothing is written to your skills until you approve",
 			Fails: "Tries again at the next tick, then backs off. A draft that is the same as, or nearly the same as, one you turned down is dropped", Pause: "Pause new work or Pause background analysis"},
 		Preview: dueCheck(uiRulesMinNamed, uiRulesEvery, uiRulesNewSession, func(x workerIdxView) (time.Time, int) { return x.LastR, x.RulesBased }, 5000, 12000, "Ask the model to update your workflow rules from your recent sessions and show the difference."),

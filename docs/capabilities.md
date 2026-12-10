@@ -5,9 +5,18 @@ description: What Cully does today, what works only partly, and what is planned,
 
 # Current capabilities
 
-This page separates what ships today from what is planned. Cully's other pages describe only the first two groups.
+Cully's product focus is a solo meta-harness. This page separates working Solo features, partial capabilities and proposals. Team coordination has experimental technical foundations, described separately below; a Team product is conditional on real adoption and a clear community need.
 
 **Shipped** means it works as described and has tests. **Partial** means it works with limits listed here. **Planned** means it does not exist yet; see [product direction](/product-direction).
+
+## Browser tasks and continuity
+
+| Capability | Status | Notes |
+| --- | --- | --- |
+| [Tasks across sessions and harnesses](/tasks) | Shipped | Continue a browser task and switch between installed Claude Code, Codex and Cursor harnesses. A handoff starts a new native session and keeps the task's workspace and history. |
+| Global default harness | Shipped | Saved on the Cully server; new tasks and background AI inherit it, with per-task overrides. Hosted exact-call memory sync has a Claude-only adapter; see [the UI reference](/ui#saving-agents-to-cully-memory). |
+| Bounded verification loop | Partial | Optional Done when criteria, check tracking, loop warnings and a round budget. Outcomes require review; no guarantee of successful completion. |
+| [Complete browser UI feature map](/ui) | Shipped | Tasks, agents, sessions, insights, background work, setup, permissions, tools and preferences; limits differ by harness. |
 
 ## Observe
 
@@ -67,6 +76,8 @@ This page separates what ships today from what is planned. Cully's other pages d
 | [Session forensics](/use-cases) | Shipped | Recorded-session postmortems, verification-trail review and replayable examples, composed of timeline, replay, reconcile and handoff. |
 
 ## Coordinate project work
+
+**Experimental Team foundations.** The implementation statuses below describe existing APIs, not availability of a launched Team product. Further Team development and launch depend on adoption and clear community demand.
 
 | Capability | Status | Notes |
 | --- | --- | --- |

@@ -1,10 +1,12 @@
 # Roadmap
 
-Cully has two modes: [Solo](/solo), the local harness runtime for your coding agents, and [Team](/team-workflows), a shared workspace for project tasks, handoffs, review and lessons. See [architecture](architecture.md) and [current capabilities](capabilities.md) for the implementation.
+Cully's current product is the [solo meta-harness](/solo): one developer, tasks across agents and sessions, and private memory. Team mode is a possible future direction only if adoption and community demand demonstrate a clear need; there is no promised launch date. The [Team reference](/team-workflows) documents experimental technical foundations. See [architecture](architecture.md) and [current capabilities](capabilities.md) for the implementation.
 
 [Product direction](product-direction.md) describes feature proposals in detail, with what each reuses and what is missing. This page lists engineering work.
 
 ## Team workflow and next gates
+
+These gates apply only if community adoption justifies pursuing a Team product. They are not a scheduled release plan.
 
 The [manual-launch workflow](/team-workflows) implements project roles, atomic claims, task lifecycle/dependencies, board/inbox, checkpoints, reported evidence review, project lesson publication and playbook adoption. Private memory remains separate. Tests cover concurrent claims, access removal, private drafts, stale versions and self-approval.
 
