@@ -108,5 +108,5 @@ func combinedAdvice(session string, stats toolStats, view sessionView) []string 
 	if snap.AdvisorDiscoveryAt != "" {
 		local = append(local, fmt.Sprintf("MEMO|🌐 Public discovery %s · last attempt %s (agent-reported)", snap.AdvisorDiscovery, snap.AdvisorDiscoveryAt))
 	}
-	return append(local, fmt.Sprintf("MEMO|🔎 %s advisor %s · %s · memory %s · patterns %s · research %s (agent-reported)", snap.AdvisorAgent, mode, age, fallback(snap.AdvisorMemory, "unconfirmed"), fallback(snap.AdvisorPatterns, "unconfirmed"), fallback(snap.AdvisorResearch, "unconfirmed")))
+	return append(local, fmt.Sprintf("MEMO|🔎 %s advisor %s · %s · memory %s · patterns %s · research %s (agent-reported)", fallback(snap.AdvisorHarness, snap.AdvisorAgent), mode, age, fallback(snap.AdvisorMemory, "unconfirmed"), fallback(snap.AdvisorPatterns, "unconfirmed"), fallback(snap.AdvisorResearch, "unconfirmed")))
 }

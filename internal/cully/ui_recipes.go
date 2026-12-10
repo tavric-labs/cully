@@ -42,7 +42,7 @@ type uiLink struct {
 	URL   string `json:"url"`
 }
 
-const uiRecipeJudgeNote = "The judge that reads Done when runs on Claude, whichever harness runs the task."
+const uiRecipeJudgeNote = "The judge that reads Done when uses the global default harness."
 
 func uiRecipeNotes(extra string) map[string]string {
 	n := map[string]string{

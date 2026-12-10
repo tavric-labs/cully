@@ -314,7 +314,7 @@ func (m *uiManager) agentEvalRun(id string, k int) (string, error) {
 func (m *uiManager) runAgentEvalCase(identID string, c uiAgentEvalCase) uiAgentEvalResult {
 	res := uiAgentEvalResult{CaseID: c.ID, Status: "error", At: time.Now().UTC()}
 	prompt := "This is a test of you, not real work. Plan and answer as you normally would for this request; do not change any files.\n\n" + c.Task
-	run, _, err := m.identityRunWith(identID, uiRunOpts{NoMemory: true, ReadOnly: true, Prompt: prompt, Title: "Eval: " + c.Name})
+	run, agent, err := m.identityRunWith(identID, uiRunOpts{NoMemory: true, ReadOnly: true, Prompt: prompt, Title: "Eval: " + c.Name})
 	if err != nil {
 		res.Reason = err.Error()
 		return res
@@ -351,10 +351,10 @@ func (m *uiManager) runAgentEvalCase(identID string, c uiAgentEvalCase) uiAgentE
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	// The agent's own run starts without a harness choice, so it ran on the default one. The judge is picked the
+	// Use the actual run harness, even if the global default changed while it ran. The judge is picked the
 	// same way as for session evals: another installed harness when there is one, the same family with a plain
 	// warning when there is not, and always named in the result.
-	pick := uiEvalJudgePick(uiHarnessID(""), uiEvalJudgeGet().Harness, uiJudgeInstalled)
+	pick := uiEvalJudgePick(uiHarnessID(agent.req.Harness), uiEvalJudgeGet().Harness, uiJudgeInstalled)
 	res.JudgeHarness, res.JudgeModel, res.JudgeSame, res.JudgeNote = pick.Harness, pick.Model, pick.SameFamily, pick.Note
 	out, err := m.cfg.Advisor(pick.Harness, cwd, false, uiAgentJudgePrompt+m.cfg.Tokens.redact(data))
 	if err != nil {

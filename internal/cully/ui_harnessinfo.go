@@ -377,14 +377,16 @@ func (m *uiManager) harnessInfo(agent string) uiHarnessInfo {
 	m.infoMu.Lock()
 	if c, ok := m.infoCache[agent]; ok && time.Since(c.at) < time.Minute {
 		m.infoMu.Unlock()
-		return c.info
+		info := c.info
+		info.TasksUseIt = agent == m.defaultTaskHarness()
+		return info
 	}
 	m.infoMu.Unlock()
 	last := m.lastMCPStatus()
 	info := uiHarnessInfo{Agent: agent, Name: uiHarnessName(agent), MCP: []uiInfoServer{}, Skills: []uiInfoSkill{}, Hooks: []uiInfoHook{}, Plugins: []string{}, Commands: []string{}, Subagents: []string{}, Instructions: []string{}, Notes: []string{}}
 	info.Version = uiHarnessVersion(agent)
 	info.Installed = info.Version != ""
-	info.TasksUseIt = agent == "claude"
+	info.TasksUseIt = agent == m.defaultTaskHarness()
 	exists := func(p string) bool { _, err := os.Stat(p); return err == nil }
 	switch agent {
 	case "claude":

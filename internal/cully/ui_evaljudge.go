@@ -28,6 +28,9 @@ func uiEvalJudgeGet() uiEvalJudgeCfg {
 
 // uiJudgeInstalled says whether a harness can be started here. A variable so tests need no real program.
 var uiJudgeInstalled = func(agent string) bool {
+	if agent == "cursor" {
+		return (&uiManager{}).cursorBin() != ""
+	}
 	bin := map[string]string{"claude": claudeExecutable(), "codex": "codex", "cursor": "cursor-agent"}[agent]
 	if bin == "" {
 		return false
@@ -48,6 +51,9 @@ func uiJudgeModel(agent string) string {
 // the judge you chose when that harness is installed, otherwise the first installed one (Claude, Codex, Cursor),
 // so a machine with only Codex or only Cursor works without Claude.
 func uiEvalAdvisorHarness() string {
+	if h := defaultHarness(); h != "" {
+		return h
+	}
 	for _, h := range []string{uiEvalJudgeGet().Harness, "claude", "codex", "cursor"} {
 		if (h == "claude" || h == "codex" || h == "cursor") && uiJudgeInstalled(h) {
 			return h

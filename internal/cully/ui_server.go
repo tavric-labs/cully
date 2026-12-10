@@ -199,6 +199,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/pause", s.api(s.pauseSet))
 	s.workerRoutes(mux)
 	mux.Handle("GET /api/harness/available", s.api(s.harnessAvailable))
+	mux.Handle("GET /api/harness/default", s.api(s.defaultHarnessGet))
+	mux.Handle("POST /api/harness/default", s.api(s.defaultHarnessSet))
 	mux.Handle("POST /api/tasks/{id}/switch", s.api(s.taskSwitchH))
 	mux.Handle("GET /api/tasks", s.api(s.tasksGet))
 	mux.Handle("POST /api/tasks/{id}/continue", s.api(s.taskContinueH))
@@ -465,7 +467,7 @@ func (s *uiServer) info(w http.ResponseWriter, r *http.Request) {
 		"repos": repoPaths(s.m.repoList()), "repoInfo": s.m.repoListNow(), "tokens": accounts, "host": uiHostname(), "user": uiUsername(),
 		"auth":      map[string]any{"mode": mode, "accounts": accounts},
 		"maxAgents": s.m.cfg.MaxAgents, "panels": uiPanels, "memoryOverride": uiMemoryOverride(), "setupDone": SetupDone(), "build": uiBuildInfo(),
-		"restored": s.m.restoredInfo(),
+		"restored": s.m.restoredInfo(), "defaultHarness": s.m.defaultTaskHarness(),
 	})
 }
 

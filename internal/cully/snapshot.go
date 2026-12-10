@@ -37,6 +37,7 @@ type cullySnapshot struct {
 	PendingSuggestions int     `json:"pending_suggestions"`
 	AdvisorOK          bool    `json:"advisor_ok"`
 	AdvisorAgent       string  `json:"advisor_agent,omitempty"`
+	AdvisorHarness     string  `json:"advisor_harness,omitempty"`
 	AdvisorAt          string  `json:"advisor_at,omitempty"`
 	AdvisorMemory      string  `json:"advisor_memory,omitempty"`
 	AdvisorResearch    string  `json:"advisor_research,omitempty"`

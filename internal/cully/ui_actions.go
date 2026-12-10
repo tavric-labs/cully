@@ -234,7 +234,7 @@ func (m *uiManager) startScoutFrom(query, source string) (uiScoutRunView, error)
 			}
 			m.scout.mu.Unlock()
 		}
-		if m.cfg.ScoutStream != nil {
+		if m.cfg.ScoutStream != nil && m.advisorHarness(true) == "claude" {
 			ctx, cancel := contextWithScoutBudget()
 			defer cancel()
 			text, err = m.cfg.ScoutStream(ctx, cwd, prompt, progress)
