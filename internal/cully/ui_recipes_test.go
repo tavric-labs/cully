@@ -54,8 +54,11 @@ func TestLoopRecipesSetUpTheTaskAndKeepTheTitle(t *testing.T) {
 	}
 	// Done when is optional for these three.
 	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "fix the crash", Recipe: "fix"})
-	if err != nil || a.harness == nil || a.harness.criteria != "" || a.req.MaxRounds != 3 {
-		t.Fatalf("fix without done when: %v %+v", err, a.req)
+	if err != nil { // a is nil here: report the error itself, not a dereference of it
+		t.Fatalf("fix without done when: %v", err)
+	}
+	if a.harness == nil || a.harness.criteria != "" || a.req.MaxRounds != 3 {
+		t.Fatalf("fix without done when: %+v", a.req)
 	}
 	if _, err := m.start(uiStartRequest{Repo: repo, Prompt: "x", Recipe: "nonesuch"}); err == nil || !strings.Contains(err.Error(), "unknown recipe") {
 		t.Fatalf("unknown recipe: %v", err)

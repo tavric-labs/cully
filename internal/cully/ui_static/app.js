@@ -659,6 +659,81 @@
       await new Promise((r) => setTimeout(r, 3000));
     }
   }
+  // One popup for the whole first-time voice setup: the offer, the steps with a progress bar while the speech model
+  // downloads, and a way out. When it is ready the popup closes itself and cb.ready() starts the microphone. Closing it
+  // early does not cancel anything (the install runs on the server); cb.background() hands progress to the button.
+  function voiceSetupModal(first, cb) {
+    const tok = { agent: 'voice-setup' };
+    let st = first, timer = null;
+    const live = () => S.modal === tok;
+    const size = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB');
+    const STEPS = ['Create a private Python environment', 'Install the speech engine (faster-whisper)', 'Download the speech model'];
+    const body = h('div', { class: 'mbody vsetup', 'aria-live': 'polite' });
+    const foot = h('div', { class: 'row' });
+    const err = h('div', { class: 'err', hidden: true });
+    const modal = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set up voice' },
+      h('header', {}, h('h2', {}, 'Set up voice'), h('button', { type: 'button', class: 'iconbtn sp mf-cancel', 'aria-label': 'Close', title: 'Close', onclick: closeMCP }, icon('x'))),
+      body, h('footer', { class: 'mfoot' }, err, foot));
+    const bg = h('div', { class: 'modal-bg', onclick: (e) => { if (e.target === bg) closeMCP(); } }, modal);
+    const btn = (label, onclick, ghost) => h('button', { type: 'button', class: 'btn' + (ghost ? ' ghost' : ''), onclick }, label);
+    function fail(msg) { err.textContent = msg; err.hidden = false; }
+    async function start(e) {
+      const go = e && e.currentTarget; if (go) { go.disabled = true; go.textContent = 'Starting…'; }
+      err.hidden = true;
+      try { await api('/api/voice/setup', { method: 'POST', body: JSON.stringify({}) }); } catch (x) { fail(x.message); draw(); return; }
+      st = { state: 'installing', detail: 'Starting', step: 0, steps: STEPS.length };
+      draw(); poll();
+    }
+    function draw() {
+      if (st.ready) {
+        body.replaceChildren(h('div', { class: 'vsetup-done' }, icon('check'), h('div', {}, h('strong', {}, 'Voice is ready'), h('p', { class: 'faint' }, 'Starting the microphone…'))));
+        foot.replaceChildren();
+        setTimeout(() => { if (live()) { closeMCP(); cb.ready(); } }, 900);
+        return;
+      }
+      if (st.state === 'installing') {
+        const cur = st.step || 0;
+        const rows = STEPS.map((label, i) => {
+          const done = i + 1 < cur, now = i + 1 === cur;
+          return h('li', { class: done ? 'done' : now ? 'now' : '', 'aria-current': now ? 'step' : null }, h('span', { class: 'vmark', 'aria-hidden': 'true' }, done ? icon('check') : now ? icon('refresh') : ''), h('span', {}, label));
+        });
+        const known = cur >= STEPS.length && st.total > 0;
+        const pct = known ? Math.min(100, Math.round((st.downloaded / st.total) * 100)) : 0;
+        const bar = h('div', Object.assign({ class: 'vbar' + (known ? '' : ' indeterminate'), role: 'progressbar', 'aria-label': 'Voice setup progress', 'aria-valuemin': '0', 'aria-valuemax': '100' }, known ? { 'aria-valuenow': String(pct) } : {}), h('span', {}));
+        if (known) bar.firstChild.style.width = pct + '%'; // set from script: the page's CSP blocks inline style attributes
+        const line = known ? 'Downloading the speech model: ' + size(st.downloaded) + ' of about ' + size(st.total) + ' (' + pct + '%)' : (st.detail || 'Starting') + '…';
+        body.replaceChildren(
+          h('p', {}, 'Downloading what Cully needs to turn your speech into text on this computer. Your audio never leaves it and is never kept.'),
+          h('ol', { class: 'vsteps' }, ...rows), bar, h('p', { class: 'faint small' }, line),
+          h('p', { class: 'faint small' }, 'This takes a few minutes the first time. You can close this and keep working; the microphone will say when it is ready.'));
+        foot.replaceChildren(btn('Keep working', () => { closeMCP(); cb.background(); }, true));
+        return;
+      }
+      if (st.state === 'failed') {
+        body.replaceChildren(h('p', {}, 'Voice setup did not finish.'), h('p', { class: 'vfail' }, st.detail || 'The cause was not reported. Check the terminal where Cully runs.'));
+        foot.replaceChildren(btn('Close', closeMCP, true), btn('Try again', start));
+        return;
+      }
+      body.replaceChildren(
+        h('p', {}, 'Cully turns what you say into text on this computer, so your audio never leaves it and is never kept.'),
+        h('p', {}, 'The first time, it needs to download a speech model (about 1.5 GB, with faster-whisper and distil-large-v3). It takes a few minutes, and you can keep using the page.'));
+      foot.replaceChildren(btn('Not now', closeMCP, true), btn('Download and set up', start));
+    }
+    function poll() {
+      timer = setTimeout(async () => {
+        if (!live()) { if (st.state === 'installing') cb.background(); return; }
+        try { st = await api('/api/voice'); } catch (e) { fail(e.message); poll(); return; }
+        err.hidden = true; draw();
+        if (st.state === 'installing') poll();
+      }, 1000);
+    }
+    $('modal-root').replaceChildren(bg);
+    S.modal = tok;
+    document.removeEventListener('keydown', escClose);
+    document.addEventListener('keydown', escClose);
+    draw();
+    if (st.state === 'installing') poll();
+  }
   // Records until you stop talking (or press the button again). Resolves with the audio, or null.
   function voiceRecord(btn, onLevel) {
     return new Promise(async (resolve, reject) => {
@@ -717,9 +792,7 @@
       try { st = await api('/api/voice'); } catch (e) { toast(e.message, true); rest(); return; }
       if (!st.ready) {
         btn.disabled = false;
-        if (st.state === 'installing') { voiceWait(btn, rest); return; }
-        confirmDialog({ title: 'Set up voice?', body: ['Cully will install a speech model in its own folder on this machine (about 1.5 GB: faster-whisper and distil-large-v3). Your audio is turned into text here and is never sent anywhere or kept.', 'It takes a few minutes the first time; you can keep using the page.'], confirmLabel: 'Set up voice', cancelLabel: 'Not now',
-          onConfirm: async () => { await api('/api/voice/setup', { method: 'POST', body: JSON.stringify({}) }); voiceWait(btn, rest); } });
+        voiceSetupModal(st, { background: () => voiceWait(btn, rest), ready: () => begin() });
         return;
       }
       btn.disabled = false; btn.className = compact ? 'btn round mic rec' : 'btn mic rec'; btn.title = 'Listening. Click to stop.'; btn.replaceChildren(icon('stop'), word('Listening… click to stop'));

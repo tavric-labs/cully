@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.38.2
+
+- Set up voice from a popup. Clicking the microphone before the speech model is installed now opens a **Set up voice** popup that explains the one-time download, lists the three steps (Python environment, faster-whisper, speech model) and shows a progress bar with how much of the model has arrived. When setup finishes, the popup closes itself and the microphone starts listening. Closing it early leaves setup running and the Speak button shows its progress, and a failed setup shows the reason with a **Try again** button.
+- Make a failure in the loop recipes test report the real `start` error instead of crashing on a nil task, so an intermittent CI failure shows its cause.
+
 ## 0.38.1
 
 - Add `cully ui --memory local|mcp|auto` to pin how the UI keeps memory at startup: `local` uses SQLite files on this machine, `mcp` uses the Cully MCP, and `auto` (the default) detects it from the agents' MCP setup. The flag wins over `CULLY_MEMORY`.
