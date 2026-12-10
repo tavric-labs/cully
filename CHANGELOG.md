@@ -4,6 +4,8 @@
 
 ## 0.36.0
 
+- Stabilize release checks by waiting for scheduled-job workers before restoring the test clock and isolating setup tests from cached harness-version probes.
+
 - Add a server-wide default harness picker for Claude Code, Codex and Cursor. New tasks, named agents and background AI work inherit the selected harness; tasks can override it, running work keeps its harness, and Preferences and Background work show the current choice.
 
 ## 0.35.3

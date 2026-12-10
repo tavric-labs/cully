@@ -27,6 +27,16 @@ func setupFixture(t *testing.T) (*uiManager, string) {
 	saved := uiHarnessVersion
 	uiHarnessVersion = func(agent string) string { return "1.0-" + agent }
 	t.Cleanup(func() { uiHarnessVersion = saved })
+	// State reads the cached version before the probe function. Keep the
+	// fixture independent of unavailable CLIs cached by earlier tests.
+	uiVersionMu.Lock()
+	savedVersions := uiVersionCache
+	uiVersionCache = map[string]uiVersionEntry{}
+	for _, agent := range []string{"claude", "codex", "cursor"} {
+		uiVersionCache[agent] = uiVersionEntry{v: "1.0-" + agent, until: time.Now().Add(time.Hour)}
+	}
+	uiVersionMu.Unlock()
+	t.Cleanup(func() { uiVersionMu.Lock(); uiVersionCache = savedVersions; uiVersionMu.Unlock() })
 	write := func(name, body string) {
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)

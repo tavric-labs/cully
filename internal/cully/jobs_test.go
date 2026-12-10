@@ -313,7 +313,21 @@ func setJobsClock(t *testing.T, at *time.Time) {
 	t.Helper()
 	old := jobsNow
 	jobsNow = func() time.Time { jobsClockMu.Lock(); defer jobsClockMu.Unlock(); return *at }
-	t.Cleanup(func() { jobsNow = old })
+	t.Cleanup(func() {
+		// Running=false is saved before the worker writes its history. Wait for
+		// the whole worker before replacing the function it still reads.
+		deadline := time.Now().Add(20 * time.Second)
+		for time.Now().Before(deadline) {
+			busy := false
+			jobInflight.Range(func(_, _ any) bool { busy = true; return false })
+			if !busy {
+				jobsNow = old
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Error("job workers did not finish before restoring the test clock")
+	})
 }
 
 func TestCheckScheduledJobsWaitsForTheFirstSlotThenRunsOnce(t *testing.T) {
