@@ -397,6 +397,9 @@ var improvePlanner = func(prompt string) (string, error) {
 // running Cully (CULLY_AGENT) when its CLI is installed, otherwise the first
 // installed of Claude, Codex and Cursor. It returns "" when none is installed.
 func plannerAgent() string {
+	if h := defaultHarness(); h != "" {
+		return h
+	}
 	installed := func(id string) bool {
 		spec, ok := lookupAgentSpec(id)
 		if !ok || spec.Binary == "" {

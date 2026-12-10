@@ -78,7 +78,7 @@ func (m *uiManager) askAgent(a *uiAgent, ident uiIdentity, question string) (uiA
 	if g := a.goalText(); g != "" {
 		prompt += "\nThe person's current goal for this task:\n" + g + "\n"
 	}
-	_, helper, err := m.identityRunWith(ident.ID, uiRunOpts{NoMemory: true, Prompt: prompt, ReadOnly: true, AddDirs: []string{a.worktree}, Rules: uiAskRules, Harness: a.req.Harness, Title: ident.Name + " on " + uiClipWords(a.title, 40)})
+	_, helper, err := m.identityRunWith(ident.ID, uiRunOpts{NoMemory: true, Prompt: prompt, ReadOnly: true, AddDirs: []string{a.worktree}, Rules: uiAskRules, Harness: uiHarnessID(a.req.Harness), Title: ident.Name + " on " + uiClipWords(a.title, 40)})
 	if err != nil {
 		return uiAsk{}, err
 	}

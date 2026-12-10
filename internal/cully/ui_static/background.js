@@ -185,7 +185,7 @@
       });
       // the whole list is rebuilt on every change: keep keyboard focus on the same control (Pause, Dry run, the budget menu) instead of dropping it to the page
       const ae = document.activeElement; const fp = []; if (ae && ae !== document.body && root.contains(ae)) for (let n = ae; n !== root; n = n.parentNode) fp.unshift([...n.parentNode.children].indexOf(n));
-      root.replaceChildren(budgetCard(), ...sections, auditCard(), logCard());
+      root.replaceChildren(h('p', { class: 'faint small' }, 'Background AI default: ' + ({ claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor' }[data.defaultHarness] || data.defaultHarness || 'Auto') + '. ', h('a', { href: '#/preferences/behaviour' }, 'Change default harness')), budgetCard(), ...sections, auditCard(), logCard());
       if (fp.length && document.activeElement === document.body) { let n = root; for (const i of fp) n = n && n.children[i]; if (n && n.focus) n.focus({ preventScroll: true }); }
     }
 

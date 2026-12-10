@@ -49,8 +49,10 @@ func daemonWorkers() *workerRegistry {
 
 // adviseWorker is the one way a background worker asks the model: cache, then budget, then the call, charged to id.
 func (m *uiManager) adviseWorker(id, cwd string, research bool, prompt string) (string, error) {
-	return m.workers().Advise(id, prompt, func() (string, error) {
-		return m.cfg.Advisor(m.advisorHarness(research), cwd, research, prompt)
+	harness := m.advisorHarness(research)
+	// A result from another executor must not mask a changed global choice.
+	return m.workers().Advise(id, "BACKGROUND EXECUTOR: "+harness+"\n"+prompt, func() (string, error) {
+		return m.cfg.Advisor(harness, cwd, research, prompt)
 	})
 }
 

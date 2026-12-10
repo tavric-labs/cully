@@ -27,7 +27,9 @@ func (s *uiServer) workerRoutes(mux *http.ServeMux) {
 }
 
 func (s *uiServer) workersGet(w http.ResponseWriter, r *http.Request) {
-	uiJSON(w, http.StatusOK, s.m.workers().Overview())
+	view := s.m.workers().Overview()
+	view.DefaultHarness = s.m.advisorHarness(false)
+	uiJSON(w, http.StatusOK, view)
 }
 
 func (s *uiServer) workersAudit(w http.ResponseWriter, r *http.Request) {

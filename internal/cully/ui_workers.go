@@ -871,6 +871,7 @@ type workerBudgetView struct {
 }
 
 type workerOverview struct {
+	DefaultHarness   string           `json:"defaultHarness,omitempty"`
 	Paused           bool             `json:"paused"`           // the header's Pause new work
 	BackgroundPaused bool             `json:"backgroundPaused"` // background analysis only
 	Budget           workerBudgetView `json:"budget"`

@@ -127,7 +127,7 @@ func (m *uiManager) runEvalAttempt(id, batch string, attempt int) (uiEvalRun, er
 		prompt += "\n\nYou are done when:\n- " + strings.Join(c.Criteria, "\n- ")
 	}
 	// Run on the program the case came from, so a Codex or Cursor session is tested on that program.
-	// If it cannot start here, fall back to Claude rather than lose the run.
+	// If it cannot start here, retry with the global default.
 	req := uiStartRequest{Repo: info.Path, Title: "Eval: " + uiClipWords(c.Task, 50), Prompt: prompt, Harness: c.Harness}
 	a, err := m.start(req)
 	if err != nil && req.Harness != "" && req.Harness != "claude" {

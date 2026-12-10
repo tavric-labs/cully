@@ -400,7 +400,7 @@ func (m *uiManager) taskContinueIn(id, next, repo string) (*uiAgent, error) {
 	if next != "" {
 		b.WriteString("\n\nWhat the user wants next: " + uiClip(next, 2000))
 	}
-	req := uiStartRequest{Title: rec.Title, Prompt: b.String(), Context: true, taskRef: id, Harness: rec.Harness}
+	req := uiStartRequest{Title: rec.Title, Prompt: b.String(), Context: true, taskRef: id, Harness: uiHarnessID(rec.Harness)}
 	uiRestoreSetup(&req, rec)
 	dir := rec.Worktree
 	if dir == "" {

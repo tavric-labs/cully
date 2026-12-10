@@ -172,7 +172,13 @@ func advisorCommand(agent string, research bool) (string, []string, error) {
 		}
 		return "codex", []string{"exec", "--ephemeral", "--sandbox", "read-only", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "-c", "model_reasoning_effort=\"low\"", "-c", "web_search=\"" + web + "\"", "-"}, nil
 	case "cursor":
-		return "cursor-agent", []string{"--print", "--mode", "ask", "--output-format", "text"}, nil
+		binary := "cursor-agent"
+		if _, err := exec.LookPath(binary); err != nil {
+			if detected := (&uiManager{}).cursorBin(); detected != "" {
+				binary = detected
+			}
+		}
+		return binary, []string{"--print", "--mode", "ask", "--output-format", "text"}, nil
 	default:
 		return "", nil, fmt.Errorf("unsupported advisor agent %q", agent)
 	}

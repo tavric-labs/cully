@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.36.0
+
+- Add a server-wide default harness picker for Claude Code, Codex and Cursor. New tasks, named agents and background AI work inherit the selected harness; tasks can override it, running work keeps its harness, and Preferences and Background work show the current choice.
+
 ## 0.35.3
 
 - Refresh the documentation and website against the current CLI: document Claude subscription and API credentials for `cully ui`, `cully task`, `cully curator` and newer `replay`, `impact` and `eval` flags, correct stale schema versions, Codex setup notes and roadmap items, lead the website with `cully ui` and `cully setup --local`, make the browser UI the documented primary path with the terminal wrapper as an advanced option, and remove the dated harness review and token-efficiency plan pages.

@@ -375,7 +375,8 @@ type uiRunOpts struct {
 	AddDirs  []string
 	Rules    string
 	Title    string
-	// Harness runs the helper on the same program as the task it helps ("" is Claude Code).
+	// Harness overrides the global default for this run. Helpers pass the task
+	// harness explicitly, including "claude", to preserve its selection.
 	Harness string
 }
 

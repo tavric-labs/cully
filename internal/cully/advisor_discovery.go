@@ -151,7 +151,7 @@ func discoveryFindings(out string, now time.Time) []string {
 func runDiscovery(ctx context.Context, agent, cwd string, now time.Time) ([]string, string) {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	out, err := runAdvisorAgentContext(ctx, agent, cwd, true, buildDiscoveryPrompt(agent, now))
+	out, err := runAdvisorAgentContext(ctx, backgroundHarness(agent), cwd, true, buildDiscoveryPrompt(agent, now))
 	state := advisorSourceState(out, "RESEARCH", err != nil)
 	if err != nil {
 		return nil, state

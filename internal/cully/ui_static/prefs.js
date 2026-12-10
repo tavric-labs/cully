@@ -59,8 +59,6 @@
       desc: 'Keep the conversation scrolled to the newest message while you are at the bottom.' },
     { id: 'defaultMode', group: 'Behaviour', label: 'Default recipe', type: 'str', def: '', pattern: /^[a-z0-9_-]{1,40}$/, kw: 'mode plan edit factory',
       desc: 'How a new task works until you pick otherwise: Edit, Plan only or one of your recipes.', dynamic: 'recipes' },
-    { id: 'defaultHarness', group: 'Behaviour', label: 'Default coding tool', type: 'choice', def: '', kw: 'harness claude codex cursor agent',
-      desc: 'Which tool runs a new task when more than one is installed.', options: [['', 'First available'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor']] },
     { id: 'defaultFolder', group: 'Behaviour', label: 'Default folder', type: 'str', def: '', pattern: /^[^\n\r]{1,500}$/, kw: 'repository repo project',
       desc: 'The folder a new task starts in. It must be one of the folders Cully knows.', dynamic: 'folders' },
   ];
@@ -403,6 +401,39 @@
         window.CullyInbox ? h('a', { class: 'btn ghost small', href: '#/inbox' }, 'Open the inbox') : null)));
   }
 
+  function harnessSetting() {
+    const { api, toast } = kit();
+    const select = h('select', { class: 'pf-select', 'aria-label': 'Default harness', disabled: true });
+    const status = h('p', { class: 'pf-desc', role: 'status' }, 'Loading the current harness…');
+    const el = h('div', { class: 'pf-row', 'data-id': 'serverHarness' },
+      h('div', { class: 'pf-text' }, h('div', { class: 'pf-name' }, 'Default harness'),
+        h('p', { class: 'pf-desc' }, 'Used for new tasks, background agents, advisors, research and self-improvement. A task can choose its own harness. Running work keeps its harness; eval judges keep their separate setting.'), status), select);
+    let current = '';
+    const show = (cfg) => {
+      current = cfg.harness || ''; select.value = current;
+      el.classList.toggle('modified', !!current);
+      const names = { claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor' };
+      status.textContent = 'Currently using ' + (names[cfg.effective] || cfg.effective) + (current ? ' as the global default.' : ' (automatic selection).');
+    };
+    const load = async () => {
+      try {
+        const [cfg, list] = await Promise.all([api('/api/harness/default'), api('/api/harness/available')]);
+        select.replaceChildren(h('option', { value: '' }, 'Auto'), ...list.map((x) => h('option', { value: x.id, disabled: !x.installed }, x.name + (x.installed ? ' — installed' : ' — not installed'))));
+        show(cfg); select.disabled = false;
+      } catch (e) { status.textContent = 'Could not read the default harness: ' + e.message; }
+    };
+    select.onchange = async () => {
+      select.disabled = true;
+      try {
+        const cfg = await api('/api/harness/default', { method: 'POST', body: JSON.stringify({ harness: select.value }) });
+        show(cfg); if (toast) toast('Default harness saved for new tasks and background work.');
+        document.dispatchEvent(new CustomEvent('cully-harness-default', { detail: cfg }));
+      } catch (e) { select.value = current; status.textContent = e.message; if (toast) toast(e.message, true); }
+      finally { select.disabled = false; }
+    };
+    load(); return el;
+  }
+
   const SLUG = { Appearance: 'appearance', Behaviour: 'behaviour', Shortcuts: 'shortcuts', Notifications: 'notifications', Data: 'data' };
 
   function render(box) {
@@ -413,6 +444,7 @@
     const secs = GROUPS.map(([g, sub]) => {
       const body = [];
       if (g === 'Appearance' || g === 'Behaviour') for (const s of SETTINGS.filter((x) => x.group === g)) { const el = settingRow(s); rows.push({ el, text: (s.label + ' ' + s.desc + ' ' + g + ' ' + (s.kw || '')).toLowerCase() }); body.push(el); }
+      if (g === 'Behaviour') { const el = harnessSetting(); rows.push({ el, text: 'default harness coding tool claude codex cursor background ai agents tasks server' }); body.unshift(el); }
       if (g === 'Shortcuts') {
         body.push(h('p', { class: 'pf-desc pf-intro' }, 'Choose a key, then press the new one. Two shortcuts cannot share a key; the permission answers (y and n) and Ctrl+K stay fixed.'));
         for (const sc of SHORTCUTS) { const el = shortcutRow(sc); rows.push({ el, text: ('shortcut keyboard ' + sc.label + ' ' + sc.group + ' ' + (sc.show || sc.key || '')).toLowerCase() }); body.push(el); }
@@ -425,7 +457,7 @@
     });
     const nav = h('nav', { class: 'pf-nav', 'aria-label': 'Preferences sections' }, ...GROUPS.map(([g]) => h('a', { href: '#/preferences/' + SLUG[g], onclick: (e) => { e.preventDefault(); jump(SLUG[g]); } }, g)),
       h('a', { href: '#/preferences', class: 'pf-about', onclick: (e) => { e.preventDefault(); showAbout(); } }, icon('spark'), 'About Cully'));
-    box.replaceChildren(h('p', { class: 'faint small' }, 'Saved in this browser as you change them.'),
+    box.replaceChildren(h('p', { class: 'faint small' }, 'Appearance and shortcuts are saved in this browser. The default harness is saved on the Cully server.'),
       h('div', { class: 'pf-wrap' }, nav, h('div', { class: 'pf-main' },
         h('div', { class: 'pf-bar' }, h('label', { class: 'visually-hidden', for: 'pf-search' }, 'Search settings'), search, h('label', { class: 'pf-chk', for: 'pf-changed' }, changedCb, ' Changed only'), h('span', { class: 'visually-hidden pf-count', role: 'status', 'aria-live': 'polite' })),
         ...secs,
@@ -507,12 +539,11 @@
 
   // ---------------------------------------------------------------- hooks for the rest of the page
   let seeded = false;
-  // the first visit to Home in a page load: the defaults for a new task (recipe, tool, folder). After that your own choice stands.
+  // the first visit to Home in a page load: the browser defaults for a new task (recipe and folder). After that your own choice stands.
   function seedOpts(S) {
     if (seeded || !S || !S.opts) return; seeded = true;
-    const m = get('defaultMode'), hs = get('defaultHarness'), f = get('defaultFolder');
+    const m = get('defaultMode'), f = get('defaultFolder');
     if (m === 'plan') S.opts.mode = 'plan'; else if (m && m !== 'edit') { S.opts.mode = 'edit'; S.opts.recipe = m; }
-    if (hs) S.opts.harness = hs;
     if (f && S.info && (S.info.repos || []).includes(f)) S.opts.repo = f;
   }
   const go = (hash) => () => { location.hash = hash; };

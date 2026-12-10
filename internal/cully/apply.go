@@ -202,7 +202,12 @@ func RunApply(n int, cwd string, yes, dryRun bool) error {
 		prompt += "\n\nSIGNALS:\n" + signals
 	}
 
-	out, err := runClaude("", prompt)
+	var out string
+	if h := defaultHarness(); h != "" && h != "claude" {
+		out, err = runAdvisorAgent(h, cwd, false, prompt)
+	} else {
+		out, err = runClaude("", prompt)
+	}
 	if err != nil {
 		return fmt.Errorf("plan suggestion: %w", err)
 	}

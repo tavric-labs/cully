@@ -103,7 +103,7 @@ func (a *uiAgent) prepare(m *uiManager) string {
 			defer wg.Done()
 			var text string
 			var err error
-			if name == "scout" && m.cfg.ScoutStream != nil {
+			if name == "scout" && m.cfg.ScoutStream != nil && m.advisorHarness(true) == "claude" {
 				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 				defer cancel()
 				text, err = m.cfg.ScoutStream(ctx, a.repo, prompt, func(line string) { a.appendStageLog(name, line) })

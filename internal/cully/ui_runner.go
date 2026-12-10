@@ -84,6 +84,13 @@ func uiRunCapability(id, harness string) string {
 // prepareHarness checks the harness a request names against the capability matrix and the machine.
 func (m *uiManager) prepareHarness(req *uiStartRequest) error {
 	req.Harness = strings.ToLower(strings.TrimSpace(req.Harness))
+	if req.Harness == "" {
+		if req.resumeID != "" {
+			req.Harness = "claude"
+		} else {
+			req.Harness = m.defaultTaskHarness()
+		}
+	}
 	if req.Harness == "claude" {
 		req.Harness = ""
 	}
