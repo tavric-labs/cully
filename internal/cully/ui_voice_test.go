@@ -109,3 +109,49 @@ func TestVoiceRepairsAnInstallWhoseAudioLibraryIsTooNew(t *testing.T) {
 		t.Fatalf("pip was run with %q, want the %s pin", b, uiVoiceAVPin)
 	}
 }
+
+func TestVoiceStatusReportsStepAndModelDownloadProgress(t *testing.T) {
+	m, _, _ := uiIndexManager(t)
+	t.Setenv("CULLY_STT_CMD", "")
+
+	// Before the model starts downloading, only the step is reported.
+	m.voice.setupMu.Lock()
+	m.voice.state, m.voice.detail, m.voice.stepNo, m.voice.model = "installing", "Installing faster-whisper", 2, "base.en"
+	m.voice.setupMu.Unlock()
+	st := m.voice.status()
+	if st.State != "installing" || st.Step != 2 || st.Steps != uiVoiceSteps || st.Total != 0 || st.Downloaded != 0 {
+		t.Fatalf("step 2 status = %+v", st)
+	}
+
+	// During the download, the bytes that have arrived in the model cache are counted against the expected size.
+	hf := filepath.Join(uiVoiceDir(), "hf", "hub")
+	if err := os.MkdirAll(hf, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hf, "model.bin"), bytes.Repeat([]byte("x"), 1<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.voice.setupMu.Lock()
+	m.voice.detail, m.voice.stepNo = "Downloading the base.en speech model", uiVoiceSteps
+	m.voice.setupMu.Unlock()
+	st = m.voice.status()
+	if st.Step != uiVoiceSteps || st.Total != uiVoiceModelBytes["base.en"] || st.Downloaded != 1<<20 {
+		t.Fatalf("download status = %+v", st)
+	}
+
+	// The count never passes the expected total, so a bar never overflows.
+	if err := os.WriteFile(filepath.Join(hf, "big.bin"), bytes.Repeat([]byte("y"), 200<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if st = m.voice.status(); st.Downloaded != st.Total {
+		t.Fatalf("downloaded %d must be capped at total %d", st.Downloaded, st.Total)
+	}
+
+	// A failed setup reports no progress, only the reason.
+	m.voice.setupMu.Lock()
+	m.voice.state, m.voice.detail = "failed", "Installing faster-whisper failed: no network"
+	m.voice.setupMu.Unlock()
+	if st = m.voice.status(); st.State != "failed" || st.Step != 0 || st.Total != 0 || !strings.Contains(st.Detail, "no network") {
+		t.Fatalf("failed status = %+v", st)
+	}
+}

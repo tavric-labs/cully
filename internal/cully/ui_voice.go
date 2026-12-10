@@ -53,8 +53,16 @@ type uiVoice struct {
 	in       io.WriteCloser
 	out      *bufio.Reader
 	timer    *time.Timer
-	repaired bool // the audio library was downgraded once already
+	repaired bool   // the audio library was downgraded once already
+	stepNo   int    // 1 to uiVoiceSteps while installing
+	model    string // the model being installed
 }
+
+// uiVoiceSteps is how many things setup does: the Python environment, faster-whisper and the model.
+const uiVoiceSteps = 3
+
+// uiVoiceModelBytes is roughly how much each model downloads, for a progress bar. It is a guide only.
+var uiVoiceModelBytes = map[string]int64{"tiny.en": 75e6, "base.en": 145e6, "small.en": 480e6, "medium.en": 1.5e9, "distil-large-v3": 1.5e9, "large-v3": 3e9}
 
 type uiVoiceStatus struct {
 	Ready  bool   `json:"ready"`
@@ -62,6 +70,26 @@ type uiVoiceStatus struct {
 	Model  string `json:"model,omitempty"`
 	State  string `json:"state"` // none, installing, ready or failed
 	Detail string `json:"detail,omitempty"`
+	// While installing: which step is running (1 of Steps), and how much of the model has arrived of the roughly
+	// Total bytes it needs. Downloaded stays 0 until the model download starts.
+	Step       int   `json:"step,omitempty"`
+	Steps      int   `json:"steps,omitempty"`
+	Downloaded int64 `json:"downloaded,omitempty"`
+	Total      int64 `json:"total,omitempty"`
+}
+
+// uiDirBytes adds up the size of the files under dir. A missing folder is 0.
+func uiDirBytes(dir string) int64 {
+	var n int64
+	filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if fi, e := d.Info(); e == nil {
+				n += fi.Size()
+			}
+		}
+		return nil
+	})
+	return n
 }
 
 func uiVoiceDir() string { return filepath.Join(cullyDir(), "voice") }
@@ -93,7 +121,17 @@ func (v *uiVoice) status() uiVoiceStatus {
 	v.setupMu.Lock()
 	defer v.setupMu.Unlock()
 	switch v.state {
-	case "installing", "failed":
+	case "installing":
+		st := uiVoiceStatus{State: v.state, Detail: v.detail, Step: v.stepNo, Steps: uiVoiceSteps}
+		if v.stepNo >= uiVoiceSteps {
+			st.Total = uiVoiceModelBytes[v.model]
+			st.Downloaded = uiDirBytes(filepath.Join(uiVoiceDir(), "hf"))
+			if st.Total > 0 && st.Downloaded > st.Total {
+				st.Downloaded = st.Total
+			}
+		}
+		return st
+	case "failed":
 		return uiVoiceStatus{State: v.state, Detail: v.detail}
 	}
 	return uiVoiceStatus{State: "none"}
@@ -114,7 +152,7 @@ func (v *uiVoice) setup(model string) error {
 		v.setupMu.Unlock()
 		return errors.New("setup is already running")
 	}
-	v.state, v.detail = "installing", "Starting"
+	v.state, v.detail, v.stepNo, v.model = "installing", "Starting", 0, model
 	v.setupMu.Unlock()
 	go func() {
 		err := v.install(model)
@@ -129,9 +167,9 @@ func (v *uiVoice) setup(model string) error {
 	return nil
 }
 
-func (v *uiVoice) step(s string) {
+func (v *uiVoice) step(n int, s string) {
 	v.setupMu.Lock()
-	v.detail = s
+	v.stepNo, v.detail = n, s
 	v.setupMu.Unlock()
 }
 
@@ -142,8 +180,8 @@ func (v *uiVoice) install(model string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), uiVoiceSetupLimit)
 	defer cancel()
-	run := func(what string, name string, args ...string) error {
-		v.step(what)
+	run := func(n int, what string, name string, args ...string) error {
+		v.step(n, what)
 		cmd := exec.CommandContext(ctx, name, args...)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "HF_HOME="+filepath.Join(dir, "hf"), "PIP_DISABLE_PIP_VERSION_CHECK=1", "CULLY_STT_MODEL="+model)
@@ -157,20 +195,20 @@ func (v *uiVoice) install(model string) error {
 		return nil
 	}
 	if _, err := os.Stat(uiVoicePython()); err != nil {
-		if err := run("Creating the Python environment", "python3", "-m", "venv", filepath.Join(dir, "venv")); err != nil {
+		if err := run(1, "Creating the Python environment", "python3", "-m", "venv", filepath.Join(dir, "venv")); err != nil {
 			return err
 		}
 	}
 	// av is pinned: faster-whisper opens audio with a keyword that PyAV 17 and later no longer accept, so
 	// the newest av makes every recording fail with "could not read that recording".
-	if err := run("Installing faster-whisper", uiVoicePython(), "-m", "pip", "install", "-q", "faster-whisper", uiVoiceAVPin); err != nil {
+	if err := run(2, "Installing faster-whisper", uiVoicePython(), "-m", "pip", "install", "-q", "faster-whisper", uiVoiceAVPin); err != nil {
 		return err
 	}
 	script := filepath.Join(dir, "stt.py")
 	if err := os.WriteFile(script, []byte(uiVoiceScript), 0o600); err != nil {
 		return err
 	}
-	if err := run("Downloading the "+model+" speech model", uiVoicePython(), script, "--warmup"); err != nil {
+	if err := run(3, "Downloading the "+model+" speech model", uiVoicePython(), script, "--warmup"); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(dir, "model"), []byte(model), 0o600); err != nil {

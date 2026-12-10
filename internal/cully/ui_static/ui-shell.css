@@ -770,3 +770,26 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[ar
 .modechip { text-decoration: none; }
 .modechip b { font-weight: 650; color: var(--hd-ink); }
 .modechip .sub { opacity: .7; }
+
+/* Voice setup popup: steps and a progress bar while the speech model downloads. */
+.vsetup .vsteps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.vsetup .vsteps li { display: flex; align-items: center; gap: 10px; color: var(--faint); }
+.vsetup .vsteps li.now { color: var(--ink); font-weight: 600; }
+.vsetup .vsteps li.done { color: var(--soft); }
+.vsetup .vmark { width: 18px; height: 18px; flex: none; display: inline-grid; place-items: center; border: 1px solid var(--line2); border-radius: 50%; }
+.vsetup .vmark svg { width: 12px; height: 12px; }
+.vsetup li.done .vmark { background: var(--forest); border-color: var(--forest); color: var(--on-primary); }
+.vsetup li.now .vmark { border-color: var(--forest); color: var(--forest); }
+.vsetup .vbar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.vsetup .vbar > span { display: block; height: 100%; width: 0; background: var(--forest); border-radius: 4px; } /* no width transition: the popup redraws every second, which would restart it from zero */
+.vsetup .vbar.indeterminate > span { width: 35%; }
+@media (prefers-reduced-motion: no-preference) {
+  .vsetup .vbar.indeterminate > span { animation: vslide 1.4s ease-in-out infinite; }
+  .vsetup li.now .vmark svg { animation: vspin 1.2s linear infinite; }
+}
+@keyframes vslide { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+@keyframes vspin { to { transform: rotate(360deg); } }
+.vsetup .vfail { color: var(--danger, #b3261e); overflow-wrap: anywhere; }
+.vsetup-done { display: flex; align-items: center; gap: 12px; }
+.vsetup-done > svg { width: 28px; height: 28px; color: var(--forest); flex: none; }
+.vsetup-done p { margin: 2px 0 0; }
