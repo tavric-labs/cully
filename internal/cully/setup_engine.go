@@ -267,38 +267,55 @@ func setupMCPURLOK(raw string) error {
 	return errors.New("the MCP URL must use https (plain http is allowed only for localhost)")
 }
 
-// SetMode records the chosen mode. MCP mode registers the URL with every
-// installed harness through the same code as `cully mcp add`; no credentials are stored.
+// setupLocalMCPEndpoint matches explicit `cully setup --local`: each agent
+// starts this Cully executable with `mcp serve` when it needs local memory.
+func setupLocalMCPEndpoint() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("find the cully program to register its local MCP: %w", err)
+	}
+	return StdioEndpoint(exe), nil
+}
+
+// SetMode registers memory with detected harnesses before storing success.
+// The browser's explicit mode choice authorizes these user-level registrations,
+// not services, terminal changes or replacement of an existing different entry.
 func (e *setupEngine) SetMode(mode, mcpURL string) (setupState, error) {
 	mcpURL = strings.TrimSpace(mcpURL)
+	endpoint := mcpURL
 	switch mode {
 	case "local":
-		uiDB().metaSet(metaSetupURL, "")
+		var err error
+		endpoint, err = setupLocalMCPEndpoint()
+		if err != nil {
+			return setupState{}, err
+		}
+		mcpURL = ""
 	case "mcp":
 		if err := setupMCPURLOK(mcpURL); err != nil {
 			return setupState{}, err
 		}
-		var failed []string
-		n := 0
-		for _, h := range setupHarnessHomes() {
-			if !codingAgentInstalled(h.ID) {
-				continue
-			}
-			n++
-			if err := AddMCP(devNull{}, h.ID, mcpURL, false); err != nil {
-				failed = append(failed, h.ID+": "+err.Error())
-			}
-		}
-		if n == 0 {
-			return setupState{}, errors.New("no coding agent is installed on this machine to connect")
-		}
-		if len(failed) > 0 {
-			return setupState{}, errors.New("could not register the MCP URL: " + strings.Join(failed, "; "))
-		}
-		uiDB().metaSet(metaSetupURL, mcpURL)
 	default:
 		return setupState{}, errors.New(`mode must be "local" or "mcp"`)
 	}
+	var failed []string
+	n := 0
+	for _, h := range setupHarnessHomes() {
+		if !codingAgentInstalled(h.ID) {
+			continue
+		}
+		n++
+		if err := AddMCP(devNull{}, h.ID, endpoint, false); err != nil {
+			failed = append(failed, h.ID+": "+err.Error())
+		}
+	}
+	if n == 0 {
+		return setupState{}, errors.New("no coding agent is installed on this machine to connect")
+	}
+	if len(failed) > 0 {
+		return setupState{}, errors.New("could not register the MCP connection: " + strings.Join(failed, "; "))
+	}
+	uiDB().metaSet(metaSetupURL, mcpURL)
 	uiDB().metaSet(metaSetupMode, mode)
 	return e.State(), nil
 }

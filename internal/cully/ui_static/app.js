@@ -6381,6 +6381,22 @@
   }
 
   // ---------- folder switcher ----------
+
+  // Top-right chip: how agents sign in (subscription, API key or CLI login) and the default harness. Click to change the harness in Preferences.
+  function drawModeChip() {
+    const chip = $('modechip');
+    if (!chip || !S.info) return;
+    const auth = S.info.auth || { mode: 'login', accounts: 0 };
+    const names = { claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor' };
+    const how = auth.mode === 'subscription' ? 'Subscription' + (auth.accounts > 1 ? ' ×' + auth.accounts : '')
+      : auth.mode === 'api-key' ? 'API key' : 'CLI login';
+    const harness = names[S.info.defaultHarness] || 'Claude Code';
+    chip.replaceChildren(h('b', {}, how), h('span', { class: 'sub' }, harness));
+    chip.title = (auth.mode === 'subscription' ? 'Claude subscription, ' + auth.accounts + (auth.accounts === 1 ? ' account' : ' accounts')
+      : auth.mode === 'api-key' ? 'Claude API credentials from the server environment' : 'The agents use this machine\'s own CLI login')
+      + '. Default harness: ' + harness + '. Click to change it in Preferences.';
+    chip.hidden = false;
+  }
   function drawFolderChip() {
     const btn = $('folderbtn');
     if (!btn) { drawWhere(); return; } // the folder lives in the bar below the header, not in the navigation
@@ -6565,9 +6581,10 @@
       ? 'Tasks started here use ' + auth.accounts + ' Claude subscription token' + (auth.accounts === 1 ? '' : 's') + ' in turn. Token values are never shown.'
       : apiCredentials ? 'Tasks use the Claude API credentials configured on the server.' : 'Tasks use the Claude Code login on the server when needed.';
     S.opts.repo = S.info.repos[0] || '';
+    drawModeChip();
     drawFolderChip();
     announceRestore();
-    setInterval(async () => { if (document.hidden) return; try { S.info = await api('/api/info'); drawFolderChip(); } catch (_) { /* banner */ } }, 30000);
+    setInterval(async () => { if (document.hidden) return; try { S.info = await api('/api/info'); drawModeChip(); drawFolderChip(); } catch (_) { /* banner */ } }, 30000);
     try { const a = await api('/api/agents'); if (Array.isArray(a)) S.agents = a; S.agentsLoaded = true; } catch (_) { /* banner */ }
     route();
     if (S.route.mcp) { await refreshMCP(); openMCP(S.route.mcp); }

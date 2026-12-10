@@ -7,22 +7,22 @@ description: Choose an agent, set up PATH, pin a release or build Cully from sou
 
 Not sure whether you need Postgres and Mem0? Read [One machine or many?](/choose-a-mode), then follow [Set up Cully](/setup) to finish setup from `cully ui` or `cully setup`.
 
-Use `cully setup --all` for one local owner or `cully setup --mcp-url URL` for an existing deployment. Shared deployments use OAuth for each contributor’s private identity. Solo and IC describe these uses; no mode flag is needed.
+For one machine, start with `cully setup --local` and `cully ui`; no Docker is required. Use `cully setup --all` for a local Docker memory stack or `cully setup --mcp-url URL` for an existing deployment. Hosted memory can connect your own machines while keeping one private owner. Team product work is conditional on adoption and community demand; see [product direction](/product-direction).
 
-Follow the [quickstart](/quickstart) to run the memory stack on your laptop, or [connect to a remote MCP server](#connect-to-a-remote-memory-stack) to keep only the agent integration and advisor on your machine. The installer accepts `--agent claude`, `--agent codex`, `--agent cursor` or `--agent all`; every agent uses the single binary at `~/.local/bin/cully`. Without `--mcp-url`, run `cully setup --all` after installation to start the local memory stack and advisor daemon.
+Follow the [quickstart](/quickstart) for the local browser workspace, or [connect to a remote MCP server](#connect-to-a-remote-memory-stack) to keep only the agent integration and advisor on your machine. The installer accepts `--agent claude`, `--agent codex`, `--agent cursor` or `--agent all`; every agent uses the single binary at `~/.local/bin/cully`. After a bare installation, choose `cully setup --local` for SQLite memory without services, or `cully setup --all` for the local Docker memory stack and advisor daemon.
 
 ## One setup across projects
 
-Run setup once for your user account, from any directory. It configures selected agents in their user-level directories and starts one shared advisor. Open any project and run `cully run AGENT`; no per-project Cully folder, setup command or Git changes are needed. Sessions still derive their project identity from the active repository, so installing globally does not combine unrelated project memory or change access controls.
+Run setup once for your user account, from any directory. It configures selected agents in their user-level directories. `--all` and the hosted setup path start the shared advisor daemon; `--local` installs integrations without starting services. Open any project and run `cully run AGENT`; no per-project Cully folder, setup command or Git changes are needed. Sessions still derive their project identity from the active repository, so installing globally does not combine unrelated project memory or change access controls.
 
 | Files | Default location |
 | --- | --- |
 | Cully deployment settings and optional workflow profile | `~/.cully/` |
 | Claude hooks, command, skill and MCP registration | `~/.claude/` and Claude's user MCP configuration |
-| Codex hooks, prompt, skill, MCP registration and managed instructions | `~/.codex/`; instructions in `AGENTS.md`, or an existing `AGENTS.override.md` |
+| Codex hooks, prompt, runtime skills and MCP registration | `~/.codex/`; your `AGENTS.md` and `AGENTS.override.md` remain user-owned |
 | Cursor hooks, command, skill and MCP registration | `~/.cursor/` |
 
-Agent paths honor `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `CURSOR_CONFIG_DIR`. Existing user instructions outside Cully's marked section, unrelated settings, and commands or skills owned by the user are preserved. Setup detects installed agents from executables and user configuration, rather than files in the current repository. Codex's [global instruction discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md) applies its managed guidance across repositories.
+Agent paths honor `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `CURSOR_CONFIG_DIR`. Existing instructions, unrelated settings, and commands or skills owned by the user are preserved. Cully's runtime guidance is activated for wrapped sessions; setup does not add instructions to native Codex `AGENTS.md` files. Setup detects installed agents from executables and user configuration, rather than files in the current repository. See [agent integration](/agents) for which hooks and runtime skills each client loads.
 
 For self-hosted sign-in with LDAP, Google, OIDC or other provider files, pass
 `--mcp-auth-config-dir` and `--mcp-auth-env` to `cully setup --all --oauth`. See [plug in mcp-auth](/oauth#plug-in-your-mcp-auth-configuration)

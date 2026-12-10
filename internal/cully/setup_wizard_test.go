@@ -130,3 +130,34 @@ func TestWizardNeverPrintsSecrets(t *testing.T) {
 		t.Fatalf("a secret reached the output:\n%s", out)
 	}
 }
+
+func TestWizardLocalRegistersStdioMemory(t *testing.T) {
+	setupFixture(t)
+	out, err := runWizard(t, SetupWizardOptions{NoInterview: true}, "local\n")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if setupMode() != "local" || !SetupDone() {
+		t.Fatal("local wizard did not complete")
+	}
+	assertLocalSetupMCP(t)
+}
+
+func TestWizardLocalPreservesExistingMCPAndDoesNotCompleteOnFailure(t *testing.T) {
+	setupFixture(t)
+	path := filepath.Join(ConfigDir(), ".claude.json")
+	body := `{"mcpServers":{"cully":{"url":"https://existing.example/mcp"}}}`
+	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runWizard(t, SetupWizardOptions{NoInterview: true}, "local\n"); err == nil {
+		t.Fatal("conflicting MCP was accepted")
+	}
+	if setupMode() != "" || SetupDone() {
+		t.Fatal("failed local wizard completed")
+	}
+	got, _ := os.ReadFile(path)
+	if string(got) != body {
+		t.Fatal("existing Cully entry changed")
+	}
+}

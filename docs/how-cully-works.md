@@ -5,12 +5,12 @@ description: The Cully terminal, session journal, advisor and project memory aro
 
 # How Cully works
 
-Cully Solo is the coding-agent harness runtime. It runs the coding agents you already use in one terminal, observes their tool activity, tracks session health, remembers what matters and helps you recover or continue. Each agent keeps its own reasoning and tools.
+Cully is a solo meta-harness. Its browser workspace connects a task across sessions of the coding agents you already use, observes their tool activity, tracks checks, remembers useful context and helps you recover or continue. An optional terminal wrapper provides session health and advisor controls around a native agent CLI. Each agent keeps its own reasoning and tools.
 
 > **Session intelligence. Private memory. A better harness.**
 > Work across agents, keep useful context, and improve the harness from measured evidence.
 
-[Solo](/solo) describes one developer's local setup. IC describes an individual contributor using shared services with private, authenticated memory. These are usage descriptions, not mode flags. Existing [Team workflows](/team-workflows) manage explicitly authorized project tasks, handoffs and review separately from private memory. The diagram below shows the runtime shared by Solo and IC.
+[Solo](/solo) describes one developer's local setup. IC describes an individual contributor using shared services with private, authenticated memory. These are usage descriptions, not mode flags. Existing [experimental coordination APIs](/team-workflows) are separate from private memory. A Team product is conditional on adoption and demonstrated community demand. The diagram below shows the runtime shared by Solo and IC.
 
 | Step | What happens | What does it today |
 | --- | --- | --- |

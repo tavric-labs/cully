@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os/exec"
 	"strings"
 	"time"
@@ -23,6 +24,9 @@ const uiAgentSyncEvery = 10 * time.Minute
 var uiCullyToolCall = func(cwd, tool, argsJSON string) error {
 	if ok, err := uiEmbeddedToolCall(tool, argsJSON); ok {
 		return err
+	}
+	if harness := defaultHarness(); harness != "" && harness != "claude" {
+		return fmt.Errorf("hosted memory sync does not support %s yet; use embedded memory or select Claude Code as the default harness", harness)
 	}
 	config, cleanup, err := claudeAdvisorMCP(cwd, false)
 	if err != nil {

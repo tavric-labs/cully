@@ -197,3 +197,19 @@ func TestBackgroundCursorUsesDetectedAlternateExecutable(t *testing.T) {
 		t.Fatalf("detected Cursor cannot run: %s %v %v", name, args, err)
 	}
 }
+
+func TestSubscriptionTokenFileDefaultsTasksToClaudeUntilChosen(t *testing.T) {
+	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	m.cfg.CodexBin = "/fake/codex"
+	uiOnlyInstalled(t, "claude", "codex")
+	m.launchAgents = []string{"codex"}
+	if got := m.defaultTaskHarness(); got != "claude" {
+		t.Fatalf("token file should default tasks to claude, got %q", got)
+	}
+	if err := saveDefaultHarness(defaultHarnessConfig{Harness: "codex"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.defaultTaskHarness(); got != "codex" {
+		t.Fatalf("an explicit default must win over the token file, got %q", got)
+	}
+}

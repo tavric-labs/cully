@@ -3,7 +3,7 @@ import { withMermaid } from 'vitepress-plugin-mermaid'
 
 export default withMermaid(defineConfig({
   title: 'Cully',
-  description: 'Cully Solo is the coding-agent harness runtime. Team is the project management harness runtime for people and AI agents building software together.',
+  description: 'Cully is a solo meta-harness for tasks across coding agents and sessions. Team mode is conditional on adoption and community need.',
   lang: 'en-US',
   appearance: false,
   cleanUrls: true,
@@ -36,7 +36,7 @@ export default withMermaid(defineConfig({
     nav: [
       { text: 'Start', link: '/quickstart' },
       { text: 'Solo', link: '/solo' },
-      { text: 'Team', link: '/team-workflows' },
+      { text: 'Product direction', link: '/product-direction' },
       { text: 'How it works', link: '/how-cully-works' },
       { text: 'Browser UI', link: '/ui' },
       { text: 'Advisor', link: '/advisor' },
@@ -51,7 +51,7 @@ export default withMermaid(defineConfig({
       { text: 'The browser UI reference', link: '/ui' },
       { text: 'Run the UI with Docker', link: '/ui-docker' },
       { text: 'Solo mode', link: '/solo' },
-      { text: 'Team mode', link: '/team-workflows' },
+      { text: 'Tasks across sessions', link: '/tasks' },
       {
         text: 'Core concepts',
         items: [
@@ -80,14 +80,14 @@ export default withMermaid(defineConfig({
           { text: 'Research behind the recipes', link: '/research' },
           { text: 'Mobile Self preview', link: '/mobile' },
           { text: 'Privacy', link: '/privacy' },
-          { text: 'Work across people and agents', link: '/team-workflows' }
+          { text: 'Team foundations (experimental)', link: '/team-workflows' }
         ]
       },
       {
         text: 'Run Cully',
         items: [
           { text: 'Self-hosting', link: '/hosting' },
-          { text: 'Team deployment', link: '/team-deployment' },
+          { text: 'Hosted memory deployment', link: '/team-deployment' },
           { text: 'OAuth sign-in', link: '/oauth' }
         ]
       },

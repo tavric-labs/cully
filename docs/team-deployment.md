@@ -5,6 +5,10 @@ description: Run one Cully stack for multiple people with private, per-user memo
 
 # Deploy Cully for individual contributors
 
+::: info Solo is the product focus
+Cully is a solo meta-harness today. Team mode is a conditional future product, pursued only if adoption and community demand show a clear need; it has no promised launch date. Shared infrastructure and private memory across machines are distinct from Team coordination. This guide is an operator reference; using hosted memory does not turn private notes into team records.
+:::
+
 This guide is for the ops team running Cully for several people. For your own laptop, use the [quickstart](/quickstart). Everyone connects to the same public MCP endpoint and signs in using the configured methods: LDAP, Google, GitHub or an OIDC/OAuth provider. IC mode keeps memory private to each signed-in contributor. Services and the embedding model can be shared; notes cannot. Existing Team workflows use separate authorized project records and explicit sharing actions.
 
 The memory services and the advisor are installed in different places:

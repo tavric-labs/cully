@@ -79,6 +79,12 @@ Only measured values appear. Context shows when the agent reports a window size.
 
 The Task row appears only for an explicitly accepted task. Cully does not infer task intent or progress from missing events. Before any tool event arrives, verification is unknown rather than clean.
 
+## Tasks and sessions
+
+A browser [task](/tasks) can collect several sessions across Claude Code, Codex and Cursor. Its goal, recorded work, checks and handoffs stay attached to that task when you continue or switch harnesses. Session intelligence supplies observed evidence for that continuity; it does not guarantee task completion or reconstruct a provider’s private reasoning.
+
+The terminal command below sets the current session’s accepted task title and helps link private memory. It does not create a browser task, move a worktree or resume another harness’s native conversation.
+
 ## `cully task`
 
 ```sh

@@ -12,6 +12,10 @@ cully harness
 cully harness --cwd /path/to/project
 ```
 
+## In the browser
+
+Open **Setup → Harness** to compare Claude Code, Codex and Cursor: configuration, permissions, connected servers, tools and prompts, skills, hooks, plugins and commands. **Default harness** lives in **Setup → Preferences → Behaviour** and chooses future task and background AI execution; looking at a harness’s configuration does not select it. Each task can override that default. See the [Harness page reference](/ui#the-harness-page).
+
 ## Read the setup audit
 
 | Component | What Cully looks for |

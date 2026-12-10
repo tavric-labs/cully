@@ -75,6 +75,10 @@ Each run is recorded in Cully's database (`cully.db`): when it started and ended
 
 Pause and resume are kept in `~/.cully/jobs/state.json`, not in `jobs.json`. A paused job never starts on its own; Run now still works.
 
+## Jobs and the global harness default
+
+A scheduled job runs its fixed program and arguments, without an AI harness. Changing **Default harness** in Preferences does not change those commands. The AI that drafts a job proposal, and named agents that run on a schedule, inherit the global default; a named-agent run remains separate from these shell jobs. See [background work](/background-work) for the worker inventory and budgets.
+
 ## Commands
 
 | Command | What it does |
