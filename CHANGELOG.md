@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make buttons, icon buttons and tabs the same height across the board, team, task views, modals and composer, including compact density, by using the shared control sizes.
+
 ## 0.37.1
 
 - Add the Tavric Labs contact email, admin@tavric-labs.net, to the website footer, the Team mode roadmap card and the product direction page.
