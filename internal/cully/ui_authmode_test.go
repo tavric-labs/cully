@@ -70,3 +70,27 @@ func TestParseUIFlagsModeValidation(t *testing.T) {
 		t.Fatalf("--tokens alias or default mode wrong: %+v %v", o, err)
 	}
 }
+
+func TestParseUIFlagsMemoryMode(t *testing.T) {
+	o, err := parseUIFlags(nil)
+	if err != nil || o.Memory != "auto" {
+		t.Fatalf("memory must default to auto: %+v %v", o, err)
+	}
+	for _, v := range []string{"local", "mcp", "auto"} {
+		if o, err := parseUIFlags([]string{"--memory", v}); err != nil || o.Memory != v {
+			t.Fatalf("--memory %s: %+v %v", v, o, err)
+		}
+	}
+	if _, err := parseUIFlags([]string{"--memory", "cloud"}); err == nil || !strings.Contains(err.Error(), "--memory must be") {
+		t.Fatalf("an unknown --memory must be rejected, got %v", err)
+	}
+}
+
+func TestMemoryOverrideFollowsEnvironment(t *testing.T) {
+	for env, want := range map[string]string{"local": "local", "MCP": "mcp", " Local ": "local", "": "", "cloud": ""} {
+		t.Setenv("CULLY_MEMORY", env)
+		if got := uiMemoryOverride(); got != want {
+			t.Fatalf("CULLY_MEMORY=%q -> %q, want %q", env, got, want)
+		}
+	}
+}

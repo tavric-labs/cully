@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.38.1
+
+- Add `cully ui --memory local|mcp|auto` to pin how the UI keeps memory at startup: `local` uses SQLite files on this machine, `mcp` uses the Cully MCP, and `auto` (the default) detects it from the agents' MCP setup. The flag wins over `CULLY_MEMORY`.
+
 ## 0.38.0
 
 - `cully ui --mode subscription|api|login|auto` chooses how Claude agents sign in, with `--token-file` for an env file that holds `CLAUDE_CODE_OAUTH_TOKEN_N` subscription tokens and an `ANTHROPIC_API_KEY` under commented headings. A chosen mode fails fast when its secret is missing and ignores the others. `--tokens` still works.

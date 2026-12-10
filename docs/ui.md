@@ -229,7 +229,7 @@ Browser access, the coding agents’ own logins and Cully MCP authentication are
 
 The UI keeps its library, task records, named agents, evals, advice, settings and usage in `cully.db` in the Cully data directory. Without `--mcp-url`, it also embeds the local MCP service, whose durable notes live in `memory.db`. Local session lookup is keyword based; memory-tool semantic recall is available when the agent supplies compatible embeddings. With `--mcp-url` it uses the hosted memory deployment instead. See [Memory store](/memory-store) for the two stores and their limits.
 
-Earlier JSON state files are imported once and renamed `*.imported`. `CULLY_MEMORY=local` or `mcp` overrides which recall path the UI uses. These settings choose storage and recall for your private work, not a Team product mode. The sign-in dialog can focus on agents selected with `--agent`, with the others under **Show other agents**.
+Earlier JSON state files are imported once and renamed `*.imported`. `--memory local|mcp|auto` (or `CULLY_MEMORY=local` or `mcp`; the flag wins) pins which recall path the UI uses: `local` keeps everything in SQLite files on this machine, `mcp` uses the Cully MCP, and `auto` (the default) detects it from the agents' MCP setup. The header's Live panel shows the result under **Memory**. These settings choose storage and recall for your private work, not a Team product mode. The sign-in dialog can focus on agents selected with `--agent`, with the others under **Show other agents**.
 
 ## Agents working together
 
