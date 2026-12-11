@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop showing "Could not draw this diagram: it took too long" for a diagram that had not started loading. The 15-second limit now starts when the diagram frame has loaded, so a diagram below the fold or in a background tab is drawn once it is shown.
+
 ## 0.41.0
 
 - Stop showing "could not send the task" when Claude refuses a token and exits before it reads the task. The failed send is now reported only when no rejected token or spent quota explains it, so a task that moves to another token no longer shows a stray error, and the token failover tests no longer depend on timing.
