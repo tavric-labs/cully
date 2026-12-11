@@ -370,10 +370,9 @@ func (s *uiServer) teamSpeakPost(w http.ResponseWriter, r *http.Request) {
 		uiError(w, http.StatusNotFound, "unknown teammate")
 		return
 	}
-	if tm.Voice == "" && !teamVoiceGlobal() {
-		teamVoiceFail(w, http.StatusConflict, "Voice is off for this teammate.")
-		return
-	}
+	// A click is an explicit request, so it works for any teammate. The
+	// teammate's voice setting only decides whether new replies are read aloud
+	// automatically.
 	if st := ttsStatus(); !st.Available {
 		teamVoiceFail(w, http.StatusServiceUnavailable, st.Reason)
 		return

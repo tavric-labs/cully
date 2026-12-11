@@ -236,3 +236,15 @@ html[data-motion="reduce"] .tm-card { transition: none; }
 @media (prefers-reduced-motion: reduce) { .tm-reply, .tm-prompt, .speaking .tm-av::after { animation: none !important; } .tm-card, .tm-chip { transition: none; } }
 html[data-motion="reduce"] .tm-reply, html[data-motion="reduce"] .tm-prompt, html[data-motion="reduce"] .speaking .tm-av::after { animation: none !important; }
 html[data-motion="reduce"] .tm-card, html[data-motion="reduce"] .tm-chip { transition: none; }
+
+/* Speaker control: always present, dimmed with a reason when no engine is set up. */
+.tm-speaker { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-family: var(--mono, ui-monospace, monospace); }
+.tm-speaker svg { width: 15px; height: 15px; }
+.tm-speaker .tm-wave { display: inline-flex; height: 12px; align-items: center; }
+.tm-speaker:disabled { opacity: .45; cursor: not-allowed; }
+.tm-speaker:not(:disabled):hover { color: var(--tm-a, var(--accent)); border-color: var(--tm-a, var(--accent)); }
+
+.tm-talkctl { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+.tm-mic { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono, ui-monospace, monospace); }
+.tm-mic.listening { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.tm-mic:disabled { opacity: .5; cursor: not-allowed; }

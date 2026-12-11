@@ -129,8 +129,8 @@ func TestTeamSpeakHandlers(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	t.Setenv("CULLY_TTS_CMD", teamFakeEngine(t, teamWavShell))
-	if rec := post("quiet", "Hello."); rec.Code != http.StatusConflict {
-		t.Fatalf("voice off: %d %s", rec.Code, rec.Body)
+	if rec := post("quiet", "Hello."); rec.Code != 200 {
+		t.Fatalf("voice off still speaks on an explicit click: %d %s", rec.Code, rec.Body)
 	}
 	if rec := post("nobody", "Hello."); rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown: %d", rec.Code)

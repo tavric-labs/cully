@@ -66,7 +66,8 @@
         h('span', { class: 'tm-role' }, t.role || ''),
         t.paused ? h('span', { class: 'chip warn' }, 'Paused') : h('span', { class: 'chip ok' }, 'Active'),
         t.built_in ? h('span', { class: 'chip' }, 'Built in') : null,
-        voiceOn() && t.voice ? h('span', { class: 'chip', title: 'Replies can be read aloud' }, icon('mic'), 'Voice', wave()) : null),
+        voiceOn() && t.voice ? h('span', { class: 'chip', title: 'New replies are read aloud' }, icon('speaker'), 'Auto', wave()) : null,
+        speakerBtn(t.name, 'Hello, I am ' + t.name + '. ' + (t.responsibility || ''))),
       h('p', { class: 'tm-resp' }, t.responsibility || ''),
       details(t),
       h('div', { class: 'row tm-acts' },
@@ -223,6 +224,8 @@
       const d = await send('/api/team/chat', 'POST', { question: q });
       Object.assign(S.talks.find((x) => x.id === id), { pending: false, d });
       chat.ta.value = ''; suggest();
+      // Teammates with a voice read their replies aloud; the rest stay text until you click the speaker.
+      for (const r of (d.replies || [])) { const tm = find(r.teammate); if (tm && (autoOn() || tm.voice) && !r.skipped && !r.error && !r.declined && r.text) speak(r.teammate, r.text); }
     } catch (e) { Object.assign(S.talks.find((x) => x.id === id), { pending: false, fail: e.message || 'The team could not answer.' }); }
     S.asking = false; drawTalks(); drawChatState();
     const live = talksEl.querySelector('.tm-talk'); if (live) { live.setAttribute('tabindex', '-1'); live.focus({ preventScroll: false }); }
@@ -230,6 +233,30 @@
 
   // ---------- discussions ----------
   function speak(name, text) { const v = voice(); try { if (v) v.speak(name, text); } catch (_) { toast('Voice is not available right now.', true); } }
+  // Talk to the team: replies are read aloud by default (switch off here), and the mic is hold-to-talk.
+  const autoOn = () => { try { return localStorage.getItem('cully.team.autospeak') !== '0'; } catch (_) { return true; } };
+  function talkControls() {
+    const v = voice();
+    const auto = h('input', { type: 'checkbox', id: 'tm-auto' }); auto.checked = autoOn();
+    auto.addEventListener('change', () => { try { localStorage.setItem('cully.team.autospeak', auto.checked ? '1' : '0'); } catch (_) { /* private mode */ } if (!auto.checked && v && v.stop) v.stop(); });
+    const mic = h('button', { type: 'button', class: 'btn ghost tm-mic', 'aria-label': 'Hold to talk to the team' }, icon('mic'), 'Hold to talk');
+    const inOk = !!(v && v.inputAvailable && v.inputAvailable());
+    if (!v || typeof v.pushToTalk !== 'function' || !inOk) {
+      mic.disabled = true;
+      mic.title = 'Voice input unavailable: run cully voice setup --stt, then restart cully ui.';
+    } else {
+      v.pushToTalk(mic, (text) => { chat.ta.value = (chat.ta.value ? chat.ta.value + ' ' : '') + text; chat.ta.dispatchEvent(new Event('input')); if (!S.asking && chat.ta.value.trim()) ask(); },
+        { onState: (st) => { mic.classList.toggle('listening', st === 'listening'); mic.lastChild.textContent = st === 'listening' ? 'Listening…' : 'Hold to talk'; }, onError: (m) => toast(m, true) });
+    }
+    return h('div', { class: 'tm-talkctl' }, mic, h('label', { class: 'tm-check', for: 'tm-auto' }, auto, 'Read replies aloud'));
+  }
+  // Speaker control: always visible so voice can be found; disabled with the reason when no engine is set up.
+  function speakerBtn(name, text) {
+    const v = voice(); const on = voiceOn();
+    const why = on ? '' : (v && typeof v.reason === 'function' && v.reason()) || 'Voice unavailable. Run cully voice setup --tts, then restart cully ui.';
+    return h('button', { type: 'button', class: 'btn ghost small tm-speaker', disabled: !on, title: on ? 'Read aloud' : why, 'aria-label': on ? 'Read the reply from @' + name + ' aloud' : 'Voice unavailable: ' + why,
+      onclick: () => { if (v && v.speaking && v.speaking()) v.stop(); else speak(name, text); } }, icon('speaker'), wave());
+  }
   function replyCard(r) {
     const t = find(r.teammate);
     const kind = r.skipped ? 'skipped' : r.error ? 'error' : r.declined ? 'declined' : 'said';
@@ -238,7 +265,7 @@
     else if (r.error) body = h('p', { class: 'tm-note' }, 'Could not answer (' + r.error + ').');
     else if (r.declined) body = h('p', { class: 'tm-note' }, 'Outside scope' + (r.owner ? ', ask @' + r.owner : '') + '.', r.text ? h('span', { class: 'faint' }, ' ' + r.text) : null);
     else body = h('p', { class: 'tm-text' }, r.text || '');
-    const listen = kind === 'said' && voiceOn() && t && t.voice ? h('button', { type: 'button', class: 'btn ghost small', 'aria-label': 'Read the reply from @' + r.teammate + ' aloud', onclick: () => speak(r.teammate, r.text) }, icon('mic'), 'Listen') : null;
+    const listen = kind === 'said' ? speakerBtn(r.teammate, r.text) : null;
     return h('li', { class: 'tm-reply ' + kind + ' ' + hue(r.teammate), 'data-name': r.teammate },
       h('div', { class: 'tm-head' }, orb(kind), h('b', { class: 'tm-name' }, '@' + r.teammate), t && t.role ? h('span', { class: 'tm-role' }, t.role) : null, h('span', { class: 'tm-state' }, kind === 'said' ? '' : kind), h('span', { class: 'tm-rx', 'aria-hidden': 'true' }, 'RX'), listen), body);
   }
@@ -295,7 +322,7 @@
     return h('form', { class: 'tm-chat', 'aria-label': 'Ask your team', onsubmit: (e) => { e.preventDefault(); ask(); } },
       h('label', { for: 'tm-q', class: 'tm-h' }, h('span', { class: 'tm-eyebrow', 'aria-hidden': 'true' }, 'CH-01 //'), 'Ask your team'),
       h('div', { class: 'tm-ta' }, h('span', { class: 'tm-prompt', 'aria-hidden': 'true' }, '>_'), ta, list), chips, hint,
-      h('div', { class: 'row' }, btn, h('small', { class: 'faint' }, 'Ctrl or Cmd + Enter sends.')));
+      h('div', { class: 'row' }, btn, h('small', { class: 'faint' }, 'Ctrl or Cmd + Enter sends.')), talkControls());
   }
   function page(el) {
     if (root && root.parentNode === el && root.isConnected) { load(); return; }
