@@ -16,6 +16,7 @@
   const size = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : (n || 0) + ' bytes';
 
   function page(root, id) {
+    if (M.root !== root) M.bf = null; // a new page gets a new backfill card; redraws on the same page keep it
     M.root = root;
     if (id !== M.sel) { M.sel = id || ''; M.rec = null; M.recErr = ''; M.editing = false; }
     draw();
@@ -57,6 +58,7 @@
     else if (M.info) main.push(h('section', { class: 'mem-card mem-unavail', role: 'note' }, h('h2', {}, 'Not available in MCP mode'), h('p', {}, M.info.notice || 'This memory store cannot be browsed from here.')));
     else main.push(h('p', { class: 'faint', role: 'status' }, 'Loading memory…'));
     main.push(captureCard());
+    if (window.CullyBackfill) main.push(h('section', { class: 'mem-card mem-backfill', 'aria-label': 'Backfill memory' }, M.bf || (M.bf = window.CullyBackfill.panel())));
     M.root.replaceChildren(h('div', { class: 'mem-page' }, ...main));
     if (focusSearch) { const s = M.root.querySelector('.mem-search'); if (s) { s.focus(); if (pos) s.setSelectionRange(pos[0], pos[1]); } }
   }
