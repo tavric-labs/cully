@@ -1,0 +1,296 @@
+// Teammates: role-based advisory helpers. They advise; you carry out every decision in your foreground agent.
+// The page lists the roster (pause, edit, remove), adds a teammate through a reviewed draft, and holds one chat
+// box: "@name question" asks one teammate, anything else asks all of them (Discuss). Replies are untrusted model
+// text: every node is built with h() and textContent, nothing is parsed as markup. Voice is optional and comes
+// from window.cullyTeamVoice when team_voice.js provides it; the text is always the source of truth.
+(function () {
+  'use strict';
+  const K = window.CullyKit;
+  if (!K) return;
+  const { h, api, toast, icon, confirmDialog } = K;
+  const EVENTS = ['task', 'edit', 'verify', 'stop', 'release', 'error'];
+  const EVENT_WORDS = { task: 'a task starts', edit: 'files are edited', verify: 'checks run', stop: 'a task stops', release: 'a release', error: 'an error' };
+  const MEMORY_WORDS = { none: 'No memory', task: 'Memory for the accepted task only' };
+  const NAME_RE = /^[a-z][a-z0-9_-]*$/;
+  const send = (path, method, body) => api(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+  const S = { team: null, err: '', loading: false, mode: null, busy: '', talks: [], asking: false, seq: 0 };
+  let root = null, rosterEl = null, formEl = null, talksEl = null, chat = null;
+
+  const voice = () => (window.cullyTeamVoice && typeof window.cullyTeamVoice.available === 'function' ? window.cullyTeamVoice : null);
+  const voiceOn = () => { const v = voice(); try { return !!(v && v.available()); } catch (_) { return false; } };
+  const mates = () => (S.team && Array.isArray(S.team.teammates) ? S.team.teammates : []);
+  const find = (n) => mates().find((t) => t.name === n);
+  const secs = (n) => (n >= 60 ? Math.round(n / 60) + ' min' : n + ' s');
+
+  async function load() {
+    S.loading = true;
+    try { S.team = await api('/api/team'); S.err = ''; } catch (e) { S.err = e.message || 'Could not load the team.'; }
+    S.loading = false;
+    drawRoster(); drawChatState();
+  }
+
+  // ---------- roster ----------
+  function details(t) {
+    return h('dl', { class: 'tm-facts' },
+      h('dt', {}, 'Goal'), h('dd', {}, t.goal || '-'),
+      h('dt', {}, 'Watches'), h('dd', {}, (t.watches || []).length ? (t.watches || []).map((w) => EVENT_WORDS[w] || w).join(', ') : 'nothing; answers only when asked'),
+      h('dt', {}, 'Memory'), h('dd', {}, MEMORY_WORDS[t.memory] || t.memory || 'No memory'),
+      h('dt', {}, 'Limits'), h('dd', {}, (t.hour_limit || 0) + ' requests an hour, then a ' + secs(t.cooldown_secs || 0) + ' pause between replies'));
+  }
+  function card(t) {
+    const act = (label, fn, cls, ic) => h('button', { type: 'button', class: 'btn ghost small ' + (cls || ''), 'aria-label': label + ' @' + t.name, onclick: fn }, ic ? icon(ic) : null, label);
+    return h('li', { class: 'tm-card' + (t.paused ? ' paused' : ''), 'data-name': t.name },
+      h('div', { class: 'tm-head' },
+        h('b', { class: 'tm-name' }, '@' + t.name),
+        h('span', { class: 'tm-role' }, t.role || ''),
+        t.paused ? h('span', { class: 'chip warn' }, 'Paused') : h('span', { class: 'chip ok' }, 'Active'),
+        t.built_in ? h('span', { class: 'chip' }, 'Built in') : null,
+        voiceOn() && t.voice ? h('span', { class: 'chip', title: 'Replies can be read aloud' }, icon('mic'), 'Voice') : null),
+      h('p', { class: 'tm-resp' }, t.responsibility || ''),
+      details(t),
+      h('div', { class: 'row tm-acts' },
+        act(t.paused ? 'Resume' : 'Pause', () => pause(t), '', t.paused ? 'play' : 'pause'),
+        act('Edit', () => { S.mode = { edit: t.name }; drawForm(); focusForm(); }, '', 'pencil'),
+        t.built_in ? null : act('Remove', () => remove(t), 'danger', 'x')));
+  }
+  function drawRoster() {
+    if (!rosterEl) return;
+    const list = mates();
+    const full = list.length >= 8;
+    const kids = [
+      h('div', { class: 'tm-bar' },
+        h('h2', { class: 'tm-h' }, 'Your team', list.length ? h('span', { class: 'n' }, String(list.length)) : null),
+        h('button', { type: 'button', class: 'btn small', disabled: full || !S.team, title: full ? 'The team is full (8 teammates)' : '', onclick: () => { S.mode = { add: 'form' }; drawForm(); focusForm(); } }, icon('plus'), 'Add teammate'))];
+    if (S.err) kids.push(h('div', { class: 'tm-err', role: 'alert' }, S.err, ' ', h('button', { type: 'button', class: 'btn ghost small', onclick: load }, 'Try again')));
+    else if (S.loading && !S.team) kids.push(h('p', { class: 'faint', role: 'status' }, 'Loading the team…'));
+    else if (!list.length) kids.push(h('p', { class: 'faint' }, 'No teammates yet. Add one with a name and what it should look after.'));
+    else kids.push(h('ul', { class: 'tm-list' }, ...list.map(card)));
+    if (S.team && S.team.overall_limit) kids.push(h('p', { class: 'faint small' }, 'All teammates together make at most ' + S.team.overall_limit + ' model requests an hour.'));
+    rosterEl.replaceChildren(...kids);
+  }
+  async function pause(t) {
+    try { await send('/api/team/' + encodeURIComponent(t.name) + '/pause', 'POST', { paused: !t.paused }); toast('@' + t.name + (t.paused ? ' resumed' : ' paused')); await load(); } catch (e) { toast(e.message, true); }
+  }
+  function remove(t) {
+    confirmDialog({ title: 'Remove @' + t.name + '?', body: ['@' + t.name + ' will stop watching and answering. Past discussions you saved to memory stay there.'], confirmLabel: 'Remove',
+      onConfirm: async () => { await send('/api/team/' + encodeURIComponent(t.name), 'DELETE'); toast('Removed @' + t.name); await load(); } });
+  }
+
+  // ---------- add (draft, review, save) and edit ----------
+  function focusForm() { const f = formEl && formEl.querySelector('input:not([disabled]), textarea'); if (f) { f.focus(); if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' }); } }
+  function closeForm(ret) { S.mode = null; drawForm(); if (ret) ret.focus(); }
+  function field(label, ctl, hint, id) {
+    return h('div', { class: 'tm-field' }, h('label', { for: id }, label), ctl, hint ? h('small', { class: 'faint', id: id + '-hint' }, hint) : null);
+  }
+  function drawForm() {
+    if (!formEl) return;
+    const m = S.mode;
+    if (!m) { formEl.replaceChildren(); formEl.hidden = true; return; }
+    formEl.hidden = false;
+    if (m.edit) { formEl.replaceChildren(editForm(find(m.edit))); return; }
+    formEl.replaceChildren(m.draft ? reviewForm(m) : addForm(m));
+  }
+  function addForm(m) {
+    const err = h('div', { class: 'tm-err', role: 'alert', hidden: true });
+    const name = h('input', { type: 'text', id: 'tm-new-name', maxlength: '24', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'tm-new-name-hint', placeholder: 'reviewer' });
+    const resp = h('textarea', { id: 'tm-new-resp', rows: '3', maxlength: '500', 'aria-describedby': 'tm-new-resp-hint', placeholder: 'Review risky changes for security and data loss before I merge them.' });
+    name.value = m.name || ''; resp.value = m.responsibility || '';
+    const go = h('button', { type: 'submit', class: 'btn' }, 'Review draft');
+    const form = h('form', { class: 'tm-form', 'aria-label': 'Add a teammate', novalidate: 'novalidate', onsubmit: async (e) => {
+      e.preventDefault(); err.hidden = true;
+      const n = name.value.trim().toLowerCase().replace(/^@/, ''), r = resp.value.trim();
+      if (!NAME_RE.test(n) || n.length > 24) { err.textContent = 'Use a short lowercase name: letters, digits, - or _, starting with a letter.'; err.hidden = false; name.focus(); return; }
+      if (find(n)) { err.textContent = '@' + n + ' is already on the team.'; err.hidden = false; name.focus(); return; }
+      if (!r) { err.textContent = 'Say in a sentence or two what this teammate should look after.'; err.hidden = false; resp.focus(); return; }
+      go.disabled = true; go.textContent = 'Drafting…';
+      try {
+        const res = await send('/api/team', 'POST', { name: n, responsibility: r, preview: true });
+        S.mode = { add: 'review', name: n, responsibility: r, draft: res.draft }; drawForm(); focusForm();
+      } catch (x) { err.textContent = x.message; err.hidden = false; go.disabled = false; go.textContent = 'Review draft'; }
+    } },
+      h('h3', { class: 'tm-h' }, 'Add a teammate'),
+      h('p', { class: 'faint small' }, 'Teammates only advise. Nothing they say changes your code; you decide and carry it out in your foreground agent.'),
+      field('Name', name, 'Used as @name in the chat box.', 'tm-new-name'),
+      field('Responsibility', resp, 'In your own words. Cully drafts the role, goal and limits for you to review.', 'tm-new-resp'),
+      err,
+      h('div', { class: 'row' }, go, h('button', { type: 'button', class: 'btn ghost', onclick: () => closeForm($('tm-add-focus')) }, 'Cancel')));
+    return form;
+  }
+  const $ = (id) => document.getElementById(id);
+  function reviewForm(m) {
+    const d = m.draft || {};
+    const err = h('div', { class: 'tm-err', role: 'alert', hidden: true });
+    const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
+      save.disabled = true; save.textContent = 'Saving…'; err.hidden = true;
+      try { await send('/api/team', 'POST', { teammate: d }); toast('Added @' + d.name); S.mode = null; await load(); drawForm(); } catch (x) { err.textContent = x.message; err.hidden = false; save.disabled = false; save.textContent = 'Save teammate'; }
+    } }, 'Save teammate');
+    return h('section', { class: 'tm-form', 'aria-label': 'Review the draft' },
+      h('h3', { class: 'tm-h' }, 'Review the draft for @' + (d.name || m.name)),
+      h('p', { class: 'faint small' }, 'Nothing is saved yet. Check what this teammate will do, then save, or go back and reword.'),
+      h('div', { class: 'tm-draft' },
+        h('div', { class: 'tm-head' }, h('b', { class: 'tm-name' }, '@' + (d.name || m.name)), h('span', { class: 'tm-role' }, d.role || '')),
+        h('p', { class: 'tm-resp' }, d.responsibility || m.responsibility), details(d)),
+      err,
+      h('div', { class: 'row' }, save,
+        h('button', { type: 'button', class: 'btn ghost', onclick: () => { S.mode = { add: 'form', name: m.name, responsibility: m.responsibility }; drawForm(); focusForm(); } }, 'Back'),
+        h('button', { type: 'button', class: 'btn ghost', onclick: () => closeForm($('tm-add-focus')) }, 'Cancel')));
+  }
+  function editForm(t) {
+    if (!t) { S.mode = null; return h('span'); }
+    const err = h('div', { class: 'tm-err', role: 'alert', hidden: true });
+    const resp = h('textarea', { id: 'tm-e-resp', rows: '3', maxlength: '500' }); resp.value = t.responsibility || '';
+    const goal = h('textarea', { id: 'tm-e-goal', rows: '2' }); goal.value = t.goal || '';
+    const mem = h('select', { id: 'tm-e-mem' }, ...Object.keys(MEMORY_WORDS).map((k) => h('option', { value: k }, MEMORY_WORDS[k]))); mem.value = t.memory || 'none';
+    const lim = h('input', { type: 'number', id: 'tm-e-lim', min: '1', max: '60' }); lim.value = String(t.hour_limit || 4);
+    const cool = h('input', { type: 'number', id: 'tm-e-cool', min: '0', max: '3600' }); cool.value = String(t.cooldown_secs != null ? t.cooldown_secs : 300);
+    const checks = EVENTS.map((ev) => { const c = h('input', { type: 'checkbox', value: ev, id: 'tm-w-' + ev }); c.checked = (t.watches || []).includes(ev); return c; });
+    const vbox = h('input', { type: 'checkbox', id: 'tm-e-voice' }); vbox.checked = !!t.voice;
+    const v = voice();
+    const voiceRow = !v ? null : voiceOn()
+      ? h('div', { class: 'tm-check' }, vbox, h('label', { for: 'tm-e-voice' }, 'Allow replies to be read aloud (the text stays the record)'))
+      : h('p', { class: 'faint small' }, 'Voice is not available: ' + (function () { try { return v.reason() || 'not set up'; } catch (_) { return 'not set up'; } })());
+    const save = h('button', { type: 'submit', class: 'btn' }, 'Save changes');
+    return h('form', { class: 'tm-form', 'aria-label': 'Edit @' + t.name, onsubmit: async (e) => {
+      e.preventDefault(); err.hidden = true; save.disabled = true;
+      const body = { responsibility: resp.value.trim(), goal: goal.value.trim(), memory: mem.value, hour_limit: parseInt(lim.value, 10) || t.hour_limit, cooldown_secs: Math.max(0, parseInt(cool.value, 10) || 0), watches: checks.filter((c) => c.checked).map((c) => c.value) };
+      if (voiceOn()) body.voice = vbox.checked ? (t.voice || 'default') : '';
+      try { await send('/api/team/' + encodeURIComponent(t.name), 'PATCH', body); toast('Saved @' + t.name); S.mode = null; await load(); drawForm(); } catch (x) { err.textContent = x.message; err.hidden = false; save.disabled = false; }
+    } },
+      h('h3', { class: 'tm-h' }, 'Edit @' + t.name),
+      field('Responsibility', resp, '', 'tm-e-resp'), field('Goal', goal, '', 'tm-e-goal'),
+      h('fieldset', { class: 'tm-watch' }, h('legend', {}, 'Speaks up when'), ...EVENTS.map((ev, i) => h('span', { class: 'tm-check' }, checks[i], h('label', { for: 'tm-w-' + ev }, EVENT_WORDS[ev])))),
+      field('Memory', mem, '', 'tm-e-mem'),
+      h('div', { class: 'tm-two' }, field('Requests per hour', lim, '', 'tm-e-lim'), field('Pause between replies (seconds)', cool, '', 'tm-e-cool')),
+      voiceRow, err,
+      h('div', { class: 'row' }, save, h('button', { type: 'button', class: 'btn ghost', onclick: () => closeForm(null) }, 'Cancel')));
+  }
+
+  // ---------- chat ----------
+  const MENTION = /(^|\s)@([a-z0-9_-]*)$/;
+  function target(text) { const m = /^\s*@([a-z][a-z0-9_-]*)\b/i.exec(text); return m ? m[1].toLowerCase() : ''; }
+  function drawChatState() {
+    if (!chat) return;
+    const t = target(chat.ta.value), known = t && find(t);
+    chat.btn.textContent = ''; chat.btn.append(icon('send'), document.createTextNode(S.asking ? 'Asking…' : known ? 'Ask @' + t : 'Discuss'));
+    chat.btn.disabled = S.asking || !chat.ta.value.trim() || !mates().length;
+    chat.hint.textContent = !mates().length ? 'Add a teammate first.' : t && !known ? '@' + t + ' is not on the team. Sending asks everyone.' : known ? 'Only @' + t + ' will answer.' : 'Everyone on the team answers. Start with @name to ask just one.';
+  }
+  function suggest() {
+    const m = MENTION.exec(chat.ta.value.slice(0, chat.ta.selectionStart || 0));
+    const opts = m ? mates().filter((t) => t.name.startsWith(m[2])) : [];
+    chat.opts = opts; chat.sel = Math.min(chat.sel || 0, Math.max(0, opts.length - 1));
+    chat.list.replaceChildren(...opts.map((t, i) => h('li', { role: 'option', id: 'tm-opt-' + i, class: 'tm-opt', 'aria-selected': String(i === chat.sel), onmousedown: (e) => { e.preventDefault(); pick(i); } }, h('b', {}, '@' + t.name), h('span', { class: 'faint small' }, t.role || ''))));
+    chat.list.hidden = !opts.length;
+    chat.ta.setAttribute('aria-expanded', String(!!opts.length));
+    if (opts.length) chat.ta.setAttribute('aria-activedescendant', 'tm-opt-' + chat.sel); else chat.ta.removeAttribute('aria-activedescendant');
+  }
+  function pick(i) {
+    const t = chat.opts[i]; if (!t) return;
+    const pos = chat.ta.selectionStart || 0, before = chat.ta.value.slice(0, pos).replace(/@[a-z0-9_-]*$/, '@' + t.name + ' ');
+    chat.ta.value = before + chat.ta.value.slice(pos); chat.ta.setSelectionRange(before.length, before.length);
+    chat.sel = 0; suggest(); drawChatState(); chat.ta.focus();
+  }
+  async function ask() {
+    const q = chat.ta.value.trim(); if (!q || S.asking) return;
+    S.asking = true; drawChatState();
+    const id = ++S.seq;
+    S.talks.unshift({ id, question: q, pending: true });
+    drawTalks();
+    try {
+      const d = await send('/api/team/chat', 'POST', { question: q });
+      Object.assign(S.talks.find((x) => x.id === id), { pending: false, d });
+      chat.ta.value = ''; suggest();
+    } catch (e) { Object.assign(S.talks.find((x) => x.id === id), { pending: false, fail: e.message || 'The team could not answer.' }); }
+    S.asking = false; drawTalks(); drawChatState();
+    const live = talksEl.querySelector('.tm-talk'); if (live) { live.setAttribute('tabindex', '-1'); live.focus({ preventScroll: false }); }
+  }
+
+  // ---------- discussions ----------
+  function speak(name, text) { const v = voice(); try { if (v) v.speak(name, text); } catch (_) { toast('Voice is not available right now.', true); } }
+  function replyCard(r) {
+    const t = find(r.teammate);
+    const kind = r.skipped ? 'skipped' : r.error ? 'error' : r.declined ? 'declined' : 'said';
+    let body;
+    if (r.skipped) body = h('p', { class: 'tm-note' }, 'Skipped: ' + r.skipped);
+    else if (r.error) body = h('p', { class: 'tm-note' }, 'Could not answer (' + r.error + ').');
+    else if (r.declined) body = h('p', { class: 'tm-note' }, 'Outside scope' + (r.owner ? ', ask @' + r.owner : '') + '.', r.text ? h('span', { class: 'faint' }, ' ' + r.text) : null);
+    else body = h('p', { class: 'tm-text' }, r.text || '');
+    const listen = kind === 'said' && voiceOn() && t && t.voice ? h('button', { type: 'button', class: 'btn ghost small', 'aria-label': 'Read the reply from @' + r.teammate + ' aloud', onclick: () => speak(r.teammate, r.text) }, icon('mic'), 'Listen') : null;
+    return h('li', { class: 'tm-reply ' + kind, 'data-name': r.teammate },
+      h('div', { class: 'tm-head' }, h('b', { class: 'tm-name' }, '@' + r.teammate), t && t.role ? h('span', { class: 'tm-role' }, t.role) : null, h('span', { class: 'tm-state' }, kind === 'said' ? '' : kind), listen), body);
+  }
+  function conflicts(d) {
+    const out = [];
+    for (const c of d.disagreements || []) {
+      const cols = (c.names || []).map((n) => { const r = (d.replies || []).find((x) => x.teammate === n); return r ? h('div', { class: 'tm-col' }, h('b', {}, '@' + n), h('p', { class: 'tm-text' }, r.text || '')) : null; });
+      out.push(h('section', { class: 'tm-conflict', 'aria-label': 'Disagreement: ' + (c.topic || '') },
+        h('h4', {}, icon('alert'), 'They disagree' + (c.topic ? ': ' + c.topic : '')), h('div', { class: 'tm-cols' }, ...cols),
+        h('p', { class: 'faint small' }, 'Teammates only advise. Decide, then carry it out in your foreground agent.')));
+    }
+    return out;
+  }
+  function talkCard(tk) {
+    const head = h('p', { class: 'tm-q' }, h('span', { class: 'faint small' }, 'You asked'), ' ', tk.question);
+    if (tk.pending) return h('article', { class: 'tm-talk', 'aria-busy': 'true' }, head, h('p', { class: 'faint', role: 'status' }, 'Asking the team…'));
+    if (tk.fail) return h('article', { class: 'tm-talk' }, head, h('div', { class: 'tm-err', role: 'alert' }, tk.fail));
+    const d = tk.d || {}; const replies = d.replies || [];
+    const save = h('button', { type: 'button', class: 'btn ghost small', disabled: !!tk.saved, onclick: async () => {
+      save.disabled = true; save.textContent = 'Saving…';
+      try { await send('/api/team/history', 'POST', { discussion: d }); tk.saved = true; toast('Saved the discussion summary to memory'); } catch (e) { toast(e.message, true); save.disabled = false; }
+      drawTalks();
+    } }, icon('check'), tk.saved ? 'Saved to memory' : 'Save to memory');
+    const conf = conflicts(d);
+    return h('article', { class: 'tm-talk', 'aria-label': 'Discussion: ' + tk.question },
+      h('p', { class: 'tm-q' }, h('span', { class: 'faint small' }, 'You asked'), ' ', d.question || tk.question),
+      replies.length ? h('ul', { class: 'tm-replies' }, ...replies.map(replyCard)) : h('p', { class: 'faint' }, 'Nobody replied.'),
+      ...conf,
+      h('div', { class: 'row tm-foot' }, save, h('small', { class: 'faint' }, 'Only a short summary is saved, and only when you press this.')));
+  }
+  function drawTalks() {
+    if (!talksEl) return;
+    talksEl.replaceChildren(...(S.talks.length ? S.talks.map(talkCard) : [h('p', { class: 'faint' }, 'Ask a question below. Replies show who said what, and where teammates disagree.')]));
+  }
+
+  // ---------- page ----------
+  function mountChat() {
+    const ta = h('textarea', { id: 'tm-q', rows: '3', role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': 'tm-sug', 'aria-describedby': 'tm-hint', placeholder: 'Is this migration safe to run?  Or: @reviewer what did I miss?' });
+    const list = h('ul', { id: 'tm-sug', class: 'tm-sug', role: 'listbox', 'aria-label': 'Teammates', hidden: true });
+    const hint = h('small', { id: 'tm-hint', class: 'faint' });
+    const btn = h('button', { type: 'submit', class: 'btn' });
+    chat = { ta, list, hint, btn, opts: [], sel: 0 };
+    ta.addEventListener('input', () => { chat.sel = 0; suggest(); drawChatState(); });
+    ta.addEventListener('click', suggest);
+    ta.addEventListener('blur', () => { list.hidden = true; ta.setAttribute('aria-expanded', 'false'); });
+    ta.addEventListener('keydown', (e) => {
+      const open = !list.hidden && chat.opts.length;
+      if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); chat.sel = (chat.sel + (e.key === 'ArrowDown' ? 1 : -1) + chat.opts.length) % chat.opts.length; suggest(); }
+      else if (open && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pick(chat.sel); }
+      else if (open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); list.hidden = true; ta.setAttribute('aria-expanded', 'false'); }
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ask(); }
+    });
+    return h('form', { class: 'tm-chat', 'aria-label': 'Ask your team', onsubmit: (e) => { e.preventDefault(); ask(); } },
+      h('label', { for: 'tm-q', class: 'tm-h' }, 'Ask your team'),
+      h('div', { class: 'tm-ta' }, ta, list), hint,
+      h('div', { class: 'row' }, btn, h('small', { class: 'faint' }, 'Ctrl or Cmd + Enter sends.')));
+  }
+  function page(el) {
+    if (root && root.parentNode === el && root.isConnected) { load(); return; }
+    rosterEl = h('section', { class: 'tm-roster', 'aria-label': 'Roster' });
+    formEl = h('div', { class: 'tm-formwrap', hidden: true });
+    talksEl = h('div', { class: 'tm-talks', 'aria-live': 'polite' });
+    const chatForm = mountChat();
+    root = h('div', { class: 'tm-layout' },
+      h('div', { class: 'tm-col-main' },
+        h('header', { class: 'tm-top' }, h('h1', { class: 'tm-title' }, 'Teammates'),
+          h('p', { class: 'faint' }, 'Role-based helpers that advise you while you work. They read and suggest; they never run commands or edit files. You decide, and carry it out in your foreground agent.')),
+        chatForm, talksEl),
+      h('aside', { class: 'tm-col-side' }, rosterEl, formEl));
+    el.replaceChildren(root);
+    // the Add button re-renders with the roster, so a stable id lives on the section for focus return
+    rosterEl.id = 'tm-add-focus'; rosterEl.setAttribute('tabindex', '-1');
+    drawRoster(); drawTalks(); drawChatState(); load();
+  }
+
+  window.CullyTeam = { page, state: () => S };
+})();

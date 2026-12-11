@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/ui-background.css">
   <link rel="stylesheet" href="/inbox.css">
   <link rel="stylesheet" href="/memory.css">
+  <link rel="stylesheet" href="/team.css">
   <link rel="stylesheet" href="/ui-prefs.css">
   <link rel="stylesheet" href="/ui-fluid.css">
   <link rel="stylesheet" href="/ui-system.css">
@@ -29,6 +30,7 @@
       <a data-route="tasks" href="#/">Tasks <span id="badge" class="badge" hidden></span></a>
       <a data-route="sessions" href="#/sessions">Sessions <span id="sbadge" class="badge" hidden></span></a>
       <a data-route="team" href="#/agents">Agents</a>
+      <a data-route="teammates" href="#/team">Team</a>
       <a data-route="dashboard" href="#/insights">Insights <span id="dbadge" class="badge" hidden></span></a>
       <a data-route="memory" href="#/memory">Memory</a>
       <a data-route="setup" href="#/setup">Setup</a>
@@ -72,6 +74,8 @@
 
   <main id="view-team" aria-label="Agents" tabindex="-1" class="view" hidden><div id="team" class="boardwrap"></div></main>
 
+  <main id="view-teammates" aria-label="Teammates" tabindex="-1" class="view" hidden><div id="teammates" class="boardwrap tm-wrap"></div></main>
+
   <main id="view-sessions" aria-label="Sessions" tabindex="-1" class="view" hidden><div id="sessions" class="boardwrap"></div></main>
 
   <main id="view-improve" aria-label="Improve Cully" tabindex="-1" class="view" hidden><div id="improve" class="boardwrap"></div></main>
@@ -110,6 +114,8 @@
   <script src="/thread.js"></script>
   <script src="/inbox.js" defer></script>
   <script src="/memory.js" defer></script>
+  <script src="/team_voice.js" defer></script>
+  <script src="/team.js" defer></script>
   <script src="/motion.js" defer></script>
   <script src="/onboarding.js" defer></script>
   <script src="/palette.js" defer></script>
