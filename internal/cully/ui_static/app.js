@@ -1062,7 +1062,7 @@
   const actElapsed = (sec) => (sec < 60 ? sec + 's' : sec < 3600 ? Math.floor(sec / 60) + ' min ' + (sec % 60) + 's' : Math.floor(sec / 3600) + ' h ' + Math.floor((sec % 3600) / 60) + ' min');
   function drawActPanel(a) {
     const box = $('actpanel'); if (!box) return;
-    if (S.actOpen !== a.id) { box.hidden = true; box.replaceChildren(); return; }
+    if (S.actOpen !== a.id) { box.hidden = true; box.replaceChildren(); delete box.dataset.sig; return; }
     box.hidden = false;
     const have = S.actData && S.actData.id === a.id ? S.actData.v : null;
     const stale = !S.actData || S.actData.id !== a.id || Date.now() - S.actData.at > 3000;
@@ -1070,14 +1070,16 @@
       S.actBusy = true;
       api('/api/agents/' + encodeURIComponent(a.id) + '/activity').then((v) => { S.actData = { id: a.id, v, at: Date.now() }; }).catch(() => { S.actData = { id: a.id, v: null, at: Date.now() }; }).finally(() => { S.actBusy = false; if (S.actOpen === a.id) drawActPanel(a); });
     }
-    const close = h('button', { type: 'button', class: 'btn ghost small', onclick: () => { S.actOpen = ''; drawAgentChrome(S.agents.find((x) => x.id === a.id) || a); } }, 'Close');
-    if (!have) { box.replaceChildren(h('div', { class: 'row' }, h('b', {}, 'Inside this task'), h('span', { class: 'sp' }), close), h('p', { class: 'faint small' }, S.actData && S.actData.id === a.id ? 'Could not read the activity of this task.' : 'Loading...')); return; }
+    const close = h('button', { type: 'button', class: 'btn ghost small', onclick: () => { S.actOpen = ''; drawAgentChrome(S.agents.find((x) => x.id === a.id) || a); const c = document.querySelector('.act-chip'); if (c) c.focus({ preventScroll: true }); } }, 'Close');
+    // redraw only what changed, and keep keyboard focus on Close across the redraws the poll causes
+    const paint = (...kids) => { const sig = a.id + nodeSig(h('div', {}, ...kids.filter(Boolean))); if (box.dataset.sig === sig) return; const had = box.contains(document.activeElement); box.dataset.sig = sig; box.replaceChildren(...kids.filter(Boolean)); if (had) close.focus({ preventScroll: true }); };
+    if (!have) { paint(h('div', { class: 'row' }, h('b', {}, 'Inside this task'), h('span', { class: 'sp' }), close), h('p', { class: 'faint small' }, S.actData && S.actData.id === a.id ? 'Could not read the activity of this task.' : 'Loading...')); return; }
     const rows = have.items.map((it) => h('li', { class: 'act-item act-' + it.state },
       h('div', { class: 'row' }, h('span', { class: 'chip act-kind' }, ACT_KIND[it.kind] || it.kind), it.name && it.kind !== 'call' ? h('span', { class: 'faint small' }, it.name) : null,
         h('span', { class: 'act-title', title: it.title }, it.title || ACT_KIND[it.kind] || ''), h('span', { class: 'sp' }),
         h('span', { class: 'chip act-st act-st-' + it.state }, ACT_STATE[it.state] || it.state), h('span', { class: 'faint small' }, actElapsed(it.elapsedSec))),
       it.tools || it.last ? h('div', { class: 'faint small act-last' }, (it.tools ? it.tools + (it.tools === 1 ? ' tool call' : ' tool calls') : '') + (it.tools && it.last ? ', latest: ' : '') + (it.last || '')) : null));
-    box.replaceChildren(
+    paint(
       h('div', { class: 'row' }, h('b', {}, 'Inside this task'), h('span', { class: 'chip harness h-' + have.harness }, have.label), h('span', { class: 'faint small' }, 'Reports ' + have.reports.join(', ')), h('span', { class: 'sp' }), close),
       have.note ? h('p', { class: 'faint small' }, have.note) : null,
       rows.length ? h('ul', { class: 'act-list' }, ...rows) : h('p', { class: 'faint small' }, have.running ? 'Nothing is running inside this task right now.' : 'Nothing ran inside this task.'));
@@ -1527,7 +1529,7 @@
       a.repo ? h('span', { class: 'chip', title: a.repo + (a.run && a.run.isolation === 'in place' ? ' (the task works directly in this folder)' : ' (the task works on a copy in its own worktree, so this folder is untouched until you merge)') }, icon('folder'), a.repo.split('/').filter(Boolean).pop() + (a.run && a.run.isolation === 'in place' ? ', in place' : ', own worktree')) : null,
       h('button', { class: 'chip mono', title: 'Copy branch name', onclick: () => copy(a.branch, 'branch') }, icon('branch'), a.branch),
       a.agent ? h('button', { class: 'chip harness h-' + a.agent, title: 'The harness this task runs in. Click to switch to another.', onclick: () => switchHarnessDialog(a) }, AGENT_LABEL[a.agent] || a.agent) : null,
-      (a.activity || ['working', 'waiting', 'preparing'].includes(a.state)) ? h('button', { type: 'button', class: 'chip act-chip' + (a.activity ? ' live' : ''), 'aria-expanded': String(S.actOpen === a.id), title: 'What is going on inside this task: subagents, workflows and background jobs. Click to ' + (S.actOpen === a.id ? 'close' : 'open') + ' the list.', onclick: () => { S.actOpen = S.actOpen === a.id ? '' : a.id; S.actData = null; drawAgentChrome(a); } }, a.activity ? actCounts(a.activity) : 'Activity') : null,
+      (a.activity || ['working', 'waiting', 'preparing'].includes(a.state)) ? h('button', { type: 'button', class: 'chip act-chip' + (a.activity ? ' live' : ''), 'aria-expanded': String(S.actOpen === a.id), 'aria-controls': 'actpanel', title: 'What is going on inside this task: subagents, workflows and background jobs. Click to ' + (S.actOpen === a.id ? 'close' : 'open') + ' the list.', onclick: () => { S.actOpen = S.actOpen === a.id ? '' : a.id; S.actData = null; drawAgentChrome(a); } }, a.activity ? actCounts(a.activity) : 'Activity') : null,
       X(a.token ? h('span', { class: 'chip' }, 'Account: token ' + a.token) : h('span', { class: 'chip', title: 'No tokens file: the task uses the Claude login of this user' }, "Account: this machine's login")),
       X(h('span', { class: 'chip' }, 'Started ' + ago(a.created))), X(h('span', { class: 'chip' }, 'Last active ' + ago(a.updated || a.created))),
       X(a.run ? h('button', { class: 'chip', title: 'How the harness underneath this task is set up', onclick: () => openRunInfo(a) }, icon('term'), a.run.harness + ', ' + (a.run.permission === 'plan' ? 'read only' : 'can edit') + ', ' + (a.run.mcpMode === 'chosen' ? cnt(a.run.mcpChosen.length, 'server') : 'all servers')) : null),

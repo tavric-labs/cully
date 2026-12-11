@@ -139,11 +139,44 @@ func (t *uiActivityTracker) add(kind, name, title string, now time.Time) *uiActI
 		for i, old := range t.items { // forget the oldest finished one; a running one is never dropped
 			if old.State != "running" {
 				t.items = append(t.items[:i], t.items[i+1:]...)
+				t.forget(old)
 				break
 			}
 		}
 	}
 	return it
+}
+
+// forget drops every index entry that still points at an item that left the list, so a long task does not keep
+// them (and the items) alive.
+func (t *uiActivityTracker) forget(it *uiActItem) {
+	for id, v := range t.byUse {
+		if v == it {
+			delete(t.byUse, id)
+		}
+	}
+	for id, v := range t.byTask {
+		if v == it {
+			delete(t.byTask, id)
+		}
+	}
+	for id, v := range t.shells {
+		if v == it {
+			delete(t.shells, id)
+		}
+	}
+}
+
+// endAll closes everything still running: the task has ended, and what it started ended with it.
+func (t *uiActivityTracker) endAll(now time.Time) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, it := range t.items {
+		t.finish(it, "stopped", now)
+	}
+	for id := range t.refs {
+		delete(t.refs, id)
+	}
 }
 
 func (t *uiActivityTracker) finish(it *uiActItem, state string, now time.Time) {
@@ -192,6 +225,16 @@ func (t *uiActivityTracker) apply(notes []uiActNote, now time.Time) {
 				delete(t.byUse, id)
 			}
 		}
+		for id, it := range t.byTask {
+			if it.State != "running" {
+				delete(t.byTask, id)
+			}
+		}
+		for id, it := range t.shells {
+			if it.State != "running" {
+				delete(t.shells, id)
+			}
+		}
 		for id := range t.refs {
 			delete(t.refs, id)
 		}
@@ -202,6 +245,9 @@ func (t *uiActivityTracker) result(n uiActNote, now time.Time) {
 	if ref, ok := t.refs[n.ToolUseID]; ok {
 		delete(t.refs, n.ToolUseID)
 		it := t.shells[ref.shell]
+		if it == nil {
+			it = t.byTask[ref.shell] // TaskOutput and TaskStop name the harness's task id
+		}
 		if it == nil {
 			return
 		}
@@ -245,8 +291,8 @@ func (t *uiActivityTracker) task(n uiActNote, now time.Time) {
 		it = t.byTask[n.TaskID]
 	}
 	if it == nil {
-		if n.Sub != "started" && n.Sub != "progress" {
-			return // an end for work this task never saw start
+		if (n.Sub != "started" && n.Sub != "progress") || n.Kind == "" {
+			return // an end for work this task never saw start, or work of a kind the line does not name
 		}
 		it = t.add(n.Kind, n.Name, n.Title, now)
 		if n.ToolUseID != "" {
@@ -422,8 +468,8 @@ func (a *uiAgent) activityFromParsed(p uiParsed) {
 		}
 		for id, u := range p.Uses {
 			title := titles[id]
-			if title == "" {
-				title = u.Name
+			if title == "" || uiActShellLike(u.Name) {
+				title = u.Name // a command line is never copied out; the feed already shows it
 			}
 			notes = append(notes, uiActNote{Op: "start", ToolUseID: id, Kind: uiActCall, Name: u.Name, Title: title})
 		}
@@ -438,7 +484,7 @@ func (a *uiAgent) activityFromParsed(p uiParsed) {
 		n := &notes[i]
 		n.Title = a.tokens.redact(uiActClip(n.Title, uiActTitleMax))
 		n.Last = a.tokens.redact(uiActClip(n.Last, uiActLastMax))
-		n.Name = uiActClip(n.Name, 40)
+		n.Name = a.tokens.redact(uiActClip(n.Name, 40))
 		if root := a.worktree + "/"; a.worktree != "" {
 			n.Title, n.Last = strings.ReplaceAll(n.Title, root, ""), strings.ReplaceAll(n.Last, root, "")
 		}
@@ -465,12 +511,22 @@ type uiRunningInside struct {
 
 func (m *uiManager) runningInside() []uiRunningInside {
 	out := []uiRunningInside{}
-	for _, v := range m.list() {
-		if v.Activity == nil {
+	m.mu.Lock()
+	ids := append([]string(nil), m.order...)
+	m.mu.Unlock()
+	for i := len(ids) - 1; i >= 0; i-- { // newest first
+		a, ok := m.get(ids[i])
+		if !ok {
 			continue
 		}
-		label, _, _ := uiActHarness(v.Activity.Harness)
-		out = append(out, uiRunningInside{TaskID: v.ID, Title: v.Title, Harness: v.Activity.Harness, Label: label, Brief: *v.Activity})
+		a.mu.Lock()
+		b, title := a.activityBriefLocked(), a.title
+		a.mu.Unlock()
+		if b == nil {
+			continue
+		}
+		label, _, _ := uiActHarness(b.Harness)
+		out = append(out, uiRunningInside{TaskID: a.id, Title: title, Harness: b.Harness, Label: label, Brief: *b})
 	}
 	return out
 }
@@ -586,12 +642,28 @@ func uiActNotesFromLine(raw map[string]any, kind string, blocks []any) []uiActNo
 	return notes
 }
 
+// uiActShellLike reports whether a tool runs a command line.
+func uiActShellLike(name string) bool {
+	low := strings.ToLower(name)
+	for _, k := range []string{"shell", "bash", "exec", "command", "terminal"} {
+		if strings.Contains(low, k) {
+			return true
+		}
+	}
+	return false
+}
+
 // uiActToolLine says in a few words what a subagent just did: the tool and its main argument.
 func uiActToolLine(name string, input map[string]any) string {
 	for _, k := range []string{"file_path", "pattern", "query", "url", "description", "command"} {
 		if s, ok := input[k].(string); ok && s != "" {
 			if k == "command" {
 				return name // a command is never copied out of the stream
+			}
+			if k == "url" {
+				if i := strings.IndexAny(s, "?#"); i >= 0 {
+					s = s[:i] // a query string can carry a credential
+				}
 			}
 			return name + " " + s
 		}

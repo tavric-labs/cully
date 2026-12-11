@@ -732,6 +732,7 @@ func (a *uiAgent) setState(s string) {
 	}
 	if s == uiDone || s == uiFailed || s == uiStopped {
 		a.dropQueue()
+		a.activity.endAll(time.Now()) // what the task started ends with it
 	}
 }
 

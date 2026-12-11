@@ -207,3 +207,46 @@ func TestActivityEndpointListPayloadAndRollup(t *testing.T) {
 		t.Fatalf("running().Inside = %+v", in)
 	}
 }
+
+func TestActivityIndexesStayBoundedAndTheEndOfATaskClosesEverything(t *testing.T) {
+	a := uiActTestAgent(t, "claude")
+	for i := 0; i < 400; i++ {
+		id := "w" + uiItoa(i)
+		a.handleLine([]byte(`{"type":"system","subtype":"task_started","task_id":"` + id + `","tool_use_id":"` + id + `","description":"job","task_type":"local_workflow"}`))
+		a.handleLine([]byte(`{"type":"system","subtype":"task_notification","task_id":"` + id + `","status":"completed"}`))
+	}
+	tr := &a.activity
+	tr.mu.Lock()
+	n, u, k, s := len(tr.items), len(tr.byUse), len(tr.byTask), len(tr.shells)
+	tr.mu.Unlock()
+	if n > uiActMaxItems+1 || u > 4*uiActMaxItems || k > 4*uiActMaxItems || s != 0 {
+		t.Fatalf("indexes grew: items=%d byUse=%d byTask=%d shells=%d", n, u, k, s)
+	}
+	a.handleLine([]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"ag1","name":"Agent","input":{"description":"scan","subagent_type":"Explore","run_in_background":true}}]}}`))
+	a.setState(uiDone)
+	for _, it := range tr.snapshot(time.Now(), true) { // even read as live, nothing is left running
+		if it.State == "running" {
+			t.Fatalf("still running after the task ended: %+v", it)
+		}
+	}
+}
+
+func TestActivityDoesNotInventAKindAndNeverCopiesCommandsOrQueries(t *testing.T) {
+	a := uiActTestAgent(t, "claude")
+	a.handleLine([]byte(`{"type":"system","subtype":"task_progress","task_id":"x1","description":"mystery"}`))
+	if n := len(a.activitySnapshot().Items); n != 0 {
+		t.Fatalf("a task line with no type opened an item: %d", n)
+	}
+	a.handleLine([]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"ag1","name":"Agent","input":{"description":"d","subagent_type":"x"}}]}}`))
+	a.handleLine([]byte(`{"type":"assistant","parent_tool_use_id":"ag1","message":{"content":[{"type":"tool_use","id":"s1","name":"WebFetch","input":{"url":"https://h.example/p?key=sekret"}}]}}`))
+	raw, _ := json.Marshal(a.activitySnapshot())
+	if strings.Contains(string(raw), "sekret") {
+		t.Fatalf("a query string leaked: %s", raw)
+	}
+	c := uiActTestAgent(t, "codex")
+	c.applyParsed(uiParsed{Uses: map[string]uiToolUse{"c1": {Name: "shell"}}, Events: []uiEvent{{Kind: "tool", Tool: "shell", Text: "curl -H 'Authorization: Bearer hunter2' x", ID: "c1"}}})
+	raw, _ = json.Marshal(c.activitySnapshot())
+	if strings.Contains(string(raw), "hunter2") {
+		t.Fatalf("a command line leaked: %s", raw)
+	}
+}
