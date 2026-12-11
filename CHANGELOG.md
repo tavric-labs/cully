@@ -2,10 +2,9 @@
 
 ## Unreleased
 
-- Stop showing "Could not draw this diagram: it took too long" for a diagram that had not started loading. The 15-second limit now starts when the diagram frame has loaded, so a diagram below the fold or in a background tab is drawn once it is shown.
-
 ## 0.41.0
 
+- Stop showing "Could not draw this diagram: it took too long" for a diagram that had not started loading. The 15-second limit now starts when the diagram frame has loaded, so a diagram below the fold or in a background tab is drawn once it is shown.
 - Fix the **Subscription** chip in the header opening "There is no page called \"prefs\"". It now opens Preferences, and an old `#/prefs` address is sent to `#/preferences`. A new test checks that every `#/...` address written in the page starts with a route the page handles.
 - Search memory by keywords and meaning together in Local mode. `cully_search` and `cully_recall` now merge the keyword ranking (BM25) with the nearest-vector ranking by reciprocal rank fusion (k=60, up to 50 candidates from each side) whenever the query has a vector from the model that made the stored ones, either sent as `embedding` or made by the UI-embedded service with the local model set up (`cully embed setup`), then apply the filters and `max_tokens` as before. Quoted strings skip the meaning side and identifier-like queries (error codes, paths, flags) give it a small weight. Each result gains `match` (`lexical`, `semantic` or `both`); with no model or no vectors the search is the keyword search it was, and MCP-mode retrieval is unchanged. No reranker yet. A built-in evaluation reports recall@5 and MRR on a small fixture with a fake embedder; real-model quality has not been measured.
 - Stop showing "could not send the task" when Claude refuses a token and exits before it reads the task. The failed send is now reported only when no rejected token or spent quota explains it, so a task that moves to another token no longer shows a stray error, and the token failover tests no longer depend on timing.
