@@ -28,7 +28,7 @@
   }
   const prefs = () => { try { return Object.assign({ needs: true, failed: true, finished: true, volume: 4 }, JSON.parse(localStorage.getItem(PKEY) || '{}')); } catch (_) { return { needs: true, failed: true, finished: true, volume: 4 }; } };
   const setPrefs = (p) => { try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch (_) { /* storage blocked */ } };
-  const nprefs = () => { try { return Object.assign({ desktop: false, sound: true, flash: true, approvals: true }, JSON.parse(localStorage.getItem(NKEY) || '{}')); } catch (_) { return { desktop: false, sound: false, flash: true, approvals: true }; } };
+  const nprefs = () => { try { return Object.assign({ desktop: false, sound: true, flash: true, approvals: true, chimeFinished: true, chimeProblems: true, chimeProposals: true }, JSON.parse(localStorage.getItem(NKEY) || '{}')); } catch (_) { return { desktop: false, sound: false, flash: true, approvals: true, chimeFinished: true, chimeProblems: true, chimeProposals: true }; } };
   const setN = (k, v) => { try { localStorage.setItem(NKEY, JSON.stringify({ ...nprefs(), [k]: v })); } catch (_) { /* storage blocked */ } };
   const keysOff = () => { try { return localStorage.getItem('cully-keys') === 'off'; } catch (_) { return false; } };
   window.addEventListener('storage', (e) => { if (e.key === KEY) { st = load(); changed(); } });
@@ -384,27 +384,93 @@
     if (a) desktop((a.permissions || []).length ? 'approval' : a.state === 'waiting' ? 'question' : 'other', a, false);
     else desktop('other', null, false, clip(title, 80));
   }
-  let audio = null;
-  // A soft two-note chime made with WebAudio, quiet and on by default; the Sound setting turns it off.
-  function chime(kind, force) {
-    if (!force && !nprefs().sound) return;
+  // ---------- sound ----------
+  // Soft notes made with WebAudio, quiet and on by default; the Sound setting turns them all off, and three
+  // switches choose which kinds play. Each kind is a short phrase; "soft" ones are quieter.
+  //   finished        a task finished while the tab is hidden        two rising notes
+  //   finished-soft   a task finished while you are looking          the same, quieter
+  //   failed/limit/stuck/error/ask   something needs you             two falling notes (ask rises, it is a question)
+  //   propose         a new agent or job proposal                    three rising notes, quiet
+  //   dialog          a confirm dialog opens                         two notes, quiet
+  //   tick            a toast with a button                          one short note, quiet
+  const PHRASE_NOTES = {
+    finished: { notes: [660, 880], gain: 1 }, 'finished-soft': { notes: [660, 880], gain: 0.6 },
+    failed: { notes: [440, 330], gain: 1 }, limit: { notes: [440, 330], gain: 1 }, stuck: { notes: [440, 330], gain: 1 }, error: { notes: [440, 330], gain: 0.8 },
+    ask: { notes: [660, 880], gain: 1 }, propose: { notes: [523, 659, 784], gain: 0.55 }, dialog: { notes: [587, 784], gain: 0.5 }, tick: { notes: [880], gain: 0.45 },
+  };
+  const CHIME_RANK = { failed: 4, limit: 4, stuck: 4, ask: 4, error: 3, finished: 2, 'finished-soft': 2, propose: 1, dialog: 1, tick: 0 };
+  const CHIME_CAT = { finished: 'chimeFinished', 'finished-soft': 'chimeFinished', failed: 'chimeProblems', limit: 'chimeProblems', stuck: 'chimeProblems', error: 'chimeProblems', ask: 'chimeProblems', propose: 'chimeProposals', dialog: 'chimeProposals', tick: 'chimeProposals' };
+  // Kinds that come from what is on the page, not from a task: held back while the page is still loading, so
+  // what was already there never chimes.
+  const CHIME_PAGE = new Set(['error', 'tick', 'dialog', 'propose']);
+  const CHIME_GAP = 1200; const CHIME_WINDOW = 200;
+  let audio = null, lastPlay = 0, pending = null;
+  function audioCtx() {
+    try { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; return audio || (audio = new C()); } catch (_) { return null; }
+  }
+  // Browsers keep a new AudioContext suspended until the page has had a click or a key press. Make it on the first one.
+  const audioLocked = () => !!(window.AudioContext || window.webkitAudioContext) && (!audio || audio.state !== 'running');
+  function paintSoundHint() {
+    const el = $('ib-sound-hint'); if (el) el.hidden = !audioLocked();
+  }
+  function unlockAudio() {
+    const c = audioCtx(); if (!c) return;
+    const done = () => { paintSoundHint(); if (!audioLocked()) for (const ev of ['pointerdown', 'keydown']) window.removeEventListener(ev, unlockAudio, true); };
+    if (c.state === 'suspended') { try { Promise.resolve(c.resume()).then(done, done); } catch (_) { done(); } } else done();
+  }
+  for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+  function playNow(kind, force) {
     try {
-      const ctx = audio || (audio = new (window.AudioContext || window.webkitAudioContext)()); if (ctx.state === 'suspended') ctx.resume();
-      const vol = Math.min(10, Math.max(1, Number(prefs().volume) || 4)) * 0.012; // peak gain 0.012 to 0.12
-      const notes = kind === 'failed' || kind === 'limit' || kind === 'stuck' ? [440, 330] : [660, 880];
-      notes.forEach((f, i) => {
+      const ctx = audioCtx(); if (!ctx) return;
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch (_) { /* waits for a click */ } }
+      const spec = PHRASE_NOTES[kind] || PHRASE_NOTES.finished;
+      const vol = Math.min(10, Math.max(1, Number(prefs().volume) || 4)) * 0.012 * spec.gain; // peak gain 0.012 to 0.12 at full strength
+      spec.notes.forEach((f, i) => {
         const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime + i * 0.16;
-        o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+        o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + (spec.notes.length === 1 ? 0.2 : 0.28));
         o.connect(g); g.connect(ctx.destination); o.start(t0); o.stop(t0 + 0.3);
       });
     } catch (_) { /* no audio available */ }
   }
+  // At most one chime every 1.2 seconds. Requests made within 0.2 seconds of each other are one: the strongest
+  // plays, so a failed task and a toast at the same moment give the failure's sound, not both. force (the test
+  // button, a switch just turned on) plays at once and never waits for the others.
+  function chime(kind, force) {
+    kind = PHRASE_NOTES[kind] ? kind : 'finished';
+    if (force) { playNow(kind, true); lastPlay = Date.now(); return; }
+    const n = nprefs();
+    if (!n.sound || !n[CHIME_CAT[kind]] || dndOn()) return;
+    if (!ready && CHIME_PAGE.has(kind)) return;
+    if (Date.now() - lastPlay < CHIME_GAP && !pending) return;
+    if (pending) { if (CHIME_RANK[kind] > CHIME_RANK[pending.kind]) pending.kind = kind; return; }
+    pending = { kind };
+    setTimeout(() => { const k = pending.kind; pending = null; lastPlay = Date.now(); playNow(k, false); }, CHIME_WINDOW);
+  }
+  // New agent and job proposals: noticed from any page. The first look only records what is already waiting.
+  const seenProposals = new Set(); let proposalsSeeded = false;
+  async function watchProposals() {
+    try {
+      const lists = await Promise.all(['/api/agent-suggestions', '/api/job-suggestions'].map((u) => api(u).catch(() => null)));
+      let fresh = 0;
+      for (const [i, list] of lists.entries()) {
+        if (!Array.isArray(list)) continue;
+        for (const x of list) {
+          if (!x || !x.id || (x.state && x.state !== 'new')) continue;
+          const key = i + ':' + x.id;
+          if (!seenProposals.has(key)) { seenProposals.add(key); fresh++; }
+        }
+      }
+      if (proposalsSeeded && fresh) chime('propose');
+      if (lists.some(Array.isArray)) proposalsSeeded = true;
+    } catch (_) { /* the next look tries again */ }
+  }
+  setTimeout(() => { watchProposals(); setInterval(watchProposals, 45000); }, 1500);
   function alertOutcome(it) {
     if (dndOn() || muted(it.id)) return;
     const p = prefs();
     if (it.kind === 'finished' ? !p.finished : !p.failed) return;
     desktop(it.kind, it.a, false);
-    if (document.hidden || it.kind !== 'finished') chime(it.kind);
+    chime(it.kind === 'finished' && !document.hidden ? 'finished-soft' : it.kind);
   }
   function setDnd(ms) { st.dnd = ms ? Date.now() + ms : 0; changed(); toast(ms ? 'Do not disturb until ' + clockOf(st.dnd) + '. Items still arrive in the Inbox.' : 'Do not disturb is off.'); }
   const dndOptions = [['30 min', 30 * MIN], ['1 hour', 60 * MIN], ['Until tomorrow', () => tomorrow() - Date.now()]];
@@ -439,8 +505,14 @@
         h('div', { class: 'row ib-dnd-btns' }, ...dndOptions.map(([l, ms]) => h('button', { type: 'button', class: 'btn ghost small', onclick: () => setDnd(typeof ms === 'function' ? ms() : ms) }, l)), dndOn() ? h('button', { type: 'button', class: 'btn small', onclick: () => setDnd(0) }, 'Turn off') : null)),
       h('div', { class: 'ib-block' }, h('b', {}, 'Desktop'), permissionBlock(), ...kinds),
       h('div', { class: 'ib-block' }, h('b', {}, 'Sound'),
-        sw('Play a soft chime', n.sound, (v) => { setN('sound', v); if (v) chime('finished', true); redraw(true); }, 'On by default. Two quiet notes, no sound files.'),
-        h('label', { class: 'ib-vol' }, h('span', {}, 'Volume'), h('input', { type: 'range', min: '1', max: '10', step: '1', value: String(p.volume), 'aria-label': 'Chime volume', onchange: (e) => { setPrefs({ ...prefs(), volume: Number(e.target.value) }); chime('finished', true); } }))),
+        sw('Play soft sounds', n.sound, (v) => { setN('sound', v); if (v) chime('finished', true); redraw(true); }, 'On by default. A few quiet notes made in the browser, no sound files.'),
+        h('p', { class: 'small faint ib-sound-hint', id: 'ib-sound-hint', role: 'status', hidden: !audioLocked() }, 'Click anywhere on the page once to turn sound on. Browsers keep sound off until you do.'),
+        n.sound ? h('div', { class: 'ib-sub' },
+          sw('Finished tasks', n.chimeFinished, (v) => { setN('chimeFinished', v); redraw(true); }, 'Quieter while you are looking at the task'),
+          sw('Problems and approvals', n.chimeProblems, (v) => { setN('chimeProblems', v); redraw(true); }, 'Failed, stuck, limit reached, approval requests and error messages'),
+          sw('Proposals and dialogs', n.chimeProposals, (v) => { setN('chimeProposals', v); redraw(true); }, 'New agent or job proposals, confirm dialogs and messages with a button')) : null,
+        h('label', { class: 'ib-vol' }, h('span', {}, 'Volume'), h('input', { type: 'range', min: '1', max: '10', step: '1', value: String(p.volume), 'aria-label': 'Chime volume', onchange: (e) => { setPrefs({ ...prefs(), volume: Number(e.target.value) }); chime('finished', true); } })),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', id: 'ib-sound-test', onclick: () => { unlockAudio(); chime('finished', true); paintSoundHint(); } }, 'Test sound'))),
       h('div', { class: 'ib-block' }, h('b', {}, 'Other'),
         sw('Alert for approval requests', n.approvals, (v) => { setN('approvals', v); redraw(true); }, 'A message that stays until you answer, even with this tab open'),
         sw('Flash the tab title', n.flash, (v) => { setN('flash', v); redraw(true); }, 'The count in the tab title and icon always shows')),
