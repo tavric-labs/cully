@@ -41,6 +41,10 @@ cully curator --hide-sessions-in DIR   # leave sessions under DIR out of the lib
 
 Only one process indexes at a time, decided by a lock file (`indexer.lock`). If the UI or another curator holds it, `cully curator` says so and exits; the UI then re-reads what the indexer wrote every few seconds.
 
+## Work inside tasks
+
+Tasks can start their own subagents, workflows and background shell jobs. These are not Cully workers, but the page lists them in a **Working inside tasks** section, with a link to each task, so you can see everything that is running in one place. The task window has the full list. See [What is going on inside a task](/ui#what-is-going-on-inside-a-task).
+
 ## Pause, in words
 
 - **Pause new work** (header): nothing starts on its own: queued tasks, scheduled agents and jobs, and all background analysis.

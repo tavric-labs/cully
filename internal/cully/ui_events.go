@@ -63,18 +63,19 @@ type uiParsed struct {
 	TurnDone     bool
 	Uses         map[string]uiToolUse
 	Results      []uiToolResult
-	Usage        *uiTokens // tokens the turn reported, when it did
-	Model        string    // the model the agent said it is using, from its start line
-	Context      int       // tokens in the context after this call, when it reported them
-	Window       int       // the model's context window, as reported with a result
-	Cost         float64   // what the session has cost so far at list price, as reported
-	AuthError    bool      // Claude rejected the credentials or requires login
-	QuotaError   bool      // a Claude assistant message with the provider rate-limit error code
-	Limits       *uiLimits // the account's usage limits, when the agent reported them
-	Compacted    bool      // the harness compacted the history on this line
-	SessionID    string    // the harness's own session id, from its start line
-	InitTools    []string  // every tool the harness started with, as it names them
-	InitCommands []string  // its slash commands, which include MCP prompts
+	Usage        *uiTokens   // tokens the turn reported, when it did
+	Model        string      // the model the agent said it is using, from its start line
+	Context      int         // tokens in the context after this call, when it reported them
+	Window       int         // the model's context window, as reported with a result
+	Cost         float64     // what the session has cost so far at list price, as reported
+	AuthError    bool        // Claude rejected the credentials or requires login
+	QuotaError   bool        // a Claude assistant message with the provider rate-limit error code
+	Limits       *uiLimits   // the account's usage limits, when the agent reported them
+	Compacted    bool        // the harness compacted the history on this line
+	SessionID    string      // the harness's own session id, from its start line
+	InitTools    []string    // every tool the harness started with, as it names them
+	InitCommands []string    // its slash commands, which include MCP prompts
+	Activity     []uiActNote // subagents, workflows and background jobs this line mentions; see ui_activity.go
 }
 
 // uiWindow is one usage limit window: how much of it is used and when it resets.
@@ -194,6 +195,7 @@ func parseStreamLine(line []byte) uiParsed {
 			out.Compacted = true
 			out.Events = append(out.Events, uiEvent{Kind: "system", Text: "The harness compacted this task's history to make room"})
 		}
+		out.Activity = uiActNotesFromLine(raw, kind, nil)
 		if servers, ok := raw["mcp_servers"].([]any); ok && sub == "init" {
 			for _, item := range servers {
 				entry, _ := item.(map[string]any)
@@ -265,6 +267,7 @@ func parseStreamLine(line []byte) uiParsed {
 			out.Context = uiNum(u["input_tokens"]) + uiNum(u["cache_read_input_tokens"]) + uiNum(u["cache_creation_input_tokens"])
 		}
 		blocks, _ := msg["content"].([]any)
+		out.Activity = uiActNotesFromLine(raw, kind, blocks)
 		if s, ok := msg["content"].(string); ok && kind == "assistant" {
 			out.Events = append(out.Events, uiEvent{Kind: "text", Text: clipUIMessage(s)})
 		}

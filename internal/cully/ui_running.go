@@ -37,10 +37,11 @@ type uiRunningNow struct {
 	Advisor  []uiRunningAdvice `json:"advisor"`
 	Naming   uiRunningNaming   `json:"naming"`
 	Sessions []uiSession       `json:"sessions"`
+	Inside   []uiRunningInside `json:"inside"` // tasks with subagents, workflows or background jobs going on inside
 }
 
 func (m *uiManager) running() uiRunningNow {
-	out := uiRunningNow{Agents: []uiRunningAgent{}, Evals: []uiEvalRun{}, Scouts: []uiRunningScout{}, Advisor: []uiRunningAdvice{}, Sessions: []uiSession{}}
+	out := uiRunningNow{Agents: []uiRunningAgent{}, Evals: []uiEvalRun{}, Scouts: []uiRunningScout{}, Advisor: []uiRunningAdvice{}, Sessions: []uiSession{}, Inside: m.runningInside()}
 	for _, a := range m.identityList() {
 		if len(a.Runs) > 0 && a.Runs[0].Status == "running" {
 			out.Agents = append(out.Agents, uiRunningAgent{Name: a.Name, Scope: a.Scope, TaskID: a.Runs[0].TaskID, Started: a.Runs[0].Started})

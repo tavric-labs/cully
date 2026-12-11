@@ -1196,3 +1196,21 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 .taskgraph-wait .tg-bar { display: block; flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
 .taskgraph-wait .gf-node { opacity: .5; }
 .taskgraph-wait .tg-line { width: 0; overflow: hidden; visibility: hidden; } /* a line of text, so a placeholder row is as tall as a real one */
+
+/* What is happening inside a task: the live line in the task list, the header chip and the Activity panel. */
+.item .r2.act-line { display: block; white-space: normal; margin: 1px 0 5px 19px; line-height: 1.35; }
+.item .r2.act-line .act-counts { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--accent, var(--soft)); font-weight: 600; overflow: hidden; }
+.item .r2.act-line .act-latest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-weight: 400; }
+.chip.act-chip { cursor: pointer; background: transparent; font: inherit; }
+.chip.act-chip.live { color: var(--accent, var(--soft)); border-color: currentColor; }
+.actpanel { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 8px 0; background: var(--panel, transparent); }
+.actpanel .act-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.actpanel .act-item { border-top: 1px solid var(--line); padding-top: 8px; }
+.actpanel .act-item:first-child { border-top: 0; padding-top: 0; }
+.actpanel .act-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-weight: 600; }
+.actpanel .act-st-running { color: var(--accent, var(--soft)); }
+.actpanel .act-st-failed { color: var(--bad, #c0392b); }
+.actpanel .act-last { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rn-inside { margin-top: 10px; }
+.bgw-inside { margin-bottom: 14px; }
+.bgw-inside .bgw-row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }

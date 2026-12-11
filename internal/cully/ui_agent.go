@@ -136,40 +136,41 @@ type uiStage struct {
 }
 
 type uiAgentView struct {
-	ID          string         `json:"id"`
-	Title       string         `json:"title"`
-	Repo        string         `json:"repo"`
-	Branch      string         `json:"branch"`
-	Worktree    string         `json:"worktree"`
-	Token       int            `json:"token"` // 1-based index; the value is never exposed
-	State       string         `json:"state"`
-	Created     time.Time      `json:"created"`
-	Stages      []uiStage      `json:"stages"`
-	Events      int            `json:"events"`
-	Files       []string       `json:"files"`   // project-relative files this agent has edited
-	MCP         []uiMCPServer  `json:"mcp"`     // MCP servers as the agent saw them at start
-	Last        string         `json:"last"`    // one line describing the latest activity
-	Updated     time.Time      `json:"updated"` // when the latest activity happened
-	Harness     *uiHarnessView `json:"harness,omitempty"`
-	Agent       string         `json:"agent"` // the program running the task: claude or codex
-	Usage       *uiUsageView   `json:"usage,omitempty"`
-	Context     *uiContextView `json:"context,omitempty"`     // how full the model's context is
-	Cost        float64        `json:"cost,omitempty"`        // list price of the session so far, in dollars
-	Limits      *uiLimits      `json:"limits,omitempty"`      // the account's five-hour and seven-day limits
-	Run         *uiRunInfo     `json:"run,omitempty"`         // how the harness underneath was set up for this task
-	Permissions []uiPermView   `json:"permissions,omitempty"` // tool uses waiting for your answer
-	Stuck       *uiStuck       `json:"stuck,omitempty"`       // the task is going in circles
-	Queue       []uiMsg        `json:"queue"`                 // messages sent while it works
-	StopReason  string         `json:"stopReason,omitempty"`  // cost_limit or turn_limit: Cully stopped it at the limit you set
-	MaxCost     float64        `json:"maxCost,omitempty"`
-	MaxTurns    int            `json:"maxTurns,omitempty"`
-	Recipe      string         `json:"recipe,omitempty"`      // how it was started: factory, tdd, debug, fix or bestofn
-	RecipeLabel string         `json:"recipeLabel,omitempty"` // the same in a few words
-	Group       string         `json:"group,omitempty"`       // fan-out: options of one task share it
-	Option      string         `json:"option,omitempty"`      // fan-out: "A", "B", ...
-	Phase       string         `json:"phase"`                 // what it is doing now, in one word: see ui_phase.go
-	PhaseLabel  string         `json:"phaseLabel"`            // the same in plain words
-	Tags        []string       `json:"tags,omitempty"`
+	ID          string           `json:"id"`
+	Title       string           `json:"title"`
+	Repo        string           `json:"repo"`
+	Branch      string           `json:"branch"`
+	Worktree    string           `json:"worktree"`
+	Token       int              `json:"token"` // 1-based index; the value is never exposed
+	State       string           `json:"state"`
+	Created     time.Time        `json:"created"`
+	Stages      []uiStage        `json:"stages"`
+	Events      int              `json:"events"`
+	Files       []string         `json:"files"`   // project-relative files this agent has edited
+	MCP         []uiMCPServer    `json:"mcp"`     // MCP servers as the agent saw them at start
+	Last        string           `json:"last"`    // one line describing the latest activity
+	Updated     time.Time        `json:"updated"` // when the latest activity happened
+	Harness     *uiHarnessView   `json:"harness,omitempty"`
+	Agent       string           `json:"agent"` // the program running the task: claude or codex
+	Usage       *uiUsageView     `json:"usage,omitempty"`
+	Context     *uiContextView   `json:"context,omitempty"`     // how full the model's context is
+	Cost        float64          `json:"cost,omitempty"`        // list price of the session so far, in dollars
+	Limits      *uiLimits        `json:"limits,omitempty"`      // the account's five-hour and seven-day limits
+	Run         *uiRunInfo       `json:"run,omitempty"`         // how the harness underneath was set up for this task
+	Permissions []uiPermView     `json:"permissions,omitempty"` // tool uses waiting for your answer
+	Stuck       *uiStuck         `json:"stuck,omitempty"`       // the task is going in circles
+	Queue       []uiMsg          `json:"queue"`                 // messages sent while it works
+	StopReason  string           `json:"stopReason,omitempty"`  // cost_limit or turn_limit: Cully stopped it at the limit you set
+	MaxCost     float64          `json:"maxCost,omitempty"`
+	MaxTurns    int              `json:"maxTurns,omitempty"`
+	Recipe      string           `json:"recipe,omitempty"`      // how it was started: factory, tdd, debug, fix or bestofn
+	RecipeLabel string           `json:"recipeLabel,omitempty"` // the same in a few words
+	Group       string           `json:"group,omitempty"`       // fan-out: options of one task share it
+	Option      string           `json:"option,omitempty"`      // fan-out: "A", "B", ...
+	Phase       string           `json:"phase"`                 // what it is doing now, in one word: see ui_phase.go
+	PhaseLabel  string           `json:"phaseLabel"`            // the same in plain words
+	Tags        []string         `json:"tags,omitempty"`
+	Activity    *uiActivityBrief `json:"activity,omitempty"` // work going on inside the task: see ui_activity.go
 }
 
 type uiManager struct {
@@ -583,6 +584,7 @@ type uiAgent struct {
 	uses          map[string]uiToolUse
 	openTools     map[string]string // tool calls started and not yet returned, by id, to the tool's name
 	openLast      string            // the id of the latest of them
+	activity      uiActivityTracker // subagents, workflows and background jobs inside the task
 	files         map[string]struct{}
 	base          string // commit the worktree started from
 	mgr           *uiManager
@@ -618,7 +620,7 @@ func (a *uiAgent) snapshot() uiAgentView {
 		label, tags = stuck.Label, []string{"agent", "silent"}
 	}
 	return uiAgentView{
-		Phase: phase, PhaseLabel: label, Tags: tags,
+		Phase: phase, PhaseLabel: label, Tags: tags, Activity: a.activityBriefLocked(),
 		ID: a.id, Title: a.title, Repo: a.repo, Branch: a.branch, Worktree: a.worktree,
 		Token: a.token, State: a.state, Created: a.created,
 		Stages: a.stagesCopyLocked(), Events: len(a.events), Files: a.sortedFilesLocked(), Last: a.last, Updated: a.updated, Group: a.req.group, Option: a.req.option, Recipe: a.req.Recipe, RecipeLabel: uiRecipeLabel(a.req.Recipe), Harness: a.harnessView(), Agent: uiHarnessID(a.req.Harness), Usage: usageOf(a.usage), Run: a.runInfo, Context: contextOf(a.model, a.ctx, a.window, a.compactions), Cost: a.cost, Limits: a.limitsView(), MCP: append([]uiMCPServer(nil), a.mcp...), Permissions: a.pendingPermissions(), Stuck: stuck, Queue: a.mq.list(), StopReason: a.stopReason, MaxCost: a.req.MaxCost, MaxTurns: a.req.MaxTurns,
@@ -730,6 +732,7 @@ func (a *uiAgent) setState(s string) {
 	}
 	if s == uiDone || s == uiFailed || s == uiStopped {
 		a.dropQueue()
+		a.activity.endAll(time.Now()) // what the task started ends with it
 	}
 }
 
@@ -936,6 +939,7 @@ func (a *uiAgent) handleLine(line []byte) {
 // applyParsed feeds one parsed harness message into the task: events, tool journal, usage, context
 // and turn accounting. Every harness's runner ends up here.
 func (a *uiAgent) applyParsed(p uiParsed) {
+	a.activityFromParsed(p)
 	a.mu.Lock()
 	for id, u := range p.Uses {
 		if len(a.uses) >= uiUsesCap {

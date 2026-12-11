@@ -39,6 +39,12 @@
     return h('div', { class: 'bgw-meter' + (tone ? ' ' + tone : ''), role: 'progressbar', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': String(Math.max(limit, 0)), 'aria-valuenow': String(Math.min(used, Math.max(limit, 0))) }, fill);
   }
 
+  function insideCounts(b) {
+    const parts = [];
+    const add = (n, one, many) => { if (n) parts.push(n + ' ' + (n === 1 ? one : many)); };
+    add(b.subagents, 'subagent', 'subagents'); add(b.workflows, 'workflow', 'workflows'); add(b.background, 'background job', 'background jobs'); add(b.calls, 'tool call running', 'tool calls running');
+    return parts.join(', ');
+  }
   function page(live) {
     const { h, api, toast, ago, confirmDialog, icon } = K();
     const root = h('div', { class: 'bgw' });
@@ -186,7 +192,9 @@
       });
       // the whole list is rebuilt on every change: keep keyboard focus on the same control (Pause, Dry run, the budget menu) instead of dropping it to the page
       const ae = document.activeElement; const fp = []; if (ae && ae !== document.body && root.contains(ae)) for (let n = ae; n !== root; n = n.parentNode) fp.unshift([...n.parentNode.children].indexOf(n));
-      root.replaceChildren(h('p', { class: 'faint small' }, 'Background AI default: ' + ({ claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor' }[data.defaultHarness] || data.defaultHarness || 'Auto') + '. ', h('a', { href: '#/preferences/behaviour' }, 'Change default harness')), budgetCard(), ...sections, auditCard(), logCard());
+      const insideNode = (data.inside || []).length ? h('section', { class: 'bgw-inside' }, h('div', { class: 'section-h' }, h('b', {}, 'Working inside tasks'), h('span', { class: 'chip' }, String(data.inside.length)), h('span', { class: 'faint small bgw-blurb' }, 'Subagents, workflows and background jobs that tasks started. Open a task to see each one.')),
+        h('ul', { class: 'bgw-list' }, ...data.inside.map((x) => h('li', { class: 'bgw-row' }, h('span', { class: 'chip harness h-' + x.harness }, x.label), h('a', { href: '#/task/' + x.taskId }, x.title), h('span', { class: 'faint small' }, insideCounts(x.brief)), x.brief.latest ? h('span', { class: 'faint small' }, x.brief.latest) : null)))) : null;
+      root.replaceChildren(...(insideNode ? [insideNode] : []), h('p', { class: 'faint small' }, 'Background AI default: ' + ({ claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor' }[data.defaultHarness] || data.defaultHarness || 'Auto') + '. ', h('a', { href: '#/preferences/behaviour' }, 'Change default harness')), budgetCard(), ...sections, auditCard(), logCard());
       if (fp.length && document.activeElement === document.body) { let n = root; for (const i of fp) n = n && n.children[i]; if (n && n.focus) n.focus({ preventScroll: true }); }
     }
 
@@ -194,6 +202,7 @@
       if (!root.isConnected && !force && memo.at) return;
       try {
         const next = await api('/api/workers');
+        try { const r = await api('/api/running'); next.inside = (r && r.inside) || []; } catch (_) { next.inside = []; } // tasks with work going on inside them
         try { audit = await api('/api/workers/audit'); if (audit) { audit.overlaps = audit.overlaps || []; audit.rules = audit.rules || []; } } catch (_) { /* optional */ }
         next.runs = next.runs || []; next.workers = next.workers || []; // an empty list arrives as null
         const sig = JSON.stringify(next);
