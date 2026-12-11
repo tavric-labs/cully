@@ -71,6 +71,7 @@
       goTo('New task', '#/new', 'start create compose'),
       goTo('Sessions', '#/sessions', 'terminals live'),
       goTo('Agents', '#/agents', 'scheduled'),
+      goTo('Teammates', '#/team', 'team advisors reviewer discuss roles'),
       goTo('Insights', '#/insights', 'insight'),
       goTo('Setup', '#/setup', 'configure install harness permissions mcp skills improve rules'),
       { group: 'Insights', label: 'Overview', run: go('#/insights/overview') },

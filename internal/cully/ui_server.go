@@ -267,6 +267,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/repos", s.api(s.addRepo))
 	mux.Handle("GET /api/scout", s.api(s.scoutList))
 	mux.Handle("GET /api/advice", s.api(s.adviceList))
+	s.teamRoutes(mux)
+	s.registerTeamVoice(mux)
 	mux.Handle("GET /api/handoff", s.api(s.repoHandoff))
 	mux.Handle("GET /api/agents/{id}/summary", s.api(s.summary))
 	mux.Handle("POST /api/agents/{id}/advise", s.api(s.advise))
