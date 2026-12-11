@@ -103,7 +103,7 @@
     const st = B.st || { status: 'idle' };
     const running = st.status === 'running';
     if (running) start();
-    const cap = X.h('input', { type: 'number', min: '1000', step: '1000', 'aria-label': 'Token cap for one run', autocomplete: 'off' });
+    const cap = X.h('input', { type: 'number', min: '5000', step: '1000', 'aria-label': 'Token cap for one run', autocomplete: 'off' });
     cap.value = B.cap;
     cap.addEventListener('input', () => { B.cap = cap.value; B.plan = null; });
     const kids = [X.h('h3', {}, 'Backfill memory from past sessions'),

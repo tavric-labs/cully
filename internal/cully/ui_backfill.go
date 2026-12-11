@@ -20,7 +20,7 @@ import (
 
 const (
 	uiBackfillDefaultCap = 500000 // estimated tokens one run may spend
-	uiBackfillMinCap     = 1000
+	uiBackfillMinCap     = 5000   // above one hosted record (about 1,500 plus its text), so a run always makes progress
 	uiBackfillMaxCap     = 50000000
 	// A hosted capture is one short headless model call; the arguments are only part of what it costs. The embedded
 	// service makes no model call, so a local capture counts its text alone.
