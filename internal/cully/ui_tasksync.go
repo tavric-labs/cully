@@ -269,13 +269,7 @@ func (m *uiManager) syncSessions() int {
 		default:
 			continue
 		}
-		m.idxMu.Lock()
-		m.loadIndexLocked()
-		if e := m.index.Sessions[s.ID]; e != nil {
-			e.Synced = true
-			m.saveIndexLocked()
-		}
-		m.idxMu.Unlock()
+		m.markSessionSynced(s.ID)
 		saved++
 	}
 	return saved

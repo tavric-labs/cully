@@ -129,6 +129,7 @@ Run `cully help --all` for the complete command list. These commands complement 
 | `cully impact` / `cully savings` | Inspect observed activity and estimated token effects; see [measurement limits](/token-impact). |
 | `cully jobs` / `cully jobs run NAME` | List or explicitly run configured scheduled commands. See [scheduled jobs](/scheduled-jobs). |
 | `cully curator --once` | Refresh session names and task titles without leaving the browser open; see [the library curator](/ui#keeping-the-library-current-without-the-page-open). |
+| `cully memory backfill [--run] [--cap N]` | Capture memory from sessions analysed earlier. A dry run unless `--run`; see [Backfill from past sessions](/memory#backfill-from-past-sessions). |
 | `cully ui url` / `cully ui status` / `cully ui code` | Find browser servers and their sign-in controls. Treat the printed access code as private. |
 
 Commands that read a session cannot invent one: start through `cully run` and make a real tool call first. A configured connection, a live daemon and a working per-agent signal feed are separate checks.
