@@ -49,7 +49,8 @@ Choose how Claude agents sign in with `--mode`, and point `--token-file` at an e
 
 ```sh
 # Subscription tokens (--mode subscription): flat-rate plan, one per account, made with `claude setup-token`.
-# Cully skips an exhausted account and continues the task on the next one.
+# Cully skips an exhausted account, or one Claude rejects as expired or revoked, and continues the task on the next one.
+# A task fails only when every token is rejected; tokens that only hit a usage limit are waited for.
 CLAUDE_CODE_OAUTH_TOKEN_1=
 CLAUDE_CODE_OAUTH_TOKEN_2=
 CLAUDE_CODE_OAUTH_TOKEN_3=

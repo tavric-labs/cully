@@ -115,3 +115,112 @@ func TestClaudeSubscriptionCanStopWhileWaitingForQuota(t *testing.T) {
 	a.stop()
 	uiWaitState(t, a, uiStopped)
 }
+
+// A token Claude refuses (expired, revoked, mistyped) must not fail the task while another token works.
+func TestClaudeRejectedTokenFallsOverToTheNextOne(t *testing.T) {
+	const fake = `#!/bin/sh
+case "$CLAUDE_CODE_OAUTH_TOKEN" in
+  *1)
+    echo 1 >> "$FAKE_OUT/accounts"
+    echo "API Error: 401 invalid bearer token" >&2
+    exit 1 ;;
+  *2)
+    echo 2 >> "$FAKE_OUT/accounts"
+    echo '{"type":"system","subtype":"init","session_id":"s2"}'
+    read -r line
+    echo '{"type":"result","is_error":false,"result":"done on two","total_cost_usd":0.1}'
+    while read -r line; do :; done
+    ;;
+esac
+`
+	m, repo, out := uiTestManager(t, uiWriteScript(t, fake), "test-1", "test-2")
+	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "do it"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, a, uiWaiting)
+	if account := a.snapshot().Token; account != 2 {
+		t.Fatalf("active account = %d, want 2", account)
+	}
+	got, _ := os.ReadFile(filepath.Join(out, "accounts"))
+	if string(got) != "1\n2\n" {
+		t.Fatalf("accounts used = %q", got)
+	}
+	noted := false
+	for _, e := range a.allEvents() {
+		if e.Kind == "error" {
+			t.Fatalf("unexpected error: %+v", e)
+		}
+		if strings.Contains(e.Text, "rejected subscription token 1") {
+			noted = true
+		}
+		if strings.Contains(e.Text, "test-1") || strings.Contains(e.Text, "test-2") {
+			t.Fatalf("credential leaked in event: %+v", e)
+		}
+	}
+	if !noted {
+		t.Fatal("no note said which token was skipped")
+	}
+	// The next task does not try the refused token again.
+	b, err := m.start(uiStartRequest{Repo: repo, Prompt: "again"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, b, uiWaiting)
+	got, _ = os.ReadFile(filepath.Join(out, "accounts"))
+	if string(got) != "1\n2\n2\n" {
+		t.Fatalf("a refused token was used again: %q", got)
+	}
+}
+
+func TestClaudeFailsOnlyWhenEveryTokenIsRejected(t *testing.T) {
+	const fake = `#!/bin/sh
+echo "API Error: 401 invalid bearer token" >&2
+exit 1
+`
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, fake), "test-1", "test-2", "test-3")
+	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "do it"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, a, uiFailed)
+	var msg string
+	for _, e := range a.allEvents() {
+		if e.Kind == "error" {
+			msg = e.Text
+		}
+	}
+	if !strings.Contains(msg, "rejected all 3 subscription tokens") {
+		t.Fatalf("error = %q", msg)
+	}
+	// With one token the original wording is kept.
+	m1, repo1, _ := uiTestManager(t, uiWriteScript(t, fake), "test-1")
+	b, err := m1.start(uiStartRequest{Repo: repo1, Prompt: "do it"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, b, uiFailed)
+	for _, e := range b.allEvents() {
+		if e.Kind == "error" && !strings.Contains(e.Text, "Claude rejected the subscription token.") {
+			t.Fatalf("single-token error = %q", e.Text)
+		}
+	}
+}
+
+// A quota-limited token is waited for, while a refused one never comes back by waiting.
+func TestClaudePoolWaitIgnoresRejectedTokens(t *testing.T) {
+	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "test-1", "test-2")
+	reset := time.Now().Add(time.Hour)
+	m.markClaudeQuotaRejected(2, reset)
+	if m.markClaudeTokenRejected(1) != true {
+		t.Fatal("token 2 is only limited, so one token is still usable")
+	}
+	m.limitMu.Lock()
+	defer m.limitMu.Unlock()
+	if m.claudeAllRejectedLocked() {
+		t.Fatal("not every token is rejected")
+	}
+	if at := m.claudePoolResetLocked(time.Now()); at.IsZero() || at.After(reset.Add(time.Minute)) {
+		t.Fatalf("pool should come back when token 2's limit resets, got %v", at)
+	}
+}

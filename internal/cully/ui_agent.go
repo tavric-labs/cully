@@ -210,20 +210,21 @@ type uiManager struct {
 		at   time.Time
 		snap uiSnapshot
 	}
-	limitMu       sync.Mutex
-	accountLimits map[int]uiLimits
-	claudeRetryAt map[int]time.Time // cooldowns learned from quota failures
-	limitsChanged chan struct{}     // wakes tasks waiting for a subscription account
-	libCache      uiSWR             // the session library as a ready JSON body, see ui_apicache.go
-	setupCache    uiSWR             // the setup state, the same way
-	codexLim      uiCodexLimitsCache
-	identities    []*uiIdentity
-	coachMu       sync.Mutex
-	idxMu         sync.Mutex
-	index         *uiIndexFile
-	analyzedAt    []time.Time
-	anaPrio       map[string]bool // sessions the owner opened; analysed first (guarded by idxMu)
-	indexerRole   string          // "indexer" when this process runs the background analysis, "follower" when another one does
+	limitMu        sync.Mutex
+	accountLimits  map[int]uiLimits
+	claudeRetryAt  map[int]time.Time // cooldowns learned from quota failures
+	claudeRejected map[int]bool      // tokens Claude refused as invalid or expired; skipped until Cully restarts
+	limitsChanged  chan struct{}     // wakes tasks waiting for a subscription account
+	libCache       uiSWR             // the session library as a ready JSON body, see ui_apicache.go
+	setupCache     uiSWR             // the setup state, the same way
+	codexLim       uiCodexLimitsCache
+	identities     []*uiIdentity
+	coachMu        sync.Mutex
+	idxMu          sync.Mutex
+	index          *uiIndexFile
+	analyzedAt     []time.Time
+	anaPrio        map[string]bool // sessions the owner opened; analysed first (guarded by idxMu)
+	indexerRole    string          // "indexer" when this process runs the background analysis, "follower" when another one does
 
 	anaBusy map[string]bool // sessions being analysed now (guarded by idxMu)
 
@@ -591,16 +592,17 @@ type uiAgent struct {
 	mgr           *uiManager
 	cpMu          sync.Mutex // one checkpoint or revert at a time
 
-	advice       []uiAdvice
-	goal         uiGoal          // the living goal, see ui_goal.go
-	asks         []uiAsk         // questions put to the person's agents from this task's chat
-	nudged       map[string]bool // which free nudges this task has shown already
-	adviceStatus string
-	adviceError  string
-	adviceAsked  time.Time
-	last         string
-	updated      time.Time
-	mcp          []uiMCPServer
+	advice           []uiAdvice
+	goal             uiGoal          // the living goal, see ui_goal.go
+	asks             []uiAsk         // questions put to the person's agents from this task's chat
+	nudged           map[string]bool // which free nudges this task has shown already
+	adviceStatus     string
+	adviceError      string
+	adviceAsked      time.Time
+	last             string
+	updated          time.Time
+	mcp              []uiMCPServer
+	claudeSwitchNote string // why the next attempt moves to another account; guarded by mu
 }
 
 func (a *uiAgent) snapshot() uiAgentView {
