@@ -98,8 +98,14 @@ func (s *Store) Execute(ctx context.Context, owner string, r memory.Request) (me
 func (s *Store) execute(ctx context.Context, owner string, r memory.Request) (memory.Result, error) {
 	switch r.Operation {
 	case "log":
+		if r.Log.DryRun {
+			return s.dryRun(ctx, owner, r.Log, memory.TextHash(r.Log.Summary, r.Log.Approach, r.Log.Outcome, r.Log.Issue, r.Log.Learning, r.Log.NextSteps), false)
+		}
 		return s.log(ctx, owner, r.Log)
 	case "capture":
+		if r.Capture.DryRun {
+			return s.dryRun(ctx, owner, &r.Capture.LogInput, r.Capture.Hash(), true)
+		}
 		return s.capture(ctx, owner, r.Capture)
 	case "session":
 		return s.session(ctx, owner, r.Session)
@@ -269,7 +275,7 @@ func (s *Store) update(ctx context.Context, owner string, v *memory.UpdateInput)
 	return memory.Result{Entry: e}, err
 }
 
-func where(owner string, session, kind *string, since string) (string, []any) {
+func where(owner string, session, kind *string, since string, f memory.Filter) (string, []any) {
 	parts, args := []string{"e.owner=?"}, []any{owner}
 	if session != nil {
 		parts, args = append(parts, "e.session_ref=?"), append(args, *session)
@@ -280,6 +286,11 @@ func where(owner string, session, kind *string, since string) (string, []any) {
 	if since != "" {
 		if t, err := time.Parse(time.RFC3339, since); err == nil {
 			parts, args = append(parts, "e.occurred_at>=?"), append(args, t.UTC().Format(tsLayout))
+		}
+	}
+	for _, c := range []struct{ col, val string }{{"kind", f.Kind}, {"area", f.Area}, {"project", f.Project}, {"status", f.Status}} {
+		if c.val != "" {
+			parts, args = append(parts, "e."+c.col+"=?"), append(args, c.val)
 		}
 	}
 	return strings.Join(parts, " AND "), args
@@ -303,7 +314,7 @@ func (s *Store) entries(ctx context.Context, q string, args ...any) (memory.Resu
 }
 
 func (s *Store) recent(ctx context.Context, owner string, v *memory.RecentInput) (memory.Result, error) {
-	w, args := where(owner, v.SessionRef, v.EntryType, v.Since)
+	w, args := where(owner, v.SessionRef, v.EntryType, v.Since, v.Filter())
 	if v.Until != "" {
 		if t, err := time.Parse(time.RFC3339, v.Until); err == nil {
 			w, args = w+" AND e.occurred_at<?", append(args, t.UTC().Format(tsLayout))
@@ -333,7 +344,7 @@ func (s *Store) search(ctx context.Context, owner string, v *memory.SearchInput)
 	if q == "" {
 		return memory.Result{Entries: []memory.Entry{}}, nil
 	}
-	w, args := where(owner, v.SessionRef, v.EntryType, v.Since)
+	w, args := where(owner, v.SessionRef, v.EntryType, v.Since, v.Filter())
 	args = append([]any{q}, args...)
 	args = append(args, v.Limit)
 	return s.entries(ctx, `SELECT `+cols+` FROM entries_fts f JOIN entries e ON e.rowid=f.rowid WHERE entries_fts MATCH ? AND `+w+` ORDER BY bm25(entries_fts), e.occurred_at DESC LIMIT ?`, args...)
@@ -352,8 +363,12 @@ func (s *Store) recall(ctx context.Context, owner string, v *memory.SearchInput)
 	if err != nil {
 		return memory.Result{}, err
 	}
+	k := v.Limit * 4
+	if v.Filter().Any() {
+		k = min(v.Limit*20, 4096) // filters apply after the nearest-neighbour step, so look at more candidates
+	}
 	// The vector table is partitioned by owner, so one person's vectors are never compared with another's.
-	rs, err := s.db.QueryContext(ctx, `SELECT rowid FROM entry_vec WHERE embedding MATCH ? AND owner=? AND k=?`, blob, owner, v.Limit*4)
+	rs, err := s.db.QueryContext(ctx, `SELECT rowid FROM entry_vec WHERE embedding MATCH ? AND owner=? AND k=?`, blob, owner, k)
 	if err != nil {
 		return memory.Result{}, err
 	}
@@ -368,7 +383,7 @@ func (s *Store) recall(ctx context.Context, owner string, v *memory.SearchInput)
 	}
 	rs.Close()
 	out := memory.Result{Entries: []memory.Entry{}}
-	w, args := where(owner, v.SessionRef, v.EntryType, v.Since)
+	w, args := where(owner, v.SessionRef, v.EntryType, v.Since, v.Filter())
 	for _, id := range order {
 		if len(out.Entries) >= v.Limit {
 			break

@@ -150,3 +150,122 @@ func validateQuality(v *LogInput) []error {
 	}
 	return checks
 }
+
+// MaxTokensLimit bounds the max_tokens request field.
+const MaxTokensLimit = 100000
+
+// validateFilters checks the optional search filters and the token cap shared by search, recall, recent and context.
+func validateFilters(kind, area, project, status *string, maxTokens *int) []error {
+	checks := []error{enum("kind", kind, Kinds), enum("status", status, Statuses)}
+	for _, p := range []*string{area, project} {
+		*p = strings.TrimSpace(*p)
+		if len(*p) > 200 {
+			checks = append(checks, fmt.Errorf("%w: area and project hold at most 200 characters", ErrInvalid))
+		}
+	}
+	if *maxTokens < 0 || *maxTokens > MaxTokensLimit {
+		checks = append(checks, fmt.Errorf("%w: max_tokens must be between 0 and %d", ErrInvalid, MaxTokensLimit))
+	}
+	return checks
+}
+
+// Filter is the optional quality-field filter of a search; empty fields match everything.
+type Filter struct{ Kind, Area, Project, Status string }
+
+// Filter returns the quality filters of the search.
+func (v SearchInput) Filter() Filter { return Filter{v.Kind, v.Area, v.Project, v.Status} }
+
+// Filter returns the quality filters of the recent listing.
+func (v RecentInput) Filter() Filter { return Filter{v.Kind, v.Area, v.Project, v.Status} }
+
+// Any reports whether any filter is set.
+func (f Filter) Any() bool { return f.Kind != "" || f.Area != "" || f.Project != "" || f.Status != "" }
+
+// Match reports whether the entry satisfies every set filter.
+func (f Filter) Match(e *Entry) bool {
+	return (f.Kind == "" || e.Kind == f.Kind) && (f.Area == "" || e.Area == f.Area) &&
+		(f.Project == "" || e.Project == f.Project) && (f.Status == "" || e.Status == f.Status)
+}
+
+// Duplicate-candidate is the dry-run outcome for a new record whose text matches an existing active record.
+const DuplicateCandidate = "duplicate-candidate"
+
+// EstimateTokens approximates the token count of s at four characters per token.
+func EstimateTokens(s string) int { return (len([]rune(s)) + 3) / 4 }
+
+func entryTokens(e *Entry) int {
+	n := EstimateTokens(e.Summary)
+	for _, p := range []*string{e.Approach, e.Outcome, e.Issue, e.Learning, e.NextSteps} {
+		if p != nil {
+			n += EstimateTokens(*p)
+		}
+	}
+	return n
+}
+
+// clip shortens the entry's text fields so they fit in budget tokens, keeping the summary first.
+func (e *Entry) clip(budget int) {
+	if budget < 8 {
+		budget = 8
+	}
+	cut := func(s string) string {
+		max := budget * 4
+		if r := []rune(s); len(r) > max {
+			s = string(r[:max-1]) + "…"
+		}
+		budget -= EstimateTokens(s)
+		if budget < 0 {
+			budget = 0
+		}
+		return s
+	}
+	e.Summary = cut(e.Summary)
+	for _, p := range []**string{&e.Approach, &e.Outcome, &e.Issue, &e.Learning, &e.NextSteps} {
+		if *p == nil {
+			continue
+		}
+		if budget == 0 {
+			*p = nil
+			continue
+		}
+		v := cut(**p)
+		*p = &v
+	}
+}
+
+// LimitTokens keeps whole records while their text fits in max tokens; the first record is always kept, clipped
+// if it alone exceeds the cap. Truncated reports that something was dropped or clipped. Zero means no cap.
+func (r *Result) LimitTokens(max int) {
+	if max <= 0 {
+		return
+	}
+	used := 0
+	for i := range r.Entries {
+		n := entryTokens(&r.Entries[i])
+		if used+n > max {
+			if i == 0 {
+				r.Entries[0].clip(max)
+				r.Entries = r.Entries[:1]
+			} else {
+				r.Entries = r.Entries[:i]
+			}
+			r.Truncated = true
+			return
+		}
+		used += n
+	}
+}
+
+// keep drops entries that do not satisfy the filter.
+func (r *Result) keep(f Filter) {
+	if !f.Any() {
+		return
+	}
+	kept := r.Entries[:0]
+	for i := range r.Entries {
+		if f.Match(&r.Entries[i]) {
+			kept = append(kept, r.Entries[i])
+		}
+	}
+	r.Entries = kept
+}

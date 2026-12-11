@@ -50,6 +50,15 @@ Search and recall require query text and accept an optional `session_ref`, entry
 
 Entry types are `work`, `issue`, `learning` and `decision`; `work` is the default. `task` records are created only by `cully_session`; `optimization` records only by `cully_optimization_save`. Use the optimization tools to change a pattern rather than `cully_update`. Missing or differently owned IDs return no entry, and deletion reports whether an owned record was removed. Read tools require `tools:read`; mutations require `tools:write` in IC.
 
+## Filter, limit and preview writes
+
+All of these are optional; callers that omit them behave as before.
+
+- **Filters.** `cully_search`, `cully_recall`, `cully_recent` and `cully_context` accept `kind`, `area`, `project` and `status`. They combine with AND. `kind` and `status` must be one of the allowed values (an invalid one returns an error listing them; `cully_schema` shows the lists). SQLite and PostgreSQL filter in the query; hosted semantic recall filters the live source records after Mem0 returns its matches, and Mem0 metadata is not extended. A filtered recall may therefore return fewer than `limit` records.
+- **`max_tokens`.** Caps the text returned (about four characters per token, 0 to 100000). Whole records are kept while they fit; the first is shortened if it alone is too long, and the result says `truncated` (`cully_context` also sets `has_more`).
+- **Telling records apart.** Search results carry `kind`, `key`, `status`, `rev`, `updated_at` and `confidence`; `cully_context` notes carry `kind`, `key`, `status`, `rev`, `updated` and `confidence`.
+- **`dry_run`.** `cully_log` and `cully_capture` accept `dry_run: true`. The input is validated and the result reports `outcome` without writing anything: `created`, `updated`, `unchanged` or `locked` (capture rules for an existing key), or `duplicate-candidate` when a new record would repeat the text of an active record (or, for `cully_log`, reuse a taken key). The matching record is returned in `entry`. A hosted server too old to know `dry_run` is reported as an error because it may have written the record.
+
 ## Automatic capture
 
 Cully records what it learns itself, with no action from you. Its background worker (**Save to Cully memory**) captures three kinds of item by a stable key, so each item has one record that is updated in place:

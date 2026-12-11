@@ -162,4 +162,126 @@ func Run(t *testing.T, newStore func(t *testing.T) memory.Repository) {
 			}
 		}
 	})
+	t.Run("search filters by kind, area, project and status and shows what tells records apart", func(t *testing.T) {
+		m := memory.Service{Store: newStore(t)}
+		a := capture("frob/a", "frobnicate widgets", "fp")
+		a.Capture.Project = "alpha"
+		exec(t, m, "owner-a", a)
+		exec(t, m, "owner-a", memory.Request{Operation: "log", Log: &memory.LogInput{Summary: "frobnicate gaskets", Assistant: "claude", Kind: "gotcha", Area: "seals", Status: "closed"}})
+		search := func(in memory.SearchInput) []memory.Entry {
+			in.Query = "frobnicate"
+			return exec(t, m, "owner-a", memory.Request{Operation: "search", Search: &in}).Entries
+		}
+		if n := len(search(memory.SearchInput{})); n != 2 {
+			t.Fatalf("unfiltered = %d, want 2", n)
+		}
+		for name, in := range map[string]memory.SearchInput{
+			"kind": {Kind: "howto"}, "area": {Area: "build"}, "project": {Project: "alpha"},
+		} {
+			got := search(in)
+			if len(got) != 1 || got[0].Key != "frob/a" {
+				t.Fatalf("%s filter = %+v", name, got)
+			}
+		}
+		got := search(memory.SearchInput{Status: "closed", Kind: "gotcha"})
+		if len(got) != 1 || got[0].Area != "seals" || got[0].Status != "closed" || got[0].Rev != 1 || got[0].UpdatedAt.IsZero() {
+			t.Fatalf("status filter = %+v", got)
+		}
+		if n := len(search(memory.SearchInput{Kind: "howto", Status: "closed"})); n != 0 {
+			t.Fatalf("filters combine with AND, got %d", n)
+		}
+		if n := len(search(memory.SearchInput{Project: "beta"})); n != 0 {
+			t.Fatalf("other project = %d", n)
+		}
+		rec := exec(t, m, "owner-a", memory.Request{Operation: "recent", Recent: &memory.RecentInput{Limit: 10, Kind: "gotcha"}})
+		if len(rec.Entries) != 1 {
+			t.Fatalf("recent kind filter = %d", len(rec.Entries))
+		}
+		for _, bad := range []memory.SearchInput{{Query: "x", Kind: "bogus"}, {Query: "x", Status: "bogus"}} {
+			in := bad
+			_, err := m.Execute(ctx, "owner-a", memory.Request{Operation: "search", Search: &in})
+			if !errors.Is(err, memory.ErrInvalid) || !strings.Contains(err.Error(), "allowed:") {
+				t.Fatalf("filter error = %v", err)
+			}
+		}
+		if _, err := m.Execute(ctx, "owner-a", memory.Request{Operation: "search", Search: &memory.SearchInput{Query: "x", MaxTokens: -1}}); !errors.Is(err, memory.ErrInvalid) {
+			t.Fatalf("negative max_tokens = %v", err)
+		}
+	})
+
+	t.Run("max_tokens limits the returned text", func(t *testing.T) {
+		m := memory.Service{Store: newStore(t)}
+		long := "frobnicate " + strings.Repeat("sprocket ", 50)
+		for i := 0; i < 3; i++ {
+			exec(t, m, "owner-a", memory.Request{Operation: "log", Log: &memory.LogInput{Summary: long + string(rune('a'+i)), Assistant: "claude"}})
+		}
+		all := exec(t, m, "owner-a", memory.Request{Operation: "search", Search: &memory.SearchInput{Query: "frobnicate"}})
+		if len(all.Entries) != 3 || all.Truncated {
+			t.Fatalf("no cap = %d truncated=%v", len(all.Entries), all.Truncated)
+		}
+		capped := exec(t, m, "owner-a", memory.Request{Operation: "search", Search: &memory.SearchInput{Query: "frobnicate", MaxTokens: 150}})
+		if len(capped.Entries) != 1 || !capped.Truncated {
+			t.Fatalf("capped = %d truncated=%v", len(capped.Entries), capped.Truncated)
+		}
+		tiny := exec(t, m, "owner-a", memory.Request{Operation: "search", Search: &memory.SearchInput{Query: "frobnicate", MaxTokens: 20}})
+		if len(tiny.Entries) != 1 || len([]rune(tiny.Entries[0].Summary)) > 100 {
+			t.Fatalf("first record must be clipped to the cap, got %d chars", len([]rune(tiny.Entries[0].Summary)))
+		}
+	})
+
+	t.Run("dry run reports the outcome and writes nothing", func(t *testing.T) {
+		m := memory.Service{Store: newStore(t)}
+		count := func() int {
+			return len(exec(t, m, "owner-a", memory.Request{Operation: "recent", Recent: &memory.RecentInput{Limit: 50}}).Entries)
+		}
+		dry := func(r memory.Request) memory.Result {
+			if r.Log != nil {
+				r.Log.DryRun = true
+			} else {
+				r.Capture.DryRun = true
+			}
+			out := exec(t, m, "owner-a", r)
+			if !out.DryRun {
+				t.Fatalf("result does not say dry run: %+v", out)
+			}
+			return out
+		}
+		logReq := func(sum string) memory.Request {
+			return memory.Request{Operation: "log", Log: &memory.LogInput{Summary: sum, Assistant: "claude"}}
+		}
+		if out := dry(logReq("brand new")); out.Outcome != memory.CaptureCreated || count() != 0 {
+			t.Fatalf("log dry run = %s, records %d", out.Outcome, count())
+		}
+		if _, err := m.Execute(ctx, "owner-a", memory.Request{Operation: "log", Log: &memory.LogInput{Summary: "x", Assistant: "claude", Kind: "bogus", DryRun: true}}); !errors.Is(err, memory.ErrInvalid) {
+			t.Fatalf("dry run must validate, got %v", err)
+		}
+		real := exec(t, m, "owner-a", logReq("brand new"))
+		if out := dry(logReq("brand new")); out.Outcome != memory.DuplicateCandidate || out.Entry == nil || out.Entry.ID != real.Entry.ID || count() != 1 {
+			t.Fatalf("duplicate dry run = %s %+v", out.Outcome, out.Entry)
+		}
+		if out := dry(capture("dry/key", "v1", "f1")); out.Outcome != memory.CaptureCreated || count() != 1 {
+			t.Fatalf("capture dry run create = %s", out.Outcome)
+		}
+		exec(t, m, "owner-a", capture("dry/key", "v1", "f1"))
+		if out := dry(capture("dry/key", "v1", "f1")); out.Outcome != memory.CaptureUnchanged {
+			t.Fatalf("unchanged = %s", out.Outcome)
+		}
+		out := dry(capture("dry/key", "v2", "f2"))
+		if out.Outcome != memory.CaptureUpdated || out.Entry.Summary != "v1" || out.Entry.Rev != 1 {
+			t.Fatalf("update dry run = %s %+v", out.Outcome, out.Entry)
+		}
+		locked := capture("lock/key", "L", "f1")
+		locked.Capture.Locked = ptr(true)
+		exec(t, m, "owner-a", locked)
+		if out := dry(capture("lock/key", "changed", "f2")); out.Outcome != memory.CaptureLocked {
+			t.Fatalf("locked = %s", out.Outcome)
+		}
+		if count() != 3 {
+			t.Fatalf("dry runs wrote records: %d", count())
+		}
+		got := exec(t, m, "owner-a", memory.Request{Operation: "search", Search: &memory.SearchInput{Query: "v2"}})
+		if len(got.Entries) != 0 {
+			t.Fatalf("dry run text was stored")
+		}
+	})
 }

@@ -142,3 +142,46 @@ func (s *Store) capture(ctx context.Context, tx pgx.Tx, owner string, c *memory.
 	e, err := one(ctx, tx, "SELECT "+record+" FROM cully_entries e WHERE owner_subject=$1 AND id=$2::uuid", owner, id)
 	return memory.Result{Entry: e, Outcome: outcome}, err
 }
+
+// dryRun reports what a log or capture would do, without writing. A capture follows the capture rules for an
+// existing key; a new record whose text matches an active record is a duplicate candidate.
+func dryRun(ctx context.Context, tx pgx.Tx, owner string, v *memory.LogInput, hash string, capture bool) (memory.Result, error) {
+	out := memory.Result{DryRun: true, Outcome: memory.CaptureCreated}
+	load := func(id string) error {
+		e, err := one(ctx, tx, "SELECT "+record+" FROM cully_entries e WHERE owner_subject=$1 AND id=$2::uuid", owner, id)
+		out.Entry = e
+		return err
+	}
+	if v.Key != "" {
+		var id string
+		var oldHash, src *string
+		var locked bool
+		err := tx.QueryRow(ctx, `SELECT id::text, text_hash, locked, source FROM cully_entries WHERE owner_subject=$1 AND dedupe_key=$2 AND status='active'`, owner, v.Key).Scan(&id, &oldHash, &locked, &src)
+		switch {
+		case err == nil:
+			switch {
+			case !capture:
+				out.Outcome = memory.DuplicateCandidate // a real log would fail on the taken key
+			case locked || (src != nil && *src == "user"):
+				out.Outcome = memory.CaptureLocked
+			case oldHash != nil && *oldHash == hash:
+				out.Outcome = memory.CaptureUnchanged
+			default:
+				out.Outcome = memory.CaptureUpdated
+			}
+			return out, load(id)
+		case !errors.Is(err, pgx.ErrNoRows):
+			return out, err
+		}
+	}
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id::text FROM cully_entries WHERE owner_subject=$1 AND text_hash=$2 AND status='active' ORDER BY occurred_at DESC LIMIT 1`, owner, hash).Scan(&id)
+	switch {
+	case err == nil:
+		out.Outcome = memory.DuplicateCandidate
+		return out, load(id)
+	case errors.Is(err, pgx.ErrNoRows):
+		return out, nil
+	}
+	return out, err
+}

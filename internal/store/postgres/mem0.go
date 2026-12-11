@@ -16,12 +16,20 @@ func (s *Store) Recall(ctx context.Context, owner string, input memory.SearchInp
 	if s.Mem0 == nil {
 		return out, memory.ErrUnavailable
 	}
+	want, filter := input.Limit, input.Filter()
+	if filter.Any() && input.Limit > 0 {
+		// Filters apply to the live source records after retrieval, so ask Mem0 for more candidates.
+		input.Limit = min(input.Limit*4, 200)
+	}
 	hits, err := s.Mem0.Search(ctx, owner, input)
 	if err != nil {
 		return out, memory.ErrUnavailable
 	}
 	seen := map[string]bool{}
 	for _, h := range hits {
+		if want > 0 && len(out.Entries) >= want {
+			break
+		}
 		// Only return the caller's live source records, never raw Mem0 facts.
 		if h.UserID != mem0.UserID(owner) || h.RunID == "" || seen[h.RunID] {
 			continue
@@ -40,6 +48,9 @@ func (s *Store) Recall(ctx context.Context, owner string, input memory.SearchInp
 			return out, memory.ErrUnavailable
 		}
 		if input.SessionRef != nil && (e.SessionRef == nil || *e.SessionRef != *input.SessionRef) {
+			continue
+		}
+		if !filter.Match(e) {
 			continue
 		}
 		if input.EntryType != nil && e.EntryType != *input.EntryType {
