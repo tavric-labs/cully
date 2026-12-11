@@ -3318,6 +3318,20 @@
     const budget = p.dailyBudget ? h('p', { class: 'faint small' }, 'Tokens used today: ' + p.tokensToday.toLocaleString() + ' of ' + p.dailyBudget.toLocaleString() + (st.catchUp ? ' (the budget is skipped until every session is analysed)' : '')) : null;
     return h('div', { class: 'an-live' }, head, h('div', { class: 'an-count' }, h('b', {}, st.analyzed + ' of ' + st.sessions), h('span', { class: 'faint small' }, ' sessions analysed, ' + pct + '%')), bar, stats, nowList, h('div', { class: 'an-grid' }, chartBox, harness), recent, fails, budget);
   }
+  // A card that keeps itself current: what the session analysis is doing right now. It polls on its own, so the page around
+  // it need not be redrawn, and it stops when it leaves the page.
+  async function analysisLiveCard() {
+    let first; try { first = await api('/api/sessions/analysis'); } catch (_) { return null; }
+    const box = h('section', { class: 'lib-card an-note', 'aria-live': 'polite' });
+    const draw = (st) => {
+      const live = anLive(st);
+      box.hidden = !live || (!st.on && !(st.progress && st.progress.state !== 'off'));
+      if (live) box.replaceChildren(h('b', {}, 'Live: what the analysis is doing'), live);
+    };
+    draw(first);
+    const t = setInterval(async () => { if (!box.isConnected) { clearInterval(t); return; } try { draw(await api('/api/sessions/analysis')); } catch (_) { /* keep what is shown */ } }, 4000);
+    return box;
+  }
   // Shown on Agents and Background work while there is nothing to recommend yet: it says whether
   // analysis is on, how far it has got, and that the recommendations will land on this page.
   async function analysisNotice(what, haveItems) {
@@ -3585,8 +3599,9 @@
     const insights = libraryInsights(lib);
     const health = lib.sessions.length ? await healthSections(lib, again) : { insights: [], look: [] };
     const coach = lib.sessions.length ? await coachCard(again, true) : null;
+    const liveCard = await analysisLiveCard();
     if (!live()) return;
-    const content = [head(refreshBtn(again)), analysis,
+    const content = [head(refreshBtn(again)), analysis, liveCard,
       lib.sessions.length ? h('div', { class: 'kpis' },
         statTile(String(t.sessions), 'Sessions', 'Per day, last 14 days', { series: insights.perDay.n }),
         statTile(dur(t.activeSec), 'Time worked', dur(insights.week) + ' this week', { delta: insights.trend, series: insights.perDay.sec }),

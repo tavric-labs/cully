@@ -116,6 +116,7 @@
         } }, icon('send'), w.status === 'running' ? 'Running' : 'Run now') : null,
         w.pausable ? h('button', { type: 'button', class: 'btn ghost small', disabled: busy, title: w.ownPaused ? 'Let it run on its schedule again' : 'Stop it from starting by itself. A run already going is not touched.', onclick: () => call(() => api('/api/workers/' + encodeURIComponent(w.id) + '/' + (w.ownPaused ? 'resume' : 'pause'), { method: 'POST' }), null), 'aria-label': (w.ownPaused ? 'Resume ' : 'Pause ') + w.label }, w.ownPaused ? 'Resume' : 'Pause') : null,
         w.deadLetter ? h('button', { type: 'button', class: 'btn small', onclick: () => call(() => api('/api/workers/' + encodeURIComponent(w.id) + '/resume', { method: 'POST' }), 'Resumed ' + w.label) }, 'Try again') : null,
+        w.id === 'session-analysis' ? h('a', { class: 'btn ghost small', href: '#/sessions/analysis', title: 'Open Session insights to see what it is analysing right now, how fast, and what it finished' }, 'Watch live') : null,
         w.id === 'daemon-jobs' ? h('a', { class: 'btn ghost small', href: '#/insights/background' + '' , onclick: (e) => { const j = document.querySelector('.bg-jobs'); if (j) { e.preventDefault(); j.scrollIntoView({ block: 'start' }); } } }, 'Jump to the jobs') : null,
       ].filter(Boolean);
       return h('li', { class: 'bgw-card bgw-s-' + w.status.replace('skipped-', ''), 'data-worker': w.id },
