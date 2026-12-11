@@ -538,6 +538,7 @@
       for (const a of shut ? list.filter((x) => S.route.name === 'agent' && S.route.id === x.id) : list) {
         kids.push(h('a', { class: 'item' + (a.state === 'waiting' ? ' attn' : '') + ((a.permissions || []).length ? ' ask' : '') + (S.route.name === 'agent' && S.route.id === a.id ? ' sel' : ''), href: '#/task/' + a.id, title: a.title + (a.last ? ' \u00b7 ' + a.last : ''), ...(S.route.name === 'agent' && S.route.id === a.id ? { 'aria-current': 'page' } : {}) },
           h('div', { class: 'r1' }, dot(a), h('span', { class: 't' }, a.title)),
+          railActivity(a),
           h('div', { class: 'r3' }, window.CullyInbox && window.CullyInbox.ageChip(a) ? window.CullyInbox.ageChip(a) : h('span', { class: 'chip' }, a.state === 'preparing' ? 'Preparing' : ago(a.updated || a.created)))));
       }
     }
@@ -1037,6 +1038,51 @@
     ta.focus();
   }
 
+  // ---------- what is happening inside a task ----------
+  // The task list already refreshes every two seconds and carries a.activity (counts and the latest action);
+  // the rows, the header chip and the Board all read it from there. Only the open panel asks for the detail.
+  function actCounts(b) {
+    const parts = [];
+    const add = (n, one, many) => { if (n) parts.push(n + ' ' + (n === 1 ? one : many)); };
+    add(b.subagents, 'subagent', 'subagents'); add(b.workflows, 'workflow', 'workflows'); add(b.background, 'background job', 'background jobs'); add(b.calls, 'tool call running', 'tool calls running');
+    return parts.join(', ');
+  }
+  // The compact live line under a task's title in the left list: counts, then the latest action. Nothing for a task with no inner activity.
+  function railActivity(a) {
+    const l = actLine(a); if (!l) return null;
+    return h('div', { class: 'r2 act-line', title: l.text + (l.latest ? '. Latest: ' + l.latest : '') }, h('span', { class: 'act-counts' }, l.text), l.latest ? h('span', { class: 'act-latest' }, l.latest) : null);
+  }
+  function actLine(a) {
+    const b = a.activity; if (!b) return null;
+    const who = b.harness && b.harness !== 'claude' ? (AGENT_LABEL[b.harness] || b.harness) + ': ' : ''; // Claude is the default; the other two say whose report this is
+    return { text: who + actCounts(b), latest: b.latest || '' };
+  }
+  const ACT_KIND = { subagent: 'Subagent', workflow: 'Workflow', background: 'Background job', call: 'Tool call' };
+  const ACT_STATE = { running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped' };
+  const actElapsed = (sec) => (sec < 60 ? sec + 's' : sec < 3600 ? Math.floor(sec / 60) + ' min ' + (sec % 60) + 's' : Math.floor(sec / 3600) + ' h ' + Math.floor((sec % 3600) / 60) + ' min');
+  function drawActPanel(a) {
+    const box = $('actpanel'); if (!box) return;
+    if (S.actOpen !== a.id) { box.hidden = true; box.replaceChildren(); return; }
+    box.hidden = false;
+    const have = S.actData && S.actData.id === a.id ? S.actData.v : null;
+    const stale = !S.actData || S.actData.id !== a.id || Date.now() - S.actData.at > 3000;
+    if (stale && !S.actBusy) {
+      S.actBusy = true;
+      api('/api/agents/' + encodeURIComponent(a.id) + '/activity').then((v) => { S.actData = { id: a.id, v, at: Date.now() }; }).catch(() => { S.actData = { id: a.id, v: null, at: Date.now() }; }).finally(() => { S.actBusy = false; if (S.actOpen === a.id) drawActPanel(a); });
+    }
+    const close = h('button', { type: 'button', class: 'btn ghost small', onclick: () => { S.actOpen = ''; drawAgentChrome(S.agents.find((x) => x.id === a.id) || a); } }, 'Close');
+    if (!have) { box.replaceChildren(h('div', { class: 'row' }, h('b', {}, 'Inside this task'), h('span', { class: 'sp' }), close), h('p', { class: 'faint small' }, S.actData && S.actData.id === a.id ? 'Could not read the activity of this task.' : 'Loading...')); return; }
+    const rows = have.items.map((it) => h('li', { class: 'act-item act-' + it.state },
+      h('div', { class: 'row' }, h('span', { class: 'chip act-kind' }, ACT_KIND[it.kind] || it.kind), it.name && it.kind !== 'call' ? h('span', { class: 'faint small' }, it.name) : null,
+        h('span', { class: 'act-title', title: it.title }, it.title || ACT_KIND[it.kind] || ''), h('span', { class: 'sp' }),
+        h('span', { class: 'chip act-st act-st-' + it.state }, ACT_STATE[it.state] || it.state), h('span', { class: 'faint small' }, actElapsed(it.elapsedSec))),
+      it.tools || it.last ? h('div', { class: 'faint small act-last' }, (it.tools ? it.tools + (it.tools === 1 ? ' tool call' : ' tool calls') : '') + (it.tools && it.last ? ', latest: ' : '') + (it.last || '')) : null));
+    box.replaceChildren(
+      h('div', { class: 'row' }, h('b', {}, 'Inside this task'), h('span', { class: 'chip harness h-' + have.harness }, have.label), h('span', { class: 'faint small' }, 'Reports ' + have.reports.join(', ')), h('span', { class: 'sp' }), close),
+      have.note ? h('p', { class: 'faint small' }, have.note) : null,
+      rows.length ? h('ul', { class: 'act-list' }, ...rows) : h('p', { class: 'faint small' }, have.running ? 'Nothing is running inside this task right now.' : 'Nothing ran inside this task.'));
+  }
+
   // ---------- agent view ----------
   function mountAgent(id) {
     const a = S.agents.find((x) => x.id === id);
@@ -1094,7 +1140,8 @@
     const chat = h('div', { class: 'col chatcol', id: 'task-chat' }, body, activity, permBox, quick, composer, h('div', { id: 'endbar', class: 'endbar', hidden: true }), statusline);
     const grid = h('div', { class: 'agrid', id: 'agrid' }, chat, details);
     $('stage').className = 'stage agent-stage';
-    $('stage').replaceChildren(ahead, sub, ctxnote, stepper, tabs, grid);
+    const actBox = h('div', { class: 'actpanel', id: 'actpanel', hidden: true, role: 'region', 'aria-label': 'Activity inside this task' });
+    $('stage').replaceChildren(ahead, sub, actBox, ctxnote, stepper, tabs, grid);
     installRailResizer(); applyPanelWidths();
     body.after(jump);
     body.addEventListener('scroll', () => { const atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 60; if (atEnd && S.feed) S.feed.unseen = 0; paintJump(); });
@@ -1480,6 +1527,7 @@
       a.repo ? h('span', { class: 'chip', title: a.repo + (a.run && a.run.isolation === 'in place' ? ' (the task works directly in this folder)' : ' (the task works on a copy in its own worktree, so this folder is untouched until you merge)') }, icon('folder'), a.repo.split('/').filter(Boolean).pop() + (a.run && a.run.isolation === 'in place' ? ', in place' : ', own worktree')) : null,
       h('button', { class: 'chip mono', title: 'Copy branch name', onclick: () => copy(a.branch, 'branch') }, icon('branch'), a.branch),
       a.agent ? h('button', { class: 'chip harness h-' + a.agent, title: 'The harness this task runs in. Click to switch to another.', onclick: () => switchHarnessDialog(a) }, AGENT_LABEL[a.agent] || a.agent) : null,
+      (a.activity || ['working', 'waiting', 'preparing'].includes(a.state)) ? h('button', { type: 'button', class: 'chip act-chip' + (a.activity ? ' live' : ''), 'aria-expanded': String(S.actOpen === a.id), title: 'What is going on inside this task: subagents, workflows and background jobs. Click to ' + (S.actOpen === a.id ? 'close' : 'open') + ' the list.', onclick: () => { S.actOpen = S.actOpen === a.id ? '' : a.id; S.actData = null; drawAgentChrome(a); } }, a.activity ? actCounts(a.activity) : 'Activity') : null,
       X(a.token ? h('span', { class: 'chip' }, 'Account: token ' + a.token) : h('span', { class: 'chip', title: 'No tokens file: the task uses the Claude login of this user' }, "Account: this machine's login")),
       X(h('span', { class: 'chip' }, 'Started ' + ago(a.created))), X(h('span', { class: 'chip' }, 'Last active ' + ago(a.updated || a.created))),
       X(a.run ? h('button', { class: 'chip', title: 'How the harness underneath this task is set up', onclick: () => openRunInfo(a) }, icon('term'), a.run.harness + ', ' + (a.run.permission === 'plan' ? 'read only' : 'can edit') + ', ' + (a.run.mcpMode === 'chosen' ? cnt(a.run.mcpChosen.length, 'server') : 'all servers')) : null),
@@ -1493,6 +1541,7 @@
     const subMain = subChips.filter((c) => c && !c.xtra); const subXtra = subChips.filter((c) => c && c.xtra);
     swapKids($('sub2'), [...subMain, subXtra.length ? h('details', Object.assign({ class: 'menu detailspop', ontoggle: (e) => { S.detailsOpen = e.currentTarget.open; } }, S.detailsOpen ? { open: true } : {}), h('summary', { class: 'chip', title: 'Token, timing, harness setup and usage for this task' }, 'Details', icon('down')), h('div', { class: 'menu-pop detail-card' }, ...subXtra)) : null]);
     keepBack($('sub2'), subKeep);
+    drawActPanel(a);
     const stagesMatter = (a.stages || []).some((s) => s.status === 'running' || s.status === 'failed') || a.state === 'preparing';
     $('stepper').hidden = !stagesMatter;
     $('stepper').replaceChildren(...(stagesMatter ? (a.stages || []) : []).map((s) => {
@@ -4773,6 +4822,8 @@
         ...working.slice(0, 5).map(taskRow),
         ...(running ? running.agents.map((a) => h('li', {}, h('span', { class: 'dot working' }), h('a', { class: 'rt', href: '#/task/' + a.taskId }, a.name), h('span', { class: 'chip' }, 'Agent at work'))) : []),
         ...open.slice(0, 4).map((x) => h('li', {}, harnessChip(x.agent), h('b', {}, x.name), h('span', { class: 'faint small' }, 'open in a terminal')))),
+      running && (running.inside || []).length ? h('div', { class: 'rn-inside' }, h('b', { class: 'small' }, 'Working inside tasks'),
+        h('ul', { class: 'rn-list' }, ...running.inside.map((x) => h('li', {}, harnessChip(x.harness), h('a', { class: 'rt', href: '#/task/' + x.taskId }, x.title), h('span', { class: 'chip' }, actCounts(x.brief)), x.brief.latest ? h('span', { class: 'faint small' }, x.brief.latest) : null)))) : null,
       !working.length && !open.length && !(running && running.agents.length) ? h('p', { class: 'faint small' }, (waitingN ? waitingN + (waitingN === 1 ? ' task is' : ' tasks are') + ' waiting for you, listed above. Nothing else is running.' : 'Nothing is running. Start a task, or open Claude, Codex or Cursor in a terminal and it shows here.')) : null);
     // Each account is one block: who it is on one line, then its two windows side by side. One Check now serves them all
     // (it asks every account), so the card stays short however many accounts there are.

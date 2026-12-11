@@ -306,6 +306,18 @@ Scrolling follows the same rule as other chat apps: only the conversation scroll
 
 The **Board** is a kanban: Up next, Working, Needs you and Finished side by side, each scrolling on its own. Press + in Up next to add a task, drag one from Up next to Working to start it, and a running one to Finished to stop it. Every card also has a **Move to…** menu, so nothing needs dragging.
 
+## What is going on inside a task
+
+A task can start work of its own: Claude's subagents (the Agent or Task tool), workflows, and background shell jobs. Cully reads them from the lines the harness already sends, so it costs no tokens and stores no conversation text.
+
+- **Task list.** A task with work running inside it gets a short live line under its title: the counts ("2 subagents, 1 workflow, 1 background job") and the latest action. A task with nothing running inside it shows nothing extra.
+- **Task header.** A chip with the same counts opens the **Inside this task** panel: each subagent, workflow or background job with its name, state, how long it has run, its tool-call count and its latest action. Subagents are matched to their own calls through the id the harness puts on each of their messages, and a command is never copied out of the stream: a background job shows its description only.
+- **Overview and Background work.** A **Working inside tasks** section lists every task with inner work and links to it.
+
+What you see depends on what each harness reports. Claude reports all three kinds. Codex and Cursor report only the tool calls they are running at that moment, so for them the list shows those calls, labelled with the harness, and the panel says plainly that subagents, workflows and background jobs are not reported. Nothing is inferred. When a task ends, whatever was still listed as running is shown as stopped.
+
+The counts ride on the existing task list (`activity` on each task) and the Board's running-now data (`inside`); the panel's detail is `GET /api/agents/{id}/activity`, asked for every few seconds only while it is open.
+
 ## Steer or follow up while a task works
 
 While a task is working the composer offers two ways to send. **Steer now** (Enter) writes the message at once; Claude Code holds it and applies it at its next step. **After this turn** (Alt+Enter) holds the message and sends it when the turn ends, one per turn and in order. A harness that cannot take input mid-turn sends a steer as a follow-up, and the page says so. When the task is waiting there is one **Send**. Queued messages show as chips under the composer with Send now (promote) and a remove button, and a count appears on the task's Board card and in the left list. Stopping a task drops its queue. The queue is per task and is not the Board's Up next list. API: `POST /api/agents/{id}/message` takes `mode` (steer or followup), the agent view has `queue`, `DELETE /api/agents/{id}/queue/{qid}` cancels and `POST /api/agents/{id}/queue/{qid}/promote` sends now. Changes arrive as a quiet `queue_update` event.
