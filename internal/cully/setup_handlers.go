@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"errors"
 	"net/http"
 )
 
@@ -25,13 +26,19 @@ func (s *uiServer) setupStateH(w http.ResponseWriter, r *http.Request) {
 
 func (s *uiServer) setupModeH(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Mode   string `json:"mode"`
-		McpURL string `json:"mcpUrl"`
+		Mode    string `json:"mode"`
+		McpURL  string `json:"mcpUrl"`
+		Replace bool   `json:"replace"`
 	}
 	if !uiDecode(w, r, &body) {
 		return
 	}
-	st, err := newSetupEngine(s.m).SetMode(body.Mode, body.McpURL)
+	st, err := newSetupEngine(s.m).SetModeReplace(body.Mode, body.McpURL, body.Replace)
+	var conflict *setupConflictError
+	if errors.As(err, &conflict) {
+		uiJSON(w, http.StatusConflict, map[string]any{"error": conflict.Error(), "conflicts": conflict.Conflicts})
+		return
+	}
 	if err != nil {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return

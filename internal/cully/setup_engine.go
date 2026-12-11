@@ -87,6 +87,7 @@ type setupState struct {
 	Harnesses []setupHarness    `json:"harnesses"`
 	Rules     setupRulesInfo    `json:"rules"`
 	Sessions  setupSessions     `json:"sessions"`
+	Storage   setupStorage      `json:"storage"`
 }
 
 func setupModesText() map[string]string {
@@ -119,7 +120,7 @@ func (e *setupEngine) State() setupState {
 	harnesses := setupHarnesses()
 	rules := setupRules()
 	sess := e.sessionsUsage()
-	st := setupState{Mode: mode, Modes: setupModesText(), Harnesses: harnesses, Rules: rules, Sessions: sess}
+	st := setupState{Mode: mode, Modes: setupModesText(), Harnesses: harnesses, Rules: rules, Sessions: sess, Storage: setupStorageFor(mode)}
 	st.Done = setupIsDone(mode, rules.Exists)
 	installed, linked, withSkill := 0, 0, 0
 	for _, h := range harnesses {
@@ -281,6 +282,25 @@ func setupLocalMCPEndpoint() (string, error) {
 // The browser's explicit mode choice authorizes these user-level registrations,
 // not services, terminal changes or replacement of an existing different entry.
 func (e *setupEngine) SetMode(mode, mcpURL string) (setupState, error) {
+	return e.SetModeReplace(mode, mcpURL, false)
+}
+
+// setupConflictError says which agents already have a different cully connection, so the page can show them and
+// ask before replacing anything.
+type setupConflictError struct{ Conflicts []MCPConflict }
+
+func (c *setupConflictError) Error() string {
+	var parts []string
+	for _, x := range c.Conflicts {
+		parts = append(parts, x.Name+" already connects to "+x.Current)
+	}
+	return "Switching needs to replace the existing Cully connection: " + strings.Join(parts, "; ") + ". Choose Replace and switch to back it up and change it."
+}
+
+// SetModeReplace is SetMode that, when replace is true, replaces a different existing cully entry after backing the
+// agent's configuration file up. With replace false a different entry is reported as a *setupConflictError and
+// nothing is written.
+func (e *setupEngine) SetModeReplace(mode, mcpURL string, replace bool) (setupState, error) {
 	mcpURL = strings.TrimSpace(mcpURL)
 	endpoint := mcpURL
 	switch mode {
@@ -299,13 +319,33 @@ func (e *setupEngine) SetMode(mode, mcpURL string) (setupState, error) {
 		return setupState{}, errors.New(`mode must be "local" or "mcp"`)
 	}
 	var failed []string
+	var conflicts []MCPConflict
+	conflicting := map[string]bool{}
 	n := 0
 	for _, h := range setupHarnessHomes() {
 		if !codingAgentInstalled(h.ID) {
 			continue
 		}
 		n++
-		if err := AddMCP(devNull{}, h.ID, endpoint, false); err != nil {
+		if c, err := MCPConflictFor(h.ID, endpoint); err == nil && c != nil {
+			conflicts = append(conflicts, *c)
+			conflicting[h.ID] = true
+		}
+	}
+	if len(conflicts) > 0 && !replace {
+		return setupState{}, &setupConflictError{Conflicts: conflicts} // nothing has been written
+	}
+	for _, h := range setupHarnessHomes() {
+		if !codingAgentInstalled(h.ID) {
+			continue
+		}
+		var err error
+		if conflicting[h.ID] {
+			_, err = ReplaceMCP(h.ID, endpoint)
+		} else {
+			err = AddMCP(devNull{}, h.ID, endpoint, false)
+		}
+		if err != nil {
 			failed = append(failed, h.ID+": "+err.Error())
 		}
 	}
@@ -554,4 +594,116 @@ func (e *setupEngine) readyAgentsNotYetHad() []setupAgentSuggestion {
 		}
 	}
 	return out
+}
+
+// setupStorage says, for the chosen mode, where Cully keeps what it saves and how the agents are connected, so the
+// Setup page can show the chosen mode in detail.
+type setupStorage struct {
+	Mode   string       `json:"mode"`
+	Files  []setupFile  `json:"files"`
+	URL    string       `json:"url,omitempty"`
+	Agents []setupConn  `json:"agents"`
+	Counts []setupCount `json:"counts"`
+	Facts  []setupFact  `json:"facts"`
+}
+
+type setupFile struct {
+	Label  string `json:"label"`
+	Path   string `json:"path"`
+	Holds  string `json:"holds"`
+	Bytes  int64  `json:"bytes"`
+	Exists bool   `json:"exists"`
+}
+
+// setupConn is how one installed agent is connected to Cully memory right now.
+type setupConn struct {
+	Agent   string `json:"agent"`
+	Name    string `json:"name"`
+	Path    string `json:"path"`    // the agent's configuration file
+	Current string `json:"current"` // what its cully entry points at; empty when it has none
+	Match   bool   `json:"match"`   // it points at the chosen mode's endpoint
+}
+
+type setupCount struct {
+	Label string `json:"label"`
+	N     int    `json:"n"`
+}
+
+// setupFact is one plain statement about the mode: how recall works, what leaves this computer, and so on.
+type setupFact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+func setupFileInfo(label, path, holds string) setupFile {
+	f := setupFile{Label: label, Path: path, Holds: holds}
+	if fi, err := os.Stat(path); err == nil {
+		f.Exists, f.Bytes = true, fi.Size()
+	}
+	return f
+}
+
+// setupCounts counts what the UI database holds, by kind.
+func setupCounts() []setupCount {
+	db := uiDB()
+	if !db.ok() {
+		return []setupCount{}
+	}
+	out := []setupCount{}
+	for _, c := range []struct{ ns, label string }{{"session", "Sessions"}, {"task", "Tasks"}, {"agent", "Agents"}, {"agentsuggest", "Agent proposals"}} {
+		var n int
+		if err := db.db.QueryRow(`SELECT COUNT(*) FROM docs WHERE ns = ?`, c.ns).Scan(&n); err == nil {
+			out = append(out, setupCount{Label: c.label, N: n})
+		}
+	}
+	return out
+}
+
+func setupStorageFor(mode string) setupStorage {
+	st := setupStorage{Mode: mode, Files: []setupFile{}, Agents: []setupConn{}, Counts: []setupCount{}, Facts: []setupFact{}}
+	if mode != "local" && mode != "mcp" {
+		return st
+	}
+	endpoint := ""
+	switch mode {
+	case "local":
+		endpoint, _ = setupLocalMCPEndpoint()
+		st.Files = append(st.Files,
+			setupFileInfo("Cully data", uiStorePath(), "Sessions and their analysis, tasks, agents, jobs, proposals and settings."),
+			setupFileInfo("Memory", MemoryDBPath(), "What your agents remember, searched by keyword and by meaning (SQLite with sqlite-vec)."))
+		st.Facts = []setupFact{
+			{"Where it runs", "Inside the cully program on this computer. Nothing to deploy and nothing to sign in to."},
+			{"How recall works", "Keyword search (SQLite FTS5) and search by meaning (sqlite-vec) over the memory file."},
+			{"What leaves this computer", "Nothing is saved to another machine. Session analysis still sends a reduced, secret-redacted digest to your model when it is on."},
+			{"Other computers", "Do not see this memory. Use MCP mode to share it."},
+		}
+	case "mcp":
+		st.URL = uiDB().metaGet(metaSetupURL)
+		endpoint = st.URL
+		st.Files = append(st.Files, setupFileInfo("Local cache", uiStorePath(), "Sessions, tasks, agents and settings stay on this computer; memory is saved to the server."))
+		st.Facts = []setupFact{
+			{"Where it runs", "A shared Cully MCP server at " + st.URL + ", with its own Postgres database and Mem0, run by its operator."},
+			{"How recall works", "The server searches by meaning with its embedding model, so agents are given less context."},
+			{"What leaves this computer", "Summaries of finished sessions and tasks, and approved agents, are saved to the server. Transcripts are not."},
+			{"Other computers", "Every computer pointed at the same server shares this memory."},
+		}
+	}
+	for _, h := range setupHarnessHomes() {
+		if !codingAgentInstalled(h.ID) {
+			continue
+		}
+		c := setupConn{Agent: h.ID, Name: h.Name}
+		if spec, ok := lookupAgentSpec(h.ID); ok {
+			if path, entry, present, err := cullyMCPEntry(spec); err == nil {
+				c.Path = path
+				if present {
+					c.Current = describeMCPEntry(entry)
+					c.Match = endpoint != "" && mcpEntryMatches(entry, []string{endpoint})
+				}
+			}
+		}
+		st.Agents = append(st.Agents, c)
+	}
+	st.Counts = setupCounts()
+	return st
 }

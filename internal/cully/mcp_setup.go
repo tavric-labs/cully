@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -142,6 +143,11 @@ func matchingMCPEndpoint(value any, endpoints []string) bool {
 }
 
 func removeJSONMCPIfMatching(path string, endpoints []string) error {
+	return removeJSONMCP(path, endpoints, false)
+}
+
+// removeJSONMCP removes the cully entry. force removes whatever entry is there, for an explicit replacement.
+func removeJSONMCP(path string, endpoints []string, force bool) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil
 	} else if err != nil {
@@ -156,11 +162,16 @@ func removeJSONMCPIfMatching(path string, endpoints []string) error {
 		return nil
 	}
 	entry, ok := servers["cully"].(map[string]any)
-	if !ok || !mcpEntryMatches(entry, endpoints) || !onlyKeys(entry, "url", "type", "command", "args") {
+	if !ok {
 		return nil
 	}
-	if t, has := entry["type"]; has && t != "http" && t != "streamable-http" && t != "stdio" {
-		return nil
+	if !force {
+		if !mcpEntryMatches(entry, endpoints) || !onlyKeys(entry, "url", "type", "command", "args") {
+			return nil
+		}
+		if t, has := entry["type"]; has && t != "http" && t != "streamable-http" && t != "stdio" {
+			return nil
+		}
 	}
 	delete(servers, "cully")
 	if len(servers) == 0 {
@@ -174,6 +185,10 @@ func removeJSONMCPIfMatching(path string, endpoints []string) error {
 }
 
 func removeTOMLMCPIfMatching(path string, endpoints []string) error {
+	return removeTOMLMCP(path, endpoints, false)
+}
+
+func removeTOMLMCP(path string, endpoints []string, force bool) error {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil
@@ -190,7 +205,7 @@ func removeTOMLMCPIfMatching(path string, endpoints []string) error {
 		return nil
 	}
 	entry, ok := servers["cully"].(map[string]any)
-	if !ok || !mcpEntryMatches(entry, endpoints) || !onlyKeys(entry, "url", "command", "args") {
+	if !ok || (!force && (!mcpEntryMatches(entry, endpoints) || !onlyKeys(entry, "url", "command", "args"))) {
 		return nil
 	}
 	text := string(data)
@@ -311,4 +326,108 @@ func writeMCPConfig(path string, b []byte) error {
 		return err
 	}
 	return os.Rename(f.Name(), path)
+}
+
+// MCPConflict is an agent whose configuration already has a cully server that is not the one being set up.
+type MCPConflict struct {
+	Agent   string `json:"agent"`
+	Name    string `json:"name"`
+	Path    string `json:"path"`
+	Current string `json:"current"` // what the existing entry points at, in plain words
+}
+
+// describeMCPEntry says what an existing cully entry connects to, without its arguments' values beyond the command.
+func describeMCPEntry(entry map[string]any) string {
+	if cmd, _ := entry["command"].(string); cmd != "" {
+		if args, _ := entry["args"].([]any); len(args) == 2 && args[0] == "mcp" && args[1] == "serve" {
+			return "Local mode: " + cmd + " mcp serve (SQLite memory on this computer)"
+		}
+		return "a program: " + cmd
+	}
+	if u, _ := entry["url"].(string); u != "" {
+		return "MCP server at " + u
+	}
+	return "a custom entry"
+}
+
+// cullyMCPEntry reads the cully entry in an agent's configuration, if there is one.
+func cullyMCPEntry(spec agentSpec) (path string, entry map[string]any, present bool, err error) {
+	path, err = spec.MCPPath()
+	if err != nil {
+		return "", nil, false, err
+	}
+	if _, serr := os.Stat(path); os.IsNotExist(serr) {
+		return path, nil, false, nil
+	}
+	var servers map[string]any
+	if spec.MCPKind == "toml" {
+		b, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return path, nil, false, rerr
+		}
+		var config map[string]any
+		if terr := toml.Unmarshal(b, &config); terr != nil {
+			return path, nil, false, fmt.Errorf("invalid config: %w", terr)
+		}
+		servers, _ = config["mcp_servers"].(map[string]any)
+	} else {
+		config, lerr := loadSettings(path)
+		if lerr != nil {
+			return path, nil, false, lerr
+		}
+		servers, _ = config["mcpServers"].(map[string]any)
+	}
+	e, ok := servers["cully"].(map[string]any)
+	return path, e, ok, nil
+}
+
+// MCPConflictFor reports whether the agent has a cully entry other than endpoint.
+func MCPConflictFor(agent, endpoint string) (*MCPConflict, error) {
+	spec, ok := lookupAgentSpec(agent)
+	if !ok {
+		return nil, fmt.Errorf("unknown MCP agent %q", agent)
+	}
+	path, entry, present, err := cullyMCPEntry(spec)
+	if err != nil || !present || mcpEntryMatches(entry, []string{endpoint}) {
+		return nil, err
+	}
+	return &MCPConflict{Agent: agent, Name: spec.DisplayName, Path: path, Current: describeMCPEntry(entry)}, nil
+}
+
+// ReplaceMCP points an agent at endpoint even though it already has a different cully entry. The whole
+// configuration file is copied to a backup beside it first, and only the cully entry is replaced.
+func ReplaceMCP(agent, endpoint string) (backup string, err error) {
+	if err := validateMCPURL(endpoint); err != nil {
+		return "", err
+	}
+	spec, ok := lookupAgentSpec(agent)
+	if !ok {
+		return "", fmt.Errorf("unknown MCP agent %q", agent)
+	}
+	path, _, present, err := cullyMCPEntry(spec)
+	if err != nil {
+		return "", err
+	}
+	if present {
+		data, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return "", rerr
+		}
+		backup = path + ".cully-backup-" + time.Now().Format("20060102-150405")
+		if werr := os.WriteFile(backup, data, 0o600); werr != nil {
+			return "", werr
+		}
+		if spec.MCPKind == "toml" {
+			err = removeTOMLMCP(path, nil, true)
+		} else {
+			err = removeJSONMCP(path, nil, true)
+		}
+		if err != nil {
+			return backup, err
+		}
+	}
+	if err := spec.SetupMCP(path, endpoint); err != nil {
+		return backup, fmt.Errorf("configure %s MCP: %w", agent, err)
+	}
+	return backup, nil
 }

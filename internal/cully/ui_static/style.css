@@ -1622,3 +1622,12 @@ details.toolcounts > summary { cursor: pointer; font-size: var(--t-s); margin-bo
 .item.intr .intr-meta .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item.intr .intr-act { display: flex; align-items: center; gap: 10px; margin-left: 19px; }
 .twhy.intr { color: var(--state-stopped-ink); }
+.su-list { list-style: none; margin: 0 0 var(--sp-4, 16px); padding: 0; display: grid; gap: var(--sp-2, 8px); }
+.su-file, .su-agent { border: 1px solid var(--line); border-radius: 8px; padding: var(--sp-2, 8px) var(--sp-3, 12px); display: grid; gap: 4px; }
+.su-file p, .su-agent p { margin: 0; }
+.su-path { font-size: .8rem; word-break: break-all; color: var(--muted, inherit); }
+.su-counts { display: flex; gap: var(--sp-4, 16px); flex-wrap: wrap; margin: var(--sp-2, 8px) 0; }
+.su-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px var(--sp-3, 12px); margin: var(--sp-2, 8px) 0 0; }
+.su-facts dt { font-weight: 600; }
+.su-facts dd { margin: 0; }
+.pill.warn { border-color: #c0675a; }
