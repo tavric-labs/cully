@@ -342,13 +342,88 @@ sys.stdout.buffer.write(buf.getvalue())
 func (s *uiServer) registerTeamVoice(mux *http.ServeMux) {
 	mux.Handle("GET /api/team/voice", s.api(s.teamVoiceGet))
 	mux.Handle("POST /api/team/speak", s.api(s.teamSpeakPost))
+	mux.Handle("POST /api/team/voice/setup", s.api(s.teamVoiceSetupPost))
+}
+
+// ttsSetupState is the progress of a browser-started install.
+type ttsSetupState struct {
+	State  string `json:"state"` // none, installing, ready, failed
+	Step   string `json:"step,omitempty"`
+	Detail string `json:"detail,omitempty"`
+}
+
+var (
+	teamSetupMu  sync.Mutex
+	teamSetupCur = ttsSetupState{State: "none"}
+)
+
+func teamSetupGet() ttsSetupState {
+	teamSetupMu.Lock()
+	defer teamSetupMu.Unlock()
+	return teamSetupCur
+}
+
+func teamSetupSet(st ttsSetupState) {
+	teamSetupMu.Lock()
+	teamSetupCur = st
+	teamSetupMu.Unlock()
+}
+
+// teamSetupDetail reduces an install error to its last short line, with
+// configured tokens removed.
+func teamSetupDetail(err error, redact func(string) string) string {
+	lines := strings.Split(strings.TrimSpace(err.Error()), "\n")
+	last := strings.TrimSpace(lines[len(lines)-1])
+	if redact != nil {
+		last = redact(last)
+	}
+	if r := []rune(last); len(r) > 160 {
+		last = string(r[len(r)-160:])
+	}
+	if last == "" {
+		last = "setup failed"
+	}
+	return last
+}
+
+// teamVoiceSetupPost starts the text-to-speech install on an explicit click. It
+// answers 202 at once; progress is read from GET /api/team/voice.
+func (s *uiServer) teamVoiceSetupPost(w http.ResponseWriter, r *http.Request) {
+	teamSetupMu.Lock()
+	if teamSetupCur.State == "installing" {
+		cur := teamSetupCur
+		teamSetupMu.Unlock()
+		uiJSON(w, http.StatusAccepted, cur)
+		return
+	}
+	if ttsStatus().Available {
+		teamSetupMu.Unlock()
+		uiJSON(w, http.StatusOK, ttsSetupState{State: "ready"})
+		return
+	}
+	teamSetupCur = ttsSetupState{State: "installing", Step: "Starting"}
+	cur := teamSetupCur
+	teamSetupMu.Unlock()
+	redact := s.m.cfg.Tokens.redact
+	go func() {
+		err := setupTTS(context.Background(), func(step string) {
+			teamSetupSet(ttsSetupState{State: "installing", Step: step})
+		})
+		if err != nil {
+			teamSetupSet(ttsSetupState{State: "failed", Detail: teamSetupDetail(err, redact)})
+			return
+		}
+		teamSetupSet(ttsSetupState{State: "ready"})
+	}()
+	uiJSON(w, http.StatusAccepted, cur)
 }
 
 func (s *uiServer) teamVoiceGet(w http.ResponseWriter, r *http.Request) {
 	uiJSON(w, http.StatusOK, map[string]any{
-		"tts":    ttsStatus(),
-		"stt":    s.m.voice.status(),
-		"global": teamVoiceGlobal(),
+		"tts":       ttsStatus(),
+		"tts_setup": teamSetupGet(),
+		"stt":       s.m.voice.status(),
+		"global":    teamVoiceGlobal(),
 	})
 }
 

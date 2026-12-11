@@ -54,11 +54,11 @@ Before a request is made, the router checks: paused, watched event, changed sign
 - **Direct:** `@release did we update the changelog?` goes to one teammate.
 - **Discussion:** a question without a mention opens a short discussion. Each in-scope teammate answers once; out-of-scope teammates decline and point to the owner.
 - Replies are capped at 1200 characters and show who said what. When replies take different positions, the discussion lists the disagreement with the names on each side, shown side by side instead of merged into one answer.
-- Teammates see the accepted task title and bounded session signals, not raw prompts or transcripts.
+- Teammates see the accepted task title and bounded session signals, not raw prompts or transcripts. They do not receive your workflow profile (the advisor-only background context).
 
 ## Memory scoping
 
-- `none` reads no memory. `task` recalls through the owner-scoped `cully_context` for the accepted task only.
+- `none` reads no memory, enforced in the adapter and not only in the prompt: Claude gets an empty MCP server set and no `mcp__cully__*` tools, and Codex runs with every configured MCP server disabled. Cursor print mode has no per-run MCP switch, so for Cursor `none` is a prompt-level guard only. `task` recalls through the owner-scoped `cully_context` for the accepted task only.
 - Memory validation and authenticated owner scoping are shared with the other transports; a teammate cannot read another owner's records.
 - Chat history is saved only when you ask, as one concise owner-scoped note. Transcripts are never saved.
 
@@ -124,6 +124,7 @@ Verified by automated tests: the noise eval above, plus Go formatting, vet and r
 
 Not verified yet:
 
+- `memory: none` against real agents. Claude and Codex are restricted by command line and covered by tests of the generated arguments; Cursor can only be prompt-guarded, so a Cursor teammate with Cursor's own MCP config may still reach tools.
 - The terminal panel through a PTY (wheel, divider, Unicode transport).
 - A real microphone, push to talk and stop-on-speak with a physical device.
 - Kokoro-82M, Piper and `CULLY_TTS_CMD` engines; they are untested in Cully and the licenses are to be confirmed against the official repositories.

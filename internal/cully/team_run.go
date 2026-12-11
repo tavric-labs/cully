@@ -12,7 +12,7 @@ import (
 type teamRunner func(ctx context.Context, t Teammate, question, signals string) TeamReply
 
 // teamAgentRun is the adapter entry point, replaceable in tests.
-var teamAgentRun = runAdvisorAgentProbeContext
+var teamAgentRun = runAdvisorAgentOptions
 
 // teamProbeSession makes the shared adapter strip the write tool
 // (cully_optimization_save) from every agent's tool allowlist. Teammates are
@@ -112,7 +112,10 @@ func runTeammate(ctx context.Context, t Teammate, cwd, question, signals string)
 		agent = advisorAgent(signals)
 	}
 	prompt := teamPrompt(t, teamRosterFrom(ctx), question, signals)
-	out, err := teamAgentRun(ctx, agent, cwd, false, prompt, teamProbeSession)
+	// Teammates never get the user's workflow profile, and Memory none is
+	// enforced in the adapter (not only in the prompt).
+	opts := advisorRunOptions{ProbeSession: teamProbeSession, NoWorkflowContext: true, NoMemory: t.Memory != "task"}
+	out, err := teamAgentRun(ctx, agent, cwd, opts, prompt)
 	if err != nil {
 		return TeamReply{Teammate: t.Name, Error: advisorFailureReason(err)}
 	}

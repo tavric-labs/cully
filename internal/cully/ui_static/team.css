@@ -248,3 +248,4 @@ html[data-motion="reduce"] .tm-card, html[data-motion="reduce"] .tm-chip { trans
 .tm-mic { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono, ui-monospace, monospace); }
 .tm-mic.listening { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .tm-mic:disabled { opacity: .5; cursor: not-allowed; }
+.tm-ttslot, .tm-ttsetup { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }

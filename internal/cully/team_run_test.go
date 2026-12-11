@@ -3,7 +3,9 @@ package cully
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -46,9 +48,9 @@ func TestTeamRunTeammate(t *testing.T) {
 	var gotAgent, gotProbe string
 	old := teamAgentRun
 	defer func() { teamAgentRun = old }()
-	teamAgentRun = func(_ context.Context, agent, _ string, research bool, _ string, probe string) (string, error) {
-		gotAgent, gotProbe = agent, probe
-		if research {
+	teamAgentRun = func(_ context.Context, agent, _ string, opts advisorRunOptions, _ string) (string, error) {
+		gotAgent, gotProbe = agent, opts.ProbeSession
+		if opts.Research {
 			t.Error("research must be off")
 		}
 		return "fine", nil
@@ -61,14 +63,14 @@ func TestTeamRunTeammate(t *testing.T) {
 	if gotAgent != "cursor" {
 		t.Fatal(gotAgent)
 	}
-	teamAgentRun = func(context.Context, string, string, bool, string, string) (string, error) {
+	teamAgentRun = func(context.Context, string, string, advisorRunOptions, string) (string, error) {
 		return "secret stderr", &advisorProcessError{Agent: "x", Reason: "timed out", Cause: errors.New("secret")}
 	}
 	r = runTeammate(context.Background(), Teammate{Name: "a"}, "/tmp", "q", "")
 	if r.Error != "timed out" || r.Text != "" {
 		t.Fatalf("%+v", r)
 	}
-	teamAgentRun = func(context.Context, string, string, bool, string, string) (string, error) {
+	teamAgentRun = func(context.Context, string, string, advisorRunOptions, string) (string, error) {
 		return "", exec.ErrNotFound
 	}
 	if r = runTeammate(context.Background(), Teammate{Name: "a"}, "/tmp", "q", ""); r.Error != "agent executable missing" {
@@ -80,7 +82,7 @@ func TestTeamNewRunnerAdmission(t *testing.T) {
 	var calls int32
 	old := teamAgentRun
 	defer func() { teamAgentRun = old }()
-	teamAgentRun = func(context.Context, string, string, bool, string, string) (string, error) {
+	teamAgentRun = func(context.Context, string, string, advisorRunOptions, string) (string, error) {
 		atomic.AddInt32(&calls, 1)
 		return "ok", nil
 	}
@@ -101,5 +103,96 @@ func TestTeamNewRunnerAdmission(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Fatal(calls)
+	}
+}
+
+func TestTeamMemoryNoneStripsTools(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", root)
+	t.Setenv("CODEX_HOME", root)
+	if err := os.WriteFile(filepath.Join(root, ".mcp.json"), []byte(`{"mcpServers":{"cully":{"command":"memory-client"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "config.toml"), []byte("[mcp_servers.cully]\nurl=\"https://example.org/cully\"\n[mcp_servers.other]\ncommand=\"x\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var seen advisorRunOptions
+	old := teamAgentRun
+	defer func() { teamAgentRun = old }()
+	teamAgentRun = func(_ context.Context, _, _ string, opts advisorRunOptions, _ string) (string, error) {
+		seen = opts
+		return "ok", nil
+	}
+	runTeammate(context.Background(), Teammate{Name: "a", Memory: "none"}, root, "q", "agent=claude")
+	if !seen.NoMemory || !seen.NoWorkflowContext || seen.Research || seen.ProbeSession == "" {
+		t.Fatalf("%+v", seen)
+	}
+	runTeammate(context.Background(), Teammate{Name: "a", Memory: "task"}, root, "q", "agent=claude")
+	if seen.NoMemory || !seen.NoWorkflowContext {
+		t.Fatalf("%+v", seen)
+	}
+
+	// Claude: no cully tools and an empty MCP server set.
+	_, args, cleanup, err := advisorInvocation("claude", root, advisorRunOptions{ProbeSession: teamProbeSession, NoMemory: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(args, " ")
+	if strings.Contains(joined, "mcp__cully__") {
+		t.Fatal(joined)
+	}
+	cfg := args[len(args)-1]
+	data, _ := os.ReadFile(cfg)
+	cleanup()
+	if strings.Contains(string(data), "memory-client") || !strings.Contains(string(data), `"mcpServers":{}`) {
+		t.Fatal(string(data))
+	}
+	// Claude with task memory keeps read tools but never the write tool.
+	_, args, cleanup, err = advisorInvocation("claude", root, advisorRunOptions{ProbeSession: teamProbeSession})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(args[len(args)-1])
+	cleanup()
+	joined = strings.Join(args, " ")
+	if !strings.Contains(joined, "mcp__cully__cully_context") || strings.Contains(joined, "optimization_save") || !strings.Contains(string(data), "memory-client") {
+		t.Fatal(joined, string(data))
+	}
+	// Codex: every configured server disabled.
+	_, args, cleanup, err = advisorInvocation("codex", root, advisorRunOptions{ProbeSession: teamProbeSession, NoMemory: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup()
+	joined = strings.Join(args, " ")
+	if !strings.Contains(joined, "mcp_servers.cully.enabled=false") || !strings.Contains(joined, "mcp_servers.other.enabled=false") || strings.Contains(joined, "enabled_tools") {
+		t.Fatal(joined)
+	}
+}
+
+func TestTeammatePromptOmitsWorkflowContextButAdvisorKeepsIt(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CODEX_HOME", root)
+	t.Setenv("PATH", root)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	skill := filepath.Join(home, ".cully", "skills", "dev-workflow-rules")
+	if err := os.MkdirAll(skill, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("PRIVATE-WORKFLOW-MARKER prefers tabs\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "cursor-agent"), []byte("#!/bin/sh\nfor a; do last=\"$a\"; done\nprintf '%s' \"$last\"\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	marker := "PRIVATE-WORKFLOW-MARKER"
+	team, err := runAdvisorAgentOptions(context.Background(), "cursor", root, advisorRunOptions{ProbeSession: teamProbeSession, NoWorkflowContext: true, NoMemory: true}, "hello")
+	if err != nil || strings.Contains(team, marker) {
+		t.Fatal(team, err)
+	}
+	normal, err := runAdvisorAgentContext(context.Background(), "cursor", root, false, "hello")
+	if err != nil || !strings.Contains(normal, marker) {
+		t.Fatal(normal, err)
 	}
 }

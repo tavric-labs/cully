@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -196,5 +197,93 @@ func TestTeamSetupTTSFailureLeavesItUnavailable(t *testing.T) {
 	}
 	if ttsStatus().Available {
 		t.Fatal("available after a failed setup")
+	}
+}
+
+func TestTeamVoiceSetupHandler(t *testing.T) {
+	m, _, _ := uiIndexManager(t)
+	s := &uiServer{m: m}
+	teamVoiceEnv(t, "")
+	teamSetupSet(ttsSetupState{State: "none"})
+	t.Cleanup(func() { teamSetupSet(ttsSetupState{State: "none"}) })
+	release := make(chan struct{})
+	var mu sync.Mutex
+	calls := 0
+	fail := true
+	old := teamPythonRunner
+	teamPythonRunner = func(ctx context.Context, dir string, env []string, name string, args ...string) ([]byte, error) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+		<-release
+		if fail {
+			return []byte("noise\nERROR: no network"), os.ErrInvalid
+		}
+		if len(args) > 1 && args[1] == "venv" {
+			py := teamTTSPythonBin()
+			_ = os.MkdirAll(filepath.Dir(py), 0o700)
+			_ = os.WriteFile(py, []byte("x"), 0o700)
+		}
+		return nil, nil
+	}
+	t.Cleanup(func() { teamPythonRunner = old })
+	post := func() *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		s.teamVoiceSetupPost(rec, httptest.NewRequest("POST", "/api/team/voice/setup", nil))
+		return rec
+	}
+	get := func() ttsSetupState {
+		rec := httptest.NewRecorder()
+		s.teamVoiceGet(rec, httptest.NewRequest("GET", "/api/team/voice", nil))
+		var got struct {
+			Setup ttsSetupState `json:"tts_setup"`
+		}
+		if json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+			t.Fatalf("%s", rec.Body)
+		}
+		return got.Setup
+	}
+	wait := func(state string) ttsSetupState {
+		for i := 0; i < 400; i++ {
+			if st := get(); st.State == state {
+				return st
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("never reached %s: %+v", state, get())
+		return ttsSetupState{}
+	}
+	if get().State != "none" {
+		t.Fatalf("initial %+v", get())
+	}
+	if rec := post(); rec.Code != http.StatusAccepted {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if st := wait("installing"); st.Step == "" {
+		t.Fatalf("no step: %+v", st)
+	}
+	if rec := post(); rec.Code != http.StatusAccepted {
+		t.Fatalf("second click: %d", rec.Code)
+	}
+	close(release)
+	st := wait("failed")
+	if st.Detail != "ERROR: no network" {
+		t.Fatalf("detail = %q", st.Detail)
+	}
+	mu.Lock()
+	if calls != 1 {
+		t.Fatalf("runner calls = %d, want 1 (one install at a time)", calls)
+	}
+	mu.Unlock()
+	fail = false
+	if rec := post(); rec.Code != http.StatusAccepted {
+		t.Fatalf("retry: %d", rec.Code)
+	}
+	wait("ready")
+	if !ttsStatus().Available {
+		t.Fatal("not available after setup")
+	}
+	if rec := post(); rec.Code != http.StatusOK {
+		t.Fatalf("already set up: %d", rec.Code)
 	}
 }
