@@ -189,3 +189,44 @@ func (s *Store) afterUpdate(ctx context.Context, tx *sql.Tx, owner, id string) e
 	}
 	return s.writeRevision(ctx, tx, id, rev, summary, a, o, i, l, n, hash, "user")
 }
+
+// dryRun reports what a log or capture would do, without writing. A capture follows the capture rules for an
+// existing key; a new record whose text matches an active record is a duplicate candidate.
+func (s *Store) dryRun(ctx context.Context, owner string, v *memory.LogInput, hash string, capture bool) (memory.Result, error) {
+	out := memory.Result{DryRun: true, Outcome: memory.CaptureCreated}
+	if v.Key != "" {
+		var id string
+		var oldHash, src sql.NullString
+		var locked int
+		err := s.db.QueryRowContext(ctx, `SELECT id, text_hash, locked, source FROM entries WHERE owner=? AND dedupe_key=? AND status='active'`, owner, v.Key).Scan(&id, &oldHash, &locked, &src)
+		switch {
+		case err == nil:
+			e, err := s.one(ctx, owner, id)
+			out.Entry = e
+			switch {
+			case !capture:
+				out.Outcome = memory.DuplicateCandidate // a real log would fail on the taken key
+			case locked == 1 || src.String == "user":
+				out.Outcome = memory.CaptureLocked
+			case oldHash.String == hash:
+				out.Outcome = memory.CaptureUnchanged
+			default:
+				out.Outcome = memory.CaptureUpdated
+			}
+			return out, err
+		case !errors.Is(err, sql.ErrNoRows):
+			return out, err
+		}
+	}
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM entries WHERE owner=? AND text_hash=? AND status='active' ORDER BY occurred_at DESC LIMIT 1`, owner, hash).Scan(&id)
+	switch {
+	case err == nil:
+		out.Outcome = memory.DuplicateCandidate
+		out.Entry, err = s.one(ctx, owner, id)
+		return out, err
+	case errors.Is(err, sql.ErrNoRows):
+		return out, nil
+	}
+	return out, err
+}

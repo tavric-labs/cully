@@ -90,6 +90,8 @@ type LogInput struct {
 	// Embedding is an optional vector for the summary, made by the caller. The self-hosted SQLite store keeps it in
 	// sqlite-vec for semantic recall; the hosted store ignores it (Mem0 indexes the text itself).
 	Embedding []float32 `json:"embedding,omitempty"`
+	// DryRun validates and reports what would happen (Result.Outcome) without writing anything.
+	DryRun bool `json:"dry_run,omitempty"`
 }
 type SearchInput struct {
 	Query string `json:"query,omitempty"`
@@ -100,6 +102,14 @@ type SearchInput struct {
 	EntryType  *string   `json:"entry_type,omitempty"`
 	Since      string    `json:"since,omitempty"`
 	Limit      int       `json:"limit,omitempty"`
+	// Optional filters on the record's quality fields. Mem0 metadata is never extended for them: SQL stores filter
+	// in the query and the Mem0 recall path filters the live source records after retrieval.
+	Kind    string `json:"kind,omitempty"`
+	Area    string `json:"area,omitempty"`
+	Project string `json:"project,omitempty"`
+	Status  string `json:"status,omitempty"`
+	// MaxTokens caps the text the result returns (about four characters per token). Zero means no cap.
+	MaxTokens int `json:"max_tokens,omitempty"`
 }
 type RecentInput struct {
 	SessionRef *string `json:"session_ref,omitempty"`
@@ -107,6 +117,11 @@ type RecentInput struct {
 	Since      string  `json:"since,omitempty"`
 	Until      string  `json:"until,omitempty"`
 	Limit      int     `json:"limit,omitempty"`
+	Kind       string  `json:"kind,omitempty"`
+	Area       string  `json:"area,omitempty"`
+	Project    string  `json:"project,omitempty"`
+	Status     string  `json:"status,omitempty"`
+	MaxTokens  int     `json:"max_tokens,omitempty"`
 }
 type IDInput struct {
 	EntryID string `json:"entry_id"`
@@ -174,7 +189,9 @@ type Result struct {
 	Agent     *AgentRecord      `json:"agent,omitempty"`
 	Agents    []AgentRecord     `json:"agents,omitempty"`
 	Deleted   bool              `json:"deleted,omitempty"`
-	Outcome   string            `json:"outcome,omitempty"` // capture: created, updated, unchanged or locked
+	Outcome   string            `json:"outcome,omitempty"` // capture: created, updated, unchanged, locked or duplicate-candidate
+	DryRun    bool              `json:"dry_run,omitempty"` // the write was only simulated
+	Truncated bool              `json:"truncated,omitempty"`
 }
 type Repository interface {
 	Execute(context.Context, string, Request) (Result, error)
@@ -190,7 +207,24 @@ func (s Service) Execute(ctx context.Context, owner string, r Request) (Result, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	return s.Store.Execute(ctx, owner, r)
+	out, err := s.Store.Execute(ctx, owner, r)
+	if err != nil {
+		return out, err
+	}
+	if r.Operation == "search" || r.Operation == "recall" {
+		if r.Search != nil {
+			out.LimitTokens(r.Search.MaxTokens)
+		}
+	} else if r.Operation == "recent" && r.Recent != nil {
+		out.LimitTokens(r.Recent.MaxTokens)
+	}
+	if (r.Operation == "log" && r.Log != nil && r.Log.DryRun) || (r.Operation == "capture" && r.Capture != nil && r.Capture.DryRun) {
+		// A server older than dry_run would ignore the flag and have written the record.
+		if out.Outcome == "" || !out.DryRun {
+			return Result{}, fmt.Errorf("%w: the memory server does not support dry_run; the record may have been written", ErrUnavailable)
+		}
+	}
+	return out, nil
 }
 
 var assistantRE = regexp.MustCompile(`(?i)^(codex|claude|cursor|chatgpt|other)(?:[- ][a-z0-9_.-]{1,40})?$`)
@@ -396,6 +430,7 @@ func (r *Request) Validate() error {
 		}
 		limit(&v.Limit, 50)
 		checks = append(checks, text(&v.Query, false), entryType(v.EntryType), sessionRef(v.SessionRef), stamp(v.Since), embedding(v.Embedding))
+		checks = append(checks, validateFilters(&v.Kind, &v.Area, &v.Project, &v.Status, &v.MaxTokens)...)
 		if v.Query == "" {
 			return fmt.Errorf("%w: provide query text", ErrInvalid)
 		}
@@ -409,6 +444,7 @@ func (r *Request) Validate() error {
 		}
 		limit(&v.Limit, 50)
 		checks = append(checks, entryType(v.EntryType), sessionRef(v.SessionRef), stamp(v.Since), stamp(v.Until))
+		checks = append(checks, validateFilters(&v.Kind, &v.Area, &v.Project, &v.Status, &v.MaxTokens)...)
 		if v.Since != "" && v.Until != "" {
 			since, e1 := time.Parse(time.RFC3339, v.Since)
 			until, e2 := time.Parse(time.RFC3339, v.Until)

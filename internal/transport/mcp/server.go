@@ -33,7 +33,7 @@ func add[I any](server *sdk.Server, service memory.Service, identity func(contex
 		}
 		req := request(input)
 		out, err := service.Execute(ctx, owner, req)
-		if err == nil && (req.Operation == "log" || req.Operation == "update" || req.Operation == "optimization_save" || req.Operation == "optimization_decide") {
+		if err == nil && !out.DryRun && (req.Operation == "log" || req.Operation == "update" || req.Operation == "optimization_save" || req.Operation == "optimization_decide") {
 			out = acknowledgeWrite(out)
 		}
 		return nil, out, err
@@ -108,22 +108,22 @@ func toolRegistrations() []toolRegistration {
 				return nil, service.Schema(ctx), nil
 			})
 		}},
-		{name: "cully_log", description: "Save a private, authenticated-owner-scoped work record.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+		{name: "cully_log", description: "Save a private, authenticated-owner-scoped work record. Set dry_run to validate and report what would happen (created or duplicate-candidate) without writing.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.LogInput) memory.Request { return memory.Request{Operation: "log", Log: &v} })
 		}},
-		{name: "cully_capture", description: "Save or update one record by its stable key (for example session/<id>, task/<id> or agent/<id>). The same key updates one record; an unchanged fingerprint writes nothing; a locked or hand-edited record is never overwritten. The outcome is created, updated, unchanged or locked. Cully's own workers use it to capture what it learned; never save transcripts or credentials.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+		{name: "cully_capture", description: "Save or update one record by its stable key (for example session/<id>, task/<id> or agent/<id>). The same key updates one record; an unchanged fingerprint writes nothing; a locked or hand-edited record is never overwritten. The outcome is created, updated, unchanged or locked. Set dry_run to report the outcome (also duplicate-candidate for a new record whose text matches an existing one) without writing. Cully's own workers use it to capture what it learned; never save transcripts or credentials.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.CaptureInput) memory.Request { return memory.Request{Operation: "capture", Capture: &v} })
 		}},
-		{name: "cully_search", description: "Search authoritative source records using PostgreSQL full-text search.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+		{name: "cully_search", description: "Search authoritative source records using full-text search. Optional filters kind, area, project and status narrow the results; max_tokens caps the returned text. Each record shows its kind, key, status, rev, updated_at and confidence.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.SearchInput) memory.Request { return memory.Request{Operation: "search", Search: &v} })
 		}},
-		{name: "cully_recall", description: "Recall live source records through self-hosted Mem0 semantic memory. Requires configured Mem0 indexing.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+		{name: "cully_recall", description: "Recall live source records through self-hosted Mem0 semantic memory. Requires configured Mem0 indexing. Accepts the same optional filters and max_tokens as cully_search, applied after retrieval.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.SearchInput) memory.Request { return memory.Request{Operation: "recall", Search: &v} })
 		}},
-		{name: "cully_recent", description: "List recent owned records, optionally filtered by session or time.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+		{name: "cully_recent", description: "List recent owned records, optionally filtered by session, time, kind, area, project or status, with an optional max_tokens cap.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.RecentInput) memory.Request { return memory.Request{Operation: "recent", Recent: &v} })
 		}},
-		{name: "cully_context", description: "Get up to five concise, owner-scoped prior-work previews for a task. Filter by opaque session_ref when known. Use text or semantic mode with a query, or recent mode without one. Recent mode accepts optional since (inclusive) and until (exclusive) RFC3339 timestamps. Results include timestamp, session links and has_more; previews are not complete activity. Fetch full details with cully_get only when needed.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+		{name: "cully_context", description: "Get up to five concise, owner-scoped prior-work previews for a task. Filter by opaque session_ref when known. Use text or semantic mode with a query, or recent mode without one. Optional filters kind, area, project and status narrow results and max_tokens caps the returned text. Recent mode accepts optional since (inclusive) and until (exclusive) RFC3339 timestamps. Results include timestamp, session links and has_more; previews are not complete activity. Fetch full details with cully_get only when needed.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, input ContextInput) (*sdk.CallToolResult, ContextResult, error) {
 				owner, err := identity(ctx, false)
 				if err != nil {

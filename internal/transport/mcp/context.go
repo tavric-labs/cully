@@ -19,22 +19,33 @@ type ContextInput struct {
 	Since      string  `json:"since,omitempty"` // recent mode only; inclusive RFC3339
 	Until      string  `json:"until,omitempty"` // recent mode only; exclusive RFC3339
 	Limit      int     `json:"limit,omitempty"`
+	Kind       string  `json:"kind,omitempty"`
+	Area       string  `json:"area,omitempty"`
+	Project    string  `json:"project,omitempty"`
+	Status     string  `json:"status,omitempty"`
+	MaxTokens  int     `json:"max_tokens,omitempty"` // caps the text of the returned notes, about four characters per token
 }
 
 type ContextNote struct {
-	ID             string  `json:"id"`
-	OccurredAt     string  `json:"occurred_at"`
-	Date           string  `json:"date"`
-	EntryType      string  `json:"entry_type"`
-	Assistant      string  `json:"assistant"`
-	SessionRef     *string `json:"session_ref,omitempty"`
-	AgentSessionID *string `json:"agent_session_id,omitempty"`
-	Summary        string  `json:"summary"`
-	Approach       string  `json:"approach,omitempty"`
-	Outcome        string  `json:"outcome,omitempty"`
-	Issue          string  `json:"issue,omitempty"`
-	Learning       string  `json:"learning,omitempty"`
-	NextSteps      string  `json:"next_steps,omitempty"`
+	ID             string   `json:"id"`
+	OccurredAt     string   `json:"occurred_at"`
+	Date           string   `json:"date"`
+	EntryType      string   `json:"entry_type"`
+	Assistant      string   `json:"assistant"`
+	SessionRef     *string  `json:"session_ref,omitempty"`
+	AgentSessionID *string  `json:"agent_session_id,omitempty"`
+	Summary        string   `json:"summary"`
+	Approach       string   `json:"approach,omitempty"`
+	Outcome        string   `json:"outcome,omitempty"`
+	Issue          string   `json:"issue,omitempty"`
+	Learning       string   `json:"learning,omitempty"`
+	NextSteps      string   `json:"next_steps,omitempty"`
+	Kind           string   `json:"kind,omitempty"`
+	Key            string   `json:"key,omitempty"`
+	Status         string   `json:"status,omitempty"`
+	Rev            int      `json:"rev,omitempty"`
+	Updated        string   `json:"updated,omitempty"`
+	Confidence     *float64 `json:"confidence,omitempty"`
 }
 
 type ContextResult struct {
@@ -43,6 +54,8 @@ type ContextResult struct {
 	Source  string        `json:"source"`
 	Notes   []ContextNote `json:"notes"`
 	HasMore bool          `json:"has_more"`
+	// Truncated reports that max_tokens dropped or shortened notes.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 func compactContext(ctx context.Context, service memory.Service, owner string, in ContextInput) (ContextResult, error) {
@@ -67,7 +80,7 @@ func compactContext(ctx context.Context, service memory.Service, owner string, i
 		if strings.TrimSpace(in.Query) != "" {
 			return ContextResult{}, fmt.Errorf("%w: recent mode does not use query", memory.ErrInvalid)
 		}
-		request = memory.Request{Operation: "recent", Recent: &memory.RecentInput{SessionRef: in.SessionRef, Since: in.Since, Until: in.Until, Limit: limit + 1}}
+		request = memory.Request{Operation: "recent", Recent: &memory.RecentInput{SessionRef: in.SessionRef, Since: in.Since, Until: in.Until, Limit: limit + 1, Kind: in.Kind, Area: in.Area, Project: in.Project, Status: in.Status}}
 	case "text", "semantic":
 		if in.Since != "" || in.Until != "" {
 			return ContextResult{}, fmt.Errorf("%w: time windows require recent mode", memory.ErrInvalid)
@@ -76,7 +89,7 @@ func compactContext(ctx context.Context, service memory.Service, owner string, i
 		if mode == "semantic" {
 			operation = "recall"
 		}
-		request = memory.Request{Operation: operation, Search: &memory.SearchInput{Query: in.Query, SessionRef: in.SessionRef, Limit: limit + 1}}
+		request = memory.Request{Operation: operation, Search: &memory.SearchInput{Query: in.Query, SessionRef: in.SessionRef, Limit: limit + 1, Kind: in.Kind, Area: in.Area, Project: in.Project, Status: in.Status}}
 	default:
 		return ContextResult{}, fmt.Errorf("%w: mode must be text, semantic, or recent", memory.ErrInvalid)
 	}
@@ -99,7 +112,15 @@ func compactContext(ctx context.Context, service memory.Service, owner string, i
 			Approach: previewPtr(entry.Approach, 120), Outcome: previewPtr(entry.Outcome, 120),
 			Issue: previewPtr(entry.Issue, 120), Learning: previewPtr(entry.Learning, 120),
 			NextSteps: previewPtr(entry.NextSteps, 120),
+			Kind:      entry.Kind, Key: entry.Key, Status: entry.Status, Rev: entry.Rev, Confidence: entry.Confidence,
+			Updated: entry.UpdatedAt.Format(time.RFC3339),
 		})
+	}
+	if in.MaxTokens < 0 || in.MaxTokens > memory.MaxTokensLimit {
+		return ContextResult{}, fmt.Errorf("%w: max_tokens must be between 0 and %d", memory.ErrInvalid, memory.MaxTokensLimit)
+	}
+	if in.MaxTokens > 0 {
+		out.limitTokens(in.MaxTokens)
 	}
 	return out, nil
 }
@@ -118,4 +139,42 @@ func preview(s string, max int) string {
 		return s
 	}
 	return strings.TrimSpace(string(r[:max-1])) + "…"
+}
+
+func (n ContextNote) tokens() int {
+	t := 0
+	for _, s := range []string{n.Summary, n.Approach, n.Outcome, n.Issue, n.Learning, n.NextSteps} {
+		t += memory.EstimateTokens(s)
+	}
+	return t
+}
+
+// limitTokens keeps whole notes while their text fits; the first note is kept and shortened if it alone is too long.
+func (r *ContextResult) limitTokens(max int) {
+	used := 0
+	for i := range r.Notes {
+		n := r.Notes[i].tokens()
+		if used+n <= max {
+			used += n
+			continue
+		}
+		if i == 0 {
+			chars := max * 4
+			r.Notes[0].Summary = preview(r.Notes[0].Summary, chars)
+			left := max - memory.EstimateTokens(r.Notes[0].Summary)
+			for _, f := range []*string{&r.Notes[0].Approach, &r.Notes[0].Outcome, &r.Notes[0].Issue, &r.Notes[0].Learning, &r.Notes[0].NextSteps} {
+				if left <= 0 {
+					*f = ""
+					continue
+				}
+				*f = preview(*f, left*4)
+				left -= memory.EstimateTokens(*f)
+			}
+			r.Notes = r.Notes[:1]
+		} else {
+			r.Notes = r.Notes[:i]
+		}
+		r.Truncated, r.HasMore = true, true
+		return
+	}
 }

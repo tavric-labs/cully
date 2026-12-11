@@ -70,7 +70,7 @@ func (s *Store) Execute(ctx context.Context, owner string, r memory.Request) (me
 		}
 		return memory.Result{}, fmt.Errorf("%w: database operation failed", memory.ErrUnavailable)
 	}
-	if s.Mem0Enabled && (r.Operation == "log" || (r.Operation == "capture" && (result.Outcome == memory.CaptureCreated || result.Outcome == memory.CaptureUpdated)) || (r.Operation == "session" && result.Entry != nil) || (r.Operation == "update" && result.Entry != nil) || ((r.Operation == "optimization_save" || r.Operation == "optimization_decide") && result.Entry != nil) || (r.Operation == "delete" && result.Deleted)) {
+	if s.Mem0Enabled && !result.DryRun && (r.Operation == "log" || (r.Operation == "capture" && (result.Outcome == memory.CaptureCreated || result.Outcome == memory.CaptureUpdated)) || (r.Operation == "session" && result.Entry != nil) || (r.Operation == "update" && result.Entry != nil) || ((r.Operation == "optimization_save" || r.Operation == "optimization_decide") && result.Entry != nil) || (r.Operation == "delete" && result.Deleted)) {
 		entryID := ""
 		if result.Entry != nil {
 			entryID = result.Entry.ID
@@ -96,6 +96,9 @@ func (s *Store) execute(ctx context.Context, tx pgx.Tx, owner string, r memory.R
 		return s.decideOptimization(ctx, tx, owner, *r.OptimizationDecide)
 	case "log":
 		v := r.Log
+		if v.DryRun {
+			return dryRun(ctx, tx, owner, v, memory.TextHash(v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps), false)
+		}
 		id, err := insertEntry(ctx, tx, owner, v, "agent", memory.TextHash(v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps))
 		if err != nil {
 			return out, err
@@ -104,6 +107,9 @@ func (s *Store) execute(ctx context.Context, tx pgx.Tx, owner string, r memory.R
 		out.Entry = e
 		return out, err
 	case "capture":
+		if r.Capture.DryRun {
+			return dryRun(ctx, tx, owner, &r.Capture.LogInput, r.Capture.Hash(), true)
+		}
 		return s.capture(ctx, tx, owner, r.Capture)
 	case "session":
 		return s.session(ctx, tx, owner, r.Session)
@@ -159,7 +165,7 @@ func (s *Store) execute(ctx context.Context, tx pgx.Tx, owner string, r memory.R
 		return out, err
 	case "recent":
 		v := r.Recent
-		where, args := filters(owner, v.SessionRef, v.EntryType, v.Since)
+		where, args := filters(owner, v.SessionRef, v.EntryType, v.Since, v.Filter())
 		if v.Until != "" {
 			until, _ := time.Parse(time.RFC3339, v.Until)
 			args = append(args, until)
@@ -173,7 +179,7 @@ func (s *Store) execute(ctx context.Context, tx pgx.Tx, owner string, r memory.R
 		return result, err
 	case "search":
 		v := r.Search
-		where, args := filters(owner, v.SessionRef, v.EntryType, v.Since)
+		where, args := filters(owner, v.SessionRef, v.EntryType, v.Since, v.Filter())
 		args = append(args, v.Query, v.Limit)
 		q, count := len(args)-1, len(args)
 		sql := fmt.Sprintf(`SELECT %s FROM cully_entries e WHERE %s AND search_vector @@ websearch_to_tsquery('english',$%d) ORDER BY ts_rank_cd(search_vector,websearch_to_tsquery('english',$%d)) DESC,e.occurred_at DESC,e.id LIMIT $%d`, record, where, q, q, count)
@@ -181,7 +187,7 @@ func (s *Store) execute(ctx context.Context, tx pgx.Tx, owner string, r memory.R
 	}
 	return out, memory.ErrInvalid
 }
-func filters(owner string, session, kind *string, since string) (string, []any) {
+func filters(owner string, session, kind *string, since string, f memory.Filter) (string, []any) {
 	args := []any{owner}
 	parts := []string{"owner_subject=$1"}
 	for _, f := range []struct {
@@ -197,6 +203,12 @@ func filters(owner string, session, kind *string, since string) (string, []any) 
 		t, _ := time.Parse(time.RFC3339, since)
 		args = append(args, t)
 		parts = append(parts, fmt.Sprintf("occurred_at >= $%d", len(args)))
+	}
+	for _, c := range []struct{ col, val string }{{"kind", f.Kind}, {"area", f.Area}, {"project", f.Project}, {"status", f.Status}} {
+		if c.val != "" {
+			args = append(args, c.val)
+			parts = append(parts, fmt.Sprintf("%s=$%d", c.col, len(args)))
+		}
 	}
 	return strings.Join(parts, " AND "), args
 }
