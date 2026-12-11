@@ -88,6 +88,10 @@ servers:
         description: Start or update the agent session and task
         requiredTrust: medium
         sideEffect: write
+      - name: cully_schema
+        description: Describe allowed record values and backend capabilities
+        requiredTrust: low
+        sideEffect: read
       - name: cully_tasks
         description: List accepted tasks
         requiredTrust: low

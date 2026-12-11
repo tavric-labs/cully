@@ -5,6 +5,8 @@
 ## 0.41.0
 
 - Stop proposing an agent that already exists. The proposal check and the "update instead of add" filter now see every agent, including ones in folders hidden from the session library, so a same-name idea becomes an update of that agent. A proposal already waiting under the name of an existing agent is shown as an update of it, and creating an agent with a taken name now says to edit that agent or pick another name.
+- Give memory records a richer, versioned schema in both modes. The SQLite file now migrates through numbered steps (0002 adds a stable `key`, `kind`, `area`, `project`, `status`, `refs`, supersession, a revision history and a lock, and notes each vector's provenance) and PostgreSQL gets the same columns in migrations 012 and 013. A new capture operation upserts by key, skips an unchanged source fingerprint, and never overwrites a locked or hand-edited record. `cully_log` accepts the new fields as optional extras, invalid `entry_type`, `kind` or `status` errors list the allowed values, and a new `cully_schema` tool reports them with the backend's capabilities. Existing records and callers are unchanged.
+
 ## 0.40.0
 
 - Add a live card to **Sessions, Session insights** that keeps itself current while session analysis runs: the session being analysed now, done out of total, rate and time left, an hourly chart, progress by agent and recent results. It no longer disappears once recommendations exist, and the **Naming and judging sessions** worker on **Background work** gains a **Watch live** link to it.

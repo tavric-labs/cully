@@ -38,6 +38,7 @@ The self-hosted service (`cully mcp serve`) offers the same tools over SQLite; s
 | `cully_session` | Link a session to a task or explicitly clear that link. |
 | `cully_tasks` | List accepted tasks, newest first. A task spans many sessions. |
 | `cully_session_get` | Read an owned session and its current task. |
+| `cully_schema` | List the allowed entry types, kinds, statuses and sources, and what this backend supports. |
 | `cully_optimization_save` | Save idempotent workflow evidence and an optional reviewable plan. |
 | `cully_optimizations` | Recall private patterns/plans with text, semantic or recent lookup. |
 | `cully_optimization_decide` | Record a versioned, explicit user decision about a plan. |

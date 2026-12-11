@@ -22,7 +22,9 @@ type Store struct {
 	Mem0        *mem0.Client
 }
 
-const record = "to_jsonb(e) - 'owner_subject' - 'search_vector'"
+// record is one entry as JSON for memory.Entry: the stored dedupe_key is exposed as "key", the refs are
+// attached, and the internal hash and sync columns are left out.
+const record = "((to_jsonb(e) - 'owner_subject' - 'search_vector' - 'text_hash' - 'synced_rev' - 'dedupe_key') || jsonb_build_object('key', e.dedupe_key, 'refs', (SELECT coalesce(jsonb_agg(r.ref ORDER BY r.ref), '[]'::jsonb) FROM cully_entry_refs r WHERE r.entry_id = e.id)))"
 
 func decode(data []byte) (*memory.Entry, error) {
 	var e memory.Entry
@@ -68,7 +70,7 @@ func (s *Store) Execute(ctx context.Context, owner string, r memory.Request) (me
 		}
 		return memory.Result{}, fmt.Errorf("%w: database operation failed", memory.ErrUnavailable)
 	}
-	if s.Mem0Enabled && (r.Operation == "log" || (r.Operation == "session" && result.Entry != nil) || (r.Operation == "update" && result.Entry != nil) || ((r.Operation == "optimization_save" || r.Operation == "optimization_decide") && result.Entry != nil) || (r.Operation == "delete" && result.Deleted)) {
+	if s.Mem0Enabled && (r.Operation == "log" || (r.Operation == "capture" && (result.Outcome == memory.CaptureCreated || result.Outcome == memory.CaptureUpdated)) || (r.Operation == "session" && result.Entry != nil) || (r.Operation == "update" && result.Entry != nil) || ((r.Operation == "optimization_save" || r.Operation == "optimization_decide") && result.Entry != nil) || (r.Operation == "delete" && result.Deleted)) {
 		entryID := ""
 		if result.Entry != nil {
 			entryID = result.Entry.ID
@@ -94,13 +96,15 @@ func (s *Store) execute(ctx context.Context, tx pgx.Tx, owner string, r memory.R
 		return s.decideOptimization(ctx, tx, owner, *r.OptimizationDecide)
 	case "log":
 		v := r.Log
-		when := time.Now()
-		if v.OccurredAt != "" {
-			when, _ = time.Parse(time.RFC3339, v.OccurredAt)
+		id, err := insertEntry(ctx, tx, owner, v, "agent", memory.TextHash(v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps))
+		if err != nil {
+			return out, err
 		}
-		e, err := one(ctx, tx, `INSERT INTO cully_entries AS e (id,owner_subject,session_ref,agent_session_id,entry_type,summary,approach,outcome,issue,learning,next_steps,assistant,occurred_at) VALUES ($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING `+record, uuid.NewString(), owner, v.SessionRef, v.AgentSessionID, v.EntryType, v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps, v.Assistant, when)
+		e, err := one(ctx, tx, "SELECT "+record+" FROM cully_entries e WHERE owner_subject=$1 AND id=$2::uuid", owner, id)
 		out.Entry = e
 		return out, err
+	case "capture":
+		return s.capture(ctx, tx, owner, r.Capture)
 	case "session":
 		return s.session(ctx, tx, owner, r.Session)
 	case "session_get":
@@ -143,9 +147,15 @@ func (s *Store) execute(ctx context.Context, tx pgx.Tx, owner string, r memory.R
 				}
 			}
 		}
-		assignments = append(assignments, "updated_at=now()")
+		assignments = append(assignments, "updated_at=now()", "rev=rev+1", "source='user'")
 		e, err := one(ctx, tx, "UPDATE cully_entries e SET "+strings.Join(assignments, ",")+" WHERE owner_subject=$1 AND id=$2::uuid RETURNING "+record, args...)
 		out.Entry = e
+		if err == nil && e != nil {
+			// A hand edit is a new revision and marks the record user-edited, so capture leaves it alone.
+			if _, err = tx.Exec(ctx, "UPDATE cully_entries SET text_hash="+hashSQL+" WHERE id=$1::uuid", e.ID); err == nil {
+				err = writeRevision(ctx, tx, e.ID, "user")
+			}
+		}
 		return out, err
 	case "recent":
 		v := r.Recent
