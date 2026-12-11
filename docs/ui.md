@@ -569,6 +569,10 @@ Lifecycle: agents and proposals are active, stale or archived, and can be pinned
 
 The Setup page walks you through mode, the dev-workflow rules and suggestions. See [Set up Cully](/setup) and [One machine or many?](/choose-a-mode).
 
+**The mode step.** Once you choose a mode, the step shows **Your mode** in full instead of the choice: the database files in use with their full paths, sizes and what each holds (Local mode: `cully.db` and `memory.db`; MCP mode: the server URL and the local cache), row counts, how Claude Code, Codex and Cursor are connected right now, how recall works, what leaves this computer, and whether other computers share the memory. **Change mode** reopens the choice.
+
+**Changing mode with an existing connection.** If an agent already has a different `cully` entry, Setup does not fail. It lists each agent and what it points at and asks. **Replace and switch** copies each agent's configuration file to a `.cully-backup-` file beside it, then replaces only the `cully` entry and leaves your other settings alone. Restart open agent sessions afterwards.
+
 
 ## Factory mode
 

@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+## 0.40.0
+
 - Add a live card to **Sessions, Session insights** that keeps itself current while session analysis runs: the session being analysed now, done out of total, rate and time left, an hourly chart, progress by agent and recent results. It no longer disappears once recommendations exist, and the **Naming and judging sessions** worker on **Background work** gains a **Watch live** link to it.
+- Make the Setup mode step clear and changeable. Once a mode is chosen, the step shows **Your mode** in full: the database files in use with their full paths, sizes and what each holds, row counts, how each of Claude Code, Codex and Cursor is connected right now, how recall works, what leaves this computer, and whether other computers share the memory. **Change mode** reopens the choice.
+- Fix switching modes failing with "already has a different cully server". Setup now lists each agent and what it currently points at, and **Replace and switch** copies each configuration file to a `.cully-backup-` file first and replaces only the `cully` entry. Nothing is written until you confirm.
+- Correct the Local mode description, which said it registers no MCP server: it registers the local one the cully program runs.
 
 ## 0.39.0
 

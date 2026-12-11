@@ -322,10 +322,10 @@
     if (!S.stale && !$('banner').hidden) $('banner').hidden = true; // an attribute write is a DOM change the header watches, even when the value is the same
     if (!res.ok) {
       let msg = res.status >= 500 ? 'The server hit an unexpected problem (HTTP ' + res.status + '). Try again; if it keeps happening, check the terminal where Cully runs.' : res.statusText || 'The request did not go through (HTTP ' + res.status + '). Try again.';
-      let paused = false;
-      try { const j = await res.json(); msg = FRIENDLY[String(j.error || '').toLowerCase()] || j.error || msg; paused = !!j.paused; } catch (_) { /* not JSON */ }
+      let paused = false; let data = null;
+      try { const j = await res.json(); data = j; msg = FRIENDLY[String(j.error || '').toLowerCase()] || j.error || msg; paused = !!j.paused; } catch (_) { /* not JSON */ }
       if (paused && window.confirm(msg)) return api(path + (path.includes('?') ? '&' : '?') + 'anyway=1', opts);
-      const err = new Error(msg); err.status = res.status; throw err;
+      const err = new Error(msg); err.status = res.status; err.data = data; throw err;
     }
     if (res.status === 204) return null;
     const ctype = res.headers.get('Content-Type') || '';
@@ -4808,7 +4808,7 @@
   // A guided, never blocking stepper. Every step can be skipped and revisited; Finish always works.
   const SETUP_DOCS = 'https://docs.cully.net/choose-a-mode';
     const SETUP_HARNESS = ['claude', 'codex', 'cursor'];
-  const SU = { step: '', state: null, interview: null, ans: {}, qi: 0, proposal: null, approved: null, sugg: null, mcpUrl: '', busy: '', err: '', added: [] };
+  const SU = { step: '', changing: false, state: null, interview: null, ans: {}, qi: 0, proposal: null, approved: null, sugg: null, mcpUrl: '', busy: '', err: '', added: [] };
   window.CullySync?.init({ h, api, toast, icon, openAgentForm, goTask: (a) => { location.hash = '#/task/' + a.id; } });
   const suPost = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
 
@@ -4884,25 +4884,71 @@
   }
 
   // 2. Mode
+  const suBytes = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB');
+  const SU_MODE_NAME = { local: 'Local mode', mcp: 'MCP mode' };
+  // The mode that is in use, in full: where the data is, how each agent is connected, what is stored and what leaves the computer.
+  function suModeDetail(st) {
+    const sg = st.storage || {}; const mode = st.mode;
+    const files = (sg.files || []).map((f) => h('li', { class: 'su-file' },
+      h('div', { class: 'row' }, h('b', {}, f.label), h('span', { class: 'pill' + (f.exists ? '' : ' warn') }, f.exists ? suBytes(f.bytes) : 'not created yet')),
+      h('code', { class: 'su-path' }, f.path), h('p', { class: 'faint small' }, f.holds)));
+    const agents = (sg.agents || []).map((a) => h('li', { class: 'su-agent' },
+      h('div', { class: 'row' }, h('b', {}, a.name), h('span', { class: 'pill ' + (a.match ? 'done' : 'warn') }, a.match ? 'Using ' + SU_MODE_NAME[mode] : a.current ? 'Different connection' : 'Not connected')),
+      h('p', { class: 'faint small' }, a.current ? a.current : 'No cully entry in its configuration yet.'), a.path ? h('code', { class: 'su-path' }, a.path) : null));
+    const counts = (sg.counts || []).length ? h('div', { class: 'su-counts' }, ...sg.counts.map((c) => h('div', { class: 'an-stat' }, h('b', {}, String(c.n)), h('span', { class: 'faint small' }, c.label)))) : null;
+    const facts = h('dl', { class: 'su-facts' }, ...(sg.facts || []).flatMap((f) => [h('dt', {}, f.label), h('dd', {}, f.value)]));
+    return h('div', {}, h('h2', {}, 'Your mode'),
+      h('div', { class: 'su-mode on' },
+        h('div', { class: 'row' }, h('b', {}, mode === 'local' ? 'One machine: Local mode' : 'Many machines: MCP mode'), h('span', { class: 'pill done' }, 'In use'),
+          h('span', { class: 'sp' }), h('button', { class: 'btn ghost small', onclick: () => { SU.changing = true; SU.err = ''; drawSetupPage(); } }, 'Change mode')),
+        h('p', {}, (st.modes || {})[mode] || ''),
+        counts, facts),
+      h('h3', {}, mode === 'local' ? 'Files on this computer' : 'Server and local cache'),
+      sg.url ? h('p', {}, 'MCP server: ', h('code', {}, sg.url)) : null,
+      h('ul', { class: 'su-list' }, ...files),
+      h('h3', {}, 'How your agents are connected'),
+      h('ul', { class: 'su-list' }, ...agents),
+      SU.err ? h('div', { class: 'err' }, SU.err) : null);
+  }
   function suMode() {
     const st = SU.state || {}; const modes = st.modes || {};
+    if (st.mode && !SU.changing) return suModeDetail(st);
     const url = h('input', { type: 'text', 'aria-label': 'MCP URL', placeholder: 'https://your-cully-server/mcp', autocomplete: 'off', spellcheck: 'false' });
     url.value = SU.mcpUrl; url.addEventListener('input', () => { SU.mcpUrl = url.value; });
+    const send = (mode, replace) => suPost('/api/setup/mode', Object.assign({ mode, replace: !!replace }, mode === 'mcp' ? { mcpUrl: SU.mcpUrl.trim() } : {}));
+    const done = (mode) => { SU.changing = false; toast(mode === 'mcp' ? 'MCP mode saved' : 'Local mode saved'); };
     const pick = async (mode, btn) => {
       if (SU.busy) return;
       if (mode === 'mcp' && !SU.mcpUrl.trim()) { SU.err = 'Enter the MCP URL of your shared Cully server first, for example https://your-cully-server/mcp.'; drawSetupPage(); return; }
       if (mode === 'mcp' && !/^https?:\/\/\S+$/i.test(SU.mcpUrl.trim())) { SU.err = 'The MCP URL must start with http:// or https:// and have no spaces.'; drawSetupPage(); return; }
       if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
       SU.busy = mode; SU.err = '';
-      try { SU.state = await suPost('/api/setup/mode', mode === 'mcp' ? { mode, mcpUrl: SU.mcpUrl.trim() } : { mode }); toast(mode === 'mcp' ? 'MCP mode saved' : 'Local mode saved'); } catch (e) { SU.err = e.message; }
+      try { SU.state = await send(mode, false); done(mode); }
+      catch (e) {
+        if (e.status === 409 && e.data && Array.isArray(e.data.conflicts)) {
+          // Some agents already have a different cully connection. Say which, and ask before replacing anything.
+          SU.busy = ''; drawSetupPage();
+          confirmDialog({ title: 'Replace the existing Cully connection?',
+            body: ['To use ' + SU_MODE_NAME[mode] + ', these agents need their Cully connection changed:',
+              ...e.data.conflicts.map((c) => c.name + ' now uses ' + c.current + ' (' + c.path + ')'),
+              'Each configuration file is copied to a backup beside it first, and only the cully entry is replaced. Your other settings are not touched. Restart open agent sessions afterwards.'],
+            confirmLabel: 'Replace and switch', danger: false,
+            onConfirm: async () => { SU.state = await send(mode, true); done(mode); drawSetupPage(); } });
+          return;
+        }
+        SU.err = e.message;
+      }
       SU.busy = ''; drawSetupPage();
     };
     const card = (mode, title, tag, extra) => h('div', { class: 'su-mode' + (st.mode === mode ? ' on' : '') },
-      h('div', { class: 'row' }, h('b', {}, title), st.mode === mode ? h('span', { class: 'pill done' }, 'Chosen') : null, tag ? h('span', { class: 'pill' }, tag) : null),
-      h('p', {}, { local: 'Cully keeps your session history and what it remembers in a database file on this computer. There is nothing to install or sign in to. Recall works by keyword only, so agents may be given more context than they need.',
+      h('div', { class: 'row' }, h('b', {}, title), st.mode === mode ? h('span', { class: 'pill done' }, 'In use') : null, tag ? h('span', { class: 'pill' }, tag) : null),
+      h('p', {}, { local: 'Cully keeps your session history and what it remembers in a database file on this computer. There is nothing to install or sign in to. Recall searches by keyword and by meaning, all on this computer.',
         mcp: 'Every computer connects to one shared Cully memory server by its URL. Recall is smarter and uses fewer tokens, but you have to deploy the server (the Cully MCP, a Postgres database and Mem0).' }[mode] || modes[mode] || ''), extra,
-      h('div', { class: 'row' }, h('button', { class: mode === 'local' ? 'btn' : 'btn ghost', disabled: SU.busy === mode, onclick: (e) => pick(mode, e.currentTarget) }, mode === 'local' ? 'Use local mode' : 'Use MCP mode')));
-    return h('div', {}, h('h2', {}, 'Choose a mode'), h('p', { class: 'su-lead' }, 'You can change this later.'),
+      h('div', { class: 'row' }, h('button', { class: mode === 'local' ? 'btn' : 'btn ghost', disabled: SU.busy === mode, onclick: (e) => pick(mode, e.currentTarget) }, st.mode === mode ? 'Keep ' + SU_MODE_NAME[mode] : mode === 'local' ? 'Use local mode' : 'Use MCP mode')));
+    return h('div', {}, h('h2', {}, st.mode ? 'Change mode' : 'Choose a mode'),
+      h('p', { class: 'su-lead' }, st.mode ? 'You are using ' + SU_MODE_NAME[st.mode] + '. Switching changes where your agents save and read memory.' : 'You can change this later.'),
+      st.mode ? h('div', { class: 'row' }, h('button', { class: 'btn ghost small', onclick: () => { SU.changing = false; SU.err = ''; drawSetupPage(); } }, 'Cancel')) : null,
+      SU.err ? h('div', { class: 'err' }, SU.err) : null,
       h('div', { class: 'su-modes' },
         card('local', 'One machine: Local mode', 'Recommended for one computer', null),
         card('mcp', 'Many machines, VMs or shared hosts: MCP mode', 'Preferred if you can deploy it', h('div', {},
