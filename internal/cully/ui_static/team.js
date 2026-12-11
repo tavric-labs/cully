@@ -15,7 +15,7 @@
   const send = (path, method, body) => api(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
   const S = { team: null, err: '', loading: false, mode: null, busy: '', talks: [], asking: false, seq: 0 };
-  let root = null, rosterEl = null, formEl = null, talksEl = null, chat = null;
+  let heroEl = null, root = null, rosterEl = null, formEl = null, talksEl = null, chat = null;
 
   const voice = () => (window.cullyTeamVoice && typeof window.cullyTeamVoice.available === 'function' ? window.cullyTeamVoice : null);
   const voiceOn = () => { const v = voice(); try { return !!(v && v.available()); } catch (_) { return false; } };
@@ -25,6 +25,11 @@
   const hue = (n) => { let x = 7; for (let i = 0; i < n.length; i++) x = (x * 31 + n.charCodeAt(i)) % 9973; return 'hue-' + (x % 12); };
   const orb = (state) => h('span', { class: 'tm-orb ' + state, 'aria-hidden': 'true' });
   const wave = () => h('span', { class: 'tm-wave', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i'));
+  const initials = (n) => { const p = String(n).split(/[^a-z0-9]+/i).filter(Boolean); return ((p[0] || '?')[0] + (p[1] ? p[1][0] : (p[0] || '').slice(1, 2))).toUpperCase(); };
+  // Avatar: initials inside a glowing core with an orbital ring; the hue class on the card supplies the colour.
+  const avatar = (n) => h('span', { class: 'tm-av', 'aria-hidden': 'true' }, h('i', { class: 'tm-ring' }), h('span', { class: 'tm-core' }, initials(n)));
+  // Limit meter: this teammate's hourly share of the team budget, in tenths (class m-0..m-10, no inline styles).
+  const meter = (t) => { const all = (S.team && S.team.overall_limit) || 0, k = all ? Math.max(1, Math.min(10, Math.round(10 * (t.hour_limit || 0) / all))) : 0; return h('span', { class: 'tm-meter m-' + k, 'aria-hidden': 'true' }, h('i')); };
   const secs = (n) => (n >= 60 ? Math.round(n / 60) + ' min' : n + ' s');
 
   async function load() {
@@ -33,6 +38,14 @@
     S.loading = false;
     drawRoster(); drawChatState();
   }
+  function drawHero() {
+    if (!heroEl) return;
+    const list = mates(), on = list.filter((t) => !t.paused).length;
+    heroEl.replaceChildren(
+      h('span', { class: 'tm-read' }, h('b', {}, String(list.length).padStart(2, '0')), h('small', {}, 'Roster')),
+      h('span', { class: 'tm-read' }, h('b', {}, String(on).padStart(2, '0')), h('small', {}, 'Online')),
+      h('span', { class: 'tm-read' }, h('b', {}, String(list.length - on).padStart(2, '0')), h('small', {}, 'Standby')));
+  }
 
   // ---------- roster ----------
   function details(t) {
@@ -40,11 +53,13 @@
       h('dt', {}, 'Goal'), h('dd', {}, t.goal || '-'),
       h('dt', {}, 'Watches'), h('dd', {}, (t.watches || []).length ? (t.watches || []).map((w) => EVENT_WORDS[w] || w).join(', ') : 'nothing; answers only when asked'),
       h('dt', {}, 'Memory'), h('dd', {}, MEMORY_WORDS[t.memory] || t.memory || 'No memory'),
-      h('dt', {}, 'Limits'), h('dd', {}, (t.hour_limit || 0) + ' requests an hour, then a ' + secs(t.cooldown_secs || 0) + ' pause between replies'));
+      h('dt', {}, 'Limits'), h('dd', { class: 'tm-lim' }, (t.hour_limit || 0) + ' requests an hour, then a ' + secs(t.cooldown_secs || 0) + ' pause between replies', meter(t)));
   }
   function card(t) {
     const act = (label, fn, cls, ic) => h('button', { type: 'button', class: 'btn ghost small ' + (cls || ''), 'aria-label': label + ' @' + t.name, onclick: fn }, ic ? icon(ic) : null, label);
     return h('li', { class: 'tm-card ' + hue(t.name) + (t.paused ? ' paused' : ''), 'data-name': t.name },
+      avatar(t.name),
+      h('div', { class: 'tm-body' },
       h('div', { class: 'tm-head' },
         orb(t.paused ? 'paused' : 'idle'),
         h('b', { class: 'tm-name' }, '@' + t.name),
@@ -57,12 +72,13 @@
       h('div', { class: 'row tm-acts' },
         act(t.paused ? 'Resume' : 'Pause', () => pause(t), '', t.paused ? 'play' : 'pause'),
         act('Edit', () => { S.mode = { edit: t.name }; drawForm(); focusForm(); }, '', 'pencil'),
-        t.built_in ? null : act('Remove', () => remove(t), 'danger', 'x')));
+        t.built_in ? null : act('Remove', () => remove(t), 'danger', 'x'))));
   }
   function drawRoster() {
     if (!rosterEl) return;
     const list = mates();
     const full = list.length >= 8;
+    drawHero();
     const kids = [
       h('div', { class: 'tm-bar' },
         h('h2', { class: 'tm-h' }, 'Your team', list.length ? h('span', { class: 'n' }, String(list.length)) : null),
@@ -178,6 +194,7 @@
     if (!chat) return;
     const t = target(chat.ta.value), known = t && find(t);
     chat.btn.textContent = ''; chat.btn.append(icon('send'), document.createTextNode(S.asking ? 'Asking…' : known ? 'Ask @' + t : 'Discuss'));
+    if (chat.chips) chat.chips.replaceChildren(...mates().filter((m) => !m.paused).map((m) => h('button', { type: 'button', class: 'tm-chip ' + hue(m.name), 'aria-label': 'Ask @' + m.name, onclick: () => { chat.ta.value = '@' + m.name + ' ' + chat.ta.value.replace(/^\s*@[a-z0-9_-]*\s*/i, ''); chat.ta.focus(); drawChatState(); } }, h('i', { 'aria-hidden': 'true' }), '@' + m.name)));
     chat.btn.disabled = S.asking || !chat.ta.value.trim() || !mates().length;
     chat.hint.textContent = !mates().length ? 'Add a teammate first.' : t && !known ? '@' + t + ' is not on the team. Sending asks everyone.' : known ? 'Only @' + t + ' will answer.' : 'Everyone on the team answers. Start with @name to ask just one.';
   }
@@ -223,7 +240,7 @@
     else body = h('p', { class: 'tm-text' }, r.text || '');
     const listen = kind === 'said' && voiceOn() && t && t.voice ? h('button', { type: 'button', class: 'btn ghost small', 'aria-label': 'Read the reply from @' + r.teammate + ' aloud', onclick: () => speak(r.teammate, r.text) }, icon('mic'), 'Listen') : null;
     return h('li', { class: 'tm-reply ' + kind + ' ' + hue(r.teammate), 'data-name': r.teammate },
-      h('div', { class: 'tm-head' }, orb(kind), h('b', { class: 'tm-name' }, '@' + r.teammate), t && t.role ? h('span', { class: 'tm-role' }, t.role) : null, h('span', { class: 'tm-state' }, kind === 'said' ? '' : kind), listen), body);
+      h('div', { class: 'tm-head' }, orb(kind), h('b', { class: 'tm-name' }, '@' + r.teammate), t && t.role ? h('span', { class: 'tm-role' }, t.role) : null, h('span', { class: 'tm-state' }, kind === 'said' ? '' : kind), h('span', { class: 'tm-rx', 'aria-hidden': 'true' }, 'RX'), listen), body);
   }
   function conflicts(d) {
     const out = [];
@@ -263,7 +280,8 @@
     const list = h('ul', { id: 'tm-sug', class: 'tm-sug', role: 'listbox', 'aria-label': 'Teammates', hidden: true });
     const hint = h('small', { id: 'tm-hint', class: 'faint' });
     const btn = h('button', { type: 'submit', class: 'btn' });
-    chat = { ta, list, hint, btn, opts: [], sel: 0 };
+    const chips = h('div', { class: 'tm-chips', 'aria-label': 'Mention a teammate' });
+    chat = { ta, list, hint, btn, chips, opts: [], sel: 0 };
     ta.addEventListener('input', () => { chat.sel = 0; suggest(); drawChatState(); });
     ta.addEventListener('click', suggest);
     ta.addEventListener('blur', () => { list.hidden = true; ta.setAttribute('aria-expanded', 'false'); });
@@ -275,8 +293,8 @@
       else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ask(); }
     });
     return h('form', { class: 'tm-chat', 'aria-label': 'Ask your team', onsubmit: (e) => { e.preventDefault(); ask(); } },
-      h('label', { for: 'tm-q', class: 'tm-h' }, 'Ask your team'),
-      h('div', { class: 'tm-ta' }, ta, list), hint,
+      h('label', { for: 'tm-q', class: 'tm-h' }, h('span', { class: 'tm-eyebrow', 'aria-hidden': 'true' }, 'CH-01 //'), 'Ask your team'),
+      h('div', { class: 'tm-ta' }, h('span', { class: 'tm-prompt', 'aria-hidden': 'true' }, '>_'), ta, list), chips, hint,
       h('div', { class: 'row' }, btn, h('small', { class: 'faint' }, 'Ctrl or Cmd + Enter sends.')));
   }
   function page(el) {
@@ -284,17 +302,21 @@
     rosterEl = h('section', { class: 'tm-roster', 'aria-label': 'Roster' });
     formEl = h('div', { class: 'tm-formwrap', hidden: true });
     talksEl = h('div', { class: 'tm-talks', 'aria-live': 'polite' });
+    heroEl = h('div', { class: 'tm-readouts', role: 'group', 'aria-label': 'Roster count' });
     const chatForm = mountChat();
     root = h('div', { class: 'tm-layout' },
       h('div', { class: 'tm-col-main' },
-        h('header', { class: 'tm-top' }, h('h1', { class: 'tm-title' }, 'Teammates'),
+        h('header', { class: 'tm-top' },
+          h('div', { class: 'tm-hero-row' },
+            h('div', {}, h('div', { class: 'tm-eyebrow' }, h('i', { class: 'tm-ping', 'aria-hidden': 'true' }), 'TEAM // COMMAND DECK'), h('h1', { class: 'tm-title' }, 'Teammates')),
+            heroEl),
           h('p', { class: 'faint' }, 'Role-based helpers that advise you while you work. They read and suggest; they never run commands or edit files. You decide, and carry it out in your foreground agent.')),
         chatForm, talksEl),
       h('aside', { class: 'tm-col-side' }, rosterEl, formEl));
     el.replaceChildren(root); hookVoice(); voiceMark();
     // the Add button re-renders with the roster, so a stable id lives on the section for focus return
     rosterEl.id = 'tm-add-focus'; rosterEl.setAttribute('tabindex', '-1');
-    drawRoster(); drawTalks(); drawChatState(); load();
+    drawHero(); drawRoster(); drawTalks(); drawChatState(); load();
   }
 
   // While voice is speaking, mark the page so waveforms and orbs animate (CSS only; the text is still the record).
