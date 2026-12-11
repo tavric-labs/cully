@@ -87,6 +87,10 @@ servers:
           description: cully_session tool
           requiredTrust: medium
           sideEffect: write
+        - name: cully_schema
+          description: cully_schema tool
+          requiredTrust: low
+          sideEffect: read
         - name: cully_tasks
           description: cully_tasks tool
           requiredTrust: low

@@ -9,7 +9,7 @@ import (
 
 // RequiredVersion is the newest schema version that must be present before
 // cully-data may serve traffic. Keep this equal to the last Apply step.
-const RequiredVersion = 11
+const RequiredVersion = 13
 
 //go:embed 002_source_only.sql
 var schema string
@@ -41,11 +41,17 @@ var validateOptimizationSchema string
 //go:embed 011_agents.sql
 var agentsSchema string
 
+//go:embed 012_entry_quality.sql
+var entryQualitySchema string
+
+//go:embed 013_validate_entry_quality.sql
+var validateEntryQualitySchema string
+
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 	for _, m := range []struct {
 		version int
 		sql     string
-	}{{2, schema}, {3, sessionRefSchema}, {4, sessionsTasksSchema}, {5, validateTaskEntryTypeSchema}, {6, workspaceSchema}, {7, agentSessionIDSchema}, {8, privateMemorySchema}, {9, optimizationSchema}, {10, validateOptimizationSchema}, {RequiredVersion, agentsSchema}} {
+	}{{2, schema}, {3, sessionRefSchema}, {4, sessionsTasksSchema}, {5, validateTaskEntryTypeSchema}, {6, workspaceSchema}, {7, agentSessionIDSchema}, {8, privateMemorySchema}, {9, optimizationSchema}, {10, validateOptimizationSchema}, {11, agentsSchema}, {12, entryQualitySchema}, {RequiredVersion, validateEntryQualitySchema}} {
 		if err := applyOne(ctx, pool, m.version, m.sql); err != nil {
 			return err
 		}

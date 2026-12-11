@@ -36,6 +36,20 @@ type Entry struct {
 	OccurredAt     time.Time     `json:"occurred_at"`
 	CreatedAt      time.Time     `json:"created_at"`
 	UpdatedAt      time.Time     `json:"updated_at"`
+	// Optional quality fields; empty on records written before schema v2.
+	Key          string   `json:"key,omitempty"`
+	Kind         string   `json:"kind,omitempty"`
+	Area         string   `json:"area,omitempty"`
+	Project      string   `json:"project,omitempty"`
+	Status       string   `json:"status,omitempty"`
+	Source       string   `json:"source,omitempty"`
+	Goal         string   `json:"goal,omitempty"`
+	Confidence   *float64 `json:"confidence,omitempty"`
+	Rev          int      `json:"rev,omitempty"`
+	Locked       bool     `json:"locked,omitempty"`
+	Refs         []string `json:"refs,omitempty"`
+	SupersedesID string   `json:"supersedes_id,omitempty"`
+	SupersededBy string   `json:"superseded_by,omitempty"`
 }
 
 func (e *Entry) NormalizeTimes() {
@@ -62,6 +76,17 @@ type LogInput struct {
 	Learning       *string `json:"learning,omitempty"`
 	NextSteps      *string `json:"next_steps,omitempty"`
 	OccurredAt     string  `json:"occurred_at,omitempty"`
+	// Optional quality fields. Key makes the record addressable for capture; Locked protects it from capture.
+	Key  string `json:"key,omitempty"`
+	Kind string `json:"kind,omitempty"`
+	Area string `json:"area,omitempty"`
+	// Project is not accepted from cully_log callers (a privacy test forbids caller-chosen project fields there);
+	// capture sets it through CaptureInput.Project.
+	Project    string   `json:"-"`
+	Status     string   `json:"status,omitempty"`
+	Refs       []string `json:"refs,omitempty"`
+	Supersedes *string  `json:"supersedes,omitempty"`
+	Locked     *bool    `json:"locked,omitempty"`
 	// Embedding is an optional vector for the summary, made by the caller. The self-hosted SQLite store keeps it in
 	// sqlite-vec for semantic recall; the hosted store ignores it (Mem0 indexes the text itself).
 	Embedding []float32 `json:"embedding,omitempty"`
@@ -133,6 +158,7 @@ type Request struct {
 	Session            *SessionInput            `json:"session,omitempty"`
 	SessionGet         *SessionRefInput         `json:"session_get,omitempty"`
 	Log                *LogInput                `json:"log,omitempty"`
+	Capture            *CaptureInput            `json:"capture,omitempty"`
 	Search             *SearchInput             `json:"search,omitempty"`
 	Recent             *RecentInput             `json:"recent,omitempty"`
 	ID                 *IDInput                 `json:"id,omitempty"`
@@ -148,6 +174,7 @@ type Result struct {
 	Agent     *AgentRecord      `json:"agent,omitempty"`
 	Agents    []AgentRecord     `json:"agents,omitempty"`
 	Deleted   bool              `json:"deleted,omitempty"`
+	Outcome   string            `json:"outcome,omitempty"` // capture: created, updated, unchanged or locked
 }
 type Repository interface {
 	Execute(context.Context, string, Request) (Result, error)
@@ -212,12 +239,7 @@ func embedding(v []float32) error {
 	return nil
 }
 
-func entryType(v *string) error {
-	if v != nil && *v != "work" && *v != "issue" && *v != "learning" && *v != "decision" && *v != "task" && *v != "optimization" {
-		return fmt.Errorf("%w: invalid entry_type", ErrInvalid)
-	}
-	return nil
-}
+func entryType(v *string) error { return enum("entry_type", v, EntryTypes) }
 func sessionRef(v *string) error {
 	if v == nil {
 		return nil
@@ -265,7 +287,7 @@ func limit(v *int, max int) {
 }
 func (r *Request) Validate() error {
 	n := 0
-	for _, b := range []bool{r.Workspace != nil, r.Log != nil, r.Search != nil, r.Recent != nil, r.ID != nil, r.Update != nil, r.Session != nil, r.SessionGet != nil, r.OptimizationSave != nil, r.OptimizationQuery != nil, r.OptimizationDecide != nil, r.AgentSave != nil, r.AgentQuery != nil, r.AgentRef != nil} {
+	for _, b := range []bool{r.Workspace != nil, r.Log != nil, r.Capture != nil, r.Search != nil, r.Recent != nil, r.ID != nil, r.Update != nil, r.Session != nil, r.SessionGet != nil, r.OptimizationSave != nil, r.OptimizationQuery != nil, r.OptimizationDecide != nil, r.AgentSave != nil, r.AgentQuery != nil, r.AgentRef != nil} {
 		if b {
 			n++
 		}
@@ -341,6 +363,32 @@ func (r *Request) Validate() error {
 		for _, p := range []*string{v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps} {
 			checks = append(checks, text(p, false))
 		}
+		checks = append(checks, validateQuality(v)...)
+	case "capture":
+		c := r.Capture
+		if c == nil {
+			break
+		}
+		v := &c.LogInput
+		v.Project = c.Project
+		if v.EntryType == "" {
+			v.EntryType = "reference"
+		}
+		if v.EntryType == "task" || v.EntryType == "optimization" {
+			return fmt.Errorf("%w: capture cannot write %s records", ErrInvalid, v.EntryType)
+		}
+		if v.Key == "" {
+			return fmt.Errorf("%w: capture requires a key", ErrInvalid)
+		}
+		v.Assistant = strings.ToLower(strings.TrimSpace(v.Assistant))
+		if !assistantRE.MatchString(v.Assistant) {
+			return fmt.Errorf("%w: invalid assistant", ErrInvalid)
+		}
+		checks = append(checks, text(&v.Summary, true), entryType(&v.EntryType), sessionRef(v.SessionRef), agentSessionID(v.AgentSessionID), stamp(v.OccurredAt), embedding(v.Embedding), text(&c.Fingerprint, false))
+		for _, p := range []*string{v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps} {
+			checks = append(checks, text(p, false))
+		}
+		checks = append(checks, validateQuality(v)...)
 	case "search", "recall":
 		v := r.Search
 		if v == nil {
@@ -414,7 +462,7 @@ func (r *Request) Validate() error {
 	default:
 		return fmt.Errorf("%w: unknown operation", ErrInvalid)
 	}
-	valid := (r.Operation == "log" && r.Log != nil) || ((r.Operation == "search" || r.Operation == "recall") && r.Search != nil) || (r.Operation == "recent" && r.Recent != nil) || ((r.Operation == "get" || r.Operation == "delete") && r.ID != nil) || (r.Operation == "update" && r.Update != nil) || (r.Operation == "session" && r.Session != nil) || (r.Operation == "session_get" && r.SessionGet != nil)
+	valid := (r.Operation == "log" && r.Log != nil) || (r.Operation == "capture" && r.Capture != nil) || ((r.Operation == "search" || r.Operation == "recall") && r.Search != nil) || (r.Operation == "recent" && r.Recent != nil) || ((r.Operation == "get" || r.Operation == "delete") && r.ID != nil) || (r.Operation == "update" && r.Update != nil) || (r.Operation == "session" && r.Session != nil) || (r.Operation == "session_get" && r.SessionGet != nil)
 	if !valid {
 		return fmt.Errorf("%w: mismatched operation input", ErrInvalid)
 	}

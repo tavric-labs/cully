@@ -99,6 +99,15 @@ func toolRegistrations() []toolRegistration {
 		}},
 		{name: "cully_workspace_read", description: "Read an authorized team workspace: whoami, projects, board, inbox, task_get (portable checkpoint/review packet), lessons (up to three). Requires OAuth; private memory remains separate.", register: registerWorkspace},
 		{name: "cully_workspace_write", description: "Explicit team changes: team_create, team_member, project_create, project_member, task_create, task_claim, task_checkpoint, task_release, task_state, task_submit, task_approve, learning_draft, learning_publish, learning_unshare, learning_edit, learning_delete, playbook_adopt. Requires OAuth and project roles. Supply the current version for task and learning changes. Use manual agent launch; evidence is reported, never an independent attestation. Publishing a lesson is an explicit sharing action.", write: true, register: registerWorkspace},
+		{name: "cully_schema", description: "Describe what a memory record may hold: the allowed entry_type, kind, status and source values, the optional fields cully_log accepts (key, kind, area, status, refs, supersedes, locked) and what this backend supports (backend, upsert, fulltext, semantic, embedder, index_lag). Call it before saving when unsure which values are valid.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+			type none struct{}
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.SchemaInfo, error) {
+				if _, err := identity(ctx, false); err != nil {
+					return nil, memory.SchemaInfo{}, err
+				}
+				return nil, service.Schema(ctx), nil
+			})
+		}},
 		{name: "cully_log", description: "Save a private, authenticated-owner-scoped work record.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.LogInput) memory.Request { return memory.Request{Operation: "log", Log: &v} })
 		}},

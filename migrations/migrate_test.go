@@ -80,7 +80,7 @@ func TestApplyUpgradesSourceOnlySchema(t *testing.T) {
 		t.Fatalf("session/task provenance lost: owner=%s task=%s native=%v err=%v", sessionOwner, taskID, sessionAgentID, err)
 	}
 	var obsolete int
-	if err = pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND table_name IN ('cully_entries','cully_sessions') AND column_name IN ('project_url','project','section','category','theme','tags')`).Scan(&obsolete); err != nil || obsolete != 0 {
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND table_name IN ('cully_entries','cully_sessions') AND column_name IN ('project_url','section','category','theme','tags')`).Scan(&obsolete); err != nil || obsolete != 0 {
 		t.Fatalf("ambiguous columns remain: %d %v", obsolete, err)
 	}
 	var ref, agentID *string

@@ -36,61 +36,6 @@ type Store struct {
 	dim int        // dimensions of the vector table, 0 until the first embedding arrives
 }
 
-const schemaVersion = 1
-
-const schema = `
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS entries (
-  id TEXT PRIMARY KEY,
-  owner TEXT NOT NULL,
-  session_ref TEXT,
-  agent_session_id TEXT,
-  entry_type TEXT NOT NULL,
-  summary TEXT NOT NULL,
-  approach TEXT, outcome TEXT, issue TEXT, learning TEXT, next_steps TEXT,
-  assistant TEXT NOT NULL,
-  occurred_at TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS entries_owner_time ON entries(owner, occurred_at DESC);
-CREATE INDEX IF NOT EXISTS entries_owner_session ON entries(owner, session_ref);
-CREATE VIRTUAL TABLE IF NOT EXISTS entries_fts USING fts5(summary, approach, outcome, issue, learning, next_steps, content='entries', content_rowid='rowid');
-CREATE TRIGGER IF NOT EXISTS entries_ai AFTER INSERT ON entries BEGIN
-  INSERT INTO entries_fts(rowid, summary, approach, outcome, issue, learning, next_steps) VALUES (new.rowid, new.summary, new.approach, new.outcome, new.issue, new.learning, new.next_steps);
-END;
-CREATE TRIGGER IF NOT EXISTS entries_ad AFTER DELETE ON entries BEGIN
-  INSERT INTO entries_fts(entries_fts, rowid, summary, approach, outcome, issue, learning, next_steps) VALUES ('delete', old.rowid, old.summary, old.approach, old.outcome, old.issue, old.learning, old.next_steps);
-END;
-CREATE TRIGGER IF NOT EXISTS entries_au AFTER UPDATE ON entries BEGIN
-  INSERT INTO entries_fts(entries_fts, rowid, summary, approach, outcome, issue, learning, next_steps) VALUES ('delete', old.rowid, old.summary, old.approach, old.outcome, old.issue, old.learning, old.next_steps);
-  INSERT INTO entries_fts(rowid, summary, approach, outcome, issue, learning, next_steps) VALUES (new.rowid, new.summary, new.approach, new.outcome, new.issue, new.learning, new.next_steps);
-END;
-CREATE TABLE IF NOT EXISTS sessions (
-  owner TEXT NOT NULL,
-  session_ref TEXT NOT NULL,
-  agent_session_id TEXT,
-  assistant TEXT NOT NULL,
-  branch TEXT,
-  task_id TEXT,
-  started_at TEXT NOT NULL,
-  last_seen_at TEXT NOT NULL,
-  PRIMARY KEY (owner, session_ref)
-);
-CREATE TABLE IF NOT EXISTS agents (
-  owner TEXT NOT NULL,
-  agent_id TEXT NOT NULL,
-  name TEXT NOT NULL,
-  scope TEXT NOT NULL,
-  approved INTEGER NOT NULL,
-  definition TEXT NOT NULL,
-  notes TEXT NOT NULL DEFAULT '',
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY (owner, agent_id)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS agents_owner_name ON agents(owner, lower(name));
-`
-
 // Open opens (creating if needed) the store at path. ":memory:" gives a private in-memory store for tests.
 func Open(path string) (*Store, error) {
 	_ = vec.SerializeFloat32 // the import loads the SQLite build that carries sqlite-vec
@@ -104,13 +49,9 @@ func Open(path string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1) // a single connection keeps the vector table, the triggers and ":memory:" coherent
 	s := &Store{db: db}
-	if _, err := db.Exec(schema); err != nil {
+	if err := migrate(context.Background(), db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("sqlite store: %w", err)
-	}
-	if _, err := db.Exec(`INSERT INTO meta(key,value) VALUES('schema_version',?) ON CONFLICT(key) DO NOTHING`, fmt.Sprint(schemaVersion)); err != nil {
-		db.Close()
-		return nil, err
 	}
 	var d string
 	if db.QueryRow(`SELECT value FROM meta WHERE key='embedding_dims'`).Scan(&d) == nil {
@@ -158,6 +99,8 @@ func (s *Store) execute(ctx context.Context, owner string, r memory.Request) (me
 	switch r.Operation {
 	case "log":
 		return s.log(ctx, owner, r.Log)
+	case "capture":
+		return s.capture(ctx, owner, r.Capture)
 	case "session":
 		return s.session(ctx, owner, r.Session)
 	case "session_get":
@@ -188,7 +131,7 @@ func (s *Store) execute(ctx context.Context, owner string, r memory.Request) (me
 	return memory.Result{}, memory.ErrInvalid
 }
 
-const cols = `e.rowid, e.id, e.session_ref, e.agent_session_id, e.entry_type, e.summary, e.approach, e.outcome, e.issue, e.learning, e.next_steps, e.assistant, e.occurred_at, e.created_at, e.updated_at`
+const cols = `e.rowid, e.id, e.session_ref, e.agent_session_id, e.entry_type, e.summary, e.approach, e.outcome, e.issue, e.learning, e.next_steps, e.assistant, e.occurred_at, e.created_at, e.updated_at, e.dedupe_key, e.kind, e.area, e.project, e.status, e.source, e.goal, e.confidence, e.rev, e.locked, e.supersedes_id, e.superseded_by`
 
 type scanner interface{ Scan(...any) error }
 
@@ -196,9 +139,14 @@ func scanEntry(sc scanner) (*memory.Entry, int64, error) {
 	var e memory.Entry
 	var rowid int64
 	var occ, cre, upd string
-	if err := sc.Scan(&rowid, &e.ID, &e.SessionRef, &e.AgentSessionID, &e.EntryType, &e.Summary, &e.Approach, &e.Outcome, &e.Issue, &e.Learning, &e.NextSteps, &e.Assistant, &occ, &cre, &upd); err != nil {
+	var key, area, project, source, goal, sup, supBy sql.NullString
+	var locked int
+	if err := sc.Scan(&rowid, &e.ID, &e.SessionRef, &e.AgentSessionID, &e.EntryType, &e.Summary, &e.Approach, &e.Outcome, &e.Issue, &e.Learning, &e.NextSteps, &e.Assistant, &occ, &cre, &upd,
+		&key, &e.Kind, &area, &project, &e.Status, &source, &goal, &e.Confidence, &e.Rev, &locked, &sup, &supBy); err != nil {
 		return nil, 0, err
 	}
+	e.Key, e.Area, e.Project, e.Source, e.Goal, e.SupersedesID, e.SupersededBy = key.String, area.String, project.String, source.String, goal.String, sup.String, supBy.String
+	e.Locked = locked == 1
 	e.OccurredAt, _ = time.Parse(time.RFC3339Nano, occ)
 	e.CreatedAt, _ = time.Parse(time.RFC3339Nano, cre)
 	e.UpdatedAt, _ = time.Parse(time.RFC3339Nano, upd)
@@ -211,32 +159,37 @@ func (s *Store) one(ctx context.Context, owner, id string) (*memory.Entry, error
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
+	if err == nil {
+		e.Refs = s.refs(ctx, e.ID)
+	}
 	return e, err
 }
 
-func (s *Store) log(ctx context.Context, owner string, v *memory.LogInput) (memory.Result, error) {
-	when := time.Now().UTC()
-	if v.OccurredAt != "" {
-		if t, err := time.Parse(time.RFC3339, v.OccurredAt); err == nil {
-			when = t.UTC()
+func (s *Store) refs(ctx context.Context, id string) []string {
+	rs, err := s.db.QueryContext(ctx, `SELECT ref FROM entry_refs WHERE entry_id=? ORDER BY ref`, id)
+	if err != nil {
+		return nil
+	}
+	defer rs.Close()
+	var out []string
+	for rs.Next() {
+		var r string
+		if rs.Scan(&r) == nil {
+			out = append(out, r)
 		}
 	}
-	id, stamp := uuid.NewString(), now()
+	return out
+}
+
+func (s *Store) log(ctx context.Context, owner string, v *memory.LogInput) (memory.Result, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return memory.Result{}, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO entries(id,owner,session_ref,agent_session_id,entry_type,summary,approach,outcome,issue,learning,next_steps,assistant,occurred_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		id, owner, v.SessionRef, v.AgentSessionID, v.EntryType, v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps, v.Assistant, when.UTC().Format(tsLayout), stamp, stamp)
+	id, err := s.insertEntry(ctx, tx, owner, v, "agent", memory.TextHash(v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps))
 	if err != nil {
 		return memory.Result{}, err
-	}
-	rowid, _ := res.LastInsertId()
-	if len(v.Embedding) > 0 {
-		if err := s.putVector(ctx, tx, owner, rowid, v.Embedding); err != nil {
-			return memory.Result{}, err
-		}
 	}
 	if err := tx.Commit(); err != nil {
 		return memory.Result{}, err
@@ -286,14 +239,25 @@ func (s *Store) update(ctx context.Context, owner string, v *memory.UpdateInput)
 			set, args = append(set, f.name+"=?"), append(args, *f.value)
 		}
 	}
-	set, args = append(set, "updated_at=?"), append(args, now())
+	set, args = append(set, "updated_at=?", "rev=rev+1", "source='user'"), append(args, now())
 	args = append(args, owner, v.EntryID)
-	res, err := s.db.ExecContext(ctx, `UPDATE entries SET `+strings.Join(set, ",")+` WHERE owner=? AND id=?`, args...)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return memory.Result{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE entries SET `+strings.Join(set, ",")+` WHERE owner=? AND id=?`, args...)
 	if err != nil {
 		return memory.Result{}, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return memory.Result{}, nil
+	}
+	if err := s.afterUpdate(ctx, tx, owner, v.EntryID); err != nil {
+		return memory.Result{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return memory.Result{}, err
 	}
 	e, err := s.one(ctx, owner, v.EntryID)
 	return memory.Result{Entry: e}, err
