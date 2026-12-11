@@ -133,6 +133,10 @@
     t.addEventListener('mouseenter', stop); t.addEventListener('mouseleave', start); t.addEventListener('focusin', stop); t.addEventListener('focusout', start);
     t.addEventListener('click', (e) => { if (!e.target.closest('button, a') && !String(window.getSelection()).length) gone(); }); // selecting the text to copy it does not dismiss it
     $('toasts').append(t);
+    if (window.CullyInbox && !t.classList.contains('urgent')) { // an approval request has its own alert
+      const k = t.classList.contains('bad') ? 'error' : t.classList.contains('has-action') ? 'tick' : '';
+      if (k) window.CullyInbox.chime(k); // a plain message stays silent
+    }
     // keep a toast small: two lines at most, and "Read more" opens the rest and keeps it up until you close it
     const msg = t.querySelector('.toast-msg') || (t.firstElementChild && t.firstElementChild.tagName === 'SPAN' ? t.firstElementChild : null);
     if (msg) {
@@ -6555,6 +6559,7 @@
       h('footer', { class: 'mfoot' }, err, h('div', { class: 'row' }, keep, go)));
     const bg = h('div', { class: 'modal-bg', onclick: (e) => { if (e.target === bg) closeMCP(); } }, modal);
     $('modal-root').replaceChildren(bg);
+    if (window.CullyInbox) window.CullyInbox.chime('dialog');
     S.modal = { agent: 'confirm' };
     document.removeEventListener('keydown', escClose);
     document.addEventListener('keydown', escClose);

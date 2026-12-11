@@ -84,6 +84,8 @@
 .ib-sw input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--forest-hi); flex: none; }
 .ib-sw span { display: flex; flex-direction: column; }
 .ib-sw small { color: var(--soft); font-size: var(--t-xs); }
+.ib-sub { display: grid; gap: 2px; margin-left: 26px; padding-left: 10px; border-left: 2px solid var(--line); }
+.ib-sound-hint { margin: 2px 0 6px; }
 .ib-vol { display: flex; align-items: center; gap: 10px; font-size: var(--t-s); }
 .ib-vol input { flex: 1; accent-color: var(--forest-hi); min-height: var(--target); }
 .ib-state { padding: var(--sp-3); border-radius: var(--r-m); background: var(--surface2); border: 1px solid var(--line); font-size: var(--t-s); display: flex; flex-direction: column; gap: var(--sp-2); }
