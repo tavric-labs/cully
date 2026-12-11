@@ -17,7 +17,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/ncruces/go-sqlite3 v0.19.0
 	github.com/pelletier/go-toml/v2 v2.2.4
-	github.com/tetratelabs/wazero v1.8.2
+	github.com/tetratelabs/wazero v1.12.0
 	golang.org/x/term v0.46.0
 	modernc.org/sqlite v1.63.0
 )
