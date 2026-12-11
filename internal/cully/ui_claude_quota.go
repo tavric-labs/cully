@@ -11,6 +11,9 @@ import (
 
 // The caller holds limitMu while making a selection or checking the whole pool.
 func (m *uiManager) claudeBlockedUntilLocked(index int, now time.Time) time.Time {
+	if m.claudeRejected[index] {
+		return now.Add(100 * 365 * 24 * time.Hour)
+	}
 	back := uiClaudeWindowReset(m.accountLimits[index], now)
 	if rejected := m.claudeRetryAt[index]; rejected.After(now) && rejected.After(back) {
 		return rejected
@@ -21,6 +24,9 @@ func (m *uiManager) claudeBlockedUntilLocked(index int, now time.Time) time.Time
 func (m *uiManager) claudePoolResetLocked(now time.Time) time.Time {
 	var first time.Time
 	for i := 1; i <= m.cfg.Tokens.count(); i++ {
+		if m.claudeRejected[i] {
+			continue // never comes back by waiting
+		}
 		back := m.claudeBlockedUntilLocked(i, now)
 		if back.IsZero() {
 			return time.Time{}
@@ -30,6 +36,34 @@ func (m *uiManager) claudePoolResetLocked(now time.Time) time.Time {
 		}
 	}
 	return first
+}
+
+// claudeAllRejectedLocked reports whether every configured token has been refused as invalid or expired.
+// The caller holds limitMu.
+func (m *uiManager) claudeAllRejectedLocked() bool {
+	n := m.cfg.Tokens.count()
+	if n == 0 {
+		return false
+	}
+	for i := 1; i <= n; i++ {
+		if !m.claudeRejected[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// markClaudeTokenRejected records that Claude refused a token (expired, revoked or mistyped) and returns
+// whether another token is still usable. It never stores the token value, only its 1-based index.
+func (m *uiManager) markClaudeTokenRejected(index int) (othersLeft bool) {
+	m.limitMu.Lock()
+	defer m.limitMu.Unlock()
+	if m.claudeRejected == nil {
+		m.claudeRejected = make(map[int]bool)
+	}
+	m.claudeRejected[index] = true
+	m.notifyLimitsChangedLocked()
+	return !m.claudeAllRejectedLocked()
 }
 
 func (m *uiManager) notifyLimitsChangedLocked() {
@@ -59,6 +93,11 @@ func (a *uiAgent) waitForClaudeAccount(m *uiManager) (int, string, bool) {
 	for !a.isStopped() {
 		now := time.Now()
 		m.limitMu.Lock()
+		if m.claudeAllRejectedLocked() {
+			m.limitMu.Unlock()
+			a.fail(uiClaudeAllRejectedHelp(m.cfg.Tokens.count()))
+			return 0, "", false
+		}
 		index, token := m.cfg.Tokens.takeUnless(func(i int) bool {
 			return m.claudeBlockedUntilLocked(i, now).After(now)
 		})
@@ -93,7 +132,9 @@ func (a *uiAgent) runClaude(m *uiManager, bin string, args []string, prompt stri
 	for {
 		index, token, ok := a.waitForClaudeAccount(m)
 		if !ok {
-			a.setState(uiStopped)
+			if a.isStopped() {
+				a.setState(uiStopped)
+			} // otherwise the wait already failed the task with its reason
 			return
 		}
 		attemptArgs := args
@@ -123,7 +164,14 @@ func (a *uiAgent) runClaude(m *uiManager, bin string, args []string, prompt stri
 		if resumeID != "" && !strings.HasPrefix(prompt, continuation) {
 			prompt = continuation + prompt
 		}
-		a.add(uiEvent{Kind: "note", Text: "Claude reached its subscription limit. Cully will continue this task on an available account."})
+		a.mu.Lock()
+		note := a.claudeSwitchNote
+		a.claudeSwitchNote = ""
+		a.mu.Unlock()
+		if note == "" {
+			note = "Claude reached its subscription limit. Cully will continue this task on an available account."
+		}
+		a.add(uiEvent{Kind: "note", Text: note})
 	}
 }
 
@@ -246,6 +294,19 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 	}
 	tail := secrets.redact(stderr.String())
 	if authFailed || authReported || (waitErr != nil && uiClaudeLoginError.MatchString(tail)) {
+		if index > 0 {
+			// This token was refused (expired, revoked or mistyped). Skip it and continue on another one; only when
+			// every token is refused does the task fail.
+			if m.markClaudeTokenRejected(index) {
+				a.mu.Lock()
+				a.claudeSwitchNote = "Claude rejected subscription token " + uiItoa(index) + ". Cully will continue this task on another account."
+				a.mu.Unlock()
+				a.setState(uiPreparing)
+				return true, hasHistory
+			}
+			a.fail(uiClaudeAllRejectedHelp(m.cfg.Tokens.count()))
+			return false, false
+		}
 		a.fail(uiClaudeAuthHelp(index, env))
 		return false, false
 	}
@@ -276,9 +337,16 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 
 var uiClaudeLoginError = regexp.MustCompile(`(?im)^(?:not logged in\b|please (?:run /login|log in|sign in)\b|(?:API Error:\s*)?(?:401\b|invalid api key\b|invalid bearer token\b))`)
 
+func uiClaudeAllRejectedHelp(n int) string {
+	if n == 1 {
+		return "Claude rejected the subscription token. Update the token file, restart Cully, and retry the task."
+	}
+	return "Claude rejected all " + uiItoa(n) + " subscription tokens. Update the token file, restart Cully, and retry the task."
+}
+
 func uiClaudeAuthHelp(index int, env []string) string {
 	if index > 0 {
-		return "Claude rejected the subscription token. Update the token file, restart Cully, and retry the task."
+		return uiClaudeAllRejectedHelp(1)
 	}
 	for _, pair := range env {
 		name, value, _ := strings.Cut(pair, "=")
