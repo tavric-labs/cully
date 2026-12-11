@@ -47,10 +47,10 @@ func TestASettledTaskIsSavedToMemoryWithEverySessionAndOneSummary(t *testing.T) 
 			if !ref.MatchString(a["session_ref"].(string)) || a["task"] != "Team intent flow" || a["agent_session_id"] == "" {
 				t.Fatalf("session call = %s", c.args)
 			}
-		case "cully_log":
+		case "cully_capture":
 			logs++
 			sum := a["summary"].(string)
-			if !strings.Contains(sum, "2 sessions (Claude, Cursor)") || !strings.Contains(sum, "4 files changed") || a["entry_type"] != "work" || !ref.MatchString(a["session_ref"].(string)) {
+			if !strings.Contains(sum, "2 sessions (Claude, Cursor)") || !strings.Contains(sum, "4 files changed") || a["entry_type"] != "work" || a["key"] != "task/task1" || !ref.MatchString(a["session_ref"].(string)) {
 				t.Fatalf("log call = %s", c.args)
 			}
 		}
@@ -183,7 +183,7 @@ func TestAnalysedSessionsOutsideTasksDripIntoMemoryOnceEach(t *testing.T) {
 	for _, c := range *calls {
 		var a map[string]any
 		_ = json.Unmarshal([]byte(c.args), &a)
-		if c.tool != "cully_log" || a["entry_type"] != "work" || a["agent_session_id"] == nil || !strings.Contains(a["summary"].(string), "Fix the login bug") || strings.Contains(c.args, "SECRET") || strings.Contains(c.args, repo) {
+		if c.tool != "cully_capture" || a["key"] != "session/"+a["agent_session_id"].(string) || a["entry_type"] != "work" || a["agent_session_id"] == nil || !strings.Contains(a["summary"].(string), "Fix the login bug") || strings.Contains(c.args, "SECRET") || strings.Contains(c.args, repo) {
 			t.Fatalf("call = %s", c.args)
 		}
 	}

@@ -106,6 +106,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("GET /api/info", s.api(s.info))
 	mux.Handle("GET /api/interrupted", s.api(s.interruptedGet))
 	s.setupRoutes(mux)
+	mux.Handle("GET /api/memory-capture", s.api(s.captureGet))
+	mux.Handle("POST /api/memory-capture", s.api(s.capturePost))
 	mux.Handle("GET /api/agents", s.api(s.listAgents))
 	mux.Handle("POST /api/agents", s.api(s.createAgent))
 	mux.Handle("GET /api/agents/{id}", s.api(s.getAgent))

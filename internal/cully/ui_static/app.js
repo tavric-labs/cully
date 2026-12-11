@@ -4808,7 +4808,7 @@
   // A guided, never blocking stepper. Every step can be skipped and revisited; Finish always works.
   const SETUP_DOCS = 'https://docs.cully.net/choose-a-mode';
     const SETUP_HARNESS = ['claude', 'codex', 'cursor'];
-  const SU = { step: '', changing: false, state: null, interview: null, ans: {}, qi: 0, proposal: null, approved: null, sugg: null, mcpUrl: '', busy: '', err: '', added: [] };
+  const SU = { step: '', changing: false, state: null, interview: null, ans: {}, qi: 0, proposal: null, approved: null, sugg: null, mcpUrl: '', busy: '', err: '', added: [], capture: null };
   window.CullySync?.init({ h, api, toast, icon, openAgentForm, goTask: (a) => { location.hash = '#/task/' + a.id; } });
   const suPost = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
 
@@ -4908,7 +4908,31 @@
       h('ul', { class: 'su-list' }, ...files),
       h('h3', {}, 'How your agents are connected'),
       h('ul', { class: 'su-list' }, ...agents),
+      suCapture(),
       SU.err ? h('div', { class: 'err' }, SU.err) : null);
+  }
+  // Automatic memory capture: on or paused, and folders that never capture. It changes only what Cully records on its own.
+  async function suCaptureSave(next) {
+    try { SU.capture = await suPost('/api/memory-capture', next); SU.err = ''; } catch (e) { SU.err = e.message; }
+    drawSetupPage();
+  }
+  function suCapture() {
+    const c = SU.capture;
+    if (!c) { api('/api/memory-capture').then((r) => { SU.capture = r; drawSetupPage(); }).catch(() => {}); return h('div', {}, h('h3', {}, 'Memory capture'), h('p', { class: 'faint small' }, 'Loading')); }
+    const cur = c.settings || { mode: 'on', optOut: [] };
+    const paused = cur.mode === 'paused';
+    const folder = h('input', { type: 'text', 'aria-label': 'Folder to leave out of capture', placeholder: '/path/to/a/private/folder', autocomplete: 'off', spellcheck: 'false' });
+    const add = () => { const f = folder.value.trim(); if (f) suCaptureSave({ mode: cur.mode, optOut: cur.optOut.concat([f]) }); };
+    folder.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+    return h('div', { class: 'su-capture' }, h('h3', {}, 'Memory capture'),
+      h('p', {}, 'Cully records what it learns in the background: a short summary of each analysed session, each finished task and each agent you keep. It uses the analysis, never the conversation, removes keys and tokens first, and updates one record per item instead of adding copies. Records you lock or edit are never overwritten.'),
+      h('div', { class: 'row' }, h('b', {}, paused ? 'Capture is paused' : 'Capture is on'), h('span', { class: 'pill ' + (paused ? 'warn' : 'done') }, paused ? 'Paused' : 'On'),
+        h('span', { class: 'sp' }), h('span', { class: 'faint small' }, c.captured + ' captured on this computer'),
+        h('button', { class: 'btn ghost small', onclick: () => suCaptureSave({ mode: paused ? 'on' : 'paused', optOut: cur.optOut }) }, paused ? 'Resume capture' : 'Pause capture')),
+      h('h4', {}, 'Folders left out'),
+      cur.optOut.length ? h('ul', { class: 'su-list' }, ...cur.optOut.map((f) => h('li', { class: 'su-file' }, h('div', { class: 'row' }, h('code', { class: 'su-path' }, f), h('span', { class: 'sp' }),
+        h('button', { class: 'btn ghost small', 'aria-label': 'Capture ' + f + ' again', onclick: () => suCaptureSave({ mode: cur.mode, optOut: cur.optOut.filter((x) => x !== f) }) }, 'Remove'))))) : h('p', { class: 'faint small' }, 'No folders are left out. Anything inside a folder you add here, and its subfolders, is never captured.'),
+      h('div', { class: 'row' }, folder, h('button', { class: 'btn small', onclick: add }, 'Leave folder out')));
   }
   function suMode() {
     const st = SU.state || {}; const modes = st.modes || {};
