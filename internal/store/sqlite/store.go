@@ -12,10 +12,12 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	vec "github.com/asg017/sqlite-vec-go-bindings/ncruces"
 	"github.com/google/uuid"
+	"github.com/mcp-runtime/cully/internal/embed"
 	"github.com/mcp-runtime/cully/internal/memory"
 	"github.com/ncruces/go-sqlite3"
 	_ "github.com/ncruces/go-sqlite3/driver"
@@ -34,6 +36,9 @@ type Store struct {
 	db  *sql.DB
 	mu  sync.Mutex // one writer at a time; the vector table is created lazily under it
 	dim int        // dimensions of the vector table, 0 until the first embedding arrives
+	// queryEmbedder, when set, supplies the embedder used to embed a search or recall query that arrived
+	// without a vector, so the two rankings can be fused. It may return nil (no model set up).
+	queryEmbedder atomic.Pointer[func() embed.Embedder]
 }
 
 // Open opens (creating if needed) the store at path. ":memory:" gives a private in-memory store for tests.
@@ -86,6 +91,7 @@ func now() string { return time.Now().UTC().Format(tsLayout) }
 
 // Execute implements memory.Repository.
 func (s *Store) Execute(ctx context.Context, owner string, r memory.Request) (memory.Result, error) {
+	ctx, r = s.withQueryVector(ctx, r) // embeds the query before the writer lock is taken
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	res, err := s.execute(ctx, owner, r)
@@ -339,65 +345,15 @@ func ftsQuery(q string) string {
 	return strings.Join(terms, " OR ")
 }
 
+// search is full-text search; when the query has a vector (supplied by the caller, or made by the query embedder)
+// it is hybrid search, see hybrid.go.
 func (s *Store) search(ctx context.Context, owner string, v *memory.SearchInput) (memory.Result, error) {
-	q := ftsQuery(v.Query)
-	if q == "" {
-		return memory.Result{Entries: []memory.Entry{}}, nil
-	}
-	w, args := where(owner, v.SessionRef, v.EntryType, v.Since, v.Filter())
-	args = append([]any{q}, args...)
-	args = append(args, v.Limit)
-	return s.entries(ctx, `SELECT `+cols+` FROM entries_fts f JOIN entries e ON e.rowid=f.rowid WHERE entries_fts MATCH ? AND `+w+` ORDER BY bm25(entries_fts), e.occurred_at DESC LIMIT ?`, args...)
+	return s.find(ctx, owner, v, modeAuto, false)
 }
 
-// recall ranks by meaning when the caller gave an embedding for the query, and falls back to text search when
-// it did not (or when nothing has been embedded yet), so the same call works whichever the agent supplies.
+// recall is search that fails loudly when the caller's own query vector does not fit the index.
 func (s *Store) recall(ctx context.Context, owner string, v *memory.SearchInput) (memory.Result, error) {
-	if len(v.Embedding) == 0 || s.dim == 0 {
-		return s.search(ctx, owner, v)
-	}
-	if len(v.Embedding) != s.dim {
-		return memory.Result{}, fmt.Errorf("%w: the query embedding has %d dimensions but this store uses %d", memory.ErrInvalid, len(v.Embedding), s.dim)
-	}
-	blob, err := vec.SerializeFloat32(v.Embedding)
-	if err != nil {
-		return memory.Result{}, err
-	}
-	k := v.Limit * 4
-	if v.Filter().Any() {
-		k = min(v.Limit*20, 4096) // filters apply after the nearest-neighbour step, so look at more candidates
-	}
-	// The vector table is partitioned by owner, so one person's vectors are never compared with another's.
-	rs, err := s.db.QueryContext(ctx, `SELECT rowid FROM entry_vec WHERE embedding MATCH ? AND owner=? AND k=?`, blob, owner, k)
-	if err != nil {
-		return memory.Result{}, err
-	}
-	var order []int64
-	for rs.Next() {
-		var id int64
-		if err := rs.Scan(&id); err != nil {
-			rs.Close()
-			return memory.Result{}, err
-		}
-		order = append(order, id)
-	}
-	rs.Close()
-	out := memory.Result{Entries: []memory.Entry{}}
-	w, args := where(owner, v.SessionRef, v.EntryType, v.Since, v.Filter())
-	for _, id := range order {
-		if len(out.Entries) >= v.Limit {
-			break
-		}
-		e, _, err := scanEntry(s.db.QueryRowContext(ctx, `SELECT `+cols+` FROM entries e WHERE e.rowid=? AND `+w, append([]any{id}, args...)...))
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
-		if err != nil {
-			return memory.Result{}, err
-		}
-		out.Entries = append(out.Entries, *e)
-	}
-	return out, nil
+	return s.find(ctx, owner, v, modeAuto, true)
 }
 
 // vecModel is the model that made the vectors in the index, from the meta table; "" until a vector arrives.

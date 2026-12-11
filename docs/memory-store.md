@@ -126,7 +126,7 @@ The tools marked hosted-only answer a clear "needs the hosted Cully service" err
 The service itself never runs an embedding model. A vector comes from the caller: a coding agent that passes `embedding` (a list of up to 4096 numbers) on `cully_log`, and on `cully_search` or `cully_recall` for the query, or, in Local mode, the Cully UI's own model (see below). Rules:
 
 - Use one model for the whole database. The first vector fixes the size; a vector of another size is refused with a message naming both sizes. `embedding_model` names the model that made a vector and is kept with it (in `embeddings`); a vector from a different named model is refused with a conflict until the index is cleared.
-- `cully_recall` with an `embedding` ranks by meaning (nearest neighbours inside your own records). Without one, or before anything is embedded, it falls back to FTS5 text search, so the same call always works.
+- `cully_recall` and `cully_search` with an `embedding` (or, in the Cully UI, a set-up local model) fuse the FTS5 keyword ranking with the nearest-neighbour ranking by reciprocal rank fusion and mark each result `lexical`, `semantic` or `both` (see [Use Cully memory](/memory#hybrid-search-in-local-mode)). Without one, or before anything is embedded, they fall back to FTS5 text search, so the same call always works.
 - Deleting a record deletes its vector. The hosted service ignores `embedding`; Mem0 indexes the text itself.
 
 ## Semantic duplicate checks in Local mode
