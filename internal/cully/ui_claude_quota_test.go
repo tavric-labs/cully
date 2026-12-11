@@ -224,3 +224,35 @@ func TestClaudePoolWaitIgnoresRejectedTokens(t *testing.T) {
 		t.Fatalf("pool should come back when token 2's limit resets, got %v", at)
 	}
 }
+
+// A refused token can make Claude exit before it reads the task. With a prompt larger than the pipe buffer the send
+// is certain to fail then; that must not show as "could not send the task" while the task moves to another token.
+func TestRefusedTokenThatExitsBeforeReadingTheTaskShowsNoSendError(t *testing.T) {
+	const fake = `#!/bin/sh
+case "$CLAUDE_CODE_OAUTH_TOKEN" in
+  *1)
+    echo "API Error: 401 invalid bearer token" >&2
+    exit 1 ;;
+  *2)
+    echo '{"type":"system","subtype":"init","session_id":"s2"}'
+    read -r line
+    echo '{"type":"result","is_error":false,"result":"done on two","total_cost_usd":0.1}'
+    while read -r line; do :; done
+    ;;
+esac
+`
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, fake), "test-1", "test-2")
+	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "start " + strings.Repeat("\U0001D538", 19000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, a, uiWaiting)
+	if account := a.snapshot().Token; account != 2 {
+		t.Fatalf("active account = %d, want 2", account)
+	}
+	for _, e := range a.allEvents() {
+		if e.Kind == "error" {
+			t.Fatalf("a refused token that exited early showed an error: %+v", e.Text[:min(len(e.Text), 120)])
+		}
+	}
+}
