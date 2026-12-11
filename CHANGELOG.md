@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.41.0
+
+- Stop proposing an agent that already exists. The proposal check and the "update instead of add" filter now see every agent, including ones in folders hidden from the session library, so a same-name idea becomes an update of that agent. A proposal already waiting under the name of an existing agent is shown as an update of it, and creating an agent with a taken name now says to edit that agent or pick another name.
 ## 0.40.0
 
 - Add a live card to **Sessions, Session insights** that keeps itself current while session analysis runs: the session being analysed now, done out of total, rate and time left, an hourly chart, progress by agent and recent results. It no longer disappears once recommendations exist, and the **Naming and judging sessions** worker on **Background work** gains a **Watch live** link to it.
