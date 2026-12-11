@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -391,8 +392,17 @@ func TestCopyMemoryStopsAtTheCapAndNeverOverwritesALockedRecord(t *testing.T) {
 	srcRepo, srcSvc := uiCopyStore(t)
 	dstRepo, dstSvc := uiCopyStore(t)
 	uiCopySeed(t, srcSvc)
-	res, err := m.uiCopyMemory(uiLocalSource(srcRepo), uiLocalSink(dstRepo), true, false, 1, nil, nil) // hosted: one record costs more than the minimum cap
-	if err != nil || !res.Capped || res.Created != 0 {
+	// A separate source with more records than the minimum cap holds: hosted, each record is about 1,500 tokens.
+	capRepo, capSvc := uiCopyStore(t)
+	capDst, _ := uiCopyStore(t)
+	for i := range 6 {
+		in := memory.LogInput{Summary: fmt.Sprintf("Capped note %d", i), Assistant: "claude", EntryType: "work", Key: fmt.Sprintf("cap/%d", i)}
+		if _, err := capSvc.Execute(context.Background(), uiMemoryOwner(), memory.Request{Operation: "log", Log: &in}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := m.uiCopyMemory(uiLocalSource(capRepo), uiLocalSink(capDst), true, false, 1, nil, nil)
+	if err != nil || !res.Capped || res.Created == 0 || res.Created >= 6 {
 		t.Fatalf("capped copy = %+v, %v", res, err)
 	}
 	// The target already holds a locked record under the same key: it is left alone.
