@@ -34,24 +34,23 @@
 
   // ---- backfill
 
-  const B = { st: null, defaultCap: 500000, paused: false, hosted: false, plan: null, cap: '', err: '', busy: false };
+  const B = { st: null, defaultCap: 0, paused: false, hosted: false, plan: null, cap: '', err: '', busy: false };
 
   async function loadBackfill() {
     try {
       const r = await X.api('/api/memory-backfill');
       B.st = r.state; B.defaultCap = r.defaultCap; B.paused = r.paused; B.hosted = r.hosted; B.err = '';
-      if (!B.cap) B.cap = String(r.defaultCap);
     } catch (e) { B.err = e.message; }
     return !!(B.st && B.st.status === 'running');
   }
 
-  const capNumber = () => { const n = parseInt(B.cap, 10); return Number.isFinite(n) && n > 0 ? n : B.defaultCap; };
+  const capNumber = () => { const n = parseInt(B.cap, 10); return Number.isFinite(n) && n > 0 ? n : 0; }; // empty means no limit
 
   function planSummary(p) {
     const lines = [
       plural(p.sessions, 'analysed session') + ' found.',
       'Would create ' + p.create + ', update ' + p.update + '; ' + p.unchanged + ' already up to date; ' + p.skipped + ' left out.',
-      'About ' + kTok(p.tokens) + ' estimated tokens in all; ' + plural(p.inCap, 'record') + ' (about ' + kTok(p.tokensCap) + ') fit the ' + kTok(p.cap) + ' cap' + (p.left ? ', and ' + p.left + ' would wait for another run.' : '.'),
+      'About ' + kTok(p.tokens) + ' estimated tokens in all; ' + plural(p.inCap, 'record') + ' (about ' + kTok(p.tokensCap) + ')' + (p.cap ? ' fit the ' + kTok(p.cap) + ' cap' : ' would be written, with no token limit') + (p.left ? ', and ' + p.left + ' would wait for another run.' : '.'),
     ];
     return lines;
   }
@@ -95,7 +94,7 @@
     const total = Math.max(st.total, 1);
     return X.h('div', { class: 'bf-prog', role: 'status' },
       X.h('progress', { max: String(total), value: String(Math.min(st.done, total)), 'aria-label': 'Backfill progress' }),
-      X.h('p', {}, st.done + ' of ' + st.total + ' records, about ' + kTok(st.tokens) + ' of the ' + kTok(st.cap) + ' token cap. ' + (st.current ? 'Now: ' + st.current : '')),
+      X.h('p', {}, st.done + ' of ' + st.total + ' records, about ' + kTok(st.tokens) + (st.cap ? ' of the ' + kTok(st.cap) + ' token cap. ' : ' estimated tokens so far. ') + (st.current ? 'Now: ' + st.current : '')),
       X.h('div', { class: 'row' }, X.h('button', { class: 'btn ghost small', onclick: stop }, 'Stop')));
   }
 
@@ -103,13 +102,13 @@
     const st = B.st || { status: 'idle' };
     const running = st.status === 'running';
     if (running) start();
-    const cap = X.h('input', { type: 'number', min: '5000', step: '1000', 'aria-label': 'Token cap for one run', autocomplete: 'off' });
+    const cap = X.h('input', { type: 'number', min: '5000', step: '1000', 'aria-label': 'Optional token cap for one run', placeholder: 'No limit', autocomplete: 'off' });
     cap.value = B.cap;
     cap.addEventListener('input', () => { B.cap = cap.value; B.plan = null; });
     const kids = [X.h('h3', {}, 'Backfill memory from past sessions'),
       X.h('p', {}, 'Sessions Cully analysed before automatic capture existed can be added to memory now, so you do not start empty. Preview first: it counts the sessions and estimates the tokens and writes nothing. It uses the analysis already stored, never the conversation, and follows the pause and the folders left out above.')];
     if (B.paused) kids.push(X.h('p', { class: 'faint small' }, 'Capture is paused, so a backfill would write nothing. Resume it above first.'));
-    kids.push(X.h('div', { class: 'row' }, X.h('label', { class: 'faint small' }, 'Token cap for one run'), cap,
+    kids.push(X.h('div', { class: 'row' }, X.h('label', { class: 'faint small' }, 'Token cap (optional, empty means none)'), cap,
       X.h('button', { class: 'btn ghost small', disabled: running || B.busy, onclick: preview }, B.busy ? 'Working' : 'Preview (dry run)')));
     if (running) kids.push(progressView(st));
     else {
@@ -132,7 +131,7 @@
 
   // ---- copy memory between modes
 
-  const C = { st: null, hosted: false, defaultCap: 500000, err: '', confirm: false };
+  const C = { st: null, hosted: false, defaultCap: 0, err: '', confirm: false };
   const DIR = { 'to-mcp': 'this computer into your server', 'to-local': 'your server onto this computer' };
 
   async function loadCopy() {

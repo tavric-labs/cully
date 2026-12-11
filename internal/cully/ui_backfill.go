@@ -14,13 +14,13 @@ import (
 // sessions that were analysed before capture existed into memory, so an existing user does not start empty.
 // It reuses the analysis already stored in cully.db (a session with no analysis is never analysed here, so no
 // new model call is made to read it), goes through the same capture path as the worker (redaction, the pause
-// and per-folder opt-out, keyed upsert, unchanged-fingerprint skip), newest work first, and stops at a token cap.
+// and per-folder opt-out, keyed upsert, unchanged-fingerprint skip), newest work first, and, unless the user sets a token cap, keeps going until every Claude account is out of budget.
 // A dry run lists what a run would do and writes nothing. A run can be stopped, and running it again carries on
 // where it stopped, because everything already captured is skipped as unchanged.
 
 const (
-	uiBackfillDefaultCap = 500000 // estimated tokens one run may spend
-	uiBackfillMinCap     = 5000   // above one hosted record (about 1,500 plus its text), so a run always makes progress
+	uiBackfillDefaultCap = 0    // no limit: a run goes on until memory is complete or every Claude account is out of budget
+	uiBackfillMinCap     = 5000 // above one hosted record (about 1,500 plus its text), so a run always makes progress
 	uiBackfillMaxCap     = 50000000
 	// A hosted capture is one short headless model call; the arguments are only part of what it costs. The embedded
 	// service makes no model call, so a local capture counts its text alone.
@@ -73,9 +73,10 @@ func uiFolderName(cwd string) string {
 	return filepath.Base(cwd)
 }
 
+// uiBackfillCap returns the token cap for a run; 0 means no cap.
 func uiBackfillCap(n int) int {
 	if n <= 0 {
-		return uiBackfillDefaultCap
+		return 0
 	}
 	if n < uiBackfillMinCap {
 		return uiBackfillMinCap
@@ -151,7 +152,7 @@ func (m *uiManager) backfillPlan(capTokens int) uiBackfillPlan {
 			args, _ := json.Marshal(in)
 			it.Tokens = uiBackfillTokens(string(args), hosted)
 			p.Tokens += it.Tokens
-			if !full && spent+it.Tokens <= capTokens {
+			if !full && (capTokens == 0 || spent+it.Tokens <= capTokens) {
 				spent += it.Tokens
 				p.InCap++
 			} else {
@@ -343,7 +344,13 @@ func (m *uiManager) backfillRun(rt *uiBackfillRT, capTokens int, stop <-chan str
 		}
 		args, _ := json.Marshal(in)
 		cost := uiBackfillTokens(string(args), hosted)
-		if rt.snapshot().Tokens+cost > capTokens {
+		if hosted {
+			if until, out := m.harnessExhaustion("claude", time.Now()); out {
+				end(uiBfCapped, uiBackfillOutOfBudget(until))
+				return
+			}
+		}
+		if capTokens > 0 && rt.snapshot().Tokens+cost > capTokens {
 			end(uiBfCapped, fmt.Sprintf("Reached the %s token cap. Run it again to continue with the rest.", uiBackfillK(capTokens)))
 			return
 		}
@@ -365,12 +372,28 @@ func (m *uiManager) backfillRun(rt *uiBackfillRT, capTokens int, stop <-chan str
 			})
 		case uiCapUnchanged, uiCapSkipped:
 		default: // memory cannot be reached: stop instead of trying every session
+			if hosted {
+				// A hosted save is a short Claude call, so running out of budget looks like an unreachable server.
+				if until, out := m.harnessExhaustion("claude", time.Now()); out {
+					end(uiBfCapped, uiBackfillOutOfBudget(until))
+					return
+				}
+			}
 			rt.update(func(s *uiBackfillState) { s.Failed++ })
 			end(uiBfFailed, "Memory could not be reached. What was saved stays saved; run it again to carry on.")
 			return
 		}
 	}
 	end(uiBfDone, "Done. Every analysed session is now in memory.")
+}
+
+// uiBackfillOutOfBudget is the message when every Claude account has used its budget for now.
+func uiBackfillOutOfBudget(until time.Time) string {
+	msg := "Every Claude account is out of budget for now."
+	if !until.IsZero() {
+		msg += " The first one comes back at " + until.Local().Format("15:04 on 2 Jan") + "."
+	}
+	return msg + " What was saved stays saved; run it again after that to continue."
 }
 
 func uiBackfillK(n int) string {

@@ -189,7 +189,7 @@ func (m *uiManager) uiCopyMemory(src uiCopySource, sink uiCopySink, hosted, dryR
 				res.Sent++ // a dry run only counts what would be sent
 				continue
 			}
-			if res.Tokens+cost > res.Cap {
+			if res.Cap > 0 && res.Tokens+cost > res.Cap {
 				res.Capped = true
 				return res, nil
 			}
@@ -340,7 +340,11 @@ func (m *uiManager) copyRun(rt *uiCopyRT, direction string, dryRun bool, capToke
 	case err != nil:
 		finish(uiBfFailed, "The copy stopped: "+uiClipWords(err.Error(), 160)+". Copy again to carry on.", res)
 	case res.Capped:
-		finish(uiBfCapped, fmt.Sprintf("Stopped at the limit (%s token cap or %d records). Copy again to carry on.", uiBackfillK(res.Cap), uiCopyMax), res)
+		limit := fmt.Sprintf("%d records", uiCopyMax)
+		if res.Cap > 0 {
+			limit = uiBackfillK(res.Cap) + " token cap or " + limit
+		}
+		finish(uiBfCapped, "Stopped at the limit ("+limit+"). Copy again to carry on.", res)
 	default:
 		finish(uiBfDone, "Done.", res)
 	}

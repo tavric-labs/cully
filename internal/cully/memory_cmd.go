@@ -19,8 +19,9 @@ const memoryUsage = `usage: cully memory backfill [--run] [--yes] [--cap TOKENS]
 
   Capture memory from sessions that were analysed before automatic capture existed.
   Without --run it is a dry run: it counts the sessions, estimates the tokens and lists what would be created,
-  updated or left unchanged, and writes nothing. --run writes, newest sessions first, up to --cap estimated tokens
-  (default 500000), skipping what is already captured; run it again to continue. It honours the capture pause and
+  updated or left unchanged, and writes nothing. --run writes, newest sessions first, until memory is complete
+  or every Claude account is out of budget (add --cap TOKENS to set a limit), skipping what is already captured; run
+  it again to continue. It honours the capture pause and
   the folders left out in Setup, and never analyses a session itself. Ctrl+C stops it cleanly.`
 
 // RunMemory is `cully memory`, for work on Cully's memory from the terminal.

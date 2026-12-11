@@ -263,7 +263,7 @@ func TestBackfillOnlyOneRunAtATimeAndARestartMarksARunInterrupted(t *testing.T) 
 }
 
 func TestBackfillCapIsClamped(t *testing.T) {
-	for in, want := range map[int]int{0: uiBackfillDefaultCap, -5: uiBackfillDefaultCap, 10: uiBackfillMinCap, 123456: 123456, 1 << 40: uiBackfillMaxCap} {
+	for in, want := range map[int]int{0: 0, -5: 0, 10: uiBackfillMinCap, 123456: 123456, 1 << 40: uiBackfillMaxCap} { // no cap unless one is asked for
 		if got := uiBackfillCap(in); got != want {
 			t.Fatalf("cap(%d) = %d, want %d", in, got, want)
 		}
@@ -560,5 +560,73 @@ func TestBackfillSourceFollowsTheBrowserRules(t *testing.T) {
 	h := string(html)
 	if !strings.Contains(h, `src="/backfill.js"`) || strings.Index(h, "/backfill.js") > strings.Index(h, "/app.js") {
 		t.Fatal("backfill.js must load before app.js")
+	}
+}
+
+// With no cap set, a hosted backfill keeps going until every Claude account is out of budget, then stops with a
+// message that says so and can be run again.
+func TestHostedBackfillRunsUncappedUntilEveryClaudeAccountIsOutOfBudget(t *testing.T) {
+	m, repo, _ := uiIndexManager(t)
+	uiBackfillSeed(t, m, repo, 6, "Fix the parser")
+	m.cfg.Tokens = &uiTokenPool{vals: []string{"test-1", "test-2", "test-3"}}
+	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
+	uiCullyMCPConnected = func(*uiManager) bool { return true }
+	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
+	// Hosted mode needs no embedded service.
+	calls := uiCaptureCullyCalls(t, true)
+	saved := *calls
+	_ = saved
+	n := 0
+	uiCullyToolCall = func(_, _, _ string) error {
+		n++
+		if n == 3 { // all three accounts run out while the third record is being saved
+			for i := 1; i <= 3; i++ {
+				m.markClaudeQuotaRejected(i, time.Now().Add(time.Hour))
+			}
+		}
+		return nil
+	}
+	if p := m.backfillPlan(0); p.Cap != 0 || p.InCap != 6 || p.Left != 0 {
+		t.Fatalf("with no cap every record is in the run: %+v", p)
+	}
+	if err := m.backfillStart(0); err != nil {
+		t.Fatal(err)
+	}
+	st := uiBackfillWait(t, m)
+	if st.Status != uiBfCapped || st.Done != 3 || st.Left != 3 || !strings.Contains(st.Message, "out of budget") {
+		t.Fatalf("state = %+v", st)
+	}
+	// Once an account is available again the rest goes in, and nothing is saved twice.
+	m.limitMu.Lock()
+	m.claudeRetryAt = nil
+	m.limitMu.Unlock()
+	if err := m.backfillStart(0); err != nil {
+		t.Fatal(err)
+	}
+	if st := uiBackfillWait(t, m); st.Status != uiBfDone || st.Created != 3 {
+		t.Fatalf("resume = %+v", st)
+	}
+}
+
+// Running out of budget in the middle of a hosted save looks like an unreachable server; it must not be reported
+// as a failure.
+func TestHostedBackfillReportsBudgetNotFailureWhenASaveFailsOnTheLastToken(t *testing.T) {
+	m, repo, _ := uiIndexManager(t)
+	uiBackfillSeed(t, m, repo, 3, "Fix the parser")
+	m.cfg.Tokens = &uiTokenPool{vals: []string{"test-1"}}
+	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
+	uiCullyMCPConnected = func(*uiManager) bool { return true }
+	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
+	uiCaptureCullyCalls(t, true)
+	uiCullyToolCall = func(_, _, _ string) error {
+		m.markClaudeQuotaRejected(1, time.Now().Add(time.Hour))
+		return errors.New("claude exited: usage limit reached")
+	}
+	if err := m.backfillStart(0); err != nil {
+		t.Fatal(err)
+	}
+	st := uiBackfillWait(t, m)
+	if st.Status != uiBfCapped || st.Failed != 0 || !strings.Contains(st.Message, "out of budget") {
+		t.Fatalf("state = %+v", st)
 	}
 }
