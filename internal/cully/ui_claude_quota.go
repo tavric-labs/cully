@@ -213,11 +213,10 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 	// Claude can emit output before reading stdin. Drain it while sending the
 	// first message so a large continuation cannot block both pipes.
 	sent := make(chan struct{})
+	var sendErr error
 	go func() {
 		defer close(sent)
-		if err := a.write(prompt); err != nil && !a.isStopped() {
-			a.add(uiEvent{Kind: "error", Text: "could not send the task: " + err.Error()})
-		}
+		sendErr = a.write(prompt)
 	}()
 
 	var rejected bool
@@ -320,6 +319,11 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 	}
 	if !retryAt.IsZero() {
 		return true, hasHistory
+	}
+	// A refused or rate-limited attempt can exit before it reads its input; that is handled above, so a failed
+	// write is only reported when the attempt ends here.
+	if sendErr != nil {
+		a.add(uiEvent{Kind: "error", Text: "could not send the task: " + sendErr.Error()})
 	}
 	if waitErr != nil {
 		msg := "claude exited: " + waitErr.Error()
