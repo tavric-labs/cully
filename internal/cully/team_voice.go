@@ -62,7 +62,21 @@ func teamTTSCustom() []string {
 }
 
 func teamTTSReadyFile() string { return filepath.Join(uiVoiceDir(), "tts_ready") }
-func teamTTSScript() string    { return filepath.Join(uiVoiceDir(), "tts.py") }
+
+// Kokoro's dependencies do not build on the newest Python, so it gets its own
+// environment built with a supported interpreter instead of the speech-to-text one.
+func teamTTSPythonBin() string { return filepath.Join(uiVoiceDir(), "tts-venv", "bin", "python") }
+
+func teamTTSInterpreter() string {
+	for _, name := range []string{"python3.12", "python3.11", "python3.10", "python3"} {
+		if p, err := exec.LookPath(name); err == nil {
+			return p
+		}
+	}
+	return "python3"
+}
+
+func teamTTSScript() string { return filepath.Join(uiVoiceDir(), "tts.py") }
 
 func teamSayEnabled() bool {
 	if os.Getenv("CULLY_TTS_SAY") != "1" || runtime.GOOS != "darwin" {
@@ -78,7 +92,7 @@ func ttsStatus() ttsState {
 		return ttsState{Available: true, Engine: "custom"}
 	}
 	if _, err := os.Stat(teamTTSReadyFile()); err == nil {
-		if _, err := os.Stat(uiVoicePython()); err == nil {
+		if _, err := os.Stat(teamTTSPythonBin()); err == nil {
 			return ttsState{Available: true, Engine: "kokoro-82m"}
 		}
 	}
@@ -126,7 +140,7 @@ func speak(ctx context.Context, text, voice string) ([]byte, error) {
 		if err := os.WriteFile(teamTTSScript(), []byte(teamTTSPython), 0o600); err != nil {
 			return nil, err
 		}
-		cmd = exec.CommandContext(ctx, uiVoicePython(), teamTTSScript(), v)
+		cmd = exec.CommandContext(ctx, teamTTSPythonBin(), teamTTSScript(), v)
 		// the model is fetched at setup only, never while speaking
 		cmd.Env = append(os.Environ(), "HF_HOME="+filepath.Join(uiVoiceDir(), "hf"), "HF_HUB_OFFLINE=1")
 	default: // macos-say
@@ -286,18 +300,18 @@ func setupTTS(ctx context.Context, progress func(string)) error {
 		}
 		return nil
 	}
-	if _, err := os.Stat(uiVoicePython()); err != nil {
-		if err := run("Creating the Python environment", "python3", "-m", "venv", filepath.Join(dir, "venv")); err != nil {
+	if _, err := os.Stat(teamTTSPythonBin()); err != nil {
+		if err := run("Creating the Python environment", teamTTSInterpreter(), "-m", "venv", filepath.Join(dir, "tts-venv")); err != nil {
 			return err
 		}
 	}
-	if err := run("Installing Kokoro-82M", uiVoicePython(), "-m", "pip", "install", "-q", "kokoro", "soundfile"); err != nil {
+	if err := run("Installing Kokoro-82M", teamTTSPythonBin(), "-m", "pip", "install", "-q", "kokoro", "soundfile"); err != nil {
 		return err
 	}
 	if err := os.WriteFile(teamTTSScript(), []byte(teamTTSPython), 0o600); err != nil {
 		return err
 	}
-	if err := run("Downloading the Kokoro-82M voice model", uiVoicePython(), teamTTSScript(), "--warmup"); err != nil {
+	if err := run("Downloading the Kokoro-82M voice model", teamTTSPythonBin(), teamTTSScript(), "--warmup"); err != nil {
 		return err
 	}
 	return os.WriteFile(teamTTSReadyFile(), []byte("1"), 0o600)

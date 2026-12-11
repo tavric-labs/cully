@@ -21,6 +21,10 @@
   const voiceOn = () => { const v = voice(); try { return !!(v && v.available()); } catch (_) { return false; } };
   const mates = () => (S.team && Array.isArray(S.team.teammates) ? S.team.teammates : []);
   const find = (n) => mates().find((t) => t.name === n);
+  // A stable accent hue slot (0-11) from the name; team.css maps each slot to a hue. Decorative only: text never relies on it.
+  const hue = (n) => { let x = 7; for (let i = 0; i < n.length; i++) x = (x * 31 + n.charCodeAt(i)) % 9973; return 'hue-' + (x % 12); };
+  const orb = (state) => h('span', { class: 'tm-orb ' + state, 'aria-hidden': 'true' });
+  const wave = () => h('span', { class: 'tm-wave', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i'));
   const secs = (n) => (n >= 60 ? Math.round(n / 60) + ' min' : n + ' s');
 
   async function load() {
@@ -40,13 +44,14 @@
   }
   function card(t) {
     const act = (label, fn, cls, ic) => h('button', { type: 'button', class: 'btn ghost small ' + (cls || ''), 'aria-label': label + ' @' + t.name, onclick: fn }, ic ? icon(ic) : null, label);
-    return h('li', { class: 'tm-card' + (t.paused ? ' paused' : ''), 'data-name': t.name },
+    return h('li', { class: 'tm-card ' + hue(t.name) + (t.paused ? ' paused' : ''), 'data-name': t.name },
       h('div', { class: 'tm-head' },
+        orb(t.paused ? 'paused' : 'idle'),
         h('b', { class: 'tm-name' }, '@' + t.name),
         h('span', { class: 'tm-role' }, t.role || ''),
         t.paused ? h('span', { class: 'chip warn' }, 'Paused') : h('span', { class: 'chip ok' }, 'Active'),
         t.built_in ? h('span', { class: 'chip' }, 'Built in') : null,
-        voiceOn() && t.voice ? h('span', { class: 'chip', title: 'Replies can be read aloud' }, icon('mic'), 'Voice') : null),
+        voiceOn() && t.voice ? h('span', { class: 'chip', title: 'Replies can be read aloud' }, icon('mic'), 'Voice', wave()) : null),
       h('p', { class: 'tm-resp' }, t.responsibility || ''),
       details(t),
       h('div', { class: 'row tm-acts' },
@@ -217,22 +222,22 @@
     else if (r.declined) body = h('p', { class: 'tm-note' }, 'Outside scope' + (r.owner ? ', ask @' + r.owner : '') + '.', r.text ? h('span', { class: 'faint' }, ' ' + r.text) : null);
     else body = h('p', { class: 'tm-text' }, r.text || '');
     const listen = kind === 'said' && voiceOn() && t && t.voice ? h('button', { type: 'button', class: 'btn ghost small', 'aria-label': 'Read the reply from @' + r.teammate + ' aloud', onclick: () => speak(r.teammate, r.text) }, icon('mic'), 'Listen') : null;
-    return h('li', { class: 'tm-reply ' + kind, 'data-name': r.teammate },
-      h('div', { class: 'tm-head' }, h('b', { class: 'tm-name' }, '@' + r.teammate), t && t.role ? h('span', { class: 'tm-role' }, t.role) : null, h('span', { class: 'tm-state' }, kind === 'said' ? '' : kind), listen), body);
+    return h('li', { class: 'tm-reply ' + kind + ' ' + hue(r.teammate), 'data-name': r.teammate },
+      h('div', { class: 'tm-head' }, orb(kind), h('b', { class: 'tm-name' }, '@' + r.teammate), t && t.role ? h('span', { class: 'tm-role' }, t.role) : null, h('span', { class: 'tm-state' }, kind === 'said' ? '' : kind), listen), body);
   }
   function conflicts(d) {
     const out = [];
     for (const c of d.disagreements || []) {
-      const cols = (c.names || []).map((n) => { const r = (d.replies || []).find((x) => x.teammate === n); return r ? h('div', { class: 'tm-col' }, h('b', {}, '@' + n), h('p', { class: 'tm-text' }, r.text || '')) : null; });
+      const cols = (c.names || []).map((n) => { const r = (d.replies || []).find((x) => x.teammate === n); return r ? h('div', { class: 'tm-col ' + hue(n) }, h('b', {}, '@' + n), h('p', { class: 'tm-text' }, r.text || '')) : null; });
       out.push(h('section', { class: 'tm-conflict', 'aria-label': 'Disagreement: ' + (c.topic || '') },
-        h('h4', {}, icon('alert'), 'They disagree' + (c.topic ? ': ' + c.topic : '')), h('div', { class: 'tm-cols' }, ...cols),
+        h('h4', {}, icon('alert'), 'They disagree' + (c.topic ? ': ' + c.topic : '')), h('div', { class: 'tm-cols' }, ...cols.filter(Boolean).flatMap((c, i) => (i ? [h('span', { class: 'tm-vs', 'aria-hidden': 'true' }, 'vs'), c] : [c]))),
         h('p', { class: 'faint small' }, 'Teammates only advise. Decide, then carry it out in your foreground agent.')));
     }
     return out;
   }
   function talkCard(tk) {
     const head = h('p', { class: 'tm-q' }, h('span', { class: 'faint small' }, 'You asked'), ' ', tk.question);
-    if (tk.pending) return h('article', { class: 'tm-talk', 'aria-busy': 'true' }, head, h('p', { class: 'faint', role: 'status' }, 'Asking the team…'));
+    if (tk.pending) return h('article', { class: 'tm-talk', 'aria-busy': 'true' }, head, h('p', { class: 'faint tm-think', role: 'status' }, 'Asking the team…'), h('span', { class: 'tm-shimmer', 'aria-hidden': 'true' }));
     if (tk.fail) return h('article', { class: 'tm-talk' }, head, h('div', { class: 'tm-err', role: 'alert' }, tk.fail));
     const d = tk.d || {}; const replies = d.replies || [];
     const save = h('button', { type: 'button', class: 'btn ghost small', disabled: !!tk.saved, onclick: async () => {
@@ -286,11 +291,20 @@
           h('p', { class: 'faint' }, 'Role-based helpers that advise you while you work. They read and suggest; they never run commands or edit files. You decide, and carry it out in your foreground agent.')),
         chatForm, talksEl),
       h('aside', { class: 'tm-col-side' }, rosterEl, formEl));
-    el.replaceChildren(root);
+    el.replaceChildren(root); hookVoice(); voiceMark();
     // the Add button re-renders with the roster, so a stable id lives on the section for focus return
     rosterEl.id = 'tm-add-focus'; rosterEl.setAttribute('tabindex', '-1');
     drawRoster(); drawTalks(); drawChatState(); load();
   }
+
+  // While voice is speaking, mark the page so waveforms and orbs animate (CSS only; the text is still the record).
+  let hooked = false;
+  function voiceMark() {
+    const v = voice(); let on = false;
+    try { on = !!(v && v.available() && v.speaking()); } catch (_) { /* not speaking */ }
+    if (root) root.classList.toggle('speaking', on);
+  }
+  function hookVoice() { const v = voice(); if (!hooked && v && typeof v.onChange === 'function') { hooked = true; v.onChange(voiceMark); } }
 
   window.CullyTeam = { page, state: () => S };
 })();

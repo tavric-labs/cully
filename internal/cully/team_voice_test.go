@@ -161,7 +161,7 @@ func TestTeamSetupTTSUsesOnlyExplicitCommands(t *testing.T) {
 	teamPythonRunner = func(ctx context.Context, dir string, env []string, name string, args ...string) ([]byte, error) {
 		calls = append(calls, name+" "+strings.Join(args, " "))
 		if len(args) > 1 && args[0] == "-m" && args[1] == "venv" {
-			py := uiVoicePython()
+			py := teamTTSPythonBin()
 			_ = os.MkdirAll(filepath.Dir(py), 0o700)
 			_ = os.WriteFile(py, []byte("x"), 0o700)
 		}
