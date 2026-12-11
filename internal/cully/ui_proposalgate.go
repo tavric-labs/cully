@@ -471,7 +471,7 @@ func uiEstimateValue(f uiAgentSuggestion, rep uiRepeat, ctx uiGateCtx) uiGateEV 
 // proposal made so far.
 func (m *uiManager) gateCatalog() uiGateCtx {
 	ctx := uiGateCtx{Now: time.Now()}
-	ctx.Agents = m.identityList()
+	ctx.Agents = m.identityAll() // a hidden folder must not hide an agent from the duplicate check
 	for _, a := range ctx.Agents {
 		ctx.Items = append(ctx.Items, uiCatItem{Kind: "agent", ID: a.ID, Name: a.Name, Text: uiAgentText(a.Name, a.Role, a.Instructions), Folder: a.Folder})
 	}

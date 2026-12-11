@@ -221,7 +221,7 @@ func (m *uiManager) agentSuggestRun() (int, error) {
 		}
 		lines = append(lines, s.Name+" | "+uiClipWords(s.Title, 70)+" | goal: "+uiClipWords(s.Task, 100)+" | finished: "+s.Completed+" | problems: "+strings.Join(s.Signals, "; "))
 	}
-	existing := m.identityList()
+	existing := m.identityAll() // every agent: one in a hidden folder must still turn a same-name idea into an update
 	taken := map[string]bool{}
 	uiSuggestMu.Lock()
 	prior := uiReadAgentSuggestions()

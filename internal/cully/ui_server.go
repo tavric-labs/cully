@@ -1375,7 +1375,16 @@ func (s *uiServer) identityRunH(w http.ResponseWriter, r *http.Request) {
 func (s *uiServer) agentSuggestListH(w http.ResponseWriter, r *http.Request) {
 	s.m.proposalsCurate()
 	out := []uiAgentSuggestionView{}
+	byName := map[string]uiIdentity{}
+	for _, a := range s.m.identityAll() {
+		byName[strings.ToLower(strings.TrimSpace(a.Name))] = a
+	}
 	for _, x := range s.m.agentSuggestionsList() {
+		// A proposal still waiting under the name of an agent that exists would fail on accept, so it is shown as
+		// an update of that agent. This catches ones made before the name was checked.
+		if a, ok := byName[strings.ToLower(strings.TrimSpace(x.Name))]; ok && x.State == "new" && x.Replaces == "" {
+			x.Replaces, x.Name = a.ID, a.Name
+		}
 		out = append(out, uiAgentSuggestionView{x, s.m.agentPreview(x)})
 	}
 	uiJSON(w, http.StatusOK, out)

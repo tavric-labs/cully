@@ -304,3 +304,48 @@ func TestOnlyATestCommandAnswersSkippedTests(t *testing.T) {
 func uiEv() []uiEvidence {
 	return []uiEvidence{{ID: "s1", Agent: "claude", Title: "an earlier session", At: time.Now()}}
 }
+
+func TestAnAgentInAHiddenFolderIsStillSeenByTheDuplicateChecks(t *testing.T) {
+	m, repo, _ := uiIndexManager(t)
+	hidden := filepath.Join(repo, "secret")
+	if err := os.MkdirAll(hidden, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a, err := m.identityCreate(uiIdentityInput{Name: "Release Verifier", Role: "Checks every release before it ships.", Instructions: "Read only.", Scope: "project", Folder: hidden, Groups: map[string]bool{"read": true}, Mode: "plan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.cfg.HideSessionsIn = []string{hidden}
+
+	if got := m.identityList(); len(got) != 0 {
+		t.Fatalf("the display list should skip a hidden-folder agent, got %d", len(got))
+	}
+	if all := m.identityAll(); len(all) != 1 || all[0].ID != a.ID {
+		t.Fatalf("identityAll must include it, got %+v", all)
+	}
+
+	// The gate compares against it: the same name is a duplicate.
+	prop := uiAgentSuggestion{Name: "Release Verifier", Role: "Verifies releases.", Instructions: "Check the release.", Folder: hidden}
+	ms := uiGateMatches(prop, m.gateCatalog())
+	if len(ms) == 0 || ms[0].Kind != "agent" || ms[0].ID != a.ID || ms[0].Score < int(uiGate.Block*100) {
+		t.Fatalf("the gate did not match the hidden-folder agent: %+v", ms)
+	}
+
+	// The filter turns the same name into an update of that agent instead of a new agent.
+	out := uiAgentSuggestFilter([]uiAgentSuggestion{{Name: "Release Verifier", Role: "A different job entirely: triage issues.", Folder: hidden, Groups: map[string]bool{"commands": true}}}, m.identityAll(), nil)
+	if len(out) != 1 || out[0].Replaces != a.ID {
+		t.Fatalf("want an update of the existing agent, got %+v", out)
+	}
+}
+
+func TestCreatingAnAgentWithATakenNameSaysWhatToDo(t *testing.T) {
+	m, repo, _ := uiIndexManager(t)
+	in := uiIdentityInput{Name: "Release Verifier", Role: "Checks releases.", Instructions: "Read only.", Scope: "project", Folder: repo, Groups: map[string]bool{"read": true}, Mode: "plan"}
+	if _, err := m.identityCreate(in); err != nil {
+		t.Fatal(err)
+	}
+	_, err := m.identityCreate(in)
+	if err == nil || !strings.Contains(err.Error(), "edit that agent") {
+		t.Fatalf("error = %v", err)
+	}
+}

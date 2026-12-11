@@ -179,6 +179,19 @@ func (m *uiManager) identityList() []uiIdentity {
 	return out
 }
 
+// identityAll lists every agent, including those in folders hidden from the session library. identityList is for
+// showing agents; checks that must not miss one (a duplicate name, the proposal gate) use this.
+func (m *uiManager) identityAll() []uiIdentity {
+	uiIdentityMu.Lock()
+	defer uiIdentityMu.Unlock()
+	out := []uiIdentity{}
+	for _, id := range m.loadIdentitiesLocked() {
+		out = append(out, id.clone())
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Created.Before(out[j].Created) })
+	return out
+}
+
 func (m *uiManager) validateIdentity(in uiIdentityInput) (uiIdentityInput, error) {
 	in.Name, in.Role, in.Instructions = strings.TrimSpace(in.Name), strings.TrimSpace(in.Role), strings.TrimSpace(in.Instructions)
 	if !uiIdentityName.MatchString(in.Name) {
@@ -259,7 +272,7 @@ func (m *uiManager) identityCreate(in uiIdentityInput) (uiIdentity, error) {
 	}
 	for _, x := range all {
 		if strings.EqualFold(x.Name, in.Name) {
-			return uiIdentity{}, errors.New("an agent with that name already exists")
+			return uiIdentity{}, errors.New("an agent with that name already exists; edit that agent, or give this one another name")
 		}
 	}
 	id := &uiIdentity{ID: uiNewID(), Name: in.Name, Role: in.Role, Instructions: in.Instructions, Scope: in.Scope, Folder: in.Folder, Groups: in.Groups, Mode: in.Mode,
@@ -284,7 +297,7 @@ func (m *uiManager) identityUpdate(id string, in uiIdentityInput) (uiIdentity, e
 		if x.ID == id {
 			cur = x
 		} else if strings.EqualFold(x.Name, in.Name) {
-			return uiIdentity{}, errors.New("an agent with that name already exists")
+			return uiIdentity{}, errors.New("an agent with that name already exists; edit that agent, or give this one another name")
 		}
 	}
 	if cur == nil {
