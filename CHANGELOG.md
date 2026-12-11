@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a live card to **Sessions, Session insights** that keeps itself current while session analysis runs: the session being analysed now, done out of total, rate and time left, an hourly chart, progress by agent and recent results. It no longer disappears once recommendations exist, and the **Naming and judging sessions** worker on **Background work** gains a **Watch live** link to it.
+
 ## 0.39.0
 
 - Show your words as you speak. While the microphone is listening, the text box fills in about every second and a half from what has been said so far, then the final pass replaces it when you stop. Text already in the box is kept, and a recording that catches nothing puts the box back as it was.
