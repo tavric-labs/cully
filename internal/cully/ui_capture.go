@@ -351,8 +351,14 @@ func (m *uiManager) captureAgents() int {
 		if x.Folder == "" {
 			in.Project = ""
 		}
-		if m.capture(x.Folder, in) == uiCapSaved {
+		switch m.capture(x.Folder, in) {
+		case uiCapSaved:
 			sent++
+			if sent >= uiCaptureBatch() { // the rest follow on the next pass; hosted capture is one model call each
+				return sent
+			}
+		case uiCapFailed, uiCapUnavailable:
+			return sent // memory cannot be reached right now: do not retry every agent, and do not recheck the connection for each
 		}
 	}
 	return sent

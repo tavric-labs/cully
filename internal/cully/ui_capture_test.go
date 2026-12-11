@@ -318,3 +318,23 @@ func TestCaptureSettingEndpoint(t *testing.T) {
 		t.Fatalf("settings = %s", w.Body)
 	}
 }
+
+func TestAgentCaptureIsBoundedPerPass(t *testing.T) {
+	m, repo, _ := uiIndexManager(t)
+	svc, _ := uiEmbeddedFixture(t)
+	total := uiCaptureLocalBatch + 5
+	for i := 0; i < total; i++ {
+		id := "ag" + uiItoa(i)
+		uiDB().put("agent", id, uiIdentity{ID: id, Name: "Agent " + id, Role: "Does job " + id + ".", Scope: "project", Folder: repo, Approved: true, Created: time.Now()})
+	}
+	m.identities = nil
+	if n := m.captureAgents(); n != uiCaptureLocalBatch {
+		t.Fatalf("first pass sent %d, want the batch size %d", n, uiCaptureLocalBatch)
+	}
+	if n := m.captureAgents(); n != 5 {
+		t.Fatalf("second pass sent %d, want the remaining 5", n)
+	}
+	if got := len(uiCapturedEntries(t, svc)); got != total {
+		t.Fatalf("%d agent records, want %d", got, total)
+	}
+}
