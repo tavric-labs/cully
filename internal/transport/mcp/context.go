@@ -59,6 +59,9 @@ type ContextResult struct {
 }
 
 func compactContext(ctx context.Context, service memory.Service, owner string, in ContextInput) (ContextResult, error) {
+	if in.MaxTokens < 0 || in.MaxTokens > memory.MaxTokensLimit {
+		return ContextResult{}, fmt.Errorf("%w: max_tokens must be between 0 and %d", memory.ErrInvalid, memory.MaxTokensLimit)
+	}
 	limit := in.Limit
 	if limit <= 0 {
 		limit = 3
@@ -113,11 +116,10 @@ func compactContext(ctx context.Context, service memory.Service, owner string, i
 			Issue: previewPtr(entry.Issue, 120), Learning: previewPtr(entry.Learning, 120),
 			NextSteps: previewPtr(entry.NextSteps, 120),
 			Kind:      entry.Kind, Key: entry.Key, Status: entry.Status, Rev: entry.Rev, Confidence: entry.Confidence,
-			Updated: entry.UpdatedAt.Format(time.RFC3339),
 		})
-	}
-	if in.MaxTokens < 0 || in.MaxTokens > memory.MaxTokensLimit {
-		return ContextResult{}, fmt.Errorf("%w: max_tokens must be between 0 and %d", memory.ErrInvalid, memory.MaxTokensLimit)
+		if !entry.UpdatedAt.IsZero() {
+			out.Notes[len(out.Notes)-1].Updated = entry.UpdatedAt.Format(time.RFC3339)
+		}
 	}
 	if in.MaxTokens > 0 {
 		out.limitTokens(in.MaxTokens)

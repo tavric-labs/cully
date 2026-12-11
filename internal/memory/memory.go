@@ -211,11 +211,15 @@ func (s Service) Execute(ctx context.Context, owner string, r Request) (Result, 
 	if err != nil {
 		return out, err
 	}
+	// Re-apply the filters here too: a remote data API older than the filters would ignore them and return
+	// unfiltered records.
 	if r.Operation == "search" || r.Operation == "recall" {
 		if r.Search != nil {
+			out.keep(r.Search.Filter())
 			out.LimitTokens(r.Search.MaxTokens)
 		}
 	} else if r.Operation == "recent" && r.Recent != nil {
+		out.keep(r.Recent.Filter())
 		out.LimitTokens(r.Recent.MaxTokens)
 	}
 	if (r.Operation == "log" && r.Log != nil && r.Log.DryRun) || (r.Operation == "capture" && r.Capture != nil && r.Capture.DryRun) {

@@ -255,3 +255,17 @@ func (r *Result) LimitTokens(max int) {
 		used += n
 	}
 }
+
+// keep drops entries that do not satisfy the filter.
+func (r *Result) keep(f Filter) {
+	if !f.Any() {
+		return
+	}
+	kept := r.Entries[:0]
+	for i := range r.Entries {
+		if f.Match(&r.Entries[i]) {
+			kept = append(kept, r.Entries[i])
+		}
+	}
+	r.Entries = kept
+}

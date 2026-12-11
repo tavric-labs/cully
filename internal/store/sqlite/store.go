@@ -363,8 +363,12 @@ func (s *Store) recall(ctx context.Context, owner string, v *memory.SearchInput)
 	if err != nil {
 		return memory.Result{}, err
 	}
+	k := v.Limit * 4
+	if v.Filter().Any() {
+		k = min(v.Limit*20, 4096) // filters apply after the nearest-neighbour step, so look at more candidates
+	}
 	// The vector table is partitioned by owner, so one person's vectors are never compared with another's.
-	rs, err := s.db.QueryContext(ctx, `SELECT rowid FROM entry_vec WHERE embedding MATCH ? AND owner=? AND k=?`, blob, owner, v.Limit*4)
+	rs, err := s.db.QueryContext(ctx, `SELECT rowid FROM entry_vec WHERE embedding MATCH ? AND owner=? AND k=?`, blob, owner, k)
 	if err != nil {
 		return memory.Result{}, err
 	}

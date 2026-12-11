@@ -12,7 +12,7 @@ import (
 
 func TestContextPassesFiltersAndShowsRecordIdentity(t *testing.T) {
 	conf := 0.8
-	store := &contextStore{entries: []memory.Entry{{ID: "id", Summary: "s", Kind: "howto", Key: "build/howto", Status: "active", Rev: 3, Confidence: &conf, UpdatedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}}}
+	store := &contextStore{entries: []memory.Entry{{ID: "id", Summary: "s", Kind: "howto", Area: "build", Project: "p", Key: "build/howto", Status: "active", Rev: 3, Confidence: &conf, UpdatedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}}}
 	svc := memory.Service{Store: store}
 	out, err := compactContext(context.Background(), svc, "o", ContextInput{Query: "q", Kind: "howto", Area: "build", Project: "p", Status: "active"})
 	if err != nil {
