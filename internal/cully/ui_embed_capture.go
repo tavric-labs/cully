@@ -74,7 +74,7 @@ func (m *uiManager) captureSemantic(in memory.CaptureInput) bool {
 	}
 	if len(res.Candidates) > 0 {
 		uiDB().put("capture_dupes", in.Key, uiCaptureDupe{Key: in.Key, At: time.Now().UTC(), Model: in.EmbeddingModel, Candidates: res.Candidates})
-		log.Printf("cully: memory record %s resembles %d existing record(s) by meaning (best %.2f); kept both, see Memory", in.Key, len(res.Candidates), res.Candidates[0].Score)
+		log.Printf("cully: memory record %s resembles %d existing record(s) by meaning (best %.2f); kept both; the finding is kept in the UI database", in.Key, len(res.Candidates), res.Candidates[0].Score)
 	} else {
 		uiDB().del("capture_dupes", in.Key)
 	}
