@@ -184,4 +184,5 @@ func (m *uiManager) syncAgentsIfDue() {
 	m.syncMu.Unlock()
 	m.syncAgents()
 	m.captureAgents()
+	m.embedMaintain()
 }

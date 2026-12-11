@@ -16,7 +16,7 @@ Cully calls them **self mode** (also "local mode": one machine, SQLite) and **ho
 | | Self mode | Hosted mode |
 | --- | --- | --- |
 | Where memory lives | Private memory in `~/.cully/memory.db`; browser/task settings in `cully.db` under the Cully state directory (normally `~/.claude/cully-logs/`, or `CULLY_STATE_DIR`) | In PostgreSQL behind the Cully MCP, shared by every machine you sign in from |
-| Recall quality | Recency and keyword (SQLite FTS5, no model call), and by meaning with sqlite-vec when your agent supplies embeddings (`cully mcp serve`, see [Memory store](/memory-store)). Agents may read more context and use more tokens | Semantic recall through Mem0, checked against your live records |
+| Recall quality | Recency and keyword (SQLite FTS5, no model call), and by meaning with sqlite-vec when your agent supplies embeddings (the UI also embeds with a local model for duplicate checks once `cully embed setup` has run) (`cully mcp serve`, see [Memory store](/memory-store)). Agents may read more context and use more tokens | Semantic recall through Mem0, checked against your live records |
 | What you deploy | Nothing. `cully setup --local` registers `cully mcp serve` (stdio, SQLite) in your agents; `cully start` embeds the same service in the UI. No Docker, Postgres or Mem0 | The MCP service, the Cully service, PostgreSQL and Mem0 |
 | Who it is for | One person on a single machine | One person on multiple VMs and a laptop; an authenticated deployment can also isolate each contributor’s private notes |
 | Effort | Lowest: install and set up | Higher: deploy and operate the services once |

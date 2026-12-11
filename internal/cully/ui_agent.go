@@ -179,6 +179,7 @@ type uiManager struct {
 	mineRes []uiRepeat     // what it found, shared by agent and background-job proposals
 	bg      sync.WaitGroup // background work that writes to the database after a task ends
 	voice   uiVoice        // speech to text for the page's microphone button
+	embed   uiEmbed        // local embeddings for semantic duplicate checks
 	cfg     uiConfig
 	repos   []string
 	// launchAgents are the harnesses Cully was started with (`cully ui --agent codex`): the ones the owner works

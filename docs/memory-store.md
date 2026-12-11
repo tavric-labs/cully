@@ -123,8 +123,28 @@ The tools marked hosted-only answer a clear "needs the hosted Cully service" err
 
 ## Embeddings
 
-Cully never runs an embedding model. The coding agent that calls the tool makes the vector and passes it as `embedding` (a list of up to 4096 numbers) on `cully_log`, and on `cully_search` or `cully_recall` for the query. Rules:
+The service itself never runs an embedding model. A vector comes from the caller: a coding agent that passes `embedding` (a list of up to 4096 numbers) on `cully_log`, and on `cully_search` or `cully_recall` for the query, or, in Local mode, the Cully UI's own model (see below). Rules:
 
-- Use one model for the whole database. The first vector fixes the size; a vector of another size is refused with a message naming both sizes.
+- Use one model for the whole database. The first vector fixes the size; a vector of another size is refused with a message naming both sizes. `embedding_model` names the model that made a vector and is kept with it (in `embeddings`); a vector from a different named model is refused with a conflict until the index is cleared.
 - `cully_recall` with an `embedding` ranks by meaning (nearest neighbours inside your own records). Without one, or before anything is embedded, it falls back to FTS5 text search, so the same call always works.
 - Deleting a record deletes its vector. The hosted service ignores `embedding`; Mem0 indexes the text itself.
+
+## Semantic duplicate checks in Local mode
+
+In Local mode `cully ui` can compare texts by meaning. The model is `BAAI/bge-small-en-v1.5` (384 dimensions, 512 tokens), run by fastembed in a private Python environment under `~/.claude/cully-logs/embed` (set up once, with one worker that stops after ten idle minutes, the same pattern as voice input). It adds no Go dependency. Set `CULLY_EMBED_MODEL=all-MiniLM-L6-v2` to use the smaller model instead; each model needs its own setup and has its own thresholds.
+
+```
+cully embed setup                  # one time: Python environment, fastembed, the model (about 100 MB)
+cully embed status                 # model, whether it is set up, the thresholds in use
+cully embed calibrate [--pairs F] [--save]
+```
+
+What uses it:
+
+- **Capture.** The UI sends each captured record's vector with its text. When a new key is created, the store reports existing active records of the same owner that score at or above the related threshold in `candidates` (`id`, `key`, `score`, `verdict` duplicate or related, `locked`). By default it only reports: both records are kept and the finding is shown for you to decide. A caller can ask for `on_duplicate: "merge"`, which rewrites the best candidate instead of adding a record, but only when that candidate scores as a duplicate, has the same kind, is not locked and was not hand-edited; otherwise it is reported, never merged.
+- **The proposal gate.** An agent or job proposal is compared with every existing agent, job, rule, skill and earlier proposal by word overlap (as before) and by meaning. Either can hold it back, and the reason says which decided: "by wording", "by meaning" or both, with the model name.
+- **Backfill and model changes.** A background pass embeds records that have no vector from the current model for their current text. sqlite-vec fixes the dimension when the table is first created, so a change of model is handled explicitly: Cully notices that the index holds another model's vectors, clears the vector index (records are untouched) and embeds everything again. Vectors an agent supplied without naming a model are never replaced.
+
+**Thresholds** are kept with the model name, because scores from two models are not comparable. The starting values are guesses, not measurements: merge 0.90 and related 0.78 for bge-small, 0.85 and 0.65 for MiniLM. `cully embed calibrate` scores a labelled set of pairs (36 shipped; your own with `--pairs`, a JSON list of `{a, b, label}` with label `duplicate`, `related` or `distinct`), picks the lowest merge cut with at least 0.95 precision and the related cut with the best F1, and `--save` keeps them for that model. Its precision and recall are measured on the pairs the cuts came from, so they are optimistic. The real model's quality on this project's text has **not** been measured by the tests, which use a deterministic fake embedder and never download a model.
+
+**Not set up, or MCP mode.** Without the model every check falls back to word overlap and says so ("by wording only; the embedding model is not set up"). In MCP mode Mem0 owns embeddings: the UI embeds nothing and the checks use word overlap.

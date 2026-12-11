@@ -62,6 +62,109 @@ type CaptureInput struct {
 	Project string `json:"project,omitempty"`
 	// Fingerprint identifies the source the record was derived from (for example a file hash); optional.
 	Fingerprint string `json:"fingerprint,omitempty"`
+	// Semantic duplicate check (the self-hosted store, with Embedding and EmbeddingModel set). When a new key is
+	// created, existing active records of the same owner whose meaning scores at or above RelatedAt are reported
+	// in Result.Candidates. With OnDuplicate "merge", a candidate at or above MergeAt that is not locked, was not
+	// hand-edited and has the same kind is rewritten instead of adding a second record. The default "report"
+	// never merges. The thresholds belong to the model that made the vectors; the caller supplies them.
+	OnDuplicate string  `json:"on_duplicate,omitempty"`
+	MergeAt     float64 `json:"merge_at,omitempty"`
+	RelatedAt   float64 `json:"related_at,omitempty"`
+}
+
+// Candidate is an existing record that a capture resembles by meaning.
+type Candidate struct {
+	ID      string  `json:"id"`
+	Key     string  `json:"key,omitempty"`
+	Summary string  `json:"summary"`
+	Score   float64 `json:"score"`   // cosine similarity
+	Verdict string  `json:"verdict"` // duplicate (at or above MergeAt) or related
+	Locked  bool    `json:"locked,omitempty"`
+	Merged  bool    `json:"merged,omitempty"` // the capture was written into this record
+}
+
+// Duplicate handling modes for CaptureInput.OnDuplicate.
+const (
+	OnDuplicateReport = "report"
+	OnDuplicateMerge  = "merge"
+)
+
+func validateEmbeddingModel(v *LogInput) error {
+	v.EmbeddingModel = strings.TrimSpace(v.EmbeddingModel)
+	if len(v.EmbeddingModel) > 120 || strings.ContainsAny(v.EmbeddingModel, "\x00\n\r") {
+		return fmt.Errorf("%w: embedding_model holds at most 120 characters on one line", ErrInvalid)
+	}
+	if v.EmbeddingModel != "" && len(v.Embedding) == 0 {
+		return fmt.Errorf("%w: embedding_model needs an embedding", ErrInvalid)
+	}
+	return nil
+}
+
+func validateDedupe(c *CaptureInput) error {
+	if err := enum("on_duplicate", &c.OnDuplicate, []string{OnDuplicateReport, OnDuplicateMerge}); err != nil {
+		return err
+	}
+	if c.MergeAt == 0 && c.RelatedAt == 0 && c.OnDuplicate == "" {
+		return nil
+	}
+	if len(c.Embedding) == 0 {
+		return fmt.Errorf("%w: a duplicate check needs an embedding", ErrInvalid)
+	}
+	if !(c.RelatedAt > 0 && c.RelatedAt < c.MergeAt && c.MergeAt <= 1) {
+		return fmt.Errorf("%w: set related_at and merge_at with 0 < related_at < merge_at <= 1", ErrInvalid)
+	}
+	return nil
+}
+
+// EmbedText is the text a record is embedded by: its summary and the lines that say what happened and why,
+// clipped so a very long record does not exceed the model's window.
+func EmbedText(summary string, approach, outcome, issue, learning, nextSteps *string) string {
+	parts := []string{summary}
+	for _, p := range []*string{approach, outcome, issue, learning, nextSteps} {
+		if p != nil && *p != "" {
+			parts = append(parts, *p)
+		}
+	}
+	t := strings.Join(parts, " ")
+	if r := []rune(t); len(r) > 1500 {
+		t = string(r[:1500])
+	}
+	return t
+}
+
+// VectorState says what the self-hosted store's vector index holds.
+type VectorState struct {
+	Model   string `json:"model"` // "" when empty, "caller" for vectors saved without a model name
+	Dims    int    `json:"dims"`
+	Vectors int    `json:"vectors"`
+}
+
+// Unembedded is a record whose vector is missing or was made from older text or another model.
+type Unembedded struct {
+	ID   string
+	Text string
+}
+
+// Neighbor is a record found by meaning.
+type Neighbor struct {
+	ID      string
+	Key     string
+	Summary string
+	Score   float64 // cosine similarity, for unit-length vectors
+	Locked  bool
+	Source  string
+	Kind    string
+}
+
+// VectorAdmin is what an embedding worker needs from the self-hosted store: the state of the index, a way to
+// start over after a model change (sqlite-vec fixes the dimension at first use), the records still to embed, and
+// a nearest-neighbour search. The hosted store does not implement it: Mem0 owns embeddings there.
+type VectorAdmin interface {
+	VectorState(ctx context.Context) (VectorState, error)
+	ResetVectors(ctx context.Context) error
+	Unembedded(ctx context.Context, owner, model string, limit int) ([]Unembedded, error)
+	SetVector(ctx context.Context, owner, id, model string, v []float32) error
+	Nearest(ctx context.Context, owner string, v []float32, k int) ([]Neighbor, error)
 }
 
 // Capture outcomes.
@@ -70,6 +173,7 @@ const (
 	CaptureUpdated   = "updated"
 	CaptureUnchanged = "unchanged"
 	CaptureLocked    = "locked"
+	CaptureMerged    = "merged" // written into an existing, semantically matching record
 )
 
 // Capabilities says what the connected memory backend can do, so a client can pick an honest strategy.

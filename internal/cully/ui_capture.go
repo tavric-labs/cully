@@ -124,7 +124,7 @@ func (s *uiServer) capturePost(w http.ResponseWriter, r *http.Request) {
 // uiCaptureState is what the page shows: the setting and how many records have been captured.
 func uiCaptureState() map[string]any {
 	n := len(uiDB().all("capture"))
-	return map[string]any{"settings": uiCaptureSettingsGet(), "captured": n, "hosted": embeddedMemory() == nil}
+	return map[string]any{"settings": uiCaptureSettingsGet(), "captured": n, "hosted": embeddedMemory() == nil, "duplicates": len(uiDB().all("capture_dupes"))}
 }
 
 // A record kept to know what was captured and from what, so an unchanged source is not even sent. The key
@@ -197,7 +197,13 @@ func (m *uiManager) capture(folder string, in memory.CaptureInput) (result strin
 	if err != nil || !m.outboundOK(string(args)) {
 		return uiCapSkipped
 	}
-	if !m.captureCall(string(args)) {
+	// Local mode with the model set up: send the record's vector too, so the store can report records that
+	// say the same thing under another key. The text was checked above; a vector holds no text.
+	if m.captureEmbed(&in) {
+		if !m.captureSemantic(in) {
+			return m.captureFailure()
+		}
+	} else if !m.captureCall(string(args)) {
 		return m.captureFailure()
 	}
 	uiDB().put("capture", id, uiCaptureLedger{FP: in.Fingerprint, At: time.Now().UTC()})
