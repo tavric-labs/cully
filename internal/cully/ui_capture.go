@@ -163,21 +163,16 @@ func (m *uiManager) captureText(s string, n int) *string {
 	return &s
 }
 
-// capture records one item by key. folder is where the item belongs, for the opt-out list. Every text field is
-// redacted here, so no caller can forget. It never returns an error and never panics out to the worker.
-func (m *uiManager) capture(folder string, in memory.CaptureInput) (result string) {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Printf("cully: memory capture stopped on an internal error")
-			result = uiCapFailed
-		}
-	}()
+// capturePrepare redacts and fingerprints one capture without sending it. result is uiCapSkipped when it must
+// not be written (paused, opted out, nothing left after redaction), uiCapUnchanged when the ledger already holds
+// this fingerprint, and "" when it should be sent. id is the ledger key. A dry run uses it to say what a run would do.
+func (m *uiManager) capturePrepare(folder string, in memory.CaptureInput) (out memory.CaptureInput, id, result string) {
 	if in.Key == "" || !uiCaptureAllowed(folder) {
-		return uiCapSkipped
+		return in, "", uiCapSkipped
 	}
 	in.Summary = m.cleanOut(in.Summary, 700)
 	if in.Summary == "" {
-		return uiCapSkipped
+		return in, "", uiCapSkipped
 	}
 	in.Approach = m.redactPtr(in.Approach, 300)
 	in.Outcome = m.redactPtr(in.Outcome, 300)
@@ -188,10 +183,26 @@ func (m *uiManager) capture(folder string, in memory.CaptureInput) (result strin
 	sum := sha256.Sum256([]byte(strings.Join([]string{in.Hash(), in.Kind, in.Status, in.Area, in.Project, in.EntryType}, "\x1f")))
 	in.Fingerprint = hex.EncodeToString(sum[:16])
 
-	id := uiCaptureLedgerID(in.Key)
+	id = uiCaptureLedgerID(in.Key)
 	var led uiCaptureLedger
 	if uiDB().get("capture", id, &led) && led.FP == in.Fingerprint {
-		return uiCapUnchanged
+		return in, id, uiCapUnchanged
+	}
+	return in, id, ""
+}
+
+// capture records one item by key. folder is where the item belongs, for the opt-out list. Every text field is
+// redacted here, so no caller can forget. It never returns an error and never panics out to the worker.
+func (m *uiManager) capture(folder string, in memory.CaptureInput) (result string) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("cully: memory capture stopped on an internal error")
+			result = uiCapFailed
+		}
+	}()
+	in, id, result := m.capturePrepare(folder, in)
+	if result != "" {
+		return result
 	}
 	args, err := json.Marshal(in)
 	if err != nil || !m.outboundOK(string(args)) {
@@ -270,6 +281,11 @@ func uiCaptureBatch() int {
 // captureSession records what the analysis of one session found: its goal, how it ended, what went wrong and
 // what it taught. Only the analysis is used, never the conversation.
 func (m *uiManager) captureSession(s uiIndexed) string {
+	return m.capture(s.Cwd, m.sessionCapture(s))
+}
+
+// sessionCapture builds the capture of one analysed session; nothing is sent or redacted yet.
+func (m *uiManager) sessionCapture(s uiIndexed) memory.CaptureInput {
 	goal := firstNonEmpty(s.Task, s.Title)
 	var b strings.Builder
 	b.WriteString(uiHarnessName(s.Agent) + " session in " + m.cleanOut(s.Name, 60) + ": " + m.cleanOut(firstNonEmpty(s.Title, s.Task), 100) + ".")
@@ -307,7 +323,7 @@ func (m *uiManager) captureSession(s uiIndexed) string {
 	if !assistantOK(in.Assistant) {
 		in.Assistant = "other"
 	}
-	return m.capture(s.Cwd, in)
+	return in
 }
 
 func assistantOK(a string) bool {

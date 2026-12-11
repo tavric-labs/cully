@@ -4864,6 +4864,7 @@
   const SETUP_DOCS = 'https://docs.cully.net/choose-a-mode';
     const SETUP_HARNESS = ['claude', 'codex', 'cursor'];
   const SU = { step: '', changing: false, state: null, interview: null, ans: {}, qi: 0, proposal: null, approved: null, sugg: null, mcpUrl: '', busy: '', err: '', added: [], capture: null };
+  window.CullyBackfill?.init({ h, api, toast, confirmDialog });
   window.CullySync?.init({ h, api, toast, icon, openAgentForm, goTask: (a) => { location.hash = '#/task/' + a.id; } });
   const suPost = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
 
@@ -4964,6 +4965,8 @@
       h('h3', {}, 'How your agents are connected'),
       h('ul', { class: 'su-list' }, ...agents),
       suCapture(),
+      window.CullyBackfill ? window.CullyBackfill.panel() : null, // Memory page: attach this same panel() where its sections are listed
+      window.CullyBackfill ? window.CullyBackfill.copyPanel() : null,
       SU.err ? h('div', { class: 'err' }, SU.err) : null);
   }
   // Automatic memory capture: on or paused, and folders that never capture. It changes only what Cully records on its own.

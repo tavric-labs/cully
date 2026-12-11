@@ -470,6 +470,7 @@ var workerTickerAllowList = map[string]struct {
 	"jobs.go":             {1, "daemon-jobs"},
 	"selfimprove.go":      {1, "daemon-self-eval"},
 	"ui_sessindex.go":     {1, "the page tick that drives every page worker through backgroundTick"},
+	"memory_cmd.go":       {1, "progress line of a backfill you started in the terminal (foreground, not background work)"},
 	"pane.go":             {1, "terminal frame redraw (interactive, not background work)"},
 	"ui_cursor_runner.go": {1, "polls a running Cursor task (a task you started, not background work)"},
 }

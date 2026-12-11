@@ -73,6 +73,21 @@ An unchanged source writes nothing, and a record you locked or edited by hand is
 
 **Setup, Your mode, Memory capture** turns capture on or pauses it, and lists folders that never capture (their subfolders too). It is on by default. The setting lives in `cully.db`, not in memory.
 
+## Backfill from past sessions
+
+Capture only sees sessions as they are analysed from now on. To bring in the sessions Cully analysed before that, run a backfill from **Setup, Your mode, Backfill memory from past sessions** or from the terminal:
+
+```
+cully memory backfill                 # dry run: counts, estimated tokens, what would be created or updated
+cully memory backfill --run --cap 200000
+```
+
+A backfill is a dry run first. It counts the analysed sessions, estimates the tokens and lists what would be created, updated or left unchanged, and writes nothing. A run then goes newest session first until it reaches the token cap (500,000 estimated tokens unless you set one), so recent work is captured before old work. It reads the analysis already stored in `cully.db` and never analyses a session itself, so it makes no new model call to read one; in Local mode the embedded service writes with no model call (the estimate counts the text written), and hosted each record is one short model call, which the estimate includes. It goes through the same path as automatic capture: text is redacted first, the capture pause and the folders left out are honoured, and each session goes in by its key `session/<id>`, so a record is updated in place and an unchanged one is skipped. That makes it resumable and safe to repeat: stop it at any time (Stop, or Ctrl+C in the terminal) and run it again to continue. Progress shows live on the page. The estimate is a guide, not a bill; the dry run lists records one by one so you can see what would be saved first.
+
+## Copy memory between modes
+
+Switching between Local and MCP mode does not move your records. **Setup, Your mode, Copy memory between modes** copies them across, in either direction, only after you preview it and confirm. Open it from a Cully started against your server (`cully ui --mcp-url URL`); from a Local-mode page it explains the steps instead, because the server is not reachable from there. Each record is captured by its key, so copying twice never makes a second record; a record with no key gets `legacy/` plus a hash of its text; a record that is locked or hand-edited on the other side is left alone; task and optimisation records are not copied; nothing is deleted on either side. Text still goes through the secret check, and the copy has the same token cap and Stop button. Reading from the server costs a few short model calls; writing to it costs one per record. The server is read newest first in pages of fifty by time, so more than fifty records made in the very same second cannot all be reached.
+
 ## Upgrade the private schema
 
 The hosted service requires schema version 11 (`cully-data migrate` applies every step in order; version 11 adds named agents). Back up the database before migrating; normal startup refuses an older schema. The steps below describe what the earlier versions changed.

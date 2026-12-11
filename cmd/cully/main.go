@@ -57,6 +57,7 @@ Usage:
   cully workflow [--skip]                Install starter dev-workflow-rules skill
   cully harness [--cwd DIR]               Audit instructions, guardrails, memory, skills and hooks
   cully curator [--once]                  Keep sessions named and tasks titled in the background, with no browser open
+  cully memory backfill [--run] [--cap N] Capture memory from past analysed sessions (dry run unless --run)
   cully status [directory]                Show session and agent status
   cully rescue [--cwd DIR] [--agent claude|codex|cursor] [--no-ai]
                                           Diagnose a stuck session from recorded evidence
@@ -227,6 +228,8 @@ func run(args []string) error {
 		return cully.RunUI(os.Stdout, args[1:])
 	case "curator":
 		return cully.RunCurator(os.Stdout, args[1:])
+	case "memory":
+		return cully.RunMemory(os.Stdout, os.Stdin, args[1:])
 	case "timeline":
 		return cully.RunTimeline(os.Stdout, args[1:])
 	case "replay":
