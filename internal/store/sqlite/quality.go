@@ -19,6 +19,9 @@ func (s *Store) Capabilities() memory.Capabilities {
 	c := memory.Capabilities{Backend: "sqlite", Upsert: true, FullText: true, Semantic: "none", Embedder: "none"}
 	if s.dim > 0 {
 		c.Semantic, c.Embedder = "vector", "caller"
+		if m := s.vecModel(context.Background(), s.db); m != "" && m != "caller" {
+			c.Embedder = m
+		}
 	}
 	return c
 }
@@ -77,7 +80,7 @@ dedupe_key,kind,area,project,status,source,locked,rev,text_hash,supersedes_id) V
 	}
 	if len(v.Embedding) > 0 {
 		rowid, _ := res.LastInsertId()
-		if err := s.storeVector(ctx, tx, owner, rowid, id, v.Embedding, hash); err != nil {
+		if err := s.storeVector(ctx, tx, owner, rowid, id, v.EmbeddingModel, v.Embedding, hash); err != nil {
 			return "", err
 		}
 	}
@@ -103,16 +106,23 @@ func (s *Store) setRefs(ctx context.Context, tx *sql.Tx, id string, refs []strin
 }
 
 // storeVector replaces the record's vector and notes its provenance.
-func (s *Store) storeVector(ctx context.Context, tx *sql.Tx, owner string, rowid int64, id string, v []float32, hash string) error {
+func (s *Store) storeVector(ctx context.Context, tx *sql.Tx, owner string, rowid int64, id, model string, v []float32, hash string) error {
+	if model == "" {
+		model = "caller"
+	}
 	if s.dim > 0 {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
 			return err
 		}
 	}
-	if err := s.putVector(ctx, tx, owner, rowid, v); err != nil {
+	if err := s.putVector(ctx, tx, owner, rowid, model, v); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO embeddings(entry_id,model,dims,text_hash,created_at) VALUES(?,'caller',?,?,?) ON CONFLICT(entry_id,model) DO UPDATE SET dims=excluded.dims, text_hash=excluded.text_hash, created_at=excluded.created_at`, id, len(v), hash, now())
+	// One vector per record, so the provenance row is that vector's: any note of another model is stale.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE entry_id=? AND model<>?`, id, model); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO embeddings(entry_id,model,dims,text_hash,created_at) VALUES(?,?,?,?,?) ON CONFLICT(entry_id,model) DO UPDATE SET dims=excluded.dims, text_hash=excluded.text_hash, created_at=excluded.created_at`, id, model, len(v), nullIf(hash), now())
 	return err
 }
 
@@ -130,8 +140,21 @@ func (s *Store) capture(ctx context.Context, owner string, c *memory.CaptureInpu
 	var rowid int64
 	err = tx.QueryRowContext(ctx, `SELECT rowid, id, rev, text_hash, locked, source FROM entries WHERE owner=? AND dedupe_key=? AND status='active'`, owner, v.Key).Scan(&rowid, &id, &rev, &oldHash, &locked, &src)
 	outcome := memory.CaptureCreated
+	var cands []memory.Candidate
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
+		var near []near
+		if cands, near, err = s.similar(ctx, tx, owner, c); err != nil {
+			return memory.Result{}, err
+		}
+		if t := mergeTarget(c, near); t != nil {
+			cands[t.idx].Merged = true
+			id.String = t.id
+			if outcome, err = s.mergeInto(ctx, tx, owner, t.id, v, hash); err != nil {
+				return memory.Result{}, err
+			}
+			break
+		}
 		nid, err := s.insertEntry(ctx, tx, owner, v, "session", hash)
 		if err != nil {
 			return memory.Result{}, err
@@ -145,34 +168,113 @@ func (s *Store) capture(ctx context.Context, owner string, c *memory.CaptureInpu
 		outcome = memory.CaptureUnchanged
 	default:
 		outcome = memory.CaptureUpdated
-		kind := v.Kind
-		if kind == "" {
-			kind = memory.KindFor(v.EntryType)
-		}
-		stamp := now()
-		if _, err := tx.ExecContext(ctx, `UPDATE entries SET summary=?,approach=?,outcome=?,issue=?,learning=?,next_steps=?,entry_type=?,kind=?,area=?,project=?,rev=rev+1,text_hash=?,source='session',verified_at=?,updated_at=? WHERE id=?`,
-			v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps, v.EntryType, kind, nullIf(v.Area), nullIf(v.Project), hash, stamp, stamp, id.String); err != nil {
+		if err := s.rewrite(ctx, tx, owner, rowid, id.String, rev, v, hash); err != nil {
 			return memory.Result{}, err
-		}
-		if err := s.writeRevision(ctx, tx, id.String, rev+1, v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps, hash, "session"); err != nil {
-			return memory.Result{}, err
-		}
-		if v.Refs != nil {
-			if err := s.setRefs(ctx, tx, id.String, v.Refs); err != nil {
-				return memory.Result{}, err
-			}
-		}
-		if len(v.Embedding) > 0 {
-			if err := s.storeVector(ctx, tx, owner, rowid, id.String, v.Embedding, hash); err != nil {
-				return memory.Result{}, err
-			}
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return memory.Result{}, err
 	}
 	e, err := s.one(ctx, owner, id.String)
-	return memory.Result{Entry: e, Outcome: outcome}, err
+	return memory.Result{Entry: e, Outcome: outcome, Candidates: cands}, err
+}
+
+// rewrite replaces the text of an existing record with a capture's, as the next revision.
+func (s *Store) rewrite(ctx context.Context, tx *sql.Tx, owner string, rowid int64, id string, rev int, v *memory.LogInput, hash string) error {
+	kind := v.Kind
+	if kind == "" {
+		kind = memory.KindFor(v.EntryType)
+	}
+	stamp := now()
+	if _, err := tx.ExecContext(ctx, `UPDATE entries SET summary=?,approach=?,outcome=?,issue=?,learning=?,next_steps=?,entry_type=?,kind=?,area=?,project=?,rev=rev+1,text_hash=?,source='session',verified_at=?,updated_at=? WHERE id=?`,
+		v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps, v.EntryType, kind, nullIf(v.Area), nullIf(v.Project), hash, stamp, stamp, id); err != nil {
+		return err
+	}
+	if err := s.writeRevision(ctx, tx, id, rev+1, v.Summary, v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps, hash, "session"); err != nil {
+		return err
+	}
+	if v.Refs != nil {
+		if err := s.setRefs(ctx, tx, id, v.Refs); err != nil {
+			return err
+		}
+	}
+	if len(v.Embedding) > 0 {
+		return s.storeVector(ctx, tx, owner, rowid, id, v.EmbeddingModel, v.Embedding, hash)
+	}
+	return nil
+}
+
+// near is an internal candidate with what the merge rule needs.
+type near struct {
+	memory.Candidate
+	source, kind string
+}
+
+// similar finds the owner's active records that this capture resembles by meaning. It reports candidates only
+// when the caller asked for a duplicate check (an embedding plus thresholds) and the index has vectors.
+func (s *Store) similar(ctx context.Context, tx *sql.Tx, owner string, c *memory.CaptureInput) ([]memory.Candidate, []near, error) {
+	if len(c.Embedding) == 0 || c.RelatedAt <= 0 || s.dim == 0 || len(c.Embedding) != s.dim {
+		return nil, nil, nil
+	}
+	ns, err := s.neighbors(ctx, tx, owner, c.Embedding, 8)
+	if err != nil {
+		return nil, nil, err
+	}
+	var cands []memory.Candidate
+	var out []near
+	for _, n := range ns {
+		if n.Key == c.Key || n.Score < c.RelatedAt || len(cands) >= 5 {
+			continue
+		}
+		verdict := "related"
+		if n.Score >= c.MergeAt {
+			verdict = "duplicate"
+		}
+		cand := memory.Candidate{ID: n.ID, Key: n.Key, Summary: n.Summary, Score: float64(int(n.Score*1000+0.5)) / 1000, Verdict: verdict, Locked: n.Locked}
+		cands = append(cands, cand)
+		out = append(out, near{Candidate: cand, source: n.Source, kind: n.Kind})
+	}
+	return cands, out, nil
+}
+
+type mergeTargetRef struct {
+	id  string
+	idx int
+}
+
+// mergeTarget picks the record a capture may be written into: only on request, only the best candidate, only
+// when it scores as a duplicate, is not locked, was not hand-edited and has the same kind. Anything else is
+// reported, never merged.
+func mergeTarget(c *memory.CaptureInput, ns []near) *mergeTargetRef {
+	if c.OnDuplicate != memory.OnDuplicateMerge || len(ns) == 0 {
+		return nil
+	}
+	n := ns[0]
+	kind := c.Kind
+	if kind == "" {
+		kind = memory.KindFor(c.EntryType)
+	}
+	if n.Verdict != "duplicate" || n.Locked || n.source == "user" || n.kind != kind {
+		return nil
+	}
+	return &mergeTargetRef{id: n.ID, idx: 0}
+}
+
+// mergeInto writes a capture into an existing record that matched it by meaning.
+func (s *Store) mergeInto(ctx context.Context, tx *sql.Tx, owner, id string, v *memory.LogInput, hash string) (string, error) {
+	var rowid int64
+	var rev int
+	var old sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT rowid, rev, text_hash FROM entries WHERE owner=? AND id=?`, owner, id).Scan(&rowid, &rev, &old); err != nil {
+		return "", err
+	}
+	if old.String == hash {
+		return memory.CaptureUnchanged, nil
+	}
+	if err := s.rewrite(ctx, tx, owner, rowid, id, rev, v, hash); err != nil {
+		return "", err
+	}
+	return memory.CaptureMerged, nil
 }
 
 // afterUpdate records the edit as a new revision. A hand edit marks the record user-edited so capture leaves it alone.
@@ -192,7 +294,8 @@ func (s *Store) afterUpdate(ctx context.Context, tx *sql.Tx, owner, id string) e
 
 // dryRun reports what a log or capture would do, without writing. A capture follows the capture rules for an
 // existing key; a new record whose text matches an active record is a duplicate candidate.
-func (s *Store) dryRun(ctx context.Context, owner string, v *memory.LogInput, hash string, capture bool) (memory.Result, error) {
+func (s *Store) dryRun(ctx context.Context, owner string, v *memory.LogInput, hash string, c *memory.CaptureInput) (memory.Result, error) {
+	capture := c != nil
 	out := memory.Result{DryRun: true, Outcome: memory.CaptureCreated}
 	if v.Key != "" {
 		var id string
@@ -215,6 +318,26 @@ func (s *Store) dryRun(ctx context.Context, owner string, v *memory.LogInput, ha
 			}
 			return out, err
 		case !errors.Is(err, sql.ErrNoRows):
+			return out, err
+		}
+	}
+	if capture {
+		// A new key whose meaning matches an existing record: say what a real capture would do with it (report the
+		// candidates, or merge into the best one when the caller asked for that), writing nothing.
+		tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			return out, err
+		}
+		cands, nears, err := s.similar(ctx, tx, owner, c)
+		tx.Rollback() // release the connection before the next query: the pool may hold only one
+		if err != nil {
+			return out, err
+		}
+		out.Candidates = cands
+		if t := mergeTarget(c, nears); t != nil {
+			out.Candidates[t.idx].Merged = true
+			out.Outcome = memory.CaptureMerged
+			out.Entry, err = s.one(ctx, owner, t.id)
 			return out, err
 		}
 	}

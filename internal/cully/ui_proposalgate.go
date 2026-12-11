@@ -1,11 +1,16 @@
 package cully
 
 import (
+	"context"
 	"encoding/json"
+	"math"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mcp-runtime/cully/internal/embed"
 )
 
 // The proposal gate. Cully's background worker reads analysed sessions and proposes agents. A worker that is
@@ -59,6 +64,10 @@ type uiGateMatch struct {
 	ID    string `json:"id,omitempty"`
 	Score int    `json:"score"` // percent
 	Why   string `json:"why,omitempty"`
+	// Method says what scored it: wording (word overlap), meaning (the embedding model), both, or name (the
+	// same name). Hold is true when that score alone is enough to hold the proposal back.
+	Method string `json:"method,omitempty"`
+	Hold   bool   `json:"-"`
 }
 
 // uiGateEV is the expected value of an agent: how often it would run, what a run costs, and whether that
@@ -79,6 +88,10 @@ type uiGateInfo struct {
 	Similar []uiGateMatch `json:"similar,omitempty"` // close but not close enough to hold it back
 	EV      *uiGateEV     `json:"ev,omitempty"`
 	Kill    string        `json:"kill,omitempty"` // when to pause or archive it
+	// Method is how the duplicate check ran: "wording and meaning" or "wording only". Note says why the meaning
+	// check did not run, when it did not.
+	Method string `json:"method,omitempty"`
+	Note   string `json:"note,omitempty"`
 }
 
 type uiGateVerdict struct {
@@ -103,6 +116,8 @@ type uiCatItem struct {
 // uiGateCtx is everything the gate looks at besides the proposal itself.
 type uiGateCtx struct {
 	Items   []uiCatItem
+	Sem     *uiSemantic // the meaning check; nil when the model is not set up, with SemNote saying why
+	SemNote string
 	Agents  []uiIdentity
 	Pending int
 	Now     time.Time
@@ -187,22 +202,87 @@ func uiGateReopened(ev []uiEvidence, it uiCatItem, now time.Time) bool {
 
 // uiGateMatches lists the catalog items a proposal resembles, closest first.
 func uiGateMatches(f uiAgentSuggestion, ctx uiGateCtx) []uiGateMatch {
+	ms, _ := uiGateMatchesNote(f, ctx)
+	return ms
+}
+
+// uiGateMatchesNote is uiGateMatches plus a note when the meaning check could not run. Each item is scored by
+// word overlap (uiTextSim) and, when the model is set up, by the cosine similarity of the embeddings. Either
+// score can hold a proposal: wording at uiGate.Block, meaning at the model's merge threshold. A meaning score
+// at the model's related threshold, or a wording score at uiGate.Warn, is shown on the card but does not hold.
+func uiGateMatchesNote(f uiAgentSuggestion, ctx uiGateCtx) ([]uiGateMatch, string) {
 	text := uiAgentText(f.Name, f.Role, f.Instructions)
-	var out []uiGateMatch
-	for _, it := range ctx.Items {
+	note := ctx.SemNote
+	var cands []embed.Candidate
+	var idx []int
+	for i, it := range ctx.Items {
 		if it.ID != "" && it.ID == f.Replaces {
 			continue // the agent it would change is not a duplicate of itself
 		}
-		sc := uiTextSim(text, it.Text)
-		if strings.EqualFold(strings.TrimSpace(f.Name), strings.TrimSpace(it.Name)) {
-			sc = 1
+		cands, idx = append(cands, embed.Candidate{ID: strconv.Itoa(i), Text: it.Text}), append(idx, i)
+	}
+	sem := map[int]float64{}
+	if ctx.Sem != nil && len(cands) > 0 {
+		cx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ms, err := ctx.Sem.Matcher.Rank(cx, text, cands, -1)
+		cancel()
+		if err != nil {
+			note = "the meaning check failed (" + uiClipWords(err.Error(), 80) + "), so this check is by wording only"
 		}
-		if sc >= uiGate.Warn {
-			out = append(out, uiGateMatch{Kind: it.Kind, Name: it.Name, ID: it.ID, Score: int(sc*100 + 0.5)})
+		for _, m := range ms {
+			n, _ := strconv.Atoi(m.ID)
+			sem[n] = m.Score
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
-	return out
+	var out []uiGateMatch
+	for _, i := range idx {
+		it := ctx.Items[i]
+		lx := uiTextSim(text, it.Text)
+		sm, haveSem := sem[i]
+		mt := uiGateMatch{Kind: it.Kind, Name: it.Name, ID: it.ID}
+		lexHold, semHold := int(lx*100+0.5) >= int(uiGate.Block*100), haveSem && sm >= ctx.Sem.Th.Merge
+		switch {
+		case strings.EqualFold(strings.TrimSpace(f.Name), strings.TrimSpace(it.Name)):
+			mt.Score, mt.Method, mt.Hold = 100, "name", true
+		case lexHold && semHold:
+			mt.Score, mt.Method, mt.Hold = int(math.Max(lx, sm)*100+0.5), "both", true
+		case semHold:
+			mt.Score, mt.Method, mt.Hold = int(sm*100+0.5), "meaning", true
+		case lexHold:
+			mt.Score, mt.Method, mt.Hold = int(lx*100+0.5), "wording", true
+		case haveSem && sm >= ctx.Sem.Th.Related && sm >= lx:
+			mt.Score, mt.Method = int(sm*100+0.5), "meaning"
+		case lx >= uiGate.Warn:
+			mt.Score, mt.Method = int(lx*100+0.5), "wording"
+		default:
+			continue
+		}
+		out = append(out, mt)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Hold != out[j].Hold {
+			return out[i].Hold
+		}
+		return out[i].Score > out[j].Score
+	})
+	return out, note
+}
+
+// uiGateWhat names how a match was scored, for the line shown to the user.
+func uiGateWhat(mt uiGateMatch, ctx uiGateCtx) string {
+	switch mt.Method {
+	case "meaning", "both":
+		return uiItoa(mt.Score) + "% by meaning" + map[bool]string{true: " and wording", false: ""}[mt.Method == "both"] + ", " + ctx.Sem.Matcher.E.Model()
+	case "name":
+		return "the same name"
+	}
+	if ctx.Sem == nil {
+		if ctx.SemNote == "" {
+			return uiItoa(mt.Score) + "% by wording only"
+		}
+		return uiItoa(mt.Score) + "% by wording; " + ctx.SemNote
+	}
+	return uiItoa(mt.Score) + "% by wording"
 }
 
 func uiGateItem(ctx uiGateCtx, kind, id string) (uiCatItem, bool) {
@@ -224,9 +304,17 @@ func uiGateProposal(f uiAgentSuggestion, rep uiRepeat, ctx uiGateCtx) uiGateVerd
 	if uiVagueRole(f) {
 		return uiGateVerdict{Hold: true, Code: gateVague, Reason: "The role is too vague to judge by (\"" + uiClipWords(f.Role, 80) + "\"). An agent needs one clear job it can be checked against."}
 	}
-	for _, mt := range uiGateMatches(f, ctx) {
+	matches, note := uiGateMatchesNote(f, ctx)
+	if note != "" {
+		ctx.Sem, ctx.SemNote = nil, note // the meaning check did not run: every line below says so
+	}
+	v.Info.Method = "wording and meaning"
+	if ctx.Sem == nil {
+		v.Info.Method, v.Info.Note = "wording only", note
+	}
+	for _, mt := range matches {
 		mt := mt
-		if mt.Score >= int(uiGate.Block*100) {
+		if mt.Hold {
 			it, _ := uiGateItem(ctx, mt.Kind, mt.ID)
 			if mt.Kind == "dismissed" && uiGateReopened(f.Evidence, it, ctx.Now) {
 				mt.Why = "You dismissed something similar " + uiAgo(ctx.Now, it.Decided) + "; there is new evidence since."
@@ -234,13 +322,14 @@ func uiGateProposal(f uiAgentSuggestion, rep uiRepeat, ctx uiGateCtx) uiGateVerd
 				continue
 			}
 			v.Hold, v.Code, v.Match = true, gateDuplicate, &mt
+			what := uiGateWhat(mt, ctx)
 			switch mt.Kind {
 			case "dismissed":
-				v.Code, v.Reason = gateDismissed, "Similar to "+mt.Name+" (dismissed "+uiAgo(ctx.Now, it.Decided)+", "+uiItoa(mt.Score)+"%). It rests for "+uiItoa(uiGate.CooldownDays)+" days unless "+uiItoa(uiGate.NewEvidence)+" new sessions show it again."
+				v.Code, v.Reason = gateDismissed, "Similar to "+mt.Name+" (dismissed "+uiAgo(ctx.Now, it.Decided)+", "+what+"). It rests for "+uiItoa(uiGate.CooldownDays)+" days unless "+uiItoa(uiGate.NewEvidence)+" new sessions show it again."
 			case "proposal":
-				v.Reason = "Similar to " + mt.Name + ", already waiting for your answer (" + uiItoa(mt.Score) + "%)."
+				v.Reason = "Similar to " + mt.Name + ", already waiting for your answer (" + what + ")."
 			default:
-				v.Reason = "Similar to " + mt.Kind + " " + mt.Name + " (" + uiItoa(mt.Score) + "%), so a new agent would repeat it."
+				v.Reason = "Similar to " + mt.Kind + " " + mt.Name + " (" + what + "), so a new agent would repeat it."
 			}
 			return v
 		}
@@ -471,6 +560,7 @@ func uiEstimateValue(f uiAgentSuggestion, rep uiRepeat, ctx uiGateCtx) uiGateEV 
 // proposal made so far.
 func (m *uiManager) gateCatalog() uiGateCtx {
 	ctx := uiGateCtx{Now: time.Now()}
+	ctx.Sem, ctx.SemNote = m.embed.semantic()
 	ctx.Agents = m.identityAll() // a hidden folder must not hide an agent from the duplicate check
 	for _, a := range ctx.Agents {
 		ctx.Items = append(ctx.Items, uiCatItem{Kind: "agent", ID: a.ID, Name: a.Name, Text: uiAgentText(a.Name, a.Role, a.Instructions), Folder: a.Folder})

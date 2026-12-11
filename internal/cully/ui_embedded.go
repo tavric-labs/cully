@@ -55,3 +55,27 @@ func uiEmbeddedToolCall(tool, argsJSON string) (ok bool, err error) {
 	defer cancel()
 	return true, call(ctx, tool, argsJSON)
 }
+
+// embeddedMemAPI is the in-process service as the embedding worker and capture path use it: the whole request
+// call (so a capture's duplicate candidates come back) and the vector index's administration. It is derived from
+// the embedded service itself, so there is one way to reach the self-hosted store.
+type embeddedMemAPI struct {
+	Admin   memory.VectorAdmin
+	Execute func(context.Context, memory.Request) (memory.Result, error)
+}
+
+// embeddedAPI is the embedded service's request API; Admin and Execute are nil when there is no embedded service
+// (MCP mode) or when the store cannot administer vectors.
+func embeddedAPI() embeddedMemAPI {
+	svc := embeddedService()
+	if svc == nil {
+		return embeddedMemAPI{}
+	}
+	api := embeddedMemAPI{Execute: func(ctx context.Context, r memory.Request) (memory.Result, error) {
+		return svc.Execute(ctx, uiMemoryOwner(), r)
+	}}
+	if admin, ok := svc.Store.(memory.VectorAdmin); ok {
+		api.Admin = admin
+	}
+	return api
+}

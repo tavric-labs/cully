@@ -1,0 +1,182 @@
+[
+ {
+  "a": "Agent pr-reviewer: reviews open pull requests and reports risky changes.",
+  "b": "Agent pr-reviewer: reads open pull requests and reports the risky changes.",
+  "label": "duplicate"
+ },
+ {
+  "a": "Run go test with the race detector before every push.",
+  "b": "Before pushing, always run go test using the race detector.",
+  "label": "duplicate"
+ },
+ {
+  "a": "The nightly audit files issues only when every verifier agrees.",
+  "b": "Nightly audit only files an issue when all verifier agents agree.",
+  "label": "duplicate"
+ },
+ {
+  "a": "Session in cully: fixed the login redirect loop and added a regression test.",
+  "b": "Cully session: fixed the redirect loop at login and added a regression test.",
+  "label": "duplicate"
+ },
+ {
+  "a": "Never print secret values; list key names only.",
+  "b": "Do not print secrets; only list the key names.",
+  "label": "duplicate"
+ },
+ {
+  "a": "Agent dep-watcher: watches dependency updates and summarises security fixes.",
+  "b": "Agent dep-watcher: monitors dependency upgrades and summarises the security fixes.",
+  "label": "duplicate"
+ },
+ {
+  "a": "CHANGELOG needs an Unreleased entry on every pull request.",
+  "b": "Every pull request must add an entry under Unreleased in the CHANGELOG.",
+  "label": "duplicate"
+ },
+ {
+  "a": "The browser UI is desktop only; do not add mobile layouts.",
+  "b": "Desktop browsers only for the UI, no mobile layouts.",
+  "label": "duplicate"
+ },
+ {
+  "a": "sqlite-vec fixes the vector dimension the first time a vector is stored.",
+  "b": "The vector dimension in sqlite-vec is fixed when the first vector is stored.",
+  "label": "duplicate"
+ },
+ {
+  "a": "Task: migrate the memory schema to version two and verify old records.",
+  "b": "Task: move the memory schema to v2 and check that old records still load.",
+  "label": "duplicate"
+ },
+ {
+  "a": "Agent flaky-test-hunter: finds flaky tests in CI and lists the worst offenders.",
+  "b": "Agent flaky-test-hunter: detects flaky CI tests and reports the worst offenders.",
+  "label": "duplicate"
+ },
+ {
+  "a": "Commits never carry a Co-Authored-By trailer.",
+  "b": "Do not add a Co-Authored-By trailer to any commit.",
+  "label": "duplicate"
+ },
+ {
+  "a": "Agent pr-reviewer: reviews open pull requests and reports risky changes.",
+  "b": "Agent merge-queue: watches open pull requests and merges them once checks pass.",
+  "label": "related"
+ },
+ {
+  "a": "Run go test with the race detector before every push.",
+  "b": "Run gofmt and go vet before publishing a change.",
+  "label": "related"
+ },
+ {
+  "a": "The nightly audit files issues only when every verifier agrees.",
+  "b": "The nightly audit runs at three in the morning from the daemon job list.",
+  "label": "related"
+ },
+ {
+  "a": "Session in cully: fixed the login redirect loop.",
+  "b": "Session in cully: refactored the login form validation.",
+  "label": "related"
+ },
+ {
+  "a": "Never print secret values; list key names only.",
+  "b": "Credentials live in the config folder and are mapped by path and purpose.",
+  "label": "related"
+ },
+ {
+  "a": "Agent dep-watcher: watches dependency updates.",
+  "b": "Agent license-checker: checks dependency licences against the allowed list.",
+  "label": "related"
+ },
+ {
+  "a": "CHANGELOG needs an Unreleased entry on every pull request.",
+  "b": "Release notes are written when a version is tagged and moved out of Unreleased.",
+  "label": "related"
+ },
+ {
+  "a": "sqlite-vec fixes the vector dimension at first use.",
+  "b": "Postgres memory uses Mem0 for embeddings and semantic search.",
+  "label": "related"
+ },
+ {
+  "a": "Task: migrate the memory schema to version two.",
+  "b": "Task: add a key and a lock column to memory records.",
+  "label": "related"
+ },
+ {
+  "a": "Voice input runs faster-whisper in a private Python environment.",
+  "b": "Embeddings run fastembed in the same private Python environment.",
+  "label": "related"
+ },
+ {
+  "a": "Agent pr-reviewer: reviews open pull requests.",
+  "b": "The terminal uses Nerd Font glyphs installed by setup.",
+  "label": "distinct"
+ },
+ {
+  "a": "Run go test with the race detector before every push.",
+  "b": "Ghostty and Kitty are supported terminals on macOS and Linux.",
+  "label": "distinct"
+ },
+ {
+  "a": "The nightly audit files issues only when every verifier agrees.",
+  "b": "The website is built with npm run site:build after npm ci.",
+  "label": "distinct"
+ },
+ {
+  "a": "Session in cully: fixed the login redirect loop.",
+  "b": "Agent doc-writer: updates the README when the CLI flags change.",
+  "label": "distinct"
+ },
+ {
+  "a": "Never print secret values; list key names only.",
+  "b": "Wheel scrolling must work in the normal screen and the alternate screen.",
+  "label": "distinct"
+ },
+ {
+  "a": "sqlite-vec fixes the vector dimension at first use.",
+  "b": "The Cursor sandbox profile is staged but never loaded automatically.",
+  "label": "distinct"
+ },
+ {
+  "a": "CHANGELOG needs an Unreleased entry on every pull request.",
+  "b": "The advisor drawer shows the budget left for this session.",
+  "label": "distinct"
+ },
+ {
+  "a": "Task: migrate the memory schema to version two.",
+  "b": "Playwright drives the real browser controls with isolated state.",
+  "label": "distinct"
+ },
+ {
+  "a": "Commits never carry a Co-Authored-By trailer.",
+  "b": "The stock analyst logs every call and learns from past mistakes.",
+  "label": "distinct"
+ },
+ {
+  "a": "The browser UI is desktop only.",
+  "b": "Docker task servers run with the operator selected UID and GID.",
+  "label": "distinct"
+ },
+ {
+  "a": "Agent dep-watcher: watches dependency updates.",
+  "b": "Handoff notes list the next step and the open questions.",
+  "label": "distinct"
+ },
+ {
+  "a": "Voice input runs faster-whisper locally.",
+  "b": "Branches are named component slash feature name.",
+  "label": "distinct"
+ },
+ {
+  "a": "Agent flaky-test-hunter: finds flaky tests in CI.",
+  "b": "The HTTPS ingress terminates TLS and proxies to loopback.",
+  "label": "distinct"
+ },
+ {
+  "a": "Capture upserts a record by its stable key.",
+  "b": "Mouse selection in the sidebar copies the highlighted words.",
+  "label": "distinct"
+ }
+]

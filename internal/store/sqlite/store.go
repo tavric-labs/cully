@@ -99,12 +99,12 @@ func (s *Store) execute(ctx context.Context, owner string, r memory.Request) (me
 	switch r.Operation {
 	case "log":
 		if r.Log.DryRun {
-			return s.dryRun(ctx, owner, r.Log, memory.TextHash(r.Log.Summary, r.Log.Approach, r.Log.Outcome, r.Log.Issue, r.Log.Learning, r.Log.NextSteps), false)
+			return s.dryRun(ctx, owner, r.Log, memory.TextHash(r.Log.Summary, r.Log.Approach, r.Log.Outcome, r.Log.Issue, r.Log.Learning, r.Log.NextSteps), nil)
 		}
 		return s.log(ctx, owner, r.Log)
 	case "capture":
 		if r.Capture.DryRun {
-			return s.dryRun(ctx, owner, &r.Capture.LogInput, r.Capture.Hash(), true)
+			return s.dryRun(ctx, owner, &r.Capture.LogInput, r.Capture.Hash(), r.Capture)
 		}
 		return s.capture(ctx, owner, r.Capture)
 	case "session":
@@ -400,8 +400,25 @@ func (s *Store) recall(ctx context.Context, owner string, v *memory.SearchInput)
 	return out, nil
 }
 
-// putVector stores one embedding, creating the vector table with its dimension on first use.
-func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid int64, v []float32) error {
+// vecModel is the model that made the vectors in the index, from the meta table; "" until a vector arrives.
+func (s *Store) vecModel(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}) string {
+	var m string
+	_ = q.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='embedding_model'`).Scan(&m)
+	return m
+}
+
+// putVector stores one embedding, creating the vector table with its dimension on first use. The index holds
+// one model at a time: sqlite-vec fixes the dimension when the table is created, and scores from two models
+// cannot be compared, so a vector from another named model is refused until ResetVectors clears the index.
+func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid int64, model string, v []float32) error {
+	if model == "" {
+		model = "caller"
+	}
+	if have := s.vecModel(ctx, tx); s.dim > 0 && have != "" && have != "caller" && model != "caller" && have != model {
+		return fmt.Errorf("%w: the vectors here were made by %s but this one is from %s; clear them with ResetVectors and embed again", memory.ErrConflict, have, model)
+	}
 	if s.dim == 0 {
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`CREATE VIRTUAL TABLE IF NOT EXISTS entry_vec USING vec0(owner TEXT PARTITION KEY, embedding float[%d])`, len(v))); err != nil {
 			return err
@@ -413,6 +430,11 @@ func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid i
 	}
 	if len(v) != s.dim {
 		return fmt.Errorf("%w: the embedding has %d dimensions but this store uses %d", memory.ErrInvalid, len(v), s.dim)
+	}
+	if model != "caller" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key,value) VALUES('embedding_model',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, model); err != nil {
+			return err
+		}
 	}
 	blob, err := vec.SerializeFloat32(v)
 	if err != nil {

@@ -92,6 +92,9 @@ type LogInput struct {
 	Embedding []float32 `json:"embedding,omitempty"`
 	// DryRun validates and reports what would happen (Result.Outcome) without writing anything.
 	DryRun bool `json:"dry_run,omitempty"`
+	// EmbeddingModel names the model that made Embedding (for example BAAI/bge-small-en-v1.5), kept with the
+	// vector so a later change of model is noticed and the vectors are made again. Empty means "caller".
+	EmbeddingModel string `json:"embedding_model,omitempty"`
 }
 type SearchInput struct {
 	Query string `json:"query,omitempty"`
@@ -189,9 +192,11 @@ type Result struct {
 	Agent     *AgentRecord      `json:"agent,omitempty"`
 	Agents    []AgentRecord     `json:"agents,omitempty"`
 	Deleted   bool              `json:"deleted,omitempty"`
-	Outcome   string            `json:"outcome,omitempty"` // capture: created, updated, unchanged, locked or duplicate-candidate
+	Outcome   string            `json:"outcome,omitempty"` // capture: created, updated, merged, unchanged, locked or duplicate-candidate
 	DryRun    bool              `json:"dry_run,omitempty"` // the write was only simulated
 	Truncated bool              `json:"truncated,omitempty"`
+	// Candidates are the existing records a capture resembles by meaning (see CaptureInput.MergeAt), best first.
+	Candidates []Candidate `json:"candidates,omitempty"`
 }
 type Repository interface {
 	Execute(context.Context, string, Request) (Result, error)
@@ -397,7 +402,7 @@ func (r *Request) Validate() error {
 		if !assistantRE.MatchString(v.Assistant) {
 			return fmt.Errorf("%w: invalid assistant", ErrInvalid)
 		}
-		checks = append(checks, text(&v.Summary, true), entryType(&v.EntryType), sessionRef(v.SessionRef), agentSessionID(v.AgentSessionID), stamp(v.OccurredAt), embedding(v.Embedding))
+		checks = append(checks, text(&v.Summary, true), entryType(&v.EntryType), sessionRef(v.SessionRef), agentSessionID(v.AgentSessionID), stamp(v.OccurredAt), embedding(v.Embedding), validateEmbeddingModel(v))
 		for _, p := range []*string{v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps} {
 			checks = append(checks, text(p, false))
 		}
@@ -422,7 +427,7 @@ func (r *Request) Validate() error {
 		if !assistantRE.MatchString(v.Assistant) {
 			return fmt.Errorf("%w: invalid assistant", ErrInvalid)
 		}
-		checks = append(checks, text(&v.Summary, true), entryType(&v.EntryType), sessionRef(v.SessionRef), agentSessionID(v.AgentSessionID), stamp(v.OccurredAt), embedding(v.Embedding), text(&c.Fingerprint, false))
+		checks = append(checks, text(&v.Summary, true), entryType(&v.EntryType), sessionRef(v.SessionRef), agentSessionID(v.AgentSessionID), stamp(v.OccurredAt), embedding(v.Embedding), text(&c.Fingerprint, false), validateEmbeddingModel(v), validateDedupe(c))
 		for _, p := range []*string{v.Approach, v.Outcome, v.Issue, v.Learning, v.NextSteps} {
 			checks = append(checks, text(p, false))
 		}
