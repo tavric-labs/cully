@@ -183,4 +183,5 @@ func (m *uiManager) syncAgentsIfDue() {
 	m.syncAt = time.Now()
 	m.syncMu.Unlock()
 	m.syncAgents()
+	m.captureAgents()
 }

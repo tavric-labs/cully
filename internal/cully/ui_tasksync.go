@@ -136,7 +136,7 @@ func (m *uiManager) syncTasks() int {
 	now := time.Now()
 	var todo []uiTaskRecord
 	for _, r := range m.taskList("all") {
-		if uiTaskSettled(r, now) && r.Synced != uiTaskFingerprint(r) {
+		if uiTaskSettled(r, now) && r.Synced != uiTaskFingerprint(r) && uiCaptureAllowed(r.Repo) {
 			todo = append(todo, r)
 		}
 		if len(todo) >= uiTaskSyncPerRun {
@@ -174,15 +174,13 @@ func (m *uiManager) syncTasks() int {
 			continue
 		}
 		summary, outcome, next := m.taskSummary(r)
-		args := map[string]any{"summary": summary, "assistant": "claude", "entry_type": "work", "outcome": outcome, "occurred_at": r.Updated.UTC().Format(time.RFC3339)}
-		if next != "" {
-			args["next_steps"] = next
-		}
-		if last != "" {
-			args["session_ref"] = last
-		}
-		b, _ := json.Marshal(args)
-		if !m.outboundOK(string(b)) || uiCullyToolCall(cwd, "cully_log", string(b)) != nil {
+		switch m.captureTask(r, summary, outcome, next, last) {
+		case uiCapSaved, uiCapUnchanged:
+		case uiCapUnavailable: // a hosted server older than the schema: keep the earlier way of saving a note
+			if !m.logTaskNote(cwd, r, summary, outcome, next, last) {
+				continue
+			}
+		default: // paused, opted out or failed: nothing was saved, so the task is not marked saved
 			continue
 		}
 		uiTaskMu.Lock()
@@ -195,6 +193,23 @@ func (m *uiManager) syncTasks() int {
 		saved++
 	}
 	return saved
+}
+
+// logTaskNote is the way a task was saved before capture by key: one plain note. It is used only when a hosted
+// server cannot capture yet.
+func (m *uiManager) logTaskNote(cwd string, r uiTaskRecord, summary, outcome, next, last string) bool {
+	if !uiCaptureAllowed(r.Repo) {
+		return false
+	}
+	args := map[string]any{"summary": summary, "assistant": "claude", "entry_type": "work", "outcome": outcome, "occurred_at": r.Updated.UTC().Format(time.RFC3339)}
+	if next != "" {
+		args["next_steps"] = next
+	}
+	if last != "" {
+		args["session_ref"] = last
+	}
+	b, _ := json.Marshal(args)
+	return m.outboundOK(string(b)) && uiCullyToolCall(cwd, "cully_log", string(b)) == nil
 }
 
 var uiAgentSessionRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
@@ -212,21 +227,16 @@ func (m *uiManager) syncTasksIfDue() {
 	m.syncSessions()
 }
 
-// syncSessions drips the analysed summaries of sessions that belong to no task into Cully memory, a few
-// at a time, newest first, so past work is findable by meaning from any machine. A session that is part
-// of a task is covered by that task's summary. One note per session, written once; the session is marked
-// saved afterwards, and nothing is sent when the MCP is not connected.
+// syncSessions drips the analysed summaries of sessions into Cully memory, newest first, so past work is
+// findable by meaning from any machine. Each session is captured by its key (session/<id>), so a session that
+// is analysed again updates its one record, and one that is part of a task keeps its own record beside the
+// task's. The session is marked saved afterwards, and nothing is sent when memory is not connected, capture is
+// paused or the session's folder is left out. Only the analysis is used, never the conversation.
 func (m *uiManager) syncSessions() int {
-	inTask := map[string]bool{}
-	for _, r := range m.taskList("all") {
-		for _, s := range r.Sessions {
-			inTask[s.ID] = true
-		}
-	}
 	lib := m.sessionLibrary()
 	var todo []uiIndexed
 	for _, s := range lib.Sessions {
-		if s.Source == "ai" && s.Completed != "" && !s.Synced && !inTask[s.ID] && uiAgentSessionRE.MatchString(s.ID) && time.Since(s.Updated) > uiTaskSettle {
+		if s.Source == "ai" && s.Completed != "" && !s.Synced && uiAgentSessionRE.MatchString(s.ID) && time.Since(s.Updated) > uiTaskSettle && uiCaptureAllowed(s.Cwd) {
 			todo = append(todo, s)
 		}
 	}
@@ -238,8 +248,8 @@ func (m *uiManager) syncSessions() int {
 		}
 	}
 	sortUpdatedDesc(todo)
-	if len(todo) > uiTaskSyncPerRun {
-		todo = todo[:uiTaskSyncPerRun]
+	if n := uiCaptureBatch(); len(todo) > n {
+		todo = todo[:n]
 	}
 	if len(todo) == 0 || !uiCullyMCPConnected(m) {
 		return 0
@@ -248,26 +258,15 @@ func (m *uiManager) syncSessions() int {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	clean := func(s string, n int) string {
-		return uiClipWords(uiTaskSecretLike.ReplaceAllString(m.cfg.Tokens.redact(s), "[removed]"), n)
-	}
 	saved := 0
 	for _, s := range todo {
-		var b strings.Builder
-		b.WriteString(uiHarnessName(s.Agent) + " session in " + clean(s.Name, 60) + ": " + clean(firstNonEmpty(s.Title, s.Task), 100) + ".")
-		if s.Description != "" {
-			b.WriteString(" " + clean(s.Description, 300))
-		}
-		if s.Task != "" {
-			b.WriteString(" Goal: " + clean(s.Task, 160) + ".")
-		}
-		b.WriteString(" Finished the job: " + s.Completed + ". " + strconv.Itoa(s.Files) + " files changed, " + strconv.Itoa(s.Checks) + " test runs.")
-		args := map[string]any{"summary": b.String(), "assistant": s.Agent, "agent_session_id": s.ID, "entry_type": "work", "occurred_at": s.Updated.UTC().Format(time.RFC3339)}
-		if s.Different != "" && s.Different != "Nothing notable." {
-			args["learning"] = clean(s.Different, 300)
-		}
-		a, _ := json.Marshal(args)
-		if !m.outboundOK(string(a)) || uiCullyToolCall(cwd, "cully_log", string(a)) != nil {
+		switch m.captureSession(s) {
+		case uiCapSaved, uiCapUnchanged:
+		case uiCapUnavailable: // a hosted server older than the schema: keep the earlier way of saving a note
+			if !m.logSessionNote(cwd, s) {
+				continue
+			}
+		default:
 			continue
 		}
 		m.idxMu.Lock()
@@ -280,4 +279,24 @@ func (m *uiManager) syncSessions() int {
 		saved++
 	}
 	return saved
+}
+
+// logSessionNote is the way a session was saved before capture by key: one plain note. It is used only when a
+// hosted server cannot capture yet.
+func (m *uiManager) logSessionNote(cwd string, s uiIndexed) bool {
+	var b strings.Builder
+	b.WriteString(uiHarnessName(s.Agent) + " session in " + m.cleanOut(s.Name, 60) + ": " + m.cleanOut(firstNonEmpty(s.Title, s.Task), 100) + ".")
+	if s.Description != "" {
+		b.WriteString(" " + m.cleanOut(s.Description, 300))
+	}
+	if s.Task != "" {
+		b.WriteString(" Goal: " + m.cleanOut(s.Task, 160) + ".")
+	}
+	b.WriteString(" Finished the job: " + s.Completed + ". " + strconv.Itoa(s.Files) + " files changed, " + strconv.Itoa(s.Checks) + " test runs.")
+	args := map[string]any{"summary": b.String(), "assistant": s.Agent, "agent_session_id": s.ID, "entry_type": "work", "occurred_at": s.Updated.UTC().Format(time.RFC3339)}
+	if s.Different != "" && s.Different != "Nothing notable." {
+		args["learning"] = m.cleanOut(s.Different, 300)
+	}
+	a, _ := json.Marshal(args)
+	return m.outboundOK(string(a)) && uiCullyToolCall(cwd, "cully_log", string(a)) == nil
 }

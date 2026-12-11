@@ -38,6 +38,7 @@ The self-hosted service (`cully mcp serve`) offers the same tools over SQLite; s
 | `cully_session` | Link a session to a task or explicitly clear that link. |
 | `cully_tasks` | List accepted tasks, newest first. A task spans many sessions. |
 | `cully_session_get` | Read an owned session and its current task. |
+| `cully_capture` | Save or update one record by its stable key (`session/<id>`, `task/<id>`, `agent/<id>`). An unchanged fingerprint writes nothing; a locked or hand-edited record is never overwritten. Cully's own workers use it. |
 | `cully_schema` | List the allowed entry types, kinds, statuses and sources, and what this backend supports. |
 | `cully_optimization_save` | Save idempotent workflow evidence and an optional reviewable plan. |
 | `cully_optimizations` | Recall private patterns/plans with text, semantic or recent lookup. |
@@ -48,6 +49,20 @@ Start substantive work with `cully_context` and a focused query. Use semantic mo
 Search and recall require query text and accept an optional `session_ref`, entry type and `since`. Recent records also accept `until`; time windows are inclusive at `since` and exclusive at `until`. Limits are capped at 50. `cully_context` accepts text, semantic or recent mode, with time windows in recent mode. Times use RFC3339; omitted `occurred_at` uses the current time. Stored instants use PostgreSQL `timestamptz`, returned in Asia/Kolkata (`+05:30`).
 
 Entry types are `work`, `issue`, `learning` and `decision`; `work` is the default. `task` records are created only by `cully_session`; `optimization` records only by `cully_optimization_save`. Use the optimization tools to change a pattern rather than `cully_update`. Missing or differently owned IDs return no entry, and deletion reports whether an owned record was removed. Read tools require `tools:read`; mutations require `tools:write` in IC.
+
+## Automatic capture
+
+Cully records what it learns itself, with no action from you. Its background worker (**Save to Cully memory**) captures three kinds of item by a stable key, so each item has one record that is updated in place:
+
+| Key | What it holds |
+| --- | --- |
+| `session/<id>` | The analysis of a session: its goal, how it ended, what went wrong and the lesson. Never the conversation. |
+| `task/<id>` | A finished task: its name, how it ended and what each session did. |
+| `agent/<id>` | An agent you keep: its name, role and the folder name it works in. An archived agent is kept and says so. |
+
+An unchanged source writes nothing, and a record you locked or edited by hand is never overwritten. Text is stripped of keys and tokens before it is captured. In Local mode capture writes through the embedded service and costs no tokens; hosted, each record goes through the Cully MCP with one short Claude call. If the hosted server is older than the schema (it has no `cully_capture` tool), Cully logs it, keeps saving the earlier plain notes and asks again after an hour.
+
+**Setup, Your mode, Memory capture** turns capture on or pauses it, and lists folders that never capture (their subfolders too). It is on by default. The setting lives in `cully.db`, not in memory.
 
 ## Upgrade the private schema
 

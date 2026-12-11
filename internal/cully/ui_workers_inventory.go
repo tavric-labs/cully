@@ -440,10 +440,10 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 			Sends: "Reduced records through the configured Cully MCP", Writes: "A watermark for each saved record",
 			Fails: "Unsaved records can be retried", Pause: "Pause this worker, background analysis, or new work"}})
 	r.Register(workerSpec{ID: "memory-sync", Label: "Save to Cully memory", Process: "page", Class: workerFree, Every: uiAgentSyncEvery,
-		Does: "Saves your agents and the summaries of finished tasks and sessions to Cully memory so they can be found by meaning later, from any machine.", Why: "Past work is only useful if it can be found.",
+		Does: "Captures what Cully learns (each analysed session's goal, outcome, problems and lesson, each finished task, each agent you keep) into Cully memory by a stable key, so it can be found by meaning later and is updated in place, never copied.", Why: "Past work is only useful if it can be found.",
 		Schedule: "At most every 10 minutes, a few items at a time, each saved once", Harnesses: "Saves summaries of Claude, Codex and Cursor sessions; it never sends transcripts.",
-		Inv: workerInv{Trigger: "The 2 minute tick, at most every 10 minutes", Reads: "Analysed summaries not yet saved", Sends: "A short summary per item to the Cully MCP, not to a model; nothing when it is not connected", Writes: "Notes in Cully memory, and a saved mark in the index",
-			Fails: "Items stay unsaved and are tried again", Pause: "Not pausable; it only copies finished summaries"}})
+		Inv: workerInv{Trigger: "The 2 minute tick, at most every 10 minutes", Reads: "Analysed summaries, finished tasks and agents not yet captured", Sends: "A short redacted summary per item to Cully memory, not to a model in Local mode; nothing when memory is not connected, capture is paused or the folder is left out", Writes: "One record per key in Cully memory, and a capture mark in cully.db",
+			Fails: "Logged and tried again later; a hosted server older than the schema keeps the earlier plain note", Pause: "Pause or leave folders out under Memory capture on the Setup page"}})
 	r.Register(workerSpec{ID: "request-summaries", Label: "Request summaries", Process: "page", Class: workerCheap, Budget: 20000, Typical: 600, Version: "1",
 		Does: "Writes a short label for each message you sent a task, so the task rail lists what you asked instead of what you typed.", Why: "A long prompt is hard to scan in a list.",
 		Schedule: "When you open a task that has messages without a label, one call for up to 12 of them", Harnesses: workerAllHarnesses,

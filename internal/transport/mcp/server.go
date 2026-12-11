@@ -111,6 +111,9 @@ func toolRegistrations() []toolRegistration {
 		{name: "cully_log", description: "Save a private, authenticated-owner-scoped work record.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.LogInput) memory.Request { return memory.Request{Operation: "log", Log: &v} })
 		}},
+		{name: "cully_capture", description: "Save or update one record by its stable key (for example session/<id>, task/<id> or agent/<id>). The same key updates one record; an unchanged fingerprint writes nothing; a locked or hand-edited record is never overwritten. The outcome is created, updated, unchanged or locked. Cully's own workers use it to capture what it learned; never save transcripts or credentials.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+			add(server, service, identity, t.name, t.description, t.write, func(v memory.CaptureInput) memory.Request { return memory.Request{Operation: "capture", Capture: &v} })
+		}},
 		{name: "cully_search", description: "Search authoritative source records using PostgreSQL full-text search.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.SearchInput) memory.Request { return memory.Request{Operation: "search", Search: &v} })
 		}},

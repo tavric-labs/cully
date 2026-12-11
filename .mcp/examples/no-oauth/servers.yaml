@@ -88,6 +88,10 @@ servers:
         description: Start or update the agent session and task
         requiredTrust: medium
         sideEffect: write
+      - name: cully_capture
+        description: Save or update one record by its stable key
+        requiredTrust: medium
+        sideEffect: write
       - name: cully_schema
         description: Describe allowed record values and backend capabilities
         requiredTrust: low
