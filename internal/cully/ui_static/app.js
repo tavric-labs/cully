@@ -405,6 +405,7 @@
     if (p[0] === 'board') return { name: 'board' }; // old address: routeNow sends it to #/ in Board view
     if (p[0] === 'new') return { name: 'home' };
     if (p[0] === 'preferences') return { name: 'prefs', section: p[1] || '' };
+    if (p[0] === 'prefs') return { redirect: '#/preferences' + (p[1] ? '/' + p[1] : '') }; // a link built from the route name once pointed here
     if (p[0] === 'inbox') return { name: 'inbox', tab: p[1] || '' };
     if (p[0] === 'memory') return { name: 'memory', id: p[1] || '' };
     if (p[0] === 'agents') return { name: 'team' };
