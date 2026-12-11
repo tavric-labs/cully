@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -45,6 +46,16 @@ func memoryService(w http.ResponseWriter) (memory.Service, bool) {
 	return *svc, true
 }
 
+// uiPublicURL keeps only scheme, host and path of a server URL, so a token in the user info or query string is
+// never echoed to the page.
+func uiPublicURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}).String()
+}
+
 func memoryFail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, memory.ErrInvalid):
@@ -70,10 +81,11 @@ func (s *uiServer) memoryInfoGet(w http.ResponseWriter, r *http.Request) {
 		info["schema"] = map[string]any{"kinds": memory.Kinds, "statuses": memory.Statuses, "sources": memory.Sources}
 	} else {
 		info["mode"], info["browsable"] = "mcp", false
-		info["server"] = uiDB().metaGet(metaSetupURL)
+		server := uiDB().metaGet(metaSetupURL)
 		if u := uiHostedMCPURL.Load(); u != nil && *u != "" {
-			info["server"] = *u
+			server = *u
 		}
+		info["server"] = uiPublicURL(server)
 		info["configFile"] = uiStorePath()
 		info["notice"] = uiMemoryHostedNotice
 	}

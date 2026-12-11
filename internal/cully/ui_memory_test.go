@@ -258,3 +258,13 @@ func TestMemoryPageAssetsAreWiredAndFollowTheRules(t *testing.T) {
 		t.Fatal("app.js has no #/memory route")
 	}
 }
+
+func TestUIPublicURLDropsCredentials(t *testing.T) {
+	got := uiPublicURL("https://user:pw@host.example/mcp?token=abc#x")
+	if got != "https://host.example/mcp" {
+		t.Fatalf("got %q", got)
+	}
+	if uiPublicURL("not a url") != "" {
+		t.Fatal("a non-URL must give nothing")
+	}
+}
