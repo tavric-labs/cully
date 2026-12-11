@@ -1,0 +1,42 @@
+/* memory.css: the Memory page. Colour comes from the theme tokens only (see ui-shell.css). */
+#view-memory .boardwrap { padding: 0; }
+.mem-page { display: flex; flex-direction: column; gap: var(--d-gap, 16px); max-width: var(--page-max); margin: 0 auto; padding: 24px var(--page-pad) 48px; }
+.mem-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; }
+.mem-title h1 { font: 600 var(--h1) var(--serif); margin: 0 0 4px; }
+.mem-title p { margin: 0; max-width: 62ch; }
+.mem-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); }
+.mem-card h2, .mem-card h3 { margin: 0; }
+.mem-card p { margin: 0; }
+.mem-unavail { border-color: var(--line2); background: var(--surface2); }
+.mem-path { font: var(--t-s) var(--mono); overflow-wrap: anywhere; }
+.mem-layout { display: grid; grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); gap: var(--sp-5); align-items: start; }
+.mem-list, .mem-detail { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.mem-detail { position: sticky; top: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: var(--sp-4) var(--sp-5); }
+.mem-filters { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.mem-filters .mem-search { flex: 1 1 100%; padding: 8px 12px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--raised); font: inherit; }
+.mem-filters select { max-width: 150px; padding: 5px 8px; }
+.mem-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.mem-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); color: var(--ink); text-decoration: none; }
+.mem-row:hover { background: var(--surface2); }
+.mem-row.sel { border-color: var(--forest-hi); background: var(--surface2); }
+.mem-sum { font-size: var(--t-b); line-height: 1.45; overflow-wrap: anywhere; }
+.mem-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.mem-chips .chip svg { width: 11px; height: 11px; }
+.mem-pager { padding-top: var(--sp-2); }
+.mem-empty { padding: var(--sp-4) 0; }
+.mem-empty p { margin: 0 0 var(--sp-2); }
+.mem-rec, .mem-edit { display: flex; flex-direction: column; gap: var(--sp-3); }
+.mem-field h3, .mem-field h4, .mem-hist h3, .mem-capture h3 { margin: 0 0 2px; font-size: var(--t-s); color: var(--soft); font-weight: 600; text-transform: none; }
+.mem-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.mem-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px var(--sp-3); margin: 0; font-size: var(--t-s); }
+.mem-meta dt { color: var(--soft); }
+.mem-meta dd { margin: 0; overflow-wrap: anywhere; }
+.mem-actions, .mem-forget { padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+.mem-lab { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-s); color: var(--soft); }
+.mem-lab textarea { padding: 8px 10px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--raised); font: var(--t-b) var(--sans); color: var(--ink); resize: vertical; }
+.mem-revs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.mem-revs details { border: 1px solid var(--line); border-radius: var(--r-m); padding: 6px 10px; }
+.mem-revs summary { cursor: pointer; font-size: var(--t-s); }
+.mem-optout { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.mem-capture .row input { flex: 1 1 260px; padding: 8px 12px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--raised); font: var(--t-s) var(--mono); }
+.mem-pinned { background: var(--state-waiting-bg); color: var(--state-waiting-ink); border-color: transparent; font-weight: 600; }

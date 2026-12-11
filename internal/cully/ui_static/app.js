@@ -402,6 +402,7 @@
     if (p[0] === 'new') return { name: 'home' };
     if (p[0] === 'preferences') return { name: 'prefs', section: p[1] || '' };
     if (p[0] === 'inbox') return { name: 'inbox', tab: p[1] || '' };
+    if (p[0] === 'memory') return { name: 'memory', id: p[1] || '' };
     if (p[0] === 'agents') return { name: 'team' };
     if (p[0] === 'harness') return { name: 'harness', tab: p[1] || '' };
     if (p[0] === 'setup') return { name: 'setup' };
@@ -446,10 +447,10 @@
       if (a) { showTaskView(a); return; }
     }
     { const nb = document.querySelector('.newbtn'); if (nb && nb.getAttribute('href') !== '#/new') nb.setAttribute('href', '#/new'); } // the rail's New task opens the composer; #/ is the tasks page
-    const section = ['harness', 'improve', 'prefs'].includes(S.route.name) ? 'setup' : S.route.name === 'team' ? 'team' : ['board', 'tasks'].includes(S.route.name) ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
+    const section = ['harness', 'improve', 'prefs'].includes(S.route.name) ? 'setup' : S.route.name === 'team' ? 'team' : ['board', 'tasks'].includes(S.route.name) ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'memory' ? 'memory' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
     const navKey = { agents: 'tasks', board: 'tasks' }[section] || section; // Board is a Tasks view; Harness and Improve Cully already map to the Setup page
     for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('active', a.dataset.route === navKey);
-    for (const s of ['agents', 'board', 'dashboard', 'sessions', 'team', 'harness', 'setup', 'improve', 'inbox', 'prefs']) $('view-' + s).hidden = s !== (section === 'notfound' ? 'board' : section); // the not-found page borrows the Board's frame
+    for (const s of ['agents', 'board', 'dashboard', 'sessions', 'team', 'harness', 'setup', 'improve', 'inbox', 'memory', 'prefs']) $('view-' + s).hidden = s !== (section === 'notfound' ? 'board' : section); // the not-found page borrows the Board's frame
     if (S.es) { S.es.close(); S.es = null; }
     S.feed = null;
     $('stage').className = 'stage';
@@ -458,6 +459,7 @@
     if (S.route.name === 'agent') mountAgent(S.route.id);
     else if (S.route.name === 'home') mountHome();
     else if (S.route.name === 'inbox') { if (window.CullyInbox) window.CullyInbox.page($('inbox'), S.route.tab); }
+    else if (S.route.name === 'memory') { if (window.CullyMemory) window.CullyMemory.page($('memory'), S.route.id); }
     else if (S.route.name === 'prefs') window.CullyPrefs.render(setupFrame('prefs'));
     else if (S.route.name === 'notfound') renderNotFound(S.route.path);
     else if (S.route.name === 'tasks') mountTasksPage();

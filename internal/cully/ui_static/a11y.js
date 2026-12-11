@@ -266,7 +266,7 @@
   }, true);
 
   // ---------- views: one h1, a title and a labelled landmark per route, focus to the heading ----------
-  const NAMES = { '': 'New task', tasks: 'Tasks', task: 'Task', board: 'Board', inbox: 'Inbox', sessions: 'Sessions', session: 'Session', live: 'Session', agents: 'Agents', harness: 'Harness', improve: 'Improve Cully', setup: 'Setup', dashboard: 'Dashboard' };
+  const NAMES = { '': 'New task', tasks: 'Tasks', task: 'Task', board: 'Board', inbox: 'Inbox', memory: 'Memory', sessions: 'Sessions', session: 'Session', live: 'Session', agents: 'Agents', harness: 'Harness', improve: 'Improve Cully', setup: 'Setup', dashboard: 'Dashboard' };
   const routeKey = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || '');
   const viewEl = () => document.querySelector('main.view:not([hidden])');
   let lastKey = null, wantFocus = false, timer = null, focusUntil = 0, focusedOnce = false;

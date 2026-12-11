@@ -210,18 +210,24 @@ func (s *Store) delete(ctx context.Context, owner, id string) (memory.Result, er
 	} else if err != nil {
 		return memory.Result{}, err
 	}
-	if s.dim > 0 {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
-			return memory.Result{}, err
-		}
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM entries WHERE rowid=?`, rowid); err != nil {
-		return memory.Result{}, err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE sessions SET task_id=NULL WHERE owner=? AND task_id=?`, owner, id); err != nil {
+	if err := s.deleteRow(ctx, tx, owner, id, rowid); err != nil {
 		return memory.Result{}, err
 	}
 	return memory.Result{Deleted: true}, tx.Commit()
+}
+
+// deleteRow removes one record, its vector and any session link to it, inside tx.
+func (s *Store) deleteRow(ctx context.Context, tx *sql.Tx, owner, id string, rowid int64) error {
+	if s.dim > 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM entries WHERE rowid=?`, rowid); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE sessions SET task_id=NULL WHERE owner=? AND task_id=?`, owner, id)
+	return err
 }
 
 func (s *Store) update(ctx context.Context, owner string, v *memory.UpdateInput) (memory.Result, error) {

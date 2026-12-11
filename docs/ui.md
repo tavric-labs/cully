@@ -26,6 +26,7 @@ Cursor edit tasks require a working native sandbox. On a Linux VM where AppArmor
 | Sessions | Session library, live sessions, analysis, search, resume/fork, continue as a task and eval cases | [Sessions](#every-session-on-this-machine), [session insights](#sessions-and-health), [evals](#evals) |
 | Agents | Define, approve, schedule, ask, evaluate and improve reusable personal workers | [Agents](#agents), [reviewers](#workflow-rules-and-reviewing-agents) |
 | Insights | Overview, usage/savings, advisor, scout/history, activity and background work | [Advisor/Scout](#advisor-and-scout), [token use](#token-use-and-savings), [background work](/background-work) |
+| Memory (`#/memory`) | Review, search and filter what Cully remembers, read a record's history, edit, pin, delete one record or forget a whole session or folder, export, and pause capture | [Memory page](#the-memory-page) |
 | Inbox and Status | Answer permissions/questions, review proposals, inspect connection/authentication and pause new work | [Inbox](#the-inbox), [connection](#connection-panels-and-filters) |
 | Setup | Setup interview and approval, memory storage, integrations, suggested agents/jobs and installed skills | [Setup](#setup), [setup guide](/setup) |
 | Harness | Agent configuration, permissions, connected servers, tools/prompts, skills, hooks and failure-log suggestions | [Harness page](#the-harness-page), [servers/tools](#servers-tools-and-prompts), [hooks](#hooks-agentsmd-and-your-failure-log) |
@@ -223,6 +224,22 @@ After you have been away from the tab for more than five minutes, or the server 
 
 Handoff is a plain summary: what was asked, where the agent stopped, what changed, and whether the last check passed. The text written for another agent stays behind **Copy for another agent**, and **Continue in new agent** starts from a short prompt you can edit.
 
+## The Memory page
+
+**Memory** (`#/memory`) shows what Cully has remembered, so you can check it, correct it and remove what you do not want kept. The top of the page says which mode your memory is in and which file holds it.
+
+In Local mode the page reads and writes the embedded service's `memory.db` for the person running Cully, so it only ever shows your own records. You can:
+
+- **Find records.** Search the text and filter by kind, area, project (the folder name), status, source and whether a record is pinned. The list shows the newest change first, 50 at a time.
+- **Read one.** The record view shows each text field, where it came from (captured from a session, saved by an agent, or edited by you), its key, revision and times, and its **History**: every saved version of the text, newest first.
+- **Edit the text.** A save marks the record as yours and writes a new revision. Automatic capture never overwrites an edited record. Text that looks like a key or token is refused.
+- **Pin.** A pinned record is also never overwritten by capture. Unpin to let capture update it again (a record you edited stays yours).
+- **Delete.** Delete one record with its history, or **Forget this session** or **Forget folder** to delete every record of that session or folder label in one step. Both ask first and cannot be undone. Capture does not bring a deleted record back until what it came from changes; to stop a folder being captured, leave it out under Capture.
+- **Export.** **Export JSON** downloads every record with its history.
+- **Capture.** Pause or resume automatic capture and list folders that are never captured. This is the same setting as **Setup, Your mode**; it is kept in `cully.db` and applies in both modes.
+
+In MCP mode the memory is on the shared server, and its tools cannot list everything, show history, pin, forget a session or export. The page says so and offers none of them; it shows no records and invents none. Use your agent's `cully_recent`, `cully_search`, `cully_get`, `cully_update` and `cully_delete` instead. The capture settings still work.
+
 ## Memory mode and sign-in
 
 Browser access, the coding agents’ own logins and Cully MCP authentication are separate. Status reports each connection; see [Claude credentials](#claude-credentials-subscription-vs-api) and [MCP sign-in](#sign-in-to-the-cully-mcp).
@@ -288,7 +305,7 @@ Cully is a supervisor over harnesses: it does not run the model loop, it steers 
 
 ## Navigation
 
-The top bar has five pages: **Tasks** (List and Board views), **Sessions**, **Agents**, **Insights** and **Setup**. Setup holds the checklist, Harness, Improve and Preferences. The header's **Inbox** button (right of the bar) is where approvals and replies wait, and **Status** shows the connection.
+The top bar has six pages: **Tasks** (List and Board views), **Sessions**, **Agents**, **Insights**, **Memory** and **Setup**. Setup holds the checklist, Harness, Improve and Preferences. The header's **Inbox** button (right of the bar) is where approvals and replies wait, and **Status** shows the connection.
 
 ## Tasks that outlast the page
 

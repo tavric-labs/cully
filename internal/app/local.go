@@ -23,21 +23,43 @@ import (
 //
 // The caller runs the same tools in-process (no network, no model), for the UI's own saves.
 func LocalHandler(version, dbPath, owner string) (http.Handler, func(context.Context, string, string) error, func(), error) {
+	l, err := OpenLocal(version, dbPath, owner)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return l.Handler, l.Call, l.Close, nil
+}
+
+// LocalService is the embedded service with everything a host needs: the MCP handler, the in-process tool caller,
+// and the memory service itself (browsable in Local mode, for the browser UI's Memory page).
+type LocalService struct {
+	Handler http.Handler
+	Call    func(context.Context, string, string) error
+	Service memory.Service
+	Close   func()
+}
+
+// OpenLocal opens the SQLite store at dbPath and builds the embedded service for owner.
+func OpenLocal(version, dbPath, owner string) (*LocalService, error) {
 	owner = strings.TrimSpace(owner)
 	if owner == "" || len(owner) > 512 || strings.IndexFunc(owner, unicode.IsControl) >= 0 {
-		return nil, nil, nil, fmt.Errorf("owner must be 1–512 characters without control characters")
+		return nil, fmt.Errorf("owner must be 1–512 characters without control characters")
 	}
 	store, err := sqlite.Open(dbPath)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	service := memory.Service{Store: store}
 	call, closeCall, err := mcpt.LocalCaller(context.Background(), service, owner, version)
 	if err != nil {
 		store.Close()
-		return nil, nil, nil, err
+		return nil, err
 	}
-	return mcpt.Handler(service, mcpt.AuthConfig{Mode: "none", Owner: owner}, "/mcp", version), call, func() { closeCall(); _ = store.Close() }, nil
+	return &LocalService{
+		Handler: mcpt.Handler(service, mcpt.AuthConfig{Mode: "none", Owner: owner}, "/mcp", version),
+		Call:    call, Service: service,
+		Close: func() { closeCall(); _ = store.Close() },
+	}, nil
 }
 
 func Local(version, dbPath, owner, addr string) error {

@@ -85,6 +85,7 @@
       { group: 'Actions', label: 'Show status', kw: 'connection server memory mcp', run: () => setTimeout(clickId('statusbtn'), 0) },
       { group: 'Actions', label: 'Notification settings', kw: 'bell sound desktop history', run: () => setTimeout(clickId('notifybtn'), 0) },
       { group: 'Actions', label: 'Quick inbox', kw: 'needs you approvals', show: shownId('inboxbtn'), run: () => setTimeout(clickId('inboxbtn'), 0) },
+      { group: 'Go to', label: 'Memory', kw: 'remember captured records edit pin forget export delete capture', run: go('#/memory') },
       { group: 'Go to', label: 'Inbox', kw: 'needs you approvals finished failed snooze notifications do not disturb', run: go('#/inbox') },
       { group: 'Actions', label: 'Cully MCP sign-in', kw: 'authenticate memory', show: shownId('mcpchip'), run: clickId('mcpchip') },
       { group: 'Actions', label: keysOff() ? 'Turn single-key shortcuts on' : 'Turn single-key shortcuts off', kw: 'keyboard shortcuts accessibility g c j k y n', run: () => setKeys(!keysOff()) },

@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/mcp-runtime/cully/internal/memory"
 )
 
 // The embedded memory service. When `cully start` runs the self-hosted service inside the UI process, the UI's
@@ -14,7 +16,22 @@ import (
 var (
 	embeddedMu   sync.RWMutex
 	embeddedCall func(ctx context.Context, tool, argsJSON string) error
+	embeddedSvc  *memory.Service
 )
+
+// setEmbeddedService records the embedded memory service itself (not only its tool caller), which the Memory
+// page reads and edits through. Nil clears it.
+func setEmbeddedService(svc *memory.Service) {
+	embeddedMu.Lock()
+	embeddedSvc = svc
+	embeddedMu.Unlock()
+}
+
+func embeddedService() *memory.Service {
+	embeddedMu.RLock()
+	defer embeddedMu.RUnlock()
+	return embeddedSvc
+}
 
 func setEmbeddedMemory(call func(ctx context.Context, tool, argsJSON string) error) {
 	embeddedMu.Lock()
