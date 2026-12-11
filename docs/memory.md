@@ -29,7 +29,7 @@ The self-hosted service (`cully mcp serve`) offers the same tools over SQLite; s
 | --- | --- |
 | `cully_log` | Save a structured private note. |
 | `cully_context` | Get three concise previews by default, at most five. |
-| `cully_search` | Search PostgreSQL source text. |
+| `cully_search` | Search source text (PostgreSQL full-text; in Local mode also ranked by meaning when a model is set up, see below). |
 | `cully_recall` | Recall semantic candidates through Mem0, verified against source records. |
 | `cully_recent` | List recent owned records. |
 | `cully_get` | Read an owned note by ID. |
@@ -58,6 +58,17 @@ All of these are optional; callers that omit them behave as before.
 - **`max_tokens`.** Caps the text returned (about four characters per token, 0 to 100000). Whole records are kept while they fit; the first is shortened if it alone is too long, and the result says `truncated` (`cully_context` also sets `has_more`).
 - **Telling records apart.** Search results carry `kind`, `key`, `status`, `rev`, `updated_at` and `confidence`; `cully_context` notes carry `kind`, `key`, `status`, `rev`, `updated` and `confidence`.
 - **`dry_run`.** `cully_log` and `cully_capture` accept `dry_run: true`. The input is validated and the result reports `outcome` without writing anything: `created`, `updated`, `unchanged` or `locked` (capture rules for an existing key), or `duplicate-candidate` when a new record would repeat the text of an active record (or, for `cully_log`, reuse a taken key). The matching record is returned in `entry`. A hosted server too old to know `dry_run` is reported as an error because it may have written the record.
+
+## Hybrid search in Local mode
+
+In Local mode (the SQLite store), `cully_search` and `cully_recall` rank by keywords and by meaning together when they can, and say which found each result.
+
+- **How.** The keyword ranking (FTS5 BM25) and the meaning ranking (nearest vectors) each give up to 50 candidates. They are merged by reciprocal rank fusion with k=60: a record scores the sum of `1/(60 + rank)` over the rankings it appears in, so one that both rankings like beats one that only one likes, and neither side's raw scores are compared. The usual filters (`kind`, `area`, `project`, `status`, `session_ref`, `entry_type`, `since`) are applied to the candidates of each side, then the best `limit` are returned, then `max_tokens` is applied.
+- **When the meaning side is used.** Only when the query has a vector from the model that made the stored ones: either the caller sent an `embedding`, or the Cully UI is running with its local model set up (`cully embed setup`) and embeds the query itself within three seconds. With no model, no vectors yet, another model's vectors, a model error or a timeout, the search is the keyword search it always was.
+- **Exact strings.** A quoted or backticked query skips the meaning side. A query that looks like an identifier, error code, path, flag or number (`SQLITE_BUSY`, `internal/cully/app.js`, `E1234`) gives the meaning side a weight of 0.3 against 1 for keywords, so it can still rescue a query the keywords miss but never outvote an exact hit.
+- **`match` on each result.** `lexical`, `semantic` or `both`. Existing fields are unchanged and every parameter is optional. A `semantic` result found no keyword in common with the query, so it may be only loosely related: judge it by its text. Meaning-only candidates have no minimum similarity.
+- **Not covered.** Hosted (MCP mode) retrieval is unchanged: PostgreSQL text search and Mem0 recall. There is no reranker yet. A cross-encoder reranker gave the largest further gain in the research this follows, but it should be added only after the fused ranking has been measured on real records, so it is the next step, not part of this.
+- **Quality.** The built-in evaluation (`go test ./internal/store/sqlite -run HybridEvaluation -v`) uses 40 records, 20 labelled queries and a fake hashed bag-of-words embedder, and reports recall@5 and MRR for keywords only, meaning only and hybrid. The fake knows no synonyms, so the numbers check the plumbing; they say nothing about how a real model performs, which has not been measured.
 
 ## Automatic capture
 

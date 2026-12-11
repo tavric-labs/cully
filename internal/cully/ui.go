@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/mcp-runtime/cully/internal/app"
+	"github.com/mcp-runtime/cully/internal/embed"
 	"io"
 	"net"
 	"net/http"
@@ -277,6 +278,10 @@ func RunUI(w io.Writer, args []string) error {
 		defer setEmbeddedMemory(nil)
 		setEmbeddedService(&local.Service)
 		defer setEmbeddedService(nil)
+		// With the local model set up, searches also rank by meaning and fuse that with the keyword ranking.
+		if q, ok := local.Service.Store.(interface{ SetQueryEmbedder(func() embed.Embedder) }); ok {
+			q.SetQueryEmbedder(m.embed.embedder)
+		}
 		handler = uiMountMemory(handler, local.Handler, token)
 		fmt.Fprintf(w, "memory: embedded local service (SQLite + sqlite-vec) at %smcp, sign-in code as Bearer token\n", endpoint.link())
 	}

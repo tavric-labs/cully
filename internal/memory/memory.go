@@ -50,6 +50,9 @@ type Entry struct {
 	Refs         []string `json:"refs,omitempty"`
 	SupersedesID string   `json:"supersedes_id,omitempty"`
 	SupersededBy string   `json:"superseded_by,omitempty"`
+	// Match says how a search or recall result was found in the self-hosted store: "lexical" (keyword ranking),
+	// "semantic" (vector ranking) or "both". Empty when the backend does not report it.
+	Match string `json:"match,omitempty"`
 }
 
 func (e *Entry) NormalizeTimes() {
