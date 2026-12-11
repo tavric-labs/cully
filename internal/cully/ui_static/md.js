@@ -139,7 +139,9 @@
     // stop listening once the block has been on the page and left it, as a streaming reply re-renders
     let seen = false;
     const gone = setInterval(() => { if (box.isConnected) seen = true; else if (seen) { clearInterval(gone); clearTimeout(timer); window.removeEventListener('message', onMsg); } }, 3000);
-    setTimeout(() => { if (!done && box.isConnected) failed('it took too long'); }, 15000);
+    // The deadline starts when the frame has loaded, not when the block is created: a frame that is
+    // lazy-loaded below the fold, or one in a background tab, has not started drawing yet.
+    frame.addEventListener('load', () => { setTimeout(() => { if (!done && box.isConnected) failed('it took too long'); }, 15000); }, { once: true });
     return box;
   }
   function codeBlock(source, lang, plain) {

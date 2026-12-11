@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop showing "Could not draw this diagram: it took too long" for a diagram that had not started loading. The 15-second limit now starts when the diagram frame has loaded, so a diagram below the fold or in a background tab is drawn once it is shown.
+
 ## 0.41.0
 
 - Fix the **Subscription** chip in the header opening "There is no page called \"prefs\"". It now opens Preferences, and an old `#/prefs` address is sent to `#/preferences`. A new test checks that every `#/...` address written in the page starts with a route the page handles.
