@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -194,5 +195,29 @@ func TestTeammatePromptOmitsWorkflowContextButAdvisorKeepsIt(t *testing.T) {
 	normal, err := runAdvisorAgentContext(context.Background(), "cursor", root, false, "hello")
 	if err != nil || !strings.Contains(normal, marker) {
 		t.Fatal(normal, err)
+	}
+}
+
+func TestCursorAdvisorTrustsOnlyFoldersWithoutPrograms(t *testing.T) {
+	plain := t.TempDir()
+	_, args, cleanup, err := advisorInvocation("cursor", plain, advisorRunOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup()
+	if !slices.Contains(args, "--trust") || !slices.Contains(args, "ask") {
+		t.Fatalf("plain folder should be trusted in ask mode: %v", args)
+	}
+	risky := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(risky, ".cursor"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(risky, ".cursor", "hooks.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, args, cleanup, _ = advisorInvocation("cursor", risky, advisorRunOptions{})
+	cleanup()
+	if slices.Contains(args, "--trust") {
+		t.Fatalf("a folder that can start programs must not be auto-trusted: %v", args)
 	}
 }

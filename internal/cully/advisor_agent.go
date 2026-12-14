@@ -221,6 +221,12 @@ func advisorInvocation(agent, cwd string, opts advisorRunOptions) (string, []str
 		return "", nil, nil, err
 	}
 	cleanup := func() {}
+	if agent == "cursor" && uiCursorProjectRunsPrograms(cwd) == "" {
+		// Headless cursor-agent exits at once with "Workspace Trust Required" in a
+		// folder it has not seen. Trust it only for this read-only ask run, and only
+		// when the folder holds no Cursor setting that can start a program.
+		args = append(args, "--trust")
+	}
 	// A memory-less run uses the research scoping, which exposes no Cully tool.
 	noPrivate := opts.Research || opts.NoMemory
 	if agent == "claude" {
@@ -331,6 +337,8 @@ func advisorFailureReason(err error) string {
 		return "invalid MCP configuration"
 	case strings.Contains(stderr, "error loading config") || strings.Contains(stderr, "unknown option") || strings.Contains(stderr, "unexpected argument"):
 		return "invalid agent configuration"
+	case strings.Contains(stderr, "workspace trust"):
+		return "Cursor workspace not trusted (run cursor-agent once in this folder and trust it)"
 	case strings.Contains(stderr, "unauthorized") || strings.Contains(stderr, "not logged") || strings.Contains(stderr, "authentication") || strings.Contains(stderr, "login required"):
 		return "agent authentication required"
 	case strings.Contains(stderr, "rate limit") || strings.Contains(stderr, "quota"):
