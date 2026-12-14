@@ -24,6 +24,7 @@ var uiCodexShellWrap = regexp.MustCompile(`(?s)^/bin/(?:ba)?sh -lc '(.*)'$`)
 type uiCodexRunner struct {
 	a   *uiAgent
 	bin string
+	key string
 
 	deny []string // Cully's block rules, applied to the commands Codex asks about
 
@@ -108,7 +109,13 @@ func (r *uiCodexRunner) Start(spec uiRunSpec) error {
 	if binErr != nil {
 		return errors.New("cannot start codex: " + binErr.Error())
 	}
-	cmd := exec.Command(bin, "app-server")
+	args := []string{"app-server"}
+	var secrets *uiTokenPool
+	if r.key != "" {
+		args = append(args, "-c", `cli_auth_credentials_store="ephemeral"`, "-c", `model_provider="openai"`)
+		secrets = &uiTokenPool{vals: []string{r.key}}
+	}
+	cmd := exec.Command(bin, args...)
 	cmd.Dir = spec.Cwd
 	cmd.Env = uiAgentEnv("")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -137,7 +144,7 @@ func (r *uiCodexRunner) Start(spec uiRunSpec) error {
 	go func() {
 		_ = uiScanLines(stdout, 16*1024*1024, func(line []byte) {
 			var m uiRPC
-			if json.Unmarshal(line, &m) == nil {
+			if json.Unmarshal(secrets.redactLine(line), &m) == nil {
 				r.dispatch(m)
 			}
 		}, nil)
@@ -155,7 +162,7 @@ func (r *uiCodexRunner) Start(spec uiRunSpec) error {
 	werr := cmd.Wait()
 	a.denyPendingPermissions()
 	if werr != nil && !a.isStopped() {
-		if tail := stderr.String(); tail != "" {
+		if tail := secrets.redact(stderr.String()); tail != "" {
 			return fmt.Errorf("codex exited: %v\n%s", werr, tail)
 		}
 		return fmt.Errorf("codex exited: %v", werr)
@@ -171,6 +178,15 @@ func (r *uiCodexRunner) open(spec uiRunSpec) error {
 	}
 	if err := r.write(map[string]any{"method": "initialized"}); err != nil {
 		return err
+	}
+	if r.key != "" {
+		res, err := r.call("account/login/start", map[string]string{"type": "apiKey", "apiKey": r.key}, 30*time.Second)
+		if err != nil {
+			return fmt.Errorf("codex could not sign in with the OpenAI API key: %w", err)
+		}
+		if uiCodexStr(res, "type") != "apiKey" {
+			return errors.New("codex did not confirm OpenAI API key sign-in")
+		}
 	}
 	sandbox, instr := "workspace-write", strings.TrimSpace(spec.System)
 	if spec.Mode == "plan" {
@@ -589,7 +605,7 @@ func (a *uiAgent) denyPendingPermissions() {
 }
 
 func (a *uiAgent) runCodex(m *uiManager, prompt string) {
-	r := &uiCodexRunner{a: a, bin: m.codexBin()}
+	r := &uiCodexRunner{a: a, bin: m.codexBin(), key: m.cfg.OpenAIKey}
 	mode := "edit"
 	if a.req.Mode == "plan" {
 		mode = "plan"

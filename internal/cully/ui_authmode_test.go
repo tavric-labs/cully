@@ -27,14 +27,14 @@ func TestApplyUIAuthMode(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, k := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"} {
+			for _, k := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY"} {
 				t.Setenv(k, "")
 				os.Unsetenv(k)
 			}
 			for k, v := range tc.env {
 				t.Setenv(k, v)
 			}
-			pool, err := applyUIAuthMode(tc.mode, writeTokenFile(t, tc.file))
+			pool, _, err := applyUIAuthMode(tc.mode, writeTokenFile(t, tc.file))
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("want error containing %q, got %v", tc.wantErr, err)
@@ -52,6 +52,35 @@ func TestApplyUIAuthMode(t *testing.T) {
 			}
 			if tc.mode != "auto" && os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") != "" {
 				t.Fatal("a chosen mode must clear the stray CLAUDE_CODE_OAUTH_TOKEN")
+			}
+		})
+	}
+}
+
+func TestApplyUIAuthModeLoadsCodexKeyIndependently(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode, file, wantOpenAI, wantAnthropic string
+		accounts                                    int
+	}{
+		{"both APIs", "api", "ANTHROPIC_API_KEY=claude-key\nOPENAI_API_KEY='codex-file-key'\n", "codex-file-key", "claude-key", 0},
+		{"OpenAI only", "api", "", "codex-env-key", "", 0},
+		{"OpenAI and Claude subscriptions", "subscription", "CLAUDE_CODE_OAUTH_TOKEN_1=claude-sub\n", "codex-env-key", "", 1},
+		{"OpenAI and Claude login", "login", "OPENAI_API_KEY=codex-file-key\n", "codex-file-key", "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("OPENAI_API_KEY", "codex-env-key")
+			t.Setenv("ANTHROPIC_API_KEY", "")
+			t.Setenv("ANTHROPIC_AUTH_TOKEN", "old-claude-auth")
+			t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "old-claude-sub")
+			pool, key, err := applyUIAuthMode(tc.mode, writeTokenFile(t, tc.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if key != tc.wantOpenAI || os.Getenv("ANTHROPIC_API_KEY") != tc.wantAnthropic || pool.count() != tc.accounts {
+				t.Fatal("credential selection did not match the requested modes")
+			}
+			if _, ok := os.LookupEnv("OPENAI_API_KEY"); ok {
+				t.Fatal("the configured OpenAI key is still available to child processes")
 			}
 		})
 	}

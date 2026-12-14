@@ -71,6 +71,7 @@ type uiConfig struct {
 	ScoutStream uiScoutFunc
 	Repos       []string // allow-list of git repositories agents may work in
 	Tokens      *uiTokenPool
+	OpenAIKey   string // Codex app-server auth, sent only over stdin
 	ClaudeBin   string // default: claudeExecutable()
 	CodexBin    string // default: the codex found on the PATH
 	CursorBin   string // default: cursor-agent or agent on the PATH
@@ -796,7 +797,7 @@ func uiHarnessEnv(token string, inheritClaudeAuth bool) ([]string, *uiTokenPool)
 	for _, kv := range os.Environ() {
 		k, v, _ := strings.Cut(kv, "=")
 		switch {
-		case uiTokenKey.MatchString(k), strings.HasPrefix(k, "CULLY_PANE"), k == "CULLY_SESSION", k == "CULLY_AGENT", k == "MODEL_HINT_GUARD":
+		case uiTokenKey.MatchString(k), strings.HasPrefix(k, "CULLY_PANE"), k == "OPENAI_API_KEY", k == "CULLY_SESSION", k == "CULLY_AGENT", k == "MODEL_HINT_GUARD":
 			continue
 		case uiClaudeCredential(k):
 			if !inheritClaudeAuth || token != "" {
