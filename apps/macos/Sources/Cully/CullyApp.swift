@@ -1,5 +1,6 @@
 import AppKit
 import CullyCore
+import Security
 import SwiftUI
 import UserNotifications
 import WebKit
@@ -53,10 +54,13 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate, WKU
     }
 
     func start() {
+        server = nil
         message = "Starting Cully…"
+        let settings = SettingsStore.load()
+        let secret = Keychain.read()
         DispatchQueue.global().async {
             do {
-                let link = try Launcher.signInLink()
+                let link = try Launcher.signInLink(settings: settings, secret: secret)
                 DispatchQueue.main.async {
                     self.server = link
                     self.web.load(URLRequest(url: link))
@@ -203,6 +207,91 @@ extension WebController {
     private func jsString(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
 }
 
+enum Keychain {
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "dev.cully.mac", kSecAttrAccount as String: "credential"]
+    }
+    static func read() -> String? {
+        var q = query; q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return String(data: d, encoding: .utf8)
+    }
+    static func write(_ value: String?) {
+        SecItemDelete(query as CFDictionary)
+        guard let v = value, !v.isEmpty else { return }
+        var q = query; q[kSecValueData as String] = Data(v.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
+    }
+}
+
+struct ConnectionView: View {
+    @ObservedObject var c: WebController
+    @State private var s = SettingsStore.load()
+    @State private var secret = ""
+    @State private var hasSaved = Keychain.read() != nil
+    @State private var tools: [(name: String, path: String?)] = []
+    @State private var problem: String?
+
+    var body: some View {
+        Form {
+            Section("How Claude agents sign in") {
+                Picker("Mode", selection: $s.mode) { ForEach(AuthMode.allCases) { Text($0.title).tag($0) } }
+                Text(s.mode.detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if s.mode.needsFile {
+                    HStack {
+                        TextField("File", text: $s.filePath).textFieldStyle(.roundedBorder).disableAutocorrection(true)
+                        Button("Choose…") { chooseFile() }
+                    }
+                }
+                if s.mode.needsSecret {
+                    SecureField(s.mode == .apiKey ? "API key" : "Subscription token", text: $secret)
+                        .textFieldStyle(.roundedBorder)
+                    if hasSaved && secret.isEmpty {
+                        HStack { Text("A credential is saved in your Keychain.").font(.callout).foregroundStyle(.secondary)
+                            Button("Remove") { Keychain.write(nil); hasSaved = false } }
+                    }
+                }
+                if s.mode == .existing { TextField("Address", text: $s.address).textFieldStyle(.roundedBorder) }
+            }
+            Section("Installed tools") {
+                if tools.isEmpty { Text("Looking…").foregroundStyle(.secondary) }
+                ForEach(tools, id: \.name) { t in
+                    HStack {
+                        Image(systemName: t.path == nil ? "xmark.circle" : "checkmark.circle.fill").foregroundStyle(t.path == nil ? Color.secondary : Color.green)
+                        Text(t.name)
+                        Spacer()
+                        Text(t.path ?? "not found").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Text("Cully uses whichever of these is installed. Codex and Cursor always use their own login.").font(.caption).foregroundStyle(.secondary)
+            }
+            if let p = problem { Text(p).foregroundStyle(.red).font(.callout) }
+            HStack { Spacer(); Button("Apply and reconnect") { apply() }.keyboardShortcut(.defaultAction) }
+        }
+        .formStyle(.grouped)
+        .frame(width: 560, height: 520)
+        .onAppear { DispatchQueue.global().async { let t = Launcher.detectTools(); DispatchQueue.main.async { tools = t } } }
+    }
+
+    func chooseFile() {
+        let p = NSOpenPanel(); p.canChooseFiles = true; p.canChooseDirectories = false; p.showsHiddenFiles = true
+        if p.runModal() == .OK, let u = p.url { s.filePath = u.path }
+    }
+
+    func apply() {
+        let entered = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effective = entered.isEmpty ? Keychain.read() : entered
+        if let m = s.validate(secret: effective) { problem = m; return }
+        problem = nil
+        if !entered.isEmpty { Keychain.write(entered); hasSaved = true; secret = "" }
+        if !s.mode.needsSecret { /* keep any saved credential for later; it is not passed */ }
+        SettingsStore.save(s)
+        c.start()
+    }
+}
+
 struct Section_: Identifiable, Hashable { let id: String; let title: String; let icon: String }
 let sections: [(String, [Section_])] = [
     ("Work", [
@@ -256,10 +345,13 @@ struct RootView: View {
 @main
 struct CullyApp: App {
     @StateObject private var c = WebController()
+    init() { NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in Launcher.server.stop() } }
     var body: some Scene {
+        Settings { ConnectionView(c: c) }
         WindowGroup("Cully") { RootView(c: c) }
             .defaultSize(width: 1360, height: 880)
             .commands {
+                CommandGroup(after: .appSettings) { }
                 CommandGroup(replacing: .newItem) {
                     Button("New Task") { c.go("#/new") }.keyboardShortcut("n")
                 }

@@ -23,3 +23,36 @@ final class LauncherTests: XCTestCase {
         XCTAssertTrue(p.contains("/h/.local/bin/cully"))
     }
 }
+
+final class ConnectionTests: XCTestCase {
+    func testFileModesPassTheFile() {
+        var s = ConnectionSettings(); s.mode = .subscriptionFile; s.filePath = "/t/tokens.env"
+        XCTAssertEqual(s.serverArguments(emptyTokenFile: "/x"), ["ui", "--addr", "127.0.0.1:0", "--mode", "subscription", "--token-file", "/t/tokens.env"])
+        s.mode = .apiKeyFile
+        XCTAssertTrue(s.serverArguments(emptyTokenFile: "/x").contains("api"))
+    }
+
+    func testSingleCredentialGoesInTheEnvironmentNotTheArguments() {
+        var s = ConnectionSettings(); s.mode = .apiKey
+        let env = s.environment(base: ["ANTHROPIC_API_KEY": "stray", "CLAUDE_CODE_OAUTH_TOKEN": "stray", "PATH": "/bin"], secret: " sk-1 \n")
+        XCTAssertEqual(env["ANTHROPIC_API_KEY"], "sk-1")
+        XCTAssertNil(env["CLAUDE_CODE_OAUTH_TOKEN"])
+        XCTAssertEqual(env["PATH"], "/bin")
+        XCTAssertFalse(s.serverArguments(emptyTokenFile: "/x").joined().contains("sk-1"))
+        s.mode = .subscriptionToken
+        XCTAssertEqual(s.environment(base: [:], secret: "tok")["CLAUDE_CODE_OAUTH_TOKEN"], "tok")
+    }
+
+    func testValidation() {
+        var s = ConnectionSettings(); s.mode = .subscriptionFile; s.filePath = "/missing"
+        XCTAssertNotNil(s.validate(secret: nil, fileExists: { _ in false }))
+        XCTAssertNil(s.validate(secret: nil, fileExists: { _ in true }))
+        s.mode = .apiKey
+        XCTAssertNotNil(s.validate(secret: "  "))
+        XCTAssertNil(s.validate(secret: "k"))
+    }
+
+    func testParseLinkReadsTheServerBanner() {
+        XCTAssertEqual(Launcher.parseLink("Cully UI  http://127.0.0.1:5000/?token=ab\nfolders: none\n")?.port, 5000)
+    }
+}
