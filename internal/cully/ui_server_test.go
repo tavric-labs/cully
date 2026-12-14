@@ -456,7 +456,7 @@ func TestInUseEndpoint(t *testing.T) {
 func TestInfoReportsAuthModeRepoRemoteAndMemoryOverride(t *testing.T) {
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1", "tok-bbb2")
 	exec.Command("git", "-C", repo, "remote", "add", "origin", "https://user:s3cret@github.com/acme/widgets.git").Run()
-	m = newUIManager(uiConfig{Repos: []string{repo}, Tokens: m.cfg.Tokens, ClaudeBin: m.cfg.ClaudeBin})
+	m = newUIManager(uiConfig{Repos: []string{repo}, Tokens: m.cfg.Tokens, ClaudeBin: m.cfg.ClaudeBin, OpenAIKey: "private-openai-key"})
 	srv := httptest.NewServer(newUIServer(m, uiTestToken, false))
 	t.Cleanup(srv.Close)
 	get := func() map[string]any {
@@ -467,7 +467,7 @@ func TestInfoReportsAuthModeRepoRemoteAndMemoryOverride(t *testing.T) {
 	}
 	info := get()
 	auth := info["auth"].(map[string]any)
-	if auth["mode"] != "subscription" || auth["accounts"].(float64) != 2 {
+	if auth["mode"] != "subscription" || auth["accounts"].(float64) != 2 || auth["codexMode"] != "api-key" {
 		t.Fatalf("auth = %v", auth)
 	}
 	repos := info["repoInfo"].([]any)
@@ -476,8 +476,8 @@ func TestInfoReportsAuthModeRepoRemoteAndMemoryOverride(t *testing.T) {
 		t.Fatalf("repoInfo = %v", ri)
 	}
 	raw, _ := json.Marshal(info)
-	if strings.Contains(string(raw), "s3cret") || strings.Contains(string(raw), "tok-aaa1") {
-		t.Fatalf("info leaks a secret: %s", raw)
+	if strings.Contains(string(raw), "s3cret") || strings.Contains(string(raw), "tok-aaa1") || strings.Contains(string(raw), m.cfg.OpenAIKey) {
+		t.Fatal("info leaks a secret")
 	}
 	if info["memoryOverride"] != "" {
 		t.Fatalf("memoryOverride = %v", info["memoryOverride"])

@@ -59,10 +59,10 @@ func parseUIFlags(args []string) (uiOptions, error) {
 	o := uiOptions{}
 	fs.StringVar(&o.Addr, "addr", "127.0.0.1:7777", "listen address")
 	fs.Var(&repos, "repo", "git repository agents may work in (repeatable; default: current directory)")
-	fs.StringVar(&o.Tokens, "token-file", defaultUITokensFile(), "env file with CLAUDE_CODE_OAUTH_TOKEN_N subscription tokens and/or an ANTHROPIC_API_KEY")
+	fs.StringVar(&o.Tokens, "token-file", defaultUITokensFile(), "env file with Claude subscription tokens, ANTHROPIC_API_KEY and/or OPENAI_API_KEY")
 	fs.StringVar(&o.Tokens, "tokens", defaultUITokensFile(), "same as --token-file")
 	fs.StringVar(&o.Memory, "memory", "auto", "how Cully keeps memory: local (SQLite files on this machine), mcp (the Cully MCP) or auto (detect from the agents' MCP setup); overrides CULLY_MEMORY")
-	fs.StringVar(&o.Mode, "mode", "auto", "how Claude agents sign in: subscription (tokens from the file), api (ANTHROPIC_API_KEY from the file), login (this machine's own Claude login) or auto")
+	fs.StringVar(&o.Mode, "mode", "auto", "choose subscription, api, login or auto for Claude; a configured OPENAI_API_KEY always enables Codex API sign-in")
 	fs.IntVar(&o.MaxAgents, "max-agents", 4, "agents running at once")
 	fs.StringVar(&o.TLSCert, "tls-cert", "", "TLS certificate file")
 	fs.StringVar(&o.TLSKey, "tls-key", "", "TLS key file")
@@ -216,7 +216,7 @@ func RunUI(w io.Writer, args []string) error {
 	if o.Memory != "auto" {
 		os.Setenv("CULLY_MEMORY", o.Memory) // the flag wins over the environment
 	}
-	tokens, err := applyUIAuthMode(o.Mode, o.Tokens)
+	tokens, openAIKey, err := applyUIAuthMode(o.Mode, o.Tokens)
 	if err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func RunUI(w io.Writer, args []string) error {
 	if err != nil {
 		return fmt.Errorf("create UI token: %w", err)
 	}
-	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, TrackGoals: true, ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
+	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, OpenAIKey: openAIKey, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, TrackGoals: true, ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
 	m.launchAgents = append([]string(nil), o.Agents...)
 	for _, a := range o.Agents {
 		_ = m.mcp.markInUse(a)
@@ -253,10 +253,11 @@ func RunUI(w io.Writer, args []string) error {
 	} else {
 		fmt.Fprintln(w, "folders: none yet; add a git repository folder from the page")
 	}
-	if tokens.count() == 0 {
-		fmt.Fprintf(w, "tokens: none found in %s; that is fine: each tool (Claude Code, Codex, Cursor) uses its own login. A tokens file is only for rotating several Claude accounts\n", o.Tokens)
-	} else {
+	if tokens.count() > 0 {
 		fmt.Fprintf(w, "tokens: %d, assigned round-robin\n", tokens.count())
+	}
+	if openAIKey != "" {
+		fmt.Fprintln(w, "Codex: OpenAI API key configured")
 	}
 	if warn := uiExposureWarning(o); warn != "" {
 		fmt.Fprintln(w, warn)

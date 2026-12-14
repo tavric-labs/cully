@@ -43,7 +43,11 @@ cully ui --repo ~/work/myrepo --mode subscription --token-file ~/.cully/tokens.e
 
 Open the base URL and paste the browser access code from `cully ui code`. Cully stores a session cookie for that instance. If you prefer the private sign-in link printed by `cully ui`, it still works.
 
-Claude credentials are configured separately from the browser access code; see [Claude credentials: subscription vs API](#claude-credentials-subscription-vs-api).
+Agent credentials are configured separately from the browser access code. One server can run Claude Code and Codex tasks at the same time. To use API keys for both, set `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` in the private token file or the server environment and start Cully with `--mode api`.
+
+```sh
+cully ui --repo ~/work/myrepo --agent claude --agent codex --mode api --token-file ~/.cully/tokens.env
+```
 
 Choose how Claude agents sign in with `--mode`, and point `--token-file` at an env file (default `~/.cully/tokens.env`, keep it private, mode 0600). The file holds both kinds of secret under different names, with comments to tell them apart:
 
@@ -55,18 +59,19 @@ CLAUDE_CODE_OAUTH_TOKEN_1=
 CLAUDE_CODE_OAUTH_TOKEN_2=
 CLAUDE_CODE_OAUTH_TOKEN_3=
 
-# API key (--mode api): billed per token, from console.anthropic.com.
+# API keys (--mode api): billed through the provider's API account.
 ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
 ```
 
 | `--mode` | Uses | Fails to start when |
 |---|---|---|
 | `subscription` | the `CLAUDE_CODE_OAUTH_TOKEN_N` entries | the file has none |
-| `api` | `ANTHROPIC_API_KEY` from the file or the environment | there is none |
+| `api` | `ANTHROPIC_API_KEY` from the file or the environment, or the local Claude login if only Codex has a key | neither API key is set |
 | `login` | this machine's own Claude CLI login | never |
 | `auto` (default) | subscription tokens if present, else the file's API key, else the environment | never |
 
-A chosen mode removes the other kinds of credential from Cully's environment, so a stray key cannot override it. Plan versus edit is a per-task setting, not a startup mode.
+An explicit Claude mode removes conflicting Claude credentials from the server environment. The OpenAI key is independent of the selected Claude mode. Choose plan or edit when you start each task.
 
 For separate frontend and task server containers, see [Run the Cully UI with Docker](/ui-docker).
 
@@ -80,7 +85,7 @@ Tasks that run on Claude Code need a credential. Native `cully ui` and the Docke
 2. **Single token or API credentials in the environment.** With no pool, Claude inherits `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` (API billing) or `CLAUDE_CODE_OAUTH_TOKEN` (one subscription). If an API variable is set the header shows API-key mode; a lone `CLAUDE_CODE_OAUTH_TOKEN` counts as one subscription account.
 3. **Claude CLI login.** With none of the above, Claude uses this machine's stored login. Sign in with `claude auth login` where Cully runs Claude (on a VM or in a container, in that environment). Cully tells you to do this only after an authentication failure.
 
-Codex and Cursor tasks never receive these Claude variables; they use their own login. Credential values are scrubbed from agent output. In Docker, pass the variables through the private env file and set `CULLY_UI_TOKENS_FILE` for a pool; see [Run the Cully UI with Docker](/ui-docker#configure-claude).
+Codex uses `OPENAI_API_KEY` from the token file, or from the server environment if the file has no OpenAI key. The key works with every Claude mode, so Claude can use a subscription pool while Codex uses the OpenAI API. Cully signs in each Codex app-server process with the key for that task and leaves its saved CLI login in place. With no key, Codex uses its own login. Claude Code and Cursor do not receive the OpenAI key. Codex and Cursor do not receive the Claude credentials. Credential values are scrubbed from task output. In Docker, pass Claude variables through the private env file and set `CULLY_UI_TOKENS_FILE` for a pool. See [Run the Cully UI with Docker](/ui-docker#configure-claude).
 
 ## Open it from your agent
 
@@ -122,7 +127,7 @@ The agent shows as **needs you** when it has finished a turn and is waiting. Pic
 
 ## Sign in to the Cully MCP
 
-The chip at the top right of the header shows how agents sign in (**Subscription**, **API key** or **CLI login**) and the default harness (Claude Code, Codex or Cursor); click it to open Preferences. When you start `cully ui` with `--tokens` and have not chosen a default harness, tasks and background work default to Claude Code, because subscription tokens only sign in Claude. A default you choose explicitly always wins.
+The chip at the top right of the header shows the default harness and how it signs in (**Subscription**, **API key** or **CLI login**). Click it to open Preferences, or open Status to see the sign-in modes for Claude Code and Codex together. When you start `cully ui` with a subscription pool and have not chosen a default harness, tasks and background work default to Claude Code. A default you choose explicitly always wins.
 
 The header's **Status** button (Live, Offline, Signed out, Sign in or Paused) opens a small panel with the server connection, the **Cully MCP** state, the pause switch and which account agents use. When Claude, Codex or Cursor reports that the Cully MCP needs authentication, the Status button turns amber, the home page shows a banner, and an agent that started without access shows a warning. **Authenticate MCP** opens a dialog for the three agents Cully wraps. Status comes from the same probes `cully status` uses.
 
