@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -162,6 +163,11 @@ func speak(ctx context.Context, text, voice string) ([]byte, error) {
 		cmd = exec.CommandContext(ctx, "say", args...)
 	}
 	cmd.Stdin = strings.NewReader(text)
+	// Kill the whole process group on timeout: an engine wrapper such as sh -c
+	// leaves its child holding the output pipe, which would keep Run waiting.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = 2 * time.Second
 	out := &teamCapBuf{max: teamTTSMaxAudio}
 	cmd.Stdout = out
 	cmd.Stderr = nil
