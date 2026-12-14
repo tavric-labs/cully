@@ -3,6 +3,7 @@ package cully
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -168,5 +169,21 @@ func TestTeamCommand(t *testing.T) {
 	}
 	if _, err := run(""); err == nil {
 		t.Fatal("usage")
+	}
+}
+
+func TestTeamFileNeverEscapesTheTeamDir(t *testing.T) {
+	dir := teamDir()
+	for _, name := range []string{"../../etc/passwd", "a/b", "..", "", "Upper", "x\x00y", "ok-name_1"} {
+		got := teamFile(name)
+		if filepath.Dir(got) != dir || !strings.HasSuffix(got, ".json") {
+			t.Fatalf("teamFile(%q) = %q, want a .json directly inside %q", name, got, dir)
+		}
+	}
+	if got := teamFile("ok-name_1"); filepath.Base(got) != "ok-name_1.json" {
+		t.Fatalf("a valid handle keeps its file name, got %q", got)
+	}
+	if err := removeTeammate("../../victim"); err == nil {
+		t.Fatal("removing an invalid name must fail")
 	}
 }

@@ -16,7 +16,16 @@ var teamNameRE = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,23}$`)
 
 func teamDir() string { return filepath.Join(cullyDir(), "team") }
 
-func teamFile(name string) string { return filepath.Join(teamDir(), name+".json") }
+// teamFile is the only place a teammate name becomes a path. It re-checks the
+// handle rule (lowercase letters, digits, - and _), so a name that was never
+// validated cannot reach the file system, and it can only name a file directly
+// inside the team directory.
+func teamFile(name string) string {
+	if !teamNameRE.MatchString(name) {
+		name = "invalid-name"
+	}
+	return filepath.Join(teamDir(), filepath.Base(name)+".json")
+}
 
 func teamContains(list []string, v string) bool {
 	for _, s := range list {
