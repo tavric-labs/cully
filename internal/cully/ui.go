@@ -229,6 +229,10 @@ func RunUI(w io.Writer, args []string) error {
 	for _, a := range o.Agents {
 		_ = m.mcp.markInUse(a)
 	}
+	if o.Quiet { // the log-file server: stamp each line so runs can be told apart
+		w = newStampWriter(w)
+		useStampedLog(w)
+	}
 	if hung, queued := m.recoverAfterRestart(); hung > 0 || queued > 0 {
 		fmt.Fprintf(w, "restart: %d interrupted tasks can be resumed, %d queued tasks restored\n", hung, queued)
 	}

@@ -3,6 +3,7 @@ package cully
 import (
 	"database/sql"
 	"encoding/json"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,6 +44,16 @@ CREATE INDEX IF NOT EXISTS log_ns ON log (ns, seq);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 `
 
+// uiStoreVersion is recorded in meta as schema_version. Bump it when the tables above change.
+const uiStoreVersion = "1"
+
+// warn reports a failed write on the server log instead of dropping it.
+func (s *uiStore) warn(op string, err error) {
+	if err != nil {
+		log.Printf("store: %s failed: %v", op, err)
+	}
+}
+
 func uiStorePath() string { return filepath.Join(cullyDir(), "cully.db") }
 
 // uiDB returns the database in the current Cully folder, creating it (and
@@ -67,6 +78,8 @@ func uiDB() *uiStore {
 		_ = db.Close()
 		return &uiStore{path: path}
 	}
+	_, err = db.Exec(`INSERT INTO meta(k,v) VALUES('schema_version',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, uiStoreVersion)
+	s.warn("record schema_version", err)
 	// Keyword search for local recall. A build without FTS5 simply has no recall.
 	if _, err := db.Exec(`CREATE VIRTUAL TABLE IF NOT EXISTS recall USING fts5(id UNINDEXED, text, tokenize='porter unicode61')`); err == nil {
 		s.fts = true
@@ -98,7 +111,8 @@ func (s *uiStore) put(ns, id string, v any) {
 	if err != nil {
 		return
 	}
-	_, _ = s.db.Exec(`INSERT INTO docs(ns,id,body,updated) VALUES(?,?,?,?) ON CONFLICT(ns,id) DO UPDATE SET body=excluded.body, updated=excluded.updated`, ns, id, string(b), time.Now().UnixNano())
+	_, err = s.db.Exec(`INSERT INTO docs(ns,id,body,updated) VALUES(?,?,?,?) ON CONFLICT(ns,id) DO UPDATE SET body=excluded.body, updated=excluded.updated`, ns, id, string(b), time.Now().UnixNano())
+	s.warn("put "+ns, err)
 }
 
 func (s *uiStore) get(ns, id string, v any) bool {
@@ -147,9 +161,11 @@ func (s *uiStore) logAdd(ns string, v any, keep int) {
 	if err != nil {
 		return
 	}
-	_, _ = s.db.Exec(`INSERT INTO log(ns,at,body) VALUES(?,?,?)`, ns, time.Now().UnixNano(), string(b))
+	_, err = s.db.Exec(`INSERT INTO log(ns,at,body) VALUES(?,?,?)`, ns, time.Now().UnixNano(), string(b))
+	s.warn("log "+ns, err)
 	if keep > 0 {
-		_, _ = s.db.Exec(`DELETE FROM log WHERE ns=? AND seq <= (SELECT seq FROM log WHERE ns=? ORDER BY seq DESC LIMIT 1 OFFSET ?)`, ns, ns, keep)
+		_, err = s.db.Exec(`DELETE FROM log WHERE ns=? AND seq <= (SELECT seq FROM log WHERE ns=? ORDER BY seq DESC LIMIT 1 OFFSET ?)`, ns, ns, keep)
+		s.warn("trim log "+ns, err)
 	}
 }
 

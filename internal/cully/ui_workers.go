@@ -164,6 +164,7 @@ type workerRunRec struct {
 	Tokens    int64     `json:"tokens"`
 	Forced    bool      `json:"forced,omitempty"`
 	Err       string    `json:"err,omitempty"`
+	Boot      string    `json:"boot,omitempty"` // the server run that made this record; matches the server log
 }
 
 type workerCacheEntry struct {
@@ -567,7 +568,7 @@ func (r *workerRegistry) Do(id string, opt workerOpt, fn func(*workerRun)) worke
 	r.mu.Lock()
 	sp, ok := r.byID[id]
 	now := r.now()
-	rec := workerRunRec{Worker: id, Start: now, Forced: opt.Force}
+	rec := workerRunRec{Worker: id, Start: now, Forced: opt.Force, Boot: uiBoot}
 	if !ok {
 		r.mu.Unlock()
 		rec.Result, rec.Detail = "unknown", "no such worker"
