@@ -233,8 +233,28 @@ struct ConnectionView: View {
     @State private var hasSaved = Keychain.read() != nil
     @State private var tools: [(name: String, path: String?)] = []
     @State private var problem: String?
+    @State private var notice: String?
 
     var body: some View {
+        VStack(spacing: 0) {
+            form
+            Divider()
+            HStack(spacing: 12) {
+                if let p = problem { Text(p).foregroundStyle(.red).font(.callout).lineLimit(2) }
+                else if let n = notice { Text(n).foregroundStyle(.secondary).font(.callout) }
+                Spacer()
+                Button("Apply and reconnect") { apply() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 14)
+        }
+        .frame(width: 580, height: 600)
+        .onAppear { DispatchQueue.global().async { let t = Launcher.detectTools(); DispatchQueue.main.async { tools = t } } }
+    }
+
+    var form: some View {
         Form {
             Section("How Claude agents sign in") {
                 Picker("Mode", selection: $s.mode) { ForEach(AuthMode.allCases) { Text($0.title).tag($0) } }
@@ -267,12 +287,8 @@ struct ConnectionView: View {
                 }
                 Text("Cully uses whichever of these is installed. Codex and Cursor always use their own login.").font(.caption).foregroundStyle(.secondary)
             }
-            if let p = problem { Text(p).foregroundStyle(.red).font(.callout) }
-            HStack { Spacer(); Button("Apply and reconnect") { apply() }.keyboardShortcut(.defaultAction) }
         }
         .formStyle(.grouped)
-        .frame(width: 560, height: 520)
-        .onAppear { DispatchQueue.global().async { let t = Launcher.detectTools(); DispatchQueue.main.async { tools = t } } }
     }
 
     func chooseFile() {
@@ -288,7 +304,9 @@ struct ConnectionView: View {
         if !entered.isEmpty { Keychain.write(entered); hasSaved = true; secret = "" }
         if !s.mode.needsSecret { /* keep any saved credential for later; it is not passed */ }
         SettingsStore.save(s)
+        notice = "Reconnecting…"
         c.start()
+        NSApp.windows.first { $0.title != "Cully Settings" && $0.isVisible }?.makeKeyAndOrderFront(nil)
     }
 }
 
