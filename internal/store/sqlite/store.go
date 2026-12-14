@@ -33,9 +33,8 @@ func init() {
 
 // Store is a memory.Repository on a SQLite file.
 type Store struct {
-	db  *sql.DB
-	mu  sync.Mutex // one writer at a time; the vector table is created lazily under it
-	dim int        // dimensions of the vector table, 0 until the first embedding arrives
+	db *sql.DB
+	mu sync.Mutex // one writer at a time; the vector table is created lazily under it
 	// queryEmbedder, when set, supplies the embedder used to embed a search or recall query that arrived
 	// without a vector, so the two rankings can be fused. It may return nil (no model set up).
 	queryEmbedder atomic.Pointer[func() embed.Embedder]
@@ -57,10 +56,6 @@ func Open(path string) (*Store, error) {
 	if err := migrate(context.Background(), db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("sqlite store: %w", err)
-	}
-	var d string
-	if db.QueryRow(`SELECT value FROM meta WHERE key='embedding_dims'`).Scan(&d) == nil {
-		fmt.Sscan(d, &s.dim)
 	}
 	if err := s.checkVec(); err != nil {
 		db.Close()
@@ -230,7 +225,7 @@ func (s *Store) delete(ctx context.Context, owner, id string) (memory.Result, er
 
 // deleteRow removes one record, its vector and any session link to it, inside tx.
 func (s *Store) deleteRow(ctx context.Context, tx *sql.Tx, owner, id string, rowid int64) error {
-	if s.dim > 0 {
+	if s.dims(ctx, tx) > 0 {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
 			return err
 		}
@@ -357,6 +352,33 @@ func (s *Store) recall(ctx context.Context, owner string, v *memory.SearchInput)
 }
 
 // vecModel is the model that made the vectors in the index, from the meta table; "" until a vector arrives.
+// queryer is a *sql.DB or a *sql.Tx.
+type queryer interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// querier returns tx, or the database when tx is nil.
+func (s *Store) querier(tx *sql.Tx) queryer {
+	if tx == nil {
+		return s.db
+	}
+	return tx
+}
+
+// dims reports the dimensions of the vector table, 0 when there is none. It is read from the database each
+// time, inside the caller's transaction, never cached: the table and this value are created and dropped
+// together, so a rollback undoes both, and another process sharing the file (the UI and an MCP stdio server)
+// that creates or resets the table is seen at once.
+func (s *Store) dims(ctx context.Context, q queryer) int {
+	var v string
+	if q.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='embedding_dims'`).Scan(&v) != nil {
+		return 0
+	}
+	var d int
+	fmt.Sscan(v, &d)
+	return d
+}
+
 func (s *Store) vecModel(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }) string {
@@ -372,20 +394,21 @@ func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid i
 	if model == "" {
 		model = "caller"
 	}
-	if have := s.vecModel(ctx, tx); s.dim > 0 && have != "" && have != "caller" && model != "caller" && have != model {
+	dim := s.dims(ctx, tx)
+	if have := s.vecModel(ctx, tx); dim > 0 && have != "" && have != "caller" && model != "caller" && have != model {
 		return fmt.Errorf("%w: the vectors here were made by %s but this one is from %s; clear them with ResetVectors and embed again", memory.ErrConflict, have, model)
 	}
-	if s.dim == 0 {
+	if dim == 0 {
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`CREATE VIRTUAL TABLE IF NOT EXISTS entry_vec USING vec0(owner TEXT PARTITION KEY, embedding float[%d])`, len(v))); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key,value) VALUES('embedding_dims',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, fmt.Sprint(len(v))); err != nil {
 			return err
 		}
-		s.dim = len(v)
+		dim = len(v)
 	}
-	if len(v) != s.dim {
-		return fmt.Errorf("%w: the embedding has %d dimensions but this store uses %d", memory.ErrInvalid, len(v), s.dim)
+	if len(v) != dim {
+		return fmt.Errorf("%w: the embedding has %d dimensions but this store uses %d", memory.ErrInvalid, len(v), dim)
 	}
 	if model != "caller" {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key,value) VALUES('embedding_model',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, model); err != nil {

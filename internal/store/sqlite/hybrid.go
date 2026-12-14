@@ -77,7 +77,7 @@ func (s *Store) withQueryVector(ctx context.Context, r memory.Request) (context.
 		return ctx, r
 	}
 	s.mu.Lock()
-	dim, model := s.dim, s.vecModel(ctx, s.db)
+	dim, model := s.dims(ctx, s.db), s.vecModel(ctx, s.db)
 	s.mu.Unlock()
 	if dim == 0 || emb.Dims() != dim || (model != "" && model != "caller" && model != emb.Model()) {
 		return ctx, r
@@ -99,10 +99,11 @@ func (s *Store) withQueryVector(ctx context.Context, r memory.Request) (context.
 func (s *Store) find(ctx context.Context, owner string, v *memory.SearchInput, mode searchMode, strict bool) (memory.Result, error) {
 	auto := ctx.Value(autoVecKey{}) != nil
 	lexQ := ftsQuery(v.Query)
-	useVec := mode != modeLexical && len(v.Embedding) > 0 && s.dim > 0 && !allZero(v.Embedding)
-	if useVec && len(v.Embedding) != s.dim {
+	dim := s.dims(ctx, s.db)
+	useVec := mode != modeLexical && len(v.Embedding) > 0 && dim > 0 && !allZero(v.Embedding)
+	if useVec && len(v.Embedding) != dim {
 		if strict && !auto {
-			return memory.Result{}, fmt.Errorf("%w: the query embedding has %d dimensions but this store uses %d", memory.ErrInvalid, len(v.Embedding), s.dim)
+			return memory.Result{}, fmt.Errorf("%w: the query embedding has %d dimensions but this store uses %d", memory.ErrInvalid, len(v.Embedding), dim)
 		}
 		useVec = false
 	}
