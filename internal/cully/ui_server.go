@@ -479,9 +479,13 @@ func (s *uiServer) info(w http.ResponseWriter, r *http.Request) {
 	case os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") != "":
 		mode, accounts = "subscription", 1
 	}
+	codexMode := "login"
+	if s.m.cfg.OpenAIKey != "" {
+		codexMode = "api-key"
+	}
 	uiJSON(w, http.StatusOK, map[string]any{
 		"repos": repoPaths(s.m.repoList()), "repoInfo": s.m.repoListNow(), "tokens": accounts, "host": uiHostname(), "user": uiUsername(),
-		"auth":      map[string]any{"mode": mode, "accounts": accounts},
+		"auth":      map[string]any{"mode": mode, "accounts": accounts, "codexMode": codexMode},
 		"maxAgents": s.m.cfg.MaxAgents, "panels": uiPanels, "memoryOverride": uiMemoryOverride(), "setupDone": SetupDone(), "build": uiBuildInfo(),
 		"restored": s.m.restoredInfo(), "defaultHarness": s.m.defaultTaskHarness(),
 	})

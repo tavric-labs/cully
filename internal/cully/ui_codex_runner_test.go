@@ -19,12 +19,23 @@ def note(m, p): send({"method": m, "params": p})
 log("args " + " ".join(sys.argv[1:]))
 tid = "01a21c07-9011-72e1-a80c-73d877a9c666"
 total = 0
+api_key = ""
 for line in sys.stdin:
     m = json.loads(line)
     meth = m.get("method")
     if meth == "initialize":
         send({"id": m["id"], "result": {"userAgent": "fake", "codexHome": "/x"}})
+    elif meth == "account/login/start":
+        params = m["params"]
+        assert params == {"type": "apiKey", "apiKey": "test-codex-api-key"}
+        assert 'cli_auth_credentials_store="ephemeral"' in sys.argv
+        assert not (os.environ.keys() & {"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"})
+        api_key = params["apiKey"]
+        log("API sign-in confirmed")
+        send({"id": m["id"], "result": {"type": "apiKey"}})
     elif meth in ("thread/start", "thread/resume"):
+        if 'cli_auth_credentials_store="ephemeral"' in sys.argv:
+            assert api_key
         log(meth + " " + json.dumps(m["params"], sort_keys=True))
         send({"id": m["id"], "result": {"thread": {"id": tid}, "model": "gpt-fake"}})
     elif meth == "turn/start":
@@ -32,6 +43,8 @@ for line in sys.stdin:
         log("turn " + text)
         send({"id": m["id"], "result": {"turn": {"id": "turn1", "status": "inProgress"}}})
         note("turn/started", {"threadId": tid, "turn": {"id": "turn1"}})
+        if api_key:
+            note("item/completed", {"item": {"type": "agentMessage", "id": "auth", "text": "Codex credential: " + api_key, "phase": "commentary"}})
         item = {"type": "commandExecution", "id": "exec-1", "command": "/bin/bash -lc 'touch a.txt'", "cwd": os.getcwd(), "status": "inProgress"}
         if "approve" in text:
             note("item/started", {"item": item})
@@ -99,6 +112,43 @@ func TestCodexRunnerNormalTurn(t *testing.T) {
 	}
 	a.stop()
 	uiWaitFor(t, "stopped", func() bool { return a.snapshot().State == uiStopped })
+}
+
+func TestClaudeAndCodexRunWithSeparateAPIKeys(t *testing.T) {
+	const claude = `#!/bin/sh
+[ "$ANTHROPIC_API_KEY" = "test-claude-api-key" ] && [ -z "${OPENAI_API_KEY+x}" ] || exit 1
+while IFS= read -r line; do
+  echo '{"type":"result","is_error":false,"result":"Claude signed in"}'
+done
+`
+	t.Setenv("ANTHROPIC_API_KEY", "test-claude-api-key")
+	t.Setenv("OPENAI_API_KEY", "test-codex-api-key")
+	m, _, out := uiTestManager(t, uiWriteScript(t, claude))
+	m.cfg.CodexBin = uiWriteScript(t, fakeCodex)
+	m.cfg.OpenAIKey = "test-codex-api-key"
+	claudeTask, err := m.start(uiStartRequest{Prompt: "check Claude", Harness: "claude"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	codexTask, err := m.start(uiStartRequest{Prompt: "check Codex", Harness: "codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, claudeTask, uiWaiting)
+	uiWaitState(t, codexTask, uiWaiting)
+	if !uiCodexHas(claudeTask.allEvents(), "result", "Claude signed in") {
+		t.Fatal("Claude did not complete a turn with its own credential")
+	}
+	if !uiCodexHas(codexTask.allEvents(), "text", "Codex credential: [redacted]") || !uiCodexHas(codexTask.allEvents(), "result", "done: check Codex") {
+		t.Fatal("Codex did not complete a turn with its credential redacted")
+	}
+	log, err := os.ReadFile(filepath.Join(out, "codex.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(log), "API sign-in confirmed\nthread/start") || strings.Contains(string(log), m.cfg.OpenAIKey) {
+		t.Fatal("Codex should sign in before opening a thread and keep the key out of its arguments")
+	}
 }
 
 func TestCodexRunnerPlanModeIsReadOnly(t *testing.T) {

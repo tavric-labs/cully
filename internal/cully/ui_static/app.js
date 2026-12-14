@@ -5378,7 +5378,6 @@
   async function refreshMCP() {
     if (document.hidden) return;
     try { const m = await api('/api/mcp'); S.mcp = Array.isArray(m) ? m : []; } catch (_) { return; }
-    drawAuth();
     drawMCPChip();
     drawMCPBanner();
     if (mcpModalOpen()) renderModal();
@@ -6612,11 +6611,6 @@
     box.hidden = false;
     box.replaceChildren(h('span', { class: 'w-item', title: 'The machine this page is working on' }, icon('term'), h('b', {}, who)));
   }
-  // Opened through one agent, the page is about that agent only.
-  const claudeInUse = () => !(S.mcp || []).length || mcpUsed().some((m) => m.agent === 'claude');
-  function drawAuth() { $('meta').hidden = !claudeInUse(); }
-
-
   // ---- Improve Cully: where Cully itself gets better. Ideas it has, the rules it keeps for every harness,
   // the skills your harnesses load, and the MCP servers worth adding. ----
   const IMPROVE_TABS = [['ideas', 'Ideas', 'What Cully suggests from your sessions'], ['rules', 'Rules', 'How you work, for every harness'], ['mcp', 'Suggested servers', 'Tools worth adding']];
@@ -6652,21 +6646,28 @@
 
   // ---------- folder switcher ----------
 
-  // Top-right chip: how agents sign in (subscription, API key or CLI login) and the default harness. Click to change the harness in Preferences.
+  // The header shows how the default harness signs in. Status shows the configured provider credentials.
   function drawModeChip() {
     const chip = $('modechip');
     if (!chip || !S.info) return;
     const auth = S.info.auth || { mode: 'login', accounts: 0 };
     const names = { claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor' };
-    const how = auth.mode === 'subscription' ? 'Subscription' + (auth.accounts > 1 ? ' ×' + auth.accounts : '')
+    const claudeAuth = auth.mode === 'subscription' ? 'Subscription' + (auth.accounts > 1 ? ' ×' + auth.accounts : '')
       : auth.mode === 'api-key' ? 'API key' : 'CLI login';
+    const codexAuth = auth.codexMode === 'api-key' ? 'API key' : 'CLI login';
+    const how = S.info.defaultHarness === 'codex' ? codexAuth : S.info.defaultHarness === 'cursor' ? 'CLI login' : claudeAuth;
     const harness = names[S.info.defaultHarness] || 'Claude Code';
+    const accounts = 'Claude Code: ' + claudeAuth + ' · Codex: ' + codexAuth;
     chip.replaceChildren(h('b', {}, how), h('span', { class: 'sub' }, harness));
-    chip.title = (auth.mode === 'subscription' ? 'Claude subscription, ' + auth.accounts + (auth.accounts === 1 ? ' account' : ' accounts')
-      : auth.mode === 'api-key' ? 'Claude API credentials from the server environment' : 'The agents use this machine\'s own CLI login')
-      + '. Default harness: ' + harness + '. Click to change it in Preferences.';
+    chip.title = accounts + '. Default harness: ' + harness + '. Click to change it in Preferences.';
+    $('meta').textContent = accounts;
     chip.hidden = false;
   }
+  document.addEventListener('cully-harness-default', ({ detail }) => {
+    if (!S.info) return;
+    S.info.defaultHarness = detail.effective;
+    drawModeChip();
+  });
   function drawFolderChip() {
     const btn = $('folderbtn');
     if (!btn) { drawWhere(); return; } // the folder lives in the bar below the header, not in the navigation
@@ -6841,15 +6842,6 @@
     // the server may still be starting, or down: keep asking (the banner explains), then carry on
     while (!S.info) { try { S.info = await api('/api/info'); } catch (_) { await new Promise((r) => setTimeout(r, 3000)); } }
     try { S.mcpApps = (await api('/api/mcpapp/status')).on; } catch (_) { S.mcpApps = false; }
-    const auth = S.info.auth || { mode: 'login', accounts: 0 };
-    S.authInfo = auth;
-    const apiCredentials = auth.mode === 'api-key';
-    $('meta').textContent = auth.mode === 'subscription'
-      ? 'Claude subscription, ' + auth.accounts + (auth.accounts === 1 ? ' account' : ' accounts')
-      : apiCredentials ? 'Claude API credentials' : 'Claude CLI login';
-    $('meta').title = auth.mode === 'subscription'
-      ? 'Tasks started here use ' + auth.accounts + ' Claude subscription token' + (auth.accounts === 1 ? '' : 's') + ' in turn. Token values are never shown.'
-      : apiCredentials ? 'Tasks use the Claude API credentials configured on the server.' : 'Tasks use the Claude Code login on the server when needed.';
     S.opts.repo = S.info.repos[0] || '';
     drawModeChip();
     drawFolderChip();
