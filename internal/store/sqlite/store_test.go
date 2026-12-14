@@ -96,8 +96,8 @@ func TestDimensionsSurviveReopenAndDeleteRemovesVector(t *testing.T) {
 	}
 	s.Close()
 	s, err = Open(path)
-	if err != nil || s.dim != 2 {
-		t.Fatalf("reopen: %v dim=%d", err, s.dim)
+	if err != nil || s.dims(context.Background(), s.db) != 2 {
+		t.Fatalf("reopen: %v", err)
 	}
 	defer s.Close()
 	m = memory.Service{Store: s}

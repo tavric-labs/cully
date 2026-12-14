@@ -17,7 +17,7 @@ var _ memory.VectorAdmin = (*Store)(nil)
 // vectors cosine = 1 - d^2/2, so v is normalised here and the stored vectors are expected to be unit length
 // (the embedding worker's are).
 func (s *Store) neighbors(ctx context.Context, tx *sql.Tx, owner string, v []float32, k int) ([]memory.Neighbor, error) {
-	if s.dim == 0 || len(v) != s.dim {
+	if d := s.dims(ctx, s.querier(tx)); d == 0 || len(v) != d {
 		return nil, nil
 	}
 	q := embed.Normalize(append([]float32(nil), v...))
@@ -91,8 +91,8 @@ func (s *Store) Nearest(ctx context.Context, owner string, v []float32, k int) (
 func (s *Store) VectorState(ctx context.Context) (memory.VectorState, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := memory.VectorState{Dims: s.dim, Model: s.vecModel(ctx, s.db)}
-	if s.dim > 0 {
+	st := memory.VectorState{Dims: s.dims(ctx, s.db), Model: s.vecModel(ctx, s.db)}
+	if st.Dims > 0 {
 		if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM embeddings`).Scan(&st.Vectors); err != nil {
 			return st, err
 		}
@@ -121,7 +121,6 @@ func (s *Store) ResetVectors(ctx context.Context) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	s.dim = 0
 	return nil
 }
 

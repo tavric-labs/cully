@@ -17,7 +17,7 @@ func (s *Store) Capabilities() memory.Capabilities {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := memory.Capabilities{Backend: "sqlite", Upsert: true, FullText: true, Semantic: "none", Embedder: "none"}
-	if s.dim > 0 {
+	if s.dims(context.Background(), s.db) > 0 {
 		c.Semantic, c.Embedder = "vector", "caller"
 		if m := s.vecModel(context.Background(), s.db); m != "" && m != "caller" {
 			c.Embedder = m
@@ -110,7 +110,7 @@ func (s *Store) storeVector(ctx context.Context, tx *sql.Tx, owner string, rowid
 	if model == "" {
 		model = "caller"
 	}
-	if s.dim > 0 {
+	if s.dims(ctx, tx) > 0 {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
 			return err
 		}
@@ -213,7 +213,10 @@ type near struct {
 // similar finds the owner's active records that this capture resembles by meaning. It reports candidates only
 // when the caller asked for a duplicate check (an embedding plus thresholds) and the index has vectors.
 func (s *Store) similar(ctx context.Context, tx *sql.Tx, owner string, c *memory.CaptureInput) ([]memory.Candidate, []near, error) {
-	if len(c.Embedding) == 0 || c.RelatedAt <= 0 || s.dim == 0 || len(c.Embedding) != s.dim {
+	if len(c.Embedding) == 0 || c.RelatedAt <= 0 {
+		return nil, nil, nil
+	}
+	if d := s.dims(ctx, s.querier(tx)); d == 0 || len(c.Embedding) != d {
 		return nil, nil, nil
 	}
 	ns, err := s.neighbors(ctx, tx, owner, c.Embedding, 8)

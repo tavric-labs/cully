@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stop the local memory store from using a stale vector dimension. The dimension was cached in the process, so a rolled-back first embedding left it set with no vector table behind it (later deletes and semantic searches failed with "no such table" until restart), and a second process sharing `memory.db` (the UI and an MCP stdio server) kept the old value after the other created or reset the vector table. It is now read from the database inside each transaction. Filtered semantic searches still examine only the 1000 nearest neighbours, so a narrow filter on a large index can return fewer semantic matches than exist; that is not changed here.
 - Fix the Go unit test failure from the sign-in summary joining Claude Code and Codex with a middle dot; it now uses a semicolon.
 - Run Claude Code and Codex tasks side by side with `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, or use an OpenAI key alongside Claude subscriptions. The browser shows each harness's sign-in mode and Codex keeps its saved CLI login.
 - Build all four Cully executables with `make build` and install them in `~/.local/bin` with `make install`.
