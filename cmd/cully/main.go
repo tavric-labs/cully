@@ -204,6 +204,10 @@ func run(args []string) error {
 		return cully.RunImprove(os.Stdout, os.Stdin, args[1:])
 	case "embed":
 		return cully.RunEmbed(os.Stdout, args[1:])
+	case "voice":
+		return cully.RunVoice(os.Stdout, args[1:])
+	case "team":
+		return cully.RunTeam(os.Stdin, os.Stdout, args[1:])
 	case "jobs":
 		return cully.RunJobs(os.Stdout, args[1:])
 	case "impact":

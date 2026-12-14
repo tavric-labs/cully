@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add role-based advisory teammates (#129): create, edit, pause and remove read-only personas with `cully team` or the browser Team panel, run them on the existing advisor workers with per-teammate and overall request budgets, talk to one with `@name` or run a multi-teammate discussion with deduplication and side-by-side disagreements, save a discussion summary to memory only on request, and hear replies through local open-source Kokoro text to speech (set up from the panel or `cully voice setup`, read aloud by default, with a speaker on every reply and hold-to-talk input; a clear unavailable state otherwise). Teammates with memory `none` get no memory tools and never receive your workflow profile. The panel has a technical console look. Includes a design doc and a recorded noise eval.
+- Stop showing "Could not draw this diagram: it took too long" for a diagram that had not started loading. The 15-second limit now starts when the diagram frame has loaded, so a diagram below the fold or in a background tab is drawn once it is shown.
+
+
 ## 0.41.0
 
 - Stop showing "Could not draw this diagram: it took too long" for a diagram that had not started loading. The 15-second limit now starts when the diagram frame has loaded, so a diagram below the fold or in a background tab is drawn once it is shown.

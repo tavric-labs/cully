@@ -193,30 +193,80 @@ func runAdvisorAgentContext(parent context.Context, agent, cwd string, research 
 }
 
 func runAdvisorAgentProbeContext(parent context.Context, agent, cwd string, research bool, prompt, probeSession string) (string, error) {
-	if !research {
-		prompt += workflowAdvisorContext()
-	}
-	name, args, err := advisorCommand(agent, research)
+	return runAdvisorAgentOptions(parent, agent, cwd, advisorRunOptions{Research: research, ProbeSession: probeSession}, prompt)
+}
+
+// advisorRunOptions is the explicit option set behind the advisor adapter.
+// The zero value (plus Research/ProbeSession) is the classic advisor behaviour.
+type advisorRunOptions struct {
+	// Research selects the public web scout: web tools, no private memory.
+	Research bool
+	// ProbeSession strips the write tool (cully_optimization_save) and tags the
+	// child with CULLY_MCP_PROBE_SESSION.
+	ProbeSession string
+	// NoWorkflowContext keeps the user's workflow profile out of the prompt.
+	NoWorkflowContext bool
+	// NoMemory removes every Cully tool. Claude gets an empty MCP server set and
+	// no mcp__cully__* allowed tools; Codex gets every configured MCP server
+	// disabled. Cursor print mode has no per-run MCP switch, so for Cursor this
+	// is only a prompt-level guard.
+	NoMemory bool
+}
+
+// advisorInvocation builds the command line for one run. cleanup must be called
+// when the run ends.
+func advisorInvocation(agent, cwd string, opts advisorRunOptions) (string, []string, func(), error) {
+	name, args, err := advisorCommand(agent, opts.Research)
 	if err != nil {
-		return "", err
+		return "", nil, nil, err
 	}
+	cleanup := func() {}
+	if agent == "cursor" && uiCursorProjectRunsPrograms(cwd) == "" {
+		// Headless cursor-agent exits at once with "Workspace Trust Required" in a
+		// folder it has not seen. Trust it only for this read-only ask run, and only
+		// when the folder holds no Cursor setting that can start a program.
+		args = append(args, "--trust")
+	}
+	// A memory-less run uses the research scoping, which exposes no Cully tool.
+	noPrivate := opts.Research || opts.NoMemory
 	if agent == "claude" {
-		config, cleanup, err := claudeAdvisorMCP(cwd, research)
-		if err != nil {
-			return "", err
+		if opts.NoMemory && !opts.Research {
+			for i := range args {
+				if args[i] == "--allowedTools" && i+1 < len(args) {
+					args[i+1] = "ToolSearch" // no mcp__cully__* tools
+				}
+			}
 		}
-		defer cleanup()
+		config, cl, err := claudeAdvisorMCP(cwd, noPrivate)
+		if err != nil {
+			return "", nil, nil, err
+		}
+		cleanup = cl
 		args = append(args, "--strict-mcp-config", "--mcp-config", config)
 	}
-	if probeSession != "" {
+	if opts.ProbeSession != "" {
 		for i := range args {
 			args[i] = strings.ReplaceAll(args[i], ",mcp__cully__cully_optimization_save", "")
 		}
 	}
 	spec, _ := lookupAgentSpec(agent)
 	if spec.AdvisorMCPScope {
-		args = append(args[:len(args)-1], append(advisorMCPArgs(cwd, research, probeSession == ""), "-")...)
+		args = append(args[:len(args)-1], append(advisorMCPArgs(cwd, noPrivate, opts.ProbeSession == ""), "-")...)
 	}
+	return name, args, cleanup, nil
+}
+
+func runAdvisorAgentOptions(parent context.Context, agent, cwd string, opts advisorRunOptions, prompt string) (string, error) {
+	research, probeSession := opts.Research, opts.ProbeSession
+	if !research && !opts.NoWorkflowContext {
+		prompt += workflowAdvisorContext()
+	}
+	name, args, cleanup, err := advisorInvocation(agent, cwd, opts)
+	if err != nil {
+		return "", err
+	}
+	defer cleanup()
+	spec, _ := lookupAgentSpec(agent)
 	ctx, cancel := context.WithTimeout(parent, 2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
@@ -287,6 +337,8 @@ func advisorFailureReason(err error) string {
 		return "invalid MCP configuration"
 	case strings.Contains(stderr, "error loading config") || strings.Contains(stderr, "unknown option") || strings.Contains(stderr, "unexpected argument"):
 		return "invalid agent configuration"
+	case strings.Contains(stderr, "workspace trust"):
+		return "Cursor workspace not trusted (run cursor-agent once in this folder and trust it)"
 	case strings.Contains(stderr, "unauthorized") || strings.Contains(stderr, "not logged") || strings.Contains(stderr, "authentication") || strings.Contains(stderr, "login required"):
 		return "agent authentication required"
 	case strings.Contains(stderr, "rate limit") || strings.Contains(stderr, "quota"):

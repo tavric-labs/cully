@@ -30,7 +30,7 @@ import (
 var uiStaticFS embed.FS
 
 const (
-	uiCSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; " +
+	uiCSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src blob:; " +
 		"frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 	// the diagram frame runs Mermaid, which styles itself inline; it is sandboxed, has no network
 	// and no access to the page, and may be framed only by this site
@@ -267,6 +267,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/repos", s.api(s.addRepo))
 	mux.Handle("GET /api/scout", s.api(s.scoutList))
 	mux.Handle("GET /api/advice", s.api(s.adviceList))
+	s.teamRoutes(mux)
+	s.registerTeamVoice(mux)
 	mux.Handle("GET /api/handoff", s.api(s.repoHandoff))
 	mux.Handle("GET /api/agents/{id}/summary", s.api(s.summary))
 	mux.Handle("POST /api/agents/{id}/advise", s.api(s.advise))
