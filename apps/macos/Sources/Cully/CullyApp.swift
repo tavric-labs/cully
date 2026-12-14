@@ -53,20 +53,39 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate, WKU
         ]
     }
 
+    private var generation = 0
+    private var started = false
+    private let startQueue = DispatchQueue(label: "cully.start")
+
+    /// Starts once per launch; later calls (window reappearing) do nothing.
+    func startIfNeeded() { if !started { start() } }
+
     func start() {
+        started = true
+        generation += 1
+        let gen = generation
         server = nil
         message = "Starting Cully…"
+        Launcher.server.stop()          // frees any earlier start that is still waiting
         let settings = SettingsStore.load()
         let secret = Keychain.read()
-        DispatchQueue.global().async {
+        startQueue.async {
+            // A newer start has begun; do not launch a server nobody will use.
+            if DispatchQueue.main.sync(execute: { gen != self.generation }) { return }
             do {
                 let link = try Launcher.signInLink(settings: settings, secret: secret)
                 DispatchQueue.main.async {
+                    guard gen == self.generation else { return }
+                    AppLog.write("connected \(link.host ?? ""):\(link.port ?? 0) mode=\(settings.mode.rawValue)")
                     self.server = link
                     self.web.load(URLRequest(url: link))
                 }
             } catch {
-                DispatchQueue.main.async { self.message = error.localizedDescription }
+                DispatchQueue.main.async {
+                    guard gen == self.generation else { return }
+                    AppLog.write("start failed: \(error.localizedDescription)")
+                    self.message = error.localizedDescription
+                }
             }
         }
     }
@@ -207,6 +226,17 @@ extension WebController {
     private func jsString(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
 }
 
+enum AppLog {
+    static func write(_ line: String) {
+        let dir = NSHomeDirectory() + "/Library/Logs/Cully"
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let path = dir + "/app.log"
+        let text = "\(ISO8601DateFormatter().string(from: Date())) \(line)\n"
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(text.utf8)); try? h.close() }
+        else { try? text.write(toFile: path, atomically: true, encoding: .utf8) }
+    }
+}
+
 enum Keychain {
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "dev.cully.mac", kSecAttrAccount as String: "credential"]
@@ -233,7 +263,7 @@ struct ConnectionView: View {
     @State private var hasSaved = Keychain.read() != nil
     @State private var tools: [(name: String, path: String?)] = []
     @State private var problem: String?
-    @State private var notice: String?
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -241,7 +271,7 @@ struct ConnectionView: View {
             Divider()
             HStack(spacing: 12) {
                 if let p = problem { Text(p).foregroundStyle(.red).font(.callout).lineLimit(2) }
-                else if let n = notice { Text(n).foregroundStyle(.secondary).font(.callout) }
+                else { statusLine }
                 Spacer()
                 Button("Apply and reconnect") { apply() }
                     .buttonStyle(.borderedProminent)
@@ -252,6 +282,15 @@ struct ConnectionView: View {
         }
         .frame(width: 580, height: 600)
         .onAppear { DispatchQueue.global().async { let t = Launcher.detectTools(); DispatchQueue.main.async { tools = t } } }
+    }
+
+    @ViewBuilder var statusLine: some View {
+        if let m = c.message {
+            if m.hasPrefix("Starting") { HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Connecting…") }.foregroundStyle(.secondary).font(.callout) }
+            else { Text(m).foregroundStyle(.red).font(.callout).lineLimit(2) }
+        } else if let u = c.server {
+            Label("Connected to \(u.host ?? "")\(u.port.map { ":\($0)" } ?? "")", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+        }
     }
 
     var form: some View {
@@ -304,9 +343,9 @@ struct ConnectionView: View {
         if !entered.isEmpty { Keychain.write(entered); hasSaved = true; secret = "" }
         if !s.mode.needsSecret { /* keep any saved credential for later; it is not passed */ }
         SettingsStore.save(s)
-        notice = "Reconnecting…"
         c.start()
-        NSApp.windows.first { $0.title != "Cully Settings" && $0.isVisible }?.makeKeyAndOrderFront(nil)
+        // Show the main window so the result is visible; reopen it if it was closed.
+        if let w = NSApp.windows.first(where: { $0.title == "Cully" && $0.canBecomeMain }) { w.makeKeyAndOrderFront(nil) } else { openWindow(id: "main") }
     }
 }
 
@@ -356,7 +395,7 @@ struct RootView: View {
             }
         }
         .frame(minWidth: 1000, minHeight: 640)
-        .onAppear { c.start() }
+        .onAppear { c.startIfNeeded() }
     }
 }
 
@@ -366,7 +405,7 @@ struct CullyApp: App {
     init() { NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in Launcher.server.stop() } }
     var body: some Scene {
         Settings { ConnectionView(c: c) }
-        WindowGroup("Cully") { RootView(c: c) }
+        WindowGroup("Cully", id: "main") { RootView(c: c) }
             .defaultSize(width: 1360, height: 880)
             .commands {
                 CommandGroup(after: .appSettings) { }
