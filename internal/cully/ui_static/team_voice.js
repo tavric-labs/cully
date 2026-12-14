@@ -25,6 +25,26 @@
     return status;
   }
 
+  // One-click install of the local text-to-speech model; the server runs it and
+  // we poll its progress until it is ready or failed.
+  let pollTimer = 0;
+  async function setupTTS() {
+    try {
+      const res = await fetch('/api/team/voice/setup', { method: 'POST', credentials: 'same-origin', headers: H });
+      if (!res.ok && res.status !== 202) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'Could not start voice setup.'); }
+    } catch (e) {
+      status = Object.assign({}, status, { tts_setup: { state: 'failed', detail: e.message } }); emit(); return;
+    }
+    await refresh();
+    watchSetup();
+  }
+  function watchSetup() {
+    clearTimeout(pollTimer);
+    const st = status.tts_setup && status.tts_setup.state;
+    if (st !== 'installing') return;
+    pollTimer = setTimeout(async () => { await refresh(); watchSetup(); }, 2000);
+  }
+
   function cleanup() {
     if (!playing) return;
     const p = playing; playing = null;
@@ -122,6 +142,8 @@
     inputAvailable() { return !!(status.stt && status.stt.ready); },
     status() { return status; },
     refresh,
+    setupTTS,
+    setupState() { return status.tts_setup || { state: 'none' }; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     // Queue one teammate's reply; replies play one after another, never over each other.
     speak(name, text) {
@@ -144,5 +166,5 @@
     describe() { return api.available() ? 'Voice: ' + status.tts.engine : (api.reason() || 'Voice unavailable.'); },
   };
   window.cullyTeamVoice = api;
-  refresh();
+  refresh().then(watchSetup);
 })();

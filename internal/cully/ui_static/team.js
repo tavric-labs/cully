@@ -248,7 +248,23 @@
       v.pushToTalk(mic, (text) => { chat.ta.value = (chat.ta.value ? chat.ta.value + ' ' : '') + text; chat.ta.dispatchEvent(new Event('input')); if (!S.asking && chat.ta.value.trim()) ask(); },
         { onState: (st) => { mic.classList.toggle('listening', st === 'listening'); mic.lastChild.textContent = st === 'listening' ? 'Listening…' : 'Hold to talk'; }, onError: (m) => toast(m, true) });
     }
-    return h('div', { class: 'tm-talkctl' }, mic, h('label', { class: 'tm-check', for: 'tm-auto' }, auto, 'Read replies aloud'));
+    // Voice output can be installed right here: a button, then the live step, then a retry if it fails.
+    const slot = h('span', { class: 'tm-ttslot' });
+    const drawSlot = () => {
+      const vv = voice(); const kids = [];
+      if (vv && typeof vv.setupTTS === 'function' && !voiceOn()) {
+        const st = vv.setupState ? vv.setupState() : { state: 'none' };
+        if (st.state === 'installing') kids.push(h('span', { class: 'faint small', role: 'status' }, 'Setting up voice: ' + (st.step || 'starting') + '…'));
+        else {
+          kids.push(h('button', { type: 'button', class: 'btn ghost small tm-ttsetup', title: (vv.reason && vv.reason()) || '', onclick: () => vv.setupTTS() }, icon('speaker'), st.state === 'failed' ? 'Retry voice setup' : 'Set up voice'));
+          if (st.state === 'failed' && st.detail) kids.push(h('span', { class: 'faint small', role: 'alert' }, st.detail));
+        }
+      }
+      slot.replaceChildren(...kids);
+    };
+    drawSlot();
+    if (v && typeof v.onChange === 'function') v.onChange(() => { if (slot.isConnected) drawSlot(); });
+    return h('div', { class: 'tm-talkctl' }, mic, h('label', { class: 'tm-check', for: 'tm-auto' }, auto, 'Read replies aloud'), slot);
   }
   // Speaker control: always visible so voice can be found; disabled with the reason when no engine is set up.
   function speakerBtn(name, text) {
