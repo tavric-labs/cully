@@ -30,7 +30,7 @@ import (
 var uiStaticFS embed.FS
 
 const (
-	uiCSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; " +
+	uiCSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src blob:; " +
 		"frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 	// the diagram frame runs Mermaid, which styles itself inline; it is sandboxed, has no network
 	// and no access to the page, and may be framed only by this site

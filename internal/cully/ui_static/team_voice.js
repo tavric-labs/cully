@@ -7,7 +7,8 @@
   const H = { 'X-Cully-UI': '1' };
   let status = { tts: { available: false, reason: 'Voice unavailable: status not loaded yet.' }, stt: { ready: false }, global: false };
   const queue = [];
-  let playing = null;      // { audio, url, ctrl }
+  let playing = null;      // { audio, url, ctrl, src }
+  let ctx = null;          // shared Web Audio context, only used when a media element is blocked
   let epoch = 0;           // bumped by stop() so in-flight requests are dropped
   const listeners = new Set();
   const emit = () => listeners.forEach((f) => { try { f(api); } catch (_) { /* listener errors are theirs */ } });
@@ -50,6 +51,7 @@
     const p = playing; playing = null;
     p.ctrl.abort();
     if (p.audio) { p.audio.onended = p.audio.onerror = null; p.audio.pause(); }
+    if (p.src) { p.src.onended = null; try { p.src.stop(); } catch (_) { /* already stopped */ } }
     if (p.url) URL.revokeObjectURL(p.url);
   }
 
@@ -77,9 +79,25 @@
       const audio = new Audio(url);
       playing.audio = audio; playing.url = url;
       const done = () => { if (my !== epoch) return; cleanup(); emit(); next(); };
-      audio.onended = done; audio.onerror = done;
+      // The page CSP may block blob: media. Web Audio decodes the same bytes without a media element.
+      let fell = false;
+      const viaWebAudio = async () => {
+        if (fell || my !== epoch) return; fell = true;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) throw new Error('no Web Audio');
+          ctx = ctx || new Ctx();
+          if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+          const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+          if (my !== epoch || !playing) return;
+          const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+          playing.src = src; src.onended = done; src.start();
+          emit();
+        } catch (_) { done(); }
+      };
+      audio.onended = done; audio.onerror = viaWebAudio;
       emit();
-      await audio.play();
+      try { await audio.play(); } catch (e) { if (e && e.name === 'AbortError') return; await viaWebAudio(); }
     } catch (e) {
       if (my !== epoch || (e && e.name === 'AbortError')) return;
       cleanup(); emit(); next();
