@@ -277,6 +277,15 @@ func run(args []string) error {
 				}
 				return app.Proxy(version, *upstream, token)
 			}
+			// Stdio with no explicit database or owner: if a Cully UI is running, forward to its memory service so
+			// only one process has memory.db open; otherwise open the file as before.
+			explicit := false
+			fs.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "db" || f.Name == "owner" })
+			if *addr == "" && !explicit {
+				if url, token, ok := cully.RunningUIMemory(); ok {
+					return app.Proxy(version, url, token)
+				}
+			}
 			return app.Local(version, *db, *owner, *addr)
 		}
 		if len(args) < 2 || args[1] != "add" {

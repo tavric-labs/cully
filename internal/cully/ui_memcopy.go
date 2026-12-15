@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mcp-runtime/cully/internal/app"
 	"github.com/mcp-runtime/cully/internal/memory"
 )
 
@@ -58,9 +57,7 @@ type uiCopySource func(until string, limit int) ([]memory.Entry, error)
 type uiCopySink func(in memory.CaptureInput) (outcome string, err error)
 
 // uiOpenLocalMemory opens this computer's memory file; a variable so tests use a fake.
-var uiOpenLocalMemory = func() (memory.Repository, func(), error) {
-	return app.OpenLocalRepository(MemoryDBPath())
-}
+var uiOpenLocalMemory = uiOpenEmbeddedOrLocalMemory
 
 func uiCopyLegacyKey(e memory.Entry) string {
 	return "legacy/" + memory.TextHash(e.Summary, e.Approach, e.Outcome, e.Issue, e.Learning, e.NextSteps)[:32]

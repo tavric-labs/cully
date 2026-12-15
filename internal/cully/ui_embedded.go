@@ -2,10 +2,15 @@ package cully
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/mcp-runtime/cully/internal/app"
 	"github.com/mcp-runtime/cully/internal/memory"
+	"github.com/mcp-runtime/cully/internal/transport/mcp"
 )
 
 // The embedded memory service. When `cully start` runs the self-hosted service inside the UI process, the UI's
@@ -78,4 +83,55 @@ func embeddedAPI() embeddedMemAPI {
 		api.Admin = admin
 	}
 	return api
+}
+
+// RunningUIMemory finds the embedded memory service of a Cully UI running on this computer: its MCP URL and the
+// UI's sign-in code (the Bearer token). It reports false when no UI answers, it keeps memory elsewhere, or the
+// sign-in code is refused. `cully mcp serve` uses it to forward to the UI instead of opening memory.db beside it.
+func RunningUIMemory() (url, token string, ok bool) {
+	info, found := readUIInfo()
+	if !found || !uiAlive(info) {
+		return "", "", false
+	}
+	b, err := os.ReadFile(filepath.Join(cullyDir(), "ui-token"))
+	if err != nil {
+		return "", "", false
+	}
+	url, token = "http://"+info.Addr+"/mcp", strings.TrimSpace(string(b))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	call, closeFn, err := mcp.RemoteCaller(ctx, url, token, "probe")
+	if err != nil {
+		return "", "", false
+	}
+	defer closeFn()
+	// A UI with hosted memory has no /mcp: prove the endpoint answers before relying on it.
+	if err := call(ctx, "cully_stats", "{}"); err != nil {
+		return "", "", false
+	}
+	return url, token, true
+}
+
+// runningLocalMemory connects to that service for a command that would otherwise open the memory file itself.
+func runningLocalMemory() (call func(context.Context, string, string) error, closeFn func(), ok bool) {
+	url, token, found := RunningUIMemory()
+	if !found {
+		return nil, nil, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	call, closeFn, err := mcp.RemoteCaller(ctx, url, token, "cli")
+	if err != nil {
+		return nil, nil, false
+	}
+	return call, closeFn, true
+}
+
+// uiOpenEmbeddedOrLocalMemory gives the copy a store without opening memory.db a second time in the process
+// that already serves it.
+func uiOpenEmbeddedOrLocalMemory() (memory.Repository, func(), error) {
+	if svc := embeddedService(); svc != nil && svc.Store != nil {
+		return svc.Store, func() {}, nil
+	}
+	return app.OpenLocalRepository(MemoryDBPath())
 }

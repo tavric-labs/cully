@@ -137,6 +137,8 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 			})
 		}},
 		{name: "cully_logs", description: "Read the recent lines of the local Cully UI server log and its recent worker runs, optionally only those of one boot id (the boot= value on each log line and the boot field of a worker run). Local mode only; a hosted server reports that logs are unavailable. Read-only.", register: registerLogs(cfg.Logs)},
+		{name: "cully_browse", description: "Page through the signed-in owner's records with the Memory page's filters (kind, area, project, status, source, session_ref, q) and see the values present in all of them as facets. Returns whole records, at most 50 a page; use cully_search or cully_recent to find a few. Read-only; pinning and deleting stay in the browser UI. Local SQLite only.", register: registerBrowse},
+		{name: "cully_revisions", description: "List the saved versions of one of the owner's records, newest first, by entry_id. A record that is not the owner's has none. Read-only. Local SQLite only.", register: registerRevisions},
 		{name: "cully_log", description: "Save a private, authenticated-owner-scoped work record. Set dry_run to validate and report what would happen (created or duplicate-candidate) without writing.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.LogInput) memory.Request { return memory.Request{Operation: "log", Log: &v} })
 		}},
@@ -295,7 +297,14 @@ func LocalCaller(ctx context.Context, service memory.Service, owner, version str
 		ss.Close()
 		return nil, nil, err
 	}
-	call = func(ctx context.Context, tool, argsJSON string) error {
+	call = toolCaller(cs)
+	return call, func() { cs.Close(); ss.Close() }, nil
+}
+
+// toolCaller turns an MCP client session into the call function the UI uses: it sends one tool call and reports
+// a tool-level refusal as an error carrying the server's own message.
+func toolCaller(cs *sdk.ClientSession) func(ctx context.Context, tool, argsJSON string) error {
+	return func(ctx context.Context, tool, argsJSON string) error {
 		var args map[string]any
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return err
@@ -315,5 +324,4 @@ func LocalCaller(ctx context.Context, service memory.Service, owner, version str
 		}
 		return nil
 	}
-	return call, func() { cs.Close(); ss.Close() }, nil
 }

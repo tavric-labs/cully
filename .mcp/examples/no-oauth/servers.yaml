@@ -104,6 +104,14 @@ servers:
         description: Count the owner's records by kind and status
         requiredTrust: low
         sideEffect: read
+      - name: cully_browse
+        description: Page through the owner's records with filters
+        requiredTrust: low
+        sideEffect: read
+      - name: cully_revisions
+        description: List the saved versions of one record
+        requiredTrust: low
+        sideEffect: read
       - name: cully_logs
         description: Read recent local UI server log lines and worker runs
         requiredTrust: low

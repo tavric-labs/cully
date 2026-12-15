@@ -67,6 +67,12 @@ func RunMemory(w io.Writer, in io.Reader, args []string) error {
 		if err := setupMCPURLOK(o.MCPURL); err != nil {
 			return fmt.Errorf("--mcp-url: %w", err)
 		}
+	} else if call, closeMemory, ok := runningLocalMemory(); ok {
+		// A running UI owns memory.db: go through its MCP server rather than opening the file a second time.
+		fmt.Fprintln(w, "Using the running Cully UI's memory service.")
+		defer closeMemory()
+		setEmbeddedMemory(call)
+		defer setEmbeddedMemory(nil)
 	} else {
 		_, call, closeMemory, err := app.LocalHandler("backfill", MemoryDBPath(), uiMemoryOwner())
 		if err != nil {

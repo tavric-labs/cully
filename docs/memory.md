@@ -43,6 +43,8 @@ The self-hosted service (`cully mcp serve`) offers the same tools over SQLite; s
 | `cully_verify` | Check that your records, full-text rows, vectors and embedding provenance agree; read-only. Local SQLite only. |
 | `cully_stats` | Count your records by kind and status, with sessions, agents, vectors and the embedding model; read-only. Local SQLite only. |
 | `cully_logs` | Read recent local UI server log lines and worker runs, optionally for one boot id; read-only. Local mode only. |
+| `cully_browse` | Page through your records with the Memory page's filters (at most 50 whole records a page); read-only. Local SQLite only. |
+| `cully_revisions` | List the saved versions of one of your records; read-only. Local SQLite only. |
 | `cully_optimization_save` | Save idempotent workflow evidence and an optional reviewable plan. |
 | `cully_optimizations` | Recall private patterns/plans with text, semantic or recent lookup. |
 | `cully_optimization_decide` | Record a versioned, explicit user decision about a plan. |
