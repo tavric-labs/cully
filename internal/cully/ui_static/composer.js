@@ -168,7 +168,10 @@
         list.append(row);
       });
       const foot = h('div', { class: 'cx-foot' }, h('kbd', {}, 'Up'), h('kbd', {}, 'Down'), ' move ', h('kbd', {}, 'Enter'), ' or ', h('kbd', {}, 'Tab'), ' choose ', h('kbd', {}, 'Esc'), ' close');
-      pop.replaceChildren(m.items.length ? list : h('div', { class: 'cx-empty' }, m.msg || 'Nothing matches'), foot);
+      // what the agent cannot do with these commands (for example terminal-only built-ins), said in the menu instead of left to a silent no-op
+      const e = m.type === 'cmd' ? extCache.get(harnessId() + '|' + c.repoKey()) : null;
+      const note = e && e.note ? h('div', { class: 'cx-note' }, e.note) : null;
+      pop.replaceChildren(m.items.length ? list : h('div', { class: 'cx-empty' }, m.msg || 'Nothing matches'), ...(note ? [note] : []), foot);
       pop.hidden = false; place();
       ta.setAttribute('aria-expanded', String(!!m.items.length)); ta.setAttribute('aria-controls', list.id);
       if (m.items.length) { ta.setAttribute('aria-activedescendant', 'cx-o-' + id + '-' + m.i); const cur = list.children[m.i]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' }); } else ta.removeAttribute('aria-activedescendant');
@@ -191,7 +194,7 @@
           e.items = (r.items || []).map((x) => ({ ext: true, id: x.name.replace(/^\//, ''), name: x.name, insert: x.insert, kind: x.kind, scope: x.scope, hint: x.description || (x.kind === 'mcp' ? 'MCP prompt' : x.kind === 'skill' ? 'Skill' : 'Command') + (x.scope === 'project' ? ' in this project' : '') }));
           e.note = r.note || ''; e.done = true;
           if (c.menu && c.menu.type === 'cmd') detect(true);
-        }).catch(() => { e.done = true; });
+        }).catch(() => { extCache.delete(key); /* try again next time the menu opens */ });
       }
       return e.items;
     };

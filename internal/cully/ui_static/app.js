@@ -926,6 +926,7 @@
     const recipeBox = h('div', { class: 'recipebox', hidden: true });
     S.opts.fanout = [2, 3, 4].includes(Number(S.opts.fanout)) ? Number(S.opts.fanout) : 3;
     const syncRecipe = () => {
+      syncEffort();
       const r = recipeOf();
       const on = !!(r && r.needsDoneWhen);
       doneLabel.textContent = on ? (r.doneLabel || 'Done when') : 'Done when';
@@ -972,10 +973,18 @@
     modelInput.addEventListener('input', () => { S.opts.model = modelInput.value.trim(); });
     const effortSelect = h('select', { class: 'optinput', id: 'opt-effort', 'aria-label': 'Effort' }, ...[['', 'Effort: default'], ['low', 'Effort: low'], ['medium', 'Effort: medium'], ['high', 'Effort: high'], ['xhigh', 'Effort: extra high'], ['max', 'Effort: max']].map(([v, l]) => h('option', { value: v, selected: (S.opts.effort || '') === v }, l)));
     effortSelect.addEventListener('change', () => { S.opts.effort = effortSelect.value; });
+    // Effort is a Claude Code flag. For any other tool the menu says so and sends nothing, instead of letting the start fail with a server error.
+    const effortDesc = h('small', { class: 'faint optdesc', id: 'opt-effort-desc' }, 'How hard Claude Code thinks. Claude Code tasks only.');
+    const syncEffort = () => {
+      const hid = S.opts.harness || defaultID; const ok = hid === 'claude';
+      if (!ok) { S.opts.effort = ''; effortSelect.value = ''; }
+      effortSelect.disabled = !ok; effortSelect.setAttribute('aria-describedby', effortDesc.id);
+      effortDesc.textContent = ok ? 'How hard Claude Code thinks. Claude Code tasks only.' : 'Effort is not available for ' + (AGENT_NAMES[hid] || hid) + ': it only works with Claude Code, so nothing is sent. Pick Claude Code to set it.';
+    };
     const optionsPill = h('details', { class: 'menu pillpop optionspill' }, h('summary', { class: 'pillbtn', title: 'Context, checks, limits and voice' }, icon('sliders'), 'Options', icon('down')),
       h('div', { class: 'menu-pop pop-card options-pop' },
         sect('Start with', optRow(toggle('context', 'Context', "This project's latest journal and git state"), "The project's latest journal and git state."), optRow(toggle('recall', 'Recall', 'What Cully memory knows is relevant (needs the Cully MCP signed in)'), 'What Cully memory holds about this work. Needs the Cully MCP signed in.'), optRow(toggle('scout', 'Scout', 'Current practice and pitfalls from the web'), 'Current practice and pitfalls, searched on the web first.')),
-        sect('Model', optRow(h('span', {}, modelInput, modelHints), 'Leave empty for the harness default. Claude takes an alias such as opus or sonnet, or a full name.'), optRow(effortSelect, 'How hard Claude Code thinks. Claude Code tasks only.')),
+        sect('Model', optRow(h('span', {}, modelInput, modelHints), 'Leave empty for the harness default. Claude takes an alias such as opus or sonnet, or a full name.'), h('div', { class: 'optrow' }, effortSelect, effortDesc)),
         sect('Checks', optRow(loopToggle, 'Cully checks the work, steers an agent that loops and judges it against your lines.')), sect('Limits', limits), sect('Voice', voiceEl.autoLabel)));
     // Send is the main action; Queue for later sits under its arrow so it does not compete with it.
     const qItem = h('button', { type: 'button', class: 'folderrow', title: 'Hold this task until a slot is free' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'Queue for later'), h('small', { class: 'faint' }, 'Starts when a slot is free')));
