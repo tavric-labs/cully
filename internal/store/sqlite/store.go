@@ -43,7 +43,7 @@ type Store struct {
 // Open opens (creating if needed) the store at path. ":memory:" gives a private in-memory store for tests.
 func Open(path string) (*Store, error) {
 	_ = vec.SerializeFloat32 // the import loads the SQLite build that carries sqlite-vec
-	dsn := "file:" + path + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)"
+	dsn := "file:" + uriPath(path) + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)"
 	if path != ":memory:" {
 		dsn += "&_pragma=synchronous(NORMAL)"
 	}
@@ -62,6 +62,12 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// uriPath escapes the characters that a SQLite file: URI would read as a query, a fragment or a percent
+// escape, so a path holding "?", "#" or "%" opens that file instead of another one.
+func uriPath(p string) string {
+	return strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(p)
 }
 
 // checkVec fails early when the SQLite build has no sqlite-vec, instead of at the first semantic query.
