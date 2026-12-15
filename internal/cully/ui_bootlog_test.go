@@ -2,6 +2,7 @@ package cully
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -74,5 +75,22 @@ func TestUIStoreRecordsItsSchemaVersion(t *testing.T) {
 	var v string
 	if err := uiLocalDB().db.QueryRow(`SELECT v FROM meta WHERE k='schema_version'`).Scan(&v); err != nil || v != uiStoreVersion {
 		t.Fatalf("schema_version = %q, %v", v, err)
+	}
+}
+
+func TestUILogSourceDropsTheCutOffLineOfALargeLog(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CULLY_STATE_DIR", dir)
+	line := "2026-01-01T00:00:00Z boot=abcd1234 pid=1 whole line of the log!!!\n"
+	n := uiLogTailBytes/len(line) + 50
+	os.WriteFile(filepath.Join(dir, "ui.log"), []byte(strings.Repeat(line, n)), 0o600)
+	out, err := uiLogSource(context.Background(), "", n)
+	if err != nil || len(out.Lines) == 0 {
+		t.Fatalf("lines = %d, %v", len(out.Lines), err)
+	}
+	for _, l := range out.Lines {
+		if l != strings.TrimSuffix(line, "\n") {
+			t.Fatalf("partial line returned: %q", l)
+		}
 	}
 }

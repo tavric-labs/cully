@@ -358,6 +358,10 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 }
 
 func (m *uiManager) taskContinueIn(id, next, repo string) (*uiAgent, error) {
+	// Check here: a resume that fails for length falls back to a handoff that clips the message to 2000 characters.
+	if len([]rune(next)) > uiMaxPromptRunes {
+		return nil, errors.New("prompt is too long")
+	}
 	var rec uiTaskRecord
 	if !uiDB().get("task", id, &rec) {
 		return nil, errors.New("no such task")

@@ -512,6 +512,34 @@
   // Redraw a container only when what it would show changed: the 2-second poll then leaves a pressed or hovered button, a running pulse and a focus ring alone.
   function swapKids(box, kids) { const sig = kids.map(nodeSig).join(''); if (box.sigOfKids === sig && box.firstChild) return; box.sigOfKids = sig; box.replaceChildren(...kids.filter(Boolean)); }
   function dot(a) { const word = stateLabel(a); return h('span', { class: 'dot ' + (typeof a === 'string' ? a : phaseCls(a)), role: 'img', 'aria-label': word || null, title: word || null }); }
+  // Verification state per task, from the summary the server already keeps: edits, checks and edits since the last check.
+  // Fetched once per task and again only when its event count changes, a few at a time, so a long list costs little.
+  function verifyState(v) {
+    if (!v || !v.activity) return { s: 'unknown', label: 'Unknown', why: 'No record of edits or checks for this task, so Cully cannot say whether its work was tested.' };
+    const ch = v.checks || { passed: 0, failed: 0, last: 'none' };
+    if (!v.edits) return { s: 'unknown', label: 'Unknown', why: 'No edits recorded yet, so there is nothing to verify.' };
+    if (ch.last === 'failed') return { s: 'unverified', label: 'Unverified', why: 'The last check failed' + (v.editsSinceCheck ? ', and ' + v.editsSinceCheck + (v.editsSinceCheck === 1 ? ' edit' : ' edits') + ' came after the last check' : '') + '.' };
+    if (ch.last === 'none') return { s: 'unverified', label: 'Unverified', why: v.edits + (v.edits === 1 ? ' edit' : ' edits') + ' and no test or check has run.' };
+    if (v.editsSinceCheck > 0) return { s: 'unverified', label: 'Unverified', why: v.editsSinceCheck + (v.editsSinceCheck === 1 ? ' edit' : ' edits') + ' since the last check, which passed.' };
+    return { s: 'verified', label: 'Verified', why: 'The last check passed and no edit came after it.' };
+  }
+  const verifyChip = (a, cls) => {
+    const c = S.verify && S.verify.get(a.id); const st = c ? c.st : { s: 'unknown', label: 'Unknown', why: 'Checking what the task has verified.' };
+    return h('span', { class: (cls || 'chip') + ' vchip v-' + st.s, 'data-verify': st.s, title: 'Verification: ' + st.why }, icon(st.s === 'verified' ? 'check' : st.s === 'unverified' ? 'alert' : 'eye'), h('span', { class: 'vlbl' }, st.label), h('span', { class: 'visually-hidden' }, '. ' + st.why));
+  };
+  function syncVerify() {
+    S.verify = S.verify || new Map(); const q = S.verifyBusy = S.verifyBusy || new Set();
+    const cur = S.route && S.route.name === 'agent' ? S.route.id : '';
+    const want = [...S.agents].sort((x, y) => (y.id === cur) - (x.id === cur)).filter((a) => { const c = S.verify.get(a.id); return (!c || c.key !== a.state + ':' + (a.events || 0)) && !q.has(a.id); });
+    for (const a of want) {
+      if (q.size >= 3) break;
+      const key = a.state + ':' + (a.events || 0); q.add(a.id);
+      api('/api/agents/' + encodeURIComponent(a.id) + '/summary').then((v) => verifyState(v), () => verifyState(null)).then((st) => {
+        const prev = S.verify.get(a.id); S.verify.set(a.id, { key, st });
+        if (!prev || prev.st.s !== st.s || prev.st.why !== st.why) { renderRail(); const t = S.route && S.route.name === 'agent' && S.agents.find((x) => x.id === S.route.id); if (t && t.id === a.id) drawAgentChrome(t); }
+      }).finally(() => { q.delete(a.id); setTimeout(() => { if (S.agents.some((x) => { const c = S.verify.get(x.id); return !c || c.key !== x.state + ':' + (x.events || 0); })) syncVerify(); }, 300); });
+    }
+  }
   function renderRail() {
     const rail = $('rail');
     const kids = [];
@@ -549,7 +577,7 @@
         kids.push(h('a', { class: 'item' + (a.state === 'waiting' ? ' attn' : '') + ((a.permissions || []).length ? ' ask' : '') + (S.route.name === 'agent' && S.route.id === a.id ? ' sel' : ''), href: '#/task/' + a.id, title: a.title + (a.last ? ' \u00b7 ' + a.last : ''), ...(S.route.name === 'agent' && S.route.id === a.id ? { 'aria-current': 'page' } : {}) },
           h('div', { class: 'r1' }, dot(a), h('span', { class: 't' }, a.title)),
           railActivity(a),
-          h('div', { class: 'r3' }, window.CullyInbox && window.CullyInbox.ageChip(a) ? window.CullyInbox.ageChip(a) : h('span', { class: 'chip' }, a.state === 'preparing' ? 'Preparing' : ago(a.updated || a.created)))));
+          h('div', { class: 'r3' }, verifyChip(a, 'chip sm'), window.CullyInbox && window.CullyInbox.ageChip(a) ? window.CullyInbox.ageChip(a) : h('span', { class: 'chip' }, a.state === 'preparing' ? 'Preparing' : ago(a.updated || a.created)))));
       }
     }
     // Tasks a restart of the server interrupted: nothing runs them now, but each can be resumed where it stopped.
@@ -589,6 +617,7 @@
     const here = S.route && S.route.name === 'agent' ? S.agents.find((x) => x.id === S.route.id) : null;
     { const want = ((window.CullyInbox ? window.CullyInbox.titlePrefix() : waiting ? '(' + waiting + ') needs you: ' : '') || (here && (here.state === 'working' || here.state === 'preparing') ? '● ' : '')) + (window.cullyViewTitle || '') + 'Cully'; if (document.title !== want) document.title = want; }
     mountInbox(); drawInbox();
+    syncVerify();
   }
 
   // ---------- approvals from anywhere ----------
@@ -926,6 +955,7 @@
     const recipeBox = h('div', { class: 'recipebox', hidden: true });
     S.opts.fanout = [2, 3, 4].includes(Number(S.opts.fanout)) ? Number(S.opts.fanout) : 3;
     const syncRecipe = () => {
+      syncEffort();
       const r = recipeOf();
       const on = !!(r && r.needsDoneWhen);
       doneLabel.textContent = on ? (r.doneLabel || 'Done when') : 'Done when';
@@ -972,10 +1002,18 @@
     modelInput.addEventListener('input', () => { S.opts.model = modelInput.value.trim(); });
     const effortSelect = h('select', { class: 'optinput', id: 'opt-effort', 'aria-label': 'Effort' }, ...[['', 'Effort: default'], ['low', 'Effort: low'], ['medium', 'Effort: medium'], ['high', 'Effort: high'], ['xhigh', 'Effort: extra high'], ['max', 'Effort: max']].map(([v, l]) => h('option', { value: v, selected: (S.opts.effort || '') === v }, l)));
     effortSelect.addEventListener('change', () => { S.opts.effort = effortSelect.value; });
+    // Effort is a Claude Code flag. For any other tool the menu says so and sends nothing, instead of letting the start fail with a server error.
+    const effortDesc = h('small', { class: 'faint optdesc', id: 'opt-effort-desc' }, 'How hard Claude Code thinks. Claude Code tasks only.');
+    const syncEffort = () => {
+      const hid = S.opts.harness || defaultID; const ok = hid === 'claude';
+      if (!ok) { S.opts.effort = ''; effortSelect.value = ''; }
+      effortSelect.disabled = !ok; effortSelect.setAttribute('aria-describedby', effortDesc.id);
+      effortDesc.textContent = ok ? 'How hard Claude Code thinks. Claude Code tasks only.' : 'Effort is not available for ' + (AGENT_NAMES[hid] || hid) + ': it only works with Claude Code, so nothing is sent. Pick Claude Code to set it.';
+    };
     const optionsPill = h('details', { class: 'menu pillpop optionspill' }, h('summary', { class: 'pillbtn', title: 'Context, checks, limits and voice' }, icon('sliders'), 'Options', icon('down')),
       h('div', { class: 'menu-pop pop-card options-pop' },
         sect('Start with', optRow(toggle('context', 'Context', "This project's latest journal and git state"), "The project's latest journal and git state."), optRow(toggle('recall', 'Recall', 'What Cully memory knows is relevant (needs the Cully MCP signed in)'), 'What Cully memory holds about this work. Needs the Cully MCP signed in.'), optRow(toggle('scout', 'Scout', 'Current practice and pitfalls from the web'), 'Current practice and pitfalls, searched on the web first.')),
-        sect('Model', optRow(h('span', {}, modelInput, modelHints), 'Leave empty for the harness default. Claude takes an alias such as opus or sonnet, or a full name.'), optRow(effortSelect, 'How hard Claude Code thinks. Claude Code tasks only.')),
+        sect('Model', optRow(h('span', {}, modelInput, modelHints), 'Leave empty for the harness default. Claude takes an alias such as opus or sonnet, or a full name.'), h('div', { class: 'optrow' }, effortSelect, effortDesc)),
         sect('Checks', optRow(loopToggle, 'Cully checks the work, steers an agent that loops and judges it against your lines.')), sect('Limits', limits), sect('Voice', voiceEl.autoLabel)));
     // Send is the main action; Queue for later sits under its arrow so it does not compete with it.
     const qItem = h('button', { type: 'button', class: 'folderrow', title: 'Hold this task until a slot is free' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'Queue for later'), h('small', { class: 'faint' }, 'Starts when a slot is free')));
@@ -1544,6 +1582,7 @@
     const inChat = S.route.tab === 'chat';
     const taskLink = h('a', { class: 'btn ghost small', href: taskHref(a.id, inChat ? 'graph' : 'chat') }, icon(inChat ? 'branch' : 'send'), inChat ? 'Task details' : 'Back to chat');
     swapKids($('ahead'), [railBtn, h('h2', { title: a.title }, a.title), h('span', { class: 'pill ' + phaseCls(a) }, dot(a), stateLabel(a)),
+      verifyChip(a, 'chip'),
       h('span', { class: 'sp' }, finished ? null : stopNote, ...(window.CullyInbox ? window.CullyInbox.taskTools(a) : []), taskLink, more, finished && S.stopSlot !== a.id ? null : stop)]); // a task that finishes while you watch keeps Stop's place (hidden), so More and the rest do not jump
     keepBack($('ahead'), aheadKeep);
     drawContextNote(a);
@@ -2196,17 +2235,17 @@
     const reopen = () => { const k = [...g.open.keys()]; g.last = k.length ? k[k.length - 1] : null; f.running = g.last ? g.open.get(g.last) : ''; };
     if (ev.kind === 'tool') {
       g.n += 1; g.names[ev.tool] = (g.names[ev.tool] || 0) + 1;
-      const row = h('div', { class: 'trow2 run' }, h('span', { class: 'tspin' }, icon(toolIcon(ev.tool))), h('b', {}, toolLabel(ev.tool)), h('span', { class: 'tsum' }, ev.text || ''));
+      const row = h('div', { class: 'trow2 run' }, h('span', { class: 'tspin' }, icon(toolIcon(ev.tool))), h('b', {}, toolLabel(ev.tool)), h('span', { class: 'tsum' }, ev.text || ''), h('span', { class: 'visually-hidden tstate' }, ' (running)'));
       g.rows.append(row); g.open.set(row, ev.tool + (ev.text ? ' ' + ev.text : '')); if (ev.id) g.byId.set(ev.id, row); reopen();
       f.callLast = { tool: ev.tool, input: ev.text || '', t0: new Date(ev.t).getTime() || Date.now(), status: 'run', id: ev.id || '' };
     } else {
       // The answer belongs to the call with its id; a harness that sends no id answers the newest open call.
       const byId = ev.id ? g.byId.get(ev.id) : null;
       const row = byId || g.last;
-      if (row) { g.open.delete(row); if (ev.id) g.byId.delete(ev.id); row.classList.remove('run'); row.classList.add(ev.failed ? 'bad' : 'ok'); }
+      if (row) { g.open.delete(row); if (ev.id) g.byId.delete(ev.id); row.classList.remove('run'); row.classList.add(ev.failed ? 'bad' : 'ok'); const st = row.querySelector('.tstate'); if (st) st.textContent = ev.failed ? ' (failed)' : ' (done)'; }
       reopen();
       if (ev.failed) { g.bad = true; g.el.classList.add('bad'); if (g.n <= 3) g.el.open = true; /* a long run stays folded: its summary already says it had a failure */ }
-      const res = h('div', { class: 'tres' + (ev.failed ? ' f' : '') }, (ev.text || 'ok').slice(0, 240));
+      const res = h('div', { class: 'tres' + (ev.failed ? ' f' : ''), 'data-origin': 'tool' }, h('span', { class: 'tlabel', 'aria-hidden': 'true' }, 'tool output'), h('span', { class: 'visually-hidden' }, ev.failed ? 'Tool output, failed: ' : 'Tool output: '), h('span', { class: 'ttext' }, (ev.text || 'ok').slice(0, 240)));
       if (byId && byId.isConnected) byId.after(res); else g.rows.append(res);
       const c = f.callLast;
       if (c && (!ev.id || !c.id || c.id === ev.id)) {

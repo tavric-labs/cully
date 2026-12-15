@@ -48,6 +48,20 @@ The tool-event hooks send one small event per tool call to the local [session jo
 
 If the server uses OAuth, add `--oauth` to setup and sign in as shown in the table.
 
+## What differs by agent
+
+Signals depend on what each agent exposes. Hooks run only inside `cully run`. See [current capabilities](/capabilities) for the full status list.
+
+| Signal | Claude Code | Codex | Cursor CLI |
+| --- | --- | --- | --- |
+| Tool events | Hooks | Hooks | Shell, file-edit and MCP hooks |
+| Command success or failure | Reported | Reported | Not reported, so a failed command is not marked failed and loop detection is weaker |
+| Model, context, tokens, quota | Session-only status callback | Native footer | Model, and a labeled context sample at `preCompact`; no token totals or quota |
+| Billable cost | Shown when reported | Not provided | Not provided |
+| Historical transcript measurements (`cully harness`, `cully savings`) | Read | Read | Not read yet |
+
+Loop, verification and risk values are rules over the local journal. They report what was observed, never a cause, and they cannot prove that a session is healthy: a missing signal means unknown.
+
 ## Claude Code
 
 Run `cully setup --agent claude --mcp-url URL`, using the URL printed by your private stack or supplied by your team. Restart Claude Code, then start it with `cully run claude`. Analysis jobs use the shared background worker through the global default harness when one is selected, or the originating Claude CLI in Auto. The worker consults configured Cully memory read-only and can research a concrete tool or documentation gap. The foreground session owns durable handoff writes.

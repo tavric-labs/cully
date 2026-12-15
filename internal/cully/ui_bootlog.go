@@ -97,11 +97,13 @@ func uiLogSource(_ context.Context, boot string, limit int) (mcp.LogsResult, err
 	out := mcp.LogsResult{Boot: boot, Lines: []string{}, Runs: []json.RawMessage{}}
 	if f, err := os.Open(filepath.Join(cullyDir(), "ui.log")); err == nil {
 		defer f.Close()
-		if fi, err := f.Stat(); err == nil && fi.Size() > uiLogTailBytes {
-			_, _ = f.Seek(fi.Size()-uiLogTailBytes, io.SeekStart)
-		}
 		sc := bufio.NewScanner(f)
 		sc.Buffer(make([]byte, 64<<10), 1<<20)
+		if fi, err := f.Stat(); err == nil && fi.Size() > uiLogTailBytes {
+			if _, err := f.Seek(fi.Size()-uiLogTailBytes, io.SeekStart); err == nil {
+				sc.Scan() // the seek lands mid-line; drop the cut-off first line
+			}
+		}
 		for sc.Scan() {
 			if l := sc.Text(); boot == "" || strings.Contains(l, " boot="+boot+" ") {
 				out.Lines = append(out.Lines, l)

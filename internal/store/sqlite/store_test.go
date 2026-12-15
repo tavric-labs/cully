@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -191,5 +193,50 @@ func TestTimestampsSortChronologicallyWithinOneSecond(t *testing.T) {
 	c := time.Date(2026, 1, 1, 0, 0, 1, 0, time.UTC).Format(tsLayout)
 	if !(a < b && b < c) || len(a) != len(c) {
 		t.Fatalf("timestamps must be fixed width and sort chronologically: %q %q %q", a, b, c)
+	}
+}
+
+func TestOpenPathWithURICharacters(t *testing.T) {
+	for _, name := range []string{"a?b", "c#d", "e%20f", "g h"} {
+		p := filepath.Join(t.TempDir(), name+".db")
+		s, err := Open(p)
+		if err != nil {
+			t.Fatalf("%q: %v", name, err)
+		}
+		s.Close()
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("%q: the store was not created at the requested path: %v", name, err)
+		}
+	}
+}
+
+// Writes are validated before they reach the file: oversized text and credentials are refused and leave
+// nothing behind, and repeating a keyed capture writes nothing new.
+func TestWriteValidationLeavesNothingBehind(t *testing.T) {
+	ctx := context.Background()
+	m, st := svc(t)
+	for name, summary := range map[string]string{
+		"oversized":  strings.Repeat("x", 8001),
+		"credential": "deploy note api_key=abcdefgh12345678",
+	} {
+		if _, err := m.Execute(ctx, "me", logReq("log", summary, nil)); !errors.Is(err, memory.ErrInvalid) {
+			t.Fatalf("%s: err = %v, want ErrInvalid", name, err)
+		}
+	}
+	var n int
+	if err := st.db.QueryRow(`SELECT count(*) FROM entries`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("refused writes left %d rows, err = %v", n, err)
+	}
+	capture := memory.Request{Operation: "capture", Capture: &memory.CaptureInput{LogInput: memory.LogInput{Summary: "the build needs go 1.22", Assistant: "other", EntryType: "reference", Key: "build/go"}}}
+	first, err := m.Execute(ctx, "me", capture)
+	if err != nil || first.Outcome != memory.CaptureCreated {
+		t.Fatalf("first capture: %v %+v", err, first)
+	}
+	again, err := m.Execute(ctx, "me", capture)
+	if err != nil || again.Outcome != memory.CaptureUnchanged || again.Entry.ID != first.Entry.ID {
+		t.Fatalf("repeat capture: %v %+v", err, again)
+	}
+	if err := st.db.QueryRow(`SELECT count(*) FROM entries`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("repeat capture left %d rows, err = %v", n, err)
 	}
 }

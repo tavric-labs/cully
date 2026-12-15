@@ -244,3 +244,12 @@ func TestContinuingARunsInTheTaskWorktreeAndKeepsItsUncommittedWork(t *testing.T
 		t.Fatalf("the worktree was added as a project folder: %+v", m.repoInfos)
 	}
 }
+
+func TestContinueRejectsAnOverlongMessageInsteadOfClippingIt(t *testing.T) {
+	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	uiDB().put("task", "long", uiTaskRecord{ID: "long", Title: "Long", Repo: t.TempDir()})
+	_, err := m.taskContinue("long", strings.Repeat("x", uiMaxPromptRunes+1))
+	if err == nil || !strings.Contains(err.Error(), "prompt is too long") {
+		t.Fatalf("overlong continue message: %v", err)
+	}
+}

@@ -77,12 +77,31 @@ func (s *Store) neighbors(ctx context.Context, tx *sql.Tx, owner string, v []flo
 	return out, nil
 }
 
+// checkVector refuses vectors the index cannot compare: empty, NaN or infinite.
+func checkVector(v []float32) error {
+	if len(v) == 0 {
+		return fmt.Errorf("%w: the vector is empty", memory.ErrInvalid)
+	}
+	for _, x := range v {
+		if math.IsNaN(float64(x)) || math.IsInf(float64(x), 0) {
+			return fmt.Errorf("%w: the vector contains NaN or Inf", memory.ErrInvalid)
+		}
+	}
+	return nil
+}
+
 // Nearest implements memory.VectorAdmin.
 func (s *Store) Nearest(ctx context.Context, owner string, v []float32, k int) ([]memory.Neighbor, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if k <= 0 || k > 50 {
 		k = 10
+	}
+	if err := checkVector(v); err != nil {
+		return nil, err
+	}
+	if d := s.dims(ctx, s.db); d > 0 && len(v) != d {
+		return nil, fmt.Errorf("%w: the vector has %d dimensions but this store uses %d", memory.ErrInvalid, len(v), d)
 	}
 	return s.neighbors(ctx, nil, owner, v, k)
 }

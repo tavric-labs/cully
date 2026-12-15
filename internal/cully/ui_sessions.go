@@ -92,6 +92,11 @@ func uiAgentOf(cmd []string) (agent string, args []string) {
 func uiExplicitSessionID(cmd []string) string {
 	_, args := uiAgentOf(cmd)
 	for i, arg := range args {
+		for _, flag := range []string{"--resume=", "--session-id="} {
+			if id, ok := strings.CutPrefix(arg, flag); ok && uiSessionID.MatchString(id) {
+				return strings.ToLower(id)
+			}
+		}
 		switch arg {
 		case "resume", "--resume", "--session-id":
 			if i+1 < len(args) && uiSessionID.MatchString(args[i+1]) {

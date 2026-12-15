@@ -42,20 +42,21 @@ type uiSessionFacts struct {
 	// MCPCalls counts calls per MCP server (all of them, not only the top eight tools).
 	MCPCalls map[string]int `json:"mcpCalls,omitempty"`
 	// Signs of a session going wrong.
-	MaxRepeat     int  `json:"maxRepeat,omitempty"`     // most identical tool calls in a row
-	MaxFailRepeat int  `json:"maxFailRepeat,omitempty"` // most times one identical call failed
-	Unverified    bool `json:"unverified,omitempty"`    // files changed and no test run after the last change
+	MaxRepeat     int    `json:"maxRepeat,omitempty"`     // biggest loop count: identical calls in a row, or A,B cycles
+	LoopKind      string `json:"loopKind,omitempty"`      // "repeat" or "alternate"; empty in older entries
+	LoopLabel     string `json:"loopLabel,omitempty"`     // fingerprint label of the loop behind MaxRepeat
+	MaxFailRepeat int    `json:"maxFailRepeat,omitempty"` // most times one identical call failed
+	Unverified    bool   `json:"unverified,omitempty"`    // files changed and no test run after the last change
 }
 
 // uiFactsVersion is raised when the counting changes, so older entries are counted again.
-const uiFactsVersion = 6
+const uiFactsVersion = 7
 
 // uiAnalysisVersion is raised when the analysis prompt changes, so older summaries are written again.
 const uiAnalysisVersion = 3
 
 type uiScanState struct {
-	last       string
-	run        int
+	loop       uiLoopWindow
 	ids        map[string]string
 	fails      map[string]int
 	sinceCheck bool
@@ -346,6 +347,7 @@ func uiScanRecord(rec uiTRec, facts *uiSessionFacts, dg *uiDigest, files map[str
 				hasResult = true
 				dg.noteResult(b.ToolUseID, b.IsError, true)
 				activity.result(b.ToolUseID, b.IsError)
+				st.loop.result(b.ToolUseID, b.IsError)
 				if b.IsError {
 					facts.Errors++
 					if h, ok := st.ids[b.ToolUseID]; ok {
@@ -383,14 +385,7 @@ func uiScanRecord(rec uiTRec, facts *uiSessionFacts, dg *uiDigest, files map[str
 				dg.noteCall(b.ID, uiCallKindClaude(b.Name, b.Input))
 				in, _ := json.Marshal(b.Input)
 				hash := b.Name + string(in)
-				if hash == st.last {
-					st.run++
-				} else {
-					st.last, st.run = hash, 1
-				}
-				if st.run > facts.MaxRepeat {
-					facts.MaxRepeat = st.run
-				}
+				st.loop.note(facts, b.ID, b.Name, string(in))
 				if b.ID != "" {
 					st.ids[b.ID] = hash
 				}
@@ -839,12 +834,12 @@ func uiHealthOf(e uiIndexed) (int, []string) {
 		lose(20, "Drifted from the original task")
 	}
 	switch {
-	case e.MaxRepeat >= 8:
-		lose(25, "Repeated the same call "+uiItoa(e.MaxRepeat)+" times in a row")
-	case e.MaxRepeat >= 3:
-		lose(12, "Repeated the same call "+uiItoa(e.MaxRepeat)+" times in a row")
+	case e.MaxRepeat >= uiLoopStuck:
+		lose(25, uiLoopText(e.uiSessionFacts))
+	case e.MaxRepeat >= uiLoopWarn:
+		lose(12, uiLoopText(e.uiSessionFacts))
 	}
-	if e.MaxFailRepeat >= 3 {
+	if e.MaxFailRepeat >= uiLoopFailStuck {
 		lose(15, "The same call failed "+uiItoa(e.MaxFailRepeat)+" times")
 	}
 	if e.Unverified {
