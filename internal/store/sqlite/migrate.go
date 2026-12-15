@@ -82,6 +82,15 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		if err != nil {
 			return err
 		}
+		// Another process may have applied this step while this one waited for the write lock (the transaction
+		// is immediate), so read the version again under the lock and skip a step that is already done.
+		var have string
+		if tx.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='schema_version'`).Scan(&have) == nil {
+			if n, _ := strconv.Atoi(have); n >= m.version {
+				tx.Rollback()
+				continue
+			}
+		}
 		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
 			tx.Rollback()
 			return fmt.Errorf("migration %d: %w", m.version, err)

@@ -37,6 +37,14 @@ func (s *Store) Health(ctx context.Context, owner string) (memory.Health, error)
 			return h, err
 		}
 	}
+	// The index is external-content, so counting its rows reads the table it mirrors. integrity-check with rank=1
+	// compares it with the table and fails when records are missing or stale.
+	ftsName := "full-text index does not match the records"
+	ftsBad := 0
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO entries_fts(entries_fts, rank) VALUES('integrity-check', 1)`); err != nil {
+		ftsBad = 1
+	}
+	h.Checks = append(h.Checks, memory.Check{Name: ftsName, Count: ftsBad})
 	for _, c := range checks {
 		var n int
 		if err := s.db.QueryRowContext(ctx, c.sql, owner).Scan(&n); err != nil {

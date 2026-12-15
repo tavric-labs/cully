@@ -27,8 +27,9 @@ import (
 const (
 	rrfK                   = 60   // the usual reciprocal-rank-fusion constant
 	hybridCandidates       = 50   // candidates taken from each ranking before fusion
-	filteredVectorK        = 1000 // vector neighbours examined when filters apply after the nearest-neighbour step
-	identifierVectorWeight = 0.3  // the semantic ranking's weight for identifier-like queries (keywords weigh 1)
+	filteredVectorK        = 4096 // neighbours examined when a very broad filter is applied after the search (sqlite-vec allows at most 4096)
+	prefilterMax           = 5000 // up to this many matching records, the filter is applied inside the nearest-neighbour search
+	identifierVectorWeight = 0.5  // the semantic ranking's weight for identifier-like queries (keywords weigh 1)
 	queryEmbedTimeout      = 3 * time.Second
 )
 
@@ -158,7 +159,7 @@ func (s *Store) lexicalOnly(ctx context.Context, owner string, v *memory.SearchI
 	w, args := where(owner, v.SessionRef, v.EntryType, v.Since, v.Filter())
 	args = append([]any{q}, args...)
 	args = append(args, v.Limit)
-	res, err := s.entries(ctx, `SELECT `+cols+` FROM entries_fts f JOIN entries e ON e.rowid=f.rowid WHERE entries_fts MATCH ? AND `+w+` ORDER BY bm25(entries_fts), e.occurred_at DESC LIMIT ?`, args...)
+	res, err := s.entries(ctx, `SELECT `+cols+` FROM entries_fts f JOIN entries e ON e.rowid=f.rowid WHERE entries_fts MATCH ? AND `+w+` ORDER BY bm25(entries_fts), e.occurred_at DESC, e.rowid LIMIT ?`, args...)
 	for i := range res.Entries {
 		res.Entries[i].Match = matchLexical
 	}
@@ -193,7 +194,27 @@ func (s *Store) vectorCandidates(ctx context.Context, owner string, q []float32,
 	}
 	k := hybridCandidates
 	if filtered {
-		k = filteredVectorK // filters apply after the nearest-neighbour step, so look further
+		// Select the records that pass the filters first, then search only those. The result is exact however
+		// narrow the filter is; examining a fixed number of neighbours and filtering afterwards missed matches
+		// that were far from the query. sqlite-vec accepts `rowid IN (...)` inside the nearest-neighbour query.
+		rs, err := s.db.QueryContext(ctx, `SELECT e.rowid FROM entries e WHERE `+w+` LIMIT ?`, append(append([]any{}, args...), prefilterMax+1)...)
+		if err != nil {
+			return nil, err
+		}
+		ids, err := scanRowids(rs)
+		if err != nil || len(ids) == 0 {
+			return nil, err
+		}
+		if len(ids) <= prefilterMax {
+			js, _ := json.Marshal(ids)
+			rs, err := s.db.QueryContext(ctx, `SELECT rowid FROM entry_vec WHERE embedding MATCH ? AND owner=? AND k=? AND rowid IN (SELECT value FROM json_each(?))`, blob, owner, k, string(js))
+			if err != nil {
+				return nil, err
+			}
+			return scanRowids(rs)
+		}
+		// So many records pass that the nearest ones will include plenty of them: filter after the search.
+		k = filteredVectorK
 	}
 	rs, err := s.db.QueryContext(ctx, `SELECT rowid FROM entry_vec WHERE embedding MATCH ? AND owner=? AND k=?`, blob, owner, k)
 	if err != nil {
@@ -375,8 +396,8 @@ func identifierToken(t string) bool {
 			prevLower = false
 		}
 	}
-	if digits > 0 {
-		return true // E1234, sha256, 502, 127.0.0.1:8080
+	if digits > 0 && !(letters == 0 && digits == 4) {
+		return true // E1234, sha256, 502, 127.0.0.1:8080; not a bare four-digit number such as a year
 	}
 	if letters >= 4 && upper == letters {
 		return true // ECONNREFUSED
