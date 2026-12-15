@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/mcp-runtime/cully/internal/memory"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -28,9 +29,20 @@ type LogSource func(ctx context.Context, boot string, limit int) (LogsResult, er
 // ErrNoLogs is returned by cully_logs when the server has no log to read, as on a hosted deployment.
 var ErrNoLogs = errors.New("this server keeps no readable log; cully_logs works with the local Cully UI server")
 
+// logsOutputSchema describes LogsResult. A json.RawMessage is a byte slice to schema inference, which would
+// declare every run an array of numbers and make the SDK reject any result that has a run; each run is a JSON object.
+func logsOutputSchema() *jsonschema.Schema {
+	schema, err := jsonschema.For[LogsResult](nil)
+	if err != nil {
+		panic(err)
+	}
+	schema.Properties["runs"] = &jsonschema.Schema{Types: []string{"null", "array"}, Items: &jsonschema.Schema{Type: "object"}}
+	return schema
+}
+
 func registerLogs(src LogSource) func(toolRegistration, *sdk.Server, memory.Service, func(context.Context, bool) (string, error)) {
 	return func(t toolRegistration, server *sdk.Server, _ memory.Service, identity func(context.Context, bool) (string, error)) {
-		sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, in LogsInput) (*sdk.CallToolResult, LogsResult, error) {
+		sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false), OutputSchema: logsOutputSchema()}, func(ctx context.Context, _ *sdk.CallToolRequest, in LogsInput) (*sdk.CallToolResult, LogsResult, error) {
 			if _, err := identity(ctx, false); err != nil {
 				return nil, LogsResult{}, err
 			}
