@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add two read-only MCP tools (#141): `cully_browse` pages through your records with the Memory page's filters (at most 50 whole records a page) and returns the facets, and `cully_revisions` lists the saved versions of one record. Both are scoped to the signed-in owner and work with the local SQLite store only. Pinning and deleting records stay in the browser UI and are not offered to agents.
 - `cully mcp serve` with no `--db`, `--owner` or `--addr` now forwards to a Cully UI running on this computer instead of opening `memory.db` beside it, so agents registered by `cully setup` no longer add a second process on the memory file. With no UI running it opens the file as before. Checked against a real running UI: records written over stdio landed in the UI's database and only the UI process held the file.
 - Stop a second process from opening the memory database while the UI serves it (#141, phase 2). `cully memory backfill` now writes through the running UI's MCP endpoint (using the UI's sign-in code) and opens `memory.db` itself only when no UI answers; the memory copy inside the UI reuses the UI's own service instead of opening the file again.
 - Put the UI's own database behind a small store interface (#141, phase 3). Every caller now saves and reads documents, logs, settings and the session recall index through that interface and none reaches the SQLite handle, so a remote store can later replace the local `cully.db` without touching them. Behavior is unchanged: the local file is still the only store.

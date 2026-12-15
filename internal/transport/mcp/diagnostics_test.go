@@ -81,3 +81,31 @@ func TestLogsToolNeedsALogSource(t *testing.T) {
 		t.Fatalf("logs = %+v, boot = %q (%+v)", out, seen, res)
 	}
 }
+
+func TestBrowseAndRevisionsToolsAreReadOnlyAndOwnerScoped(t *testing.T) {
+	cs, ctx := diagSession(t, AuthConfig{})
+	var page memory.BrowseResult
+	if res := callJSON(t, cs, ctx, "cully_browse", map[string]any{"limit": 500}, &page); res.IsError || page.Total != 1 || len(page.Entries) != 1 {
+		t.Fatalf("browse = %+v (%+v)", page, res)
+	}
+	var revs RevisionsResult
+	if res := callJSON(t, cs, ctx, "cully_revisions", map[string]any{"entry_id": page.Entries[0].ID}, &revs); res.IsError || len(revs.Revisions) != 1 {
+		t.Fatalf("revisions = %+v (%+v)", revs, res)
+	}
+	var none RevisionsResult
+	if res := callJSON(t, cs, ctx, "cully_revisions", map[string]any{"entry_id": "00000000-0000-0000-0000-000000000000"}, &none); res.IsError || len(none.Revisions) != 0 {
+		t.Fatalf("a record that is not the owner's listed revisions: %+v (%+v)", none, res)
+	}
+	tools, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools.Tools {
+		if (tool.Name == "cully_browse" || tool.Name == "cully_revisions") && (tool.Annotations == nil || !tool.Annotations.ReadOnlyHint) {
+			t.Fatalf("%s is not marked read-only", tool.Name)
+		}
+		if tool.Name == "cully_lock" || tool.Name == "cully_forget" {
+			t.Fatalf("%s must stay out of MCP: an agent could pin or delete memory", tool.Name)
+		}
+	}
+}

@@ -137,6 +137,8 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 			})
 		}},
 		{name: "cully_logs", description: "Read the recent lines of the local Cully UI server log and its recent worker runs, optionally only those of one boot id (the boot= value on each log line and the boot field of a worker run). Local mode only; a hosted server reports that logs are unavailable. Read-only.", register: registerLogs(cfg.Logs)},
+		{name: "cully_browse", description: "Page through the signed-in owner's records with the Memory page's filters (kind, area, project, status, source, session_ref, q) and see the values present in all of them as facets. Returns whole records, at most 50 a page; use cully_search or cully_recent to find a few. Read-only; pinning and deleting stay in the browser UI. Local SQLite only.", register: registerBrowse},
+		{name: "cully_revisions", description: "List the saved versions of one of the owner's records, newest first, by entry_id. A record that is not the owner's has none. Read-only. Local SQLite only.", register: registerRevisions},
 		{name: "cully_log", description: "Save a private, authenticated-owner-scoped work record. Set dry_run to validate and report what would happen (created or duplicate-candidate) without writing.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.LogInput) memory.Request { return memory.Request{Operation: "log", Log: &v} })
 		}},
