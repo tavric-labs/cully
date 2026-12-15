@@ -512,6 +512,34 @@
   // Redraw a container only when what it would show changed: the 2-second poll then leaves a pressed or hovered button, a running pulse and a focus ring alone.
   function swapKids(box, kids) { const sig = kids.map(nodeSig).join(''); if (box.sigOfKids === sig && box.firstChild) return; box.sigOfKids = sig; box.replaceChildren(...kids.filter(Boolean)); }
   function dot(a) { const word = stateLabel(a); return h('span', { class: 'dot ' + (typeof a === 'string' ? a : phaseCls(a)), role: 'img', 'aria-label': word || null, title: word || null }); }
+  // Verification state per task, from the summary the server already keeps: edits, checks and edits since the last check.
+  // Fetched once per task and again only when its event count changes, a few at a time, so a long list costs little.
+  function verifyState(v) {
+    if (!v || !v.activity) return { s: 'unknown', label: 'Unknown', why: 'No record of edits or checks for this task, so Cully cannot say whether its work was tested.' };
+    const ch = v.checks || { passed: 0, failed: 0, last: 'none' };
+    if (!v.edits) return { s: 'unknown', label: 'Unknown', why: 'No edits recorded yet, so there is nothing to verify.' };
+    if (ch.last === 'failed') return { s: 'unverified', label: 'Unverified', why: 'The last check failed' + (v.editsSinceCheck ? ', and ' + v.editsSinceCheck + (v.editsSinceCheck === 1 ? ' edit' : ' edits') + ' came after the last check' : '') + '.' };
+    if (ch.last === 'none') return { s: 'unverified', label: 'Unverified', why: v.edits + (v.edits === 1 ? ' edit' : ' edits') + ' and no test or check has run.' };
+    if (v.editsSinceCheck > 0) return { s: 'unverified', label: 'Unverified', why: v.editsSinceCheck + (v.editsSinceCheck === 1 ? ' edit' : ' edits') + ' since the last check, which passed.' };
+    return { s: 'verified', label: 'Verified', why: 'The last check passed and no edit came after it.' };
+  }
+  const verifyChip = (a, cls) => {
+    const c = S.verify && S.verify.get(a.id); const st = c ? c.st : { s: 'unknown', label: 'Unknown', why: 'Checking what the task has verified.' };
+    return h('span', { class: (cls || 'chip') + ' vchip v-' + st.s, 'data-verify': st.s, title: 'Verification: ' + st.why }, icon(st.s === 'verified' ? 'check' : st.s === 'unverified' ? 'alert' : 'eye'), h('span', { class: 'vlbl' }, st.label), h('span', { class: 'visually-hidden' }, '. ' + st.why));
+  };
+  function syncVerify() {
+    S.verify = S.verify || new Map(); const q = S.verifyBusy = S.verifyBusy || new Set();
+    const cur = S.route && S.route.name === 'agent' ? S.route.id : '';
+    const want = [...S.agents].sort((x, y) => (y.id === cur) - (x.id === cur)).filter((a) => { const c = S.verify.get(a.id); return (!c || c.key !== a.state + ':' + (a.events || 0)) && !q.has(a.id); });
+    for (const a of want) {
+      if (q.size >= 3) break;
+      const key = a.state + ':' + (a.events || 0); q.add(a.id);
+      api('/api/agents/' + encodeURIComponent(a.id) + '/summary').then((v) => verifyState(v), () => verifyState(null)).then((st) => {
+        const prev = S.verify.get(a.id); S.verify.set(a.id, { key, st });
+        if (!prev || prev.st.s !== st.s || prev.st.why !== st.why) { renderRail(); const t = S.route && S.route.name === 'agent' && S.agents.find((x) => x.id === S.route.id); if (t && t.id === a.id) drawAgentChrome(t); }
+      }).finally(() => { q.delete(a.id); setTimeout(() => { if (S.agents.some((x) => { const c = S.verify.get(x.id); return !c || c.key !== x.state + ':' + (x.events || 0); })) syncVerify(); }, 300); });
+    }
+  }
   function renderRail() {
     const rail = $('rail');
     const kids = [];
@@ -549,7 +577,7 @@
         kids.push(h('a', { class: 'item' + (a.state === 'waiting' ? ' attn' : '') + ((a.permissions || []).length ? ' ask' : '') + (S.route.name === 'agent' && S.route.id === a.id ? ' sel' : ''), href: '#/task/' + a.id, title: a.title + (a.last ? ' \u00b7 ' + a.last : ''), ...(S.route.name === 'agent' && S.route.id === a.id ? { 'aria-current': 'page' } : {}) },
           h('div', { class: 'r1' }, dot(a), h('span', { class: 't' }, a.title)),
           railActivity(a),
-          h('div', { class: 'r3' }, window.CullyInbox && window.CullyInbox.ageChip(a) ? window.CullyInbox.ageChip(a) : h('span', { class: 'chip' }, a.state === 'preparing' ? 'Preparing' : ago(a.updated || a.created)))));
+          h('div', { class: 'r3' }, verifyChip(a, 'chip sm'), window.CullyInbox && window.CullyInbox.ageChip(a) ? window.CullyInbox.ageChip(a) : h('span', { class: 'chip' }, a.state === 'preparing' ? 'Preparing' : ago(a.updated || a.created)))));
       }
     }
     // Tasks a restart of the server interrupted: nothing runs them now, but each can be resumed where it stopped.
@@ -589,6 +617,7 @@
     const here = S.route && S.route.name === 'agent' ? S.agents.find((x) => x.id === S.route.id) : null;
     { const want = ((window.CullyInbox ? window.CullyInbox.titlePrefix() : waiting ? '(' + waiting + ') needs you: ' : '') || (here && (here.state === 'working' || here.state === 'preparing') ? '● ' : '')) + (window.cullyViewTitle || '') + 'Cully'; if (document.title !== want) document.title = want; }
     mountInbox(); drawInbox();
+    syncVerify();
   }
 
   // ---------- approvals from anywhere ----------
@@ -1553,6 +1582,7 @@
     const inChat = S.route.tab === 'chat';
     const taskLink = h('a', { class: 'btn ghost small', href: taskHref(a.id, inChat ? 'graph' : 'chat') }, icon(inChat ? 'branch' : 'send'), inChat ? 'Task details' : 'Back to chat');
     swapKids($('ahead'), [railBtn, h('h2', { title: a.title }, a.title), h('span', { class: 'pill ' + phaseCls(a) }, dot(a), stateLabel(a)),
+      verifyChip(a, 'chip'),
       h('span', { class: 'sp' }, finished ? null : stopNote, ...(window.CullyInbox ? window.CullyInbox.taskTools(a) : []), taskLink, more, finished && S.stopSlot !== a.id ? null : stop)]); // a task that finishes while you watch keeps Stop's place (hidden), so More and the rest do not jump
     keepBack($('ahead'), aheadKeep);
     drawContextNote(a);
@@ -2215,7 +2245,7 @@
       if (row) { g.open.delete(row); if (ev.id) g.byId.delete(ev.id); row.classList.remove('run'); row.classList.add(ev.failed ? 'bad' : 'ok'); const st = row.querySelector('.tstate'); if (st) st.textContent = ev.failed ? ' (failed)' : ' (done)'; }
       reopen();
       if (ev.failed) { g.bad = true; g.el.classList.add('bad'); if (g.n <= 3) g.el.open = true; /* a long run stays folded: its summary already says it had a failure */ }
-      const res = h('div', { class: 'tres' + (ev.failed ? ' f' : '') }, h('span', { class: 'visually-hidden' }, ev.failed ? 'Tool output, failed: ' : 'Tool output: '), (ev.text || 'ok').slice(0, 240));
+      const res = h('div', { class: 'tres' + (ev.failed ? ' f' : ''), 'data-origin': 'tool' }, h('span', { class: 'tlabel', 'aria-hidden': 'true' }, 'tool output'), h('span', { class: 'visually-hidden' }, ev.failed ? 'Tool output, failed: ' : 'Tool output: '), h('span', { class: 'ttext' }, (ev.text || 'ok').slice(0, 240)));
       if (byId && byId.isConnected) byId.after(res); else g.rows.append(res);
       const c = f.callLast;
       if (c && (!ev.id || !c.id || c.id === ev.id)) {
