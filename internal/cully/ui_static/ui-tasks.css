@@ -1230,4 +1230,5 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 /* Output that came from a tool, not from the agent: labelled and set apart in the stream. */
 #view-agents .agent-stage .tres[data-origin="tool"] { border-left: 3px solid var(--line2); }
 #view-agents .agent-stage .tres .tlabel { display: inline-block; margin-right: 8px; padding: 0 6px; border: 1px solid var(--line2); border-radius: var(--r-pill); font-family: var(--sans, inherit); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); background: var(--surface2); vertical-align: baseline; }
+#view-agents .agent-stage .tres.f[data-origin="tool"] { border-left-color: var(--red); }
 .tres.f .tlabel { color: var(--red); border-color: var(--red); }
