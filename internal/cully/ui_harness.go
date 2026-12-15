@@ -35,9 +35,7 @@ type uiHarness struct {
 	ids            map[string]string
 	fails          map[string]int
 	sinceCheck     bool
-	stopWarned     bool
 	finished       bool
-	turnRunning    bool
 	helpers        []string // named agents asked to review the finished work, in order
 	helpersDone    map[string]bool
 	criteriaPassed bool
