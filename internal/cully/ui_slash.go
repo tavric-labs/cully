@@ -55,13 +55,15 @@ func (m *uiManager) slashItems(agent, repoDir string) uiSlashList {
 			add(uiSlashItem{Name: s.Name, Insert: ins, Kind: "skill", Description: s.Description, Scope: scope})
 		}
 	}
+	paths := harnessPathsFor(agent, repoDir)
+	for _, r := range paths.SkillRoots {
+		skills(r.Dir, r.Scope, agent == "claude")
+	}
 	switch agent {
 	case "claude":
 		commands(filepath.Join(ConfigDir(), "commands"), "yours", "")
-		skills(filepath.Join(ConfigDir(), "skills"), "yours", true)
 		if repoDir != "" {
 			commands(filepath.Join(repoDir, ".claude", "commands"), "project", "")
-			skills(filepath.Join(repoDir, ".claude", "skills"), "project", true)
 		}
 		if n := m.initKnown(); n != nil {
 			for _, c := range n.Commands {
@@ -78,14 +80,8 @@ func (m *uiManager) slashItems(agent, repoDir string) uiSlashList {
 		out.Note += " Built-in commands that only work in the interactive terminal may do nothing in this chat."
 	case "codex":
 		commands(filepath.Join(uiCodexHome(), "prompts"), "yours", "prompts:")
-		skills(filepath.Join(uiCodexHome(), "skills"), "yours", false)
-		if repoDir != "" {
-			skills(filepath.Join(repoDir, ".codex", "skills"), "project", false)
-			skills(filepath.Join(repoDir, ".agents", "skills"), "project", false) // the shared location Codex reads in a repository
-		}
 	case "cursor":
 		commands(filepath.Join(uiCursorHome(), "commands"), "yours", "")
-		skills(filepath.Join(uiCursorHome(), "skills"), "yours", false)
 		if repoDir != "" {
 			commands(filepath.Join(repoDir, ".cursor", "commands"), "project", "")
 		}

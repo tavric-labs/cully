@@ -31,6 +31,9 @@ func setupHarnessHomes() []setupHarnessHome {
 func setupSourceDir() string { return filepath.Dir(workflowSkillPath()) }
 
 func setupLinkDir(h setupHarnessHome) string {
+	if dirs := harnessPathsFor(h.ID, "").userSkillDirs(); len(dirs) > 0 {
+		return filepath.Join(dirs[0], uiRulesName)
+	}
 	return filepath.Join(h.Dir, "skills", uiRulesName)
 }
 
