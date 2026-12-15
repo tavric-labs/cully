@@ -27,6 +27,8 @@ jobs:
             dockerfile: Dockerfile.website
           - image: docs
             dockerfile: Dockerfile.docs
+          - image: ui
+            dockerfile: Dockerfile.ui
     steps:
       - uses: actions/checkout@v4
       - name: Build container
