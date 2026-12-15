@@ -219,7 +219,10 @@
       const caret = ta.selectionStart; const before = ta.value.slice(0, caret);
       const sl = /^\/([\w-]*)$/.exec(before);
       if (sl) {
-        const q = sl[1]; const items = commandList(c).concat(extItems()).map((x) => ({ x, s: fuzzy(x.id, q) })).filter((e) => e.s).sort((a, b) => b.s - a.s).map((e) => e.x);
+        const q = sl[1]; const own = commandList(c); const mine = new Set(own.map((x) => x.id));
+        // a name both Cully and the agent offer is listed twice and each row says whose it is, so /debug is never ambiguous
+        const ext = extItems().map((x) => (mine.has(x.id) ? { ...x, hint: 'Agent command, inserted as text. ' + x.hint } : x));
+        const items = own.map((x) => (ext.some((y) => y.id === x.id) ? { ...x, hint: 'Cully: ' + x.hint } : x)).concat(ext).map((x) => ({ x, s: fuzzy(x.id, q) })).filter((e) => e.s).sort((a, b) => b.s - a.s).map((e) => e.x);
         if (!items.length) { closeMenu(true); return; }
         c.menu = { type: 'cmd', items, i: 0, q, from: 0, to: caret }; drawMenu(); return;
       }

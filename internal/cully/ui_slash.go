@@ -80,11 +80,13 @@ func (m *uiManager) slashItems(agent, repoDir string) uiSlashList {
 		out.Note += " Built-in commands that only work in the interactive terminal may do nothing in this chat."
 	case "codex":
 		commands(filepath.Join(uiCodexHome(), "prompts"), "yours", "prompts:")
+		out.Note = "Codex has no command list Cully can run. Skills are inserted as the plain text \"Use the <name> skill:\" and saved prompts as plain /prompts:<name> text; Codex reads them as ordinary message text. Entries labelled Cully are Cully's own."
 	case "cursor":
 		commands(filepath.Join(uiCursorHome(), "commands"), "yours", "")
 		if repoDir != "" {
 			commands(filepath.Join(repoDir, ".cursor", "commands"), "project", "")
 		}
+		out.Note = "Cursor has no command list Cully can run. Commands are inserted as plain /<name> text and skills as \"Use the <name> skill:\"; Cursor reads them as ordinary message text. Entries labelled Cully are Cully's own."
 	}
 	out.Note = strings.TrimSpace(out.Note)
 	sort.SliceStable(out.Items, func(i, j int) bool {
