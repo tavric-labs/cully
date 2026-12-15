@@ -87,6 +87,14 @@ func Local(version, dbPath, owner, addr string) error {
 	return serve(ctx, addr, mcpt.Handler(service, mcpt.AuthConfig{Mode: "none", Owner: owner}, "/mcp", version))
 }
 
+// Proxy serves over stdio the tools of the Cully MCP server at url (the local UI's embedded service or a hosted
+// deployment), opening no database of its own.
+func Proxy(version, url, token string) error {
+	ctx, cancel := lifetime()
+	defer cancel()
+	return mcpt.ServeProxyStdio(ctx, url, token, version)
+}
+
 // OpenLocalRepository opens the SQLite memory file as a repository, for a one-off read or write of its records
 // (copying memory between modes). Call the returned function to close it. The file is the same one the embedded
 // service uses; SQLite lets both open it.

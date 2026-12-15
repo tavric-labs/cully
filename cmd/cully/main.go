@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strconv"
+	"strings"
 
 	"github.com/mcp-runtime/cully/internal/app"
 	"github.com/mcp-runtime/cully/internal/cully"
@@ -254,16 +255,32 @@ func run(args []string) error {
 			db := fs.String("db", cully.MemoryDBPath(), "SQLite memory database")
 			owner := fs.String("owner", os.Getenv("USER"), "owner of the stored memory")
 			addr := fs.String("addr", "", "serve streamable HTTP on this address instead of stdio, for example 127.0.0.1:8080")
+			upstream := fs.String("url", "", "forward to the Cully MCP server at this URL (the running UI's /mcp or a hosted deployment) instead of opening the database; the server then owns the data")
+			tokenFile := fs.String("token-file", "", "file holding the sign-in code for --url (default: the CULLY_MCP_TOKEN environment variable)")
 			if err := fs.Parse(args[2:]); err != nil {
 				return err
 			}
 			if len(fs.Args()) != 0 {
 				return fmt.Errorf("mcp serve: unexpected arguments")
 			}
+			if *upstream != "" {
+				if *addr != "" {
+					return fmt.Errorf("mcp serve: --url forwards over stdio; it cannot be combined with --addr")
+				}
+				token := strings.TrimSpace(os.Getenv("CULLY_MCP_TOKEN"))
+				if *tokenFile != "" {
+					b, err := os.ReadFile(*tokenFile)
+					if err != nil {
+						return fmt.Errorf("mcp serve: read token file: %w", err)
+					}
+					token = strings.TrimSpace(string(b))
+				}
+				return app.Proxy(version, *upstream, token)
+			}
 			return app.Local(version, *db, *owner, *addr)
 		}
 		if len(args) < 2 || args[1] != "add" {
-			return fmt.Errorf("usage: cully mcp serve [--db PATH] [--owner NAME] [--addr HOST:PORT] | cully mcp add --url URL [--agent claude|codex|cursor] [--oauth]")
+			return fmt.Errorf("usage: cully mcp serve [--db PATH] [--owner NAME] [--addr HOST:PORT] | cully mcp serve --url URL [--token-file FILE] | cully mcp add --url URL [--agent claude|codex|cursor] [--oauth]")
 		}
 		fs := flag.NewFlagSet("mcp add", flag.ContinueOnError)
 		agent := fs.String("agent", "", "coding agent; default: detect configured agents")
