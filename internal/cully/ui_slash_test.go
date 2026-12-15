@@ -105,3 +105,15 @@ func TestSlashItemsListCodexSharedProjectSkills(t *testing.T) {
 	}
 	t.Fatal("the .agents/skills skill is not listed for Codex")
 }
+
+func TestSlashItemsNoteSaysCodexAndCursorInsertPlainText(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	t.Setenv("CULLY_STATE_DIR", t.TempDir())
+	t.Cleanup(uiCloseStores)
+	m := &uiManager{}
+	for _, agent := range []string{"codex", "cursor"} {
+		if n := m.slashItems(agent, "").Note; !strings.Contains(n, "plain") {
+			t.Errorf("%s note does not say entries are inserted as plain text: %q", agent, n)
+		}
+	}
+}
