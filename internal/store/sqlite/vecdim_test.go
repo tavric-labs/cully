@@ -2,6 +2,8 @@ package sqlite
 
 import (
 	"context"
+	"errors"
+	"math"
 	"path/filepath"
 	"testing"
 
@@ -91,5 +93,90 @@ func TestHandlesOnTheSameFileSeeEachOthersVectorTable(t *testing.T) {
 	st, err := a.VectorState(ctx)
 	if err != nil || st.Dims != 3 {
 		t.Fatalf("state %+v err %v", st, err)
+	}
+}
+
+func TestSetVectorAndNearestRefuseBadVectors(t *testing.T) {
+	m, s := svc(t)
+	ctx := context.Background()
+	res, err := m.Execute(ctx, "a", logReq("log", "plain", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.Entry.ID
+	nan, inf := float32(math.NaN()), float32(math.Inf(1))
+	for _, v := range [][]float32{nil, {}, {1, nan}, {inf, 0}} {
+		if err := s.SetVector(ctx, "a", id, "m", v); !errors.Is(err, memory.ErrInvalid) {
+			t.Fatalf("SetVector(%v) = %v, want ErrInvalid", v, err)
+		}
+	}
+	if d := s.dims(ctx, s.db); d != 0 {
+		t.Fatalf("a refused vector fixed the dimension at %d", d)
+	}
+	if err := s.SetVector(ctx, "a", id, "m", []float32{1, 0}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetVector(ctx, "a", id, "m", []float32{1, 0, 0}); !errors.Is(err, memory.ErrInvalid) {
+		t.Fatalf("wrong-length SetVector = %v, want ErrInvalid", err)
+	}
+	for _, v := range [][]float32{nil, {1, nan}, {inf, 0}, {1, 0, 0}} {
+		if _, err := s.Nearest(ctx, "a", v, 5); !errors.Is(err, memory.ErrInvalid) {
+			t.Fatalf("Nearest(%v) = %v, want ErrInvalid", v, err)
+		}
+	}
+	if n, err := s.Nearest(ctx, "a", []float32{1, 0}, 5); err != nil || len(n) != 1 {
+		t.Fatalf("Nearest good vector = %v, %v", n, err)
+	}
+}
+
+// Decision: deleting a record clears the other records' superseded_by / supersedes_id pointers to it and the
+// entry_links rows that point at it; the superseded record keeps its status.
+func TestDeleteClearsDanglingPointers(t *testing.T) {
+	m, s := svc(t)
+	ctx := context.Background()
+	old, _ := m.Execute(ctx, "a", logReq("log", "old decision", nil))
+	req := logReq("log", "new decision", nil)
+	req.Log.Supersedes = &old.Entry.ID
+	nw, err := m.Execute(ctx, "a", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _ := m.Execute(ctx, "a", logReq("log", "linked note", nil))
+	if _, err := s.db.Exec(`INSERT INTO entry_links(entry_id,to_id,rel) VALUES(?,?,'related'),(?,?,'related')`, other.Entry.ID, nw.Entry.ID, nw.Entry.ID, other.Entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	count := func(q string, args ...any) int {
+		var n int
+		if err := s.db.QueryRow(q, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	del := func(id string) {
+		if _, err := m.Execute(ctx, "a", memory.Request{Operation: "delete", ID: &memory.IDInput{EntryID: id}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if count(`SELECT count(*) FROM entries WHERE id=? AND superseded_by=?`, old.Entry.ID, nw.Entry.ID) != 1 {
+		t.Fatal("setup: old record is not marked superseded")
+	}
+	del(nw.Entry.ID)
+	if n := count(`SELECT count(*) FROM entries WHERE superseded_by IS NOT NULL OR supersedes_id IS NOT NULL`); n != 0 {
+		t.Fatalf("%d dangling supersede pointers", n)
+	}
+	if n := count(`SELECT count(*) FROM entry_links`); n != 0 {
+		t.Fatalf("%d dangling links", n)
+	}
+	if count(`SELECT count(*) FROM entries WHERE id=? AND status='superseded'`, old.Entry.ID) != 1 {
+		t.Fatal("the superseded record should keep its status")
+	}
+	// The other direction: deleting the old record clears the new one's supersedes_id.
+	old2, _ := m.Execute(ctx, "a", logReq("log", "older", nil))
+	req = logReq("log", "newer", nil)
+	req.Log.Supersedes = &old2.Entry.ID
+	nw2, _ := m.Execute(ctx, "a", req)
+	del(old2.Entry.ID)
+	if count(`SELECT count(*) FROM entries WHERE id=? AND supersedes_id IS NULL`, nw2.Entry.ID) != 1 {
+		t.Fatal("supersedes_id still points at the deleted record")
 	}
 }

@@ -230,9 +230,27 @@ func (s *Store) delete(ctx context.Context, owner, id string) (memory.Result, er
 }
 
 // deleteRow removes one record, its vector and any session link to it, inside tx.
+//
+// Decision: deleting a record never leaves dangling references on the owner's other records. Their
+// superseded_by / supersedes_id pointers to it are set to NULL and entry_links rows that point at it are
+// removed (rows owned by the record itself go with it). A record that was superseded by the deleted one keeps
+// its status: the replacement decision was made, and silently reviving old text would be a surprise.
 func (s *Store) deleteRow(ctx context.Context, tx *sql.Tx, owner, id string, rowid int64) error {
 	if s.dims(ctx, tx) > 0 {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
+			return err
+		}
+	}
+	for _, q := range []string{
+		`UPDATE entries SET superseded_by=NULL WHERE owner=? AND superseded_by=?`,
+		`UPDATE entries SET supersedes_id=NULL WHERE owner=? AND supersedes_id=?`,
+		`DELETE FROM entry_links WHERE (entry_id=? OR to_id=?) AND entry_id IN (SELECT id FROM entries WHERE owner=?)`,
+	} {
+		args := []any{owner, id}
+		if strings.HasPrefix(q, "DELETE") {
+			args = []any{id, id, owner}
+		}
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 			return err
 		}
 	}
@@ -399,6 +417,9 @@ func (s *Store) vecModel(ctx context.Context, q interface {
 func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid int64, model string, v []float32) error {
 	if model == "" {
 		model = "caller"
+	}
+	if err := checkVector(v); err != nil {
+		return err
 	}
 	dim := s.dims(ctx, tx)
 	if have := s.vecModel(ctx, tx); dim > 0 && have != "" && have != "caller" && model != "caller" && have != model {
