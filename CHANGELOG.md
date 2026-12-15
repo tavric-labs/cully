@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- MCP tools now declare destructive, idempotent and closed-world hints, so clients stop treating additive writes such as `cully_log` as destructive.
+- Fix `cully doctor` and memory health never noticing records missing from the full-text search index; the check now uses SQLite FTS5's own integrity check.
+- Fix the local memory database opening the wrong file, or failing to open, when its path contains `?`, `#` or `%`.
+- Fix the Codex `/` menu not listing project skills from `.agents/skills`.
+- Fix continuing a task with a message over the prompt limit being silently shortened; it is now rejected.
+- Fix `cully_logs` returning a truncated first line when `ui.log` is large, and match open sessions started with `--resume=<id>` or `--session-id=<id>` to their transcript.
+- Task feed: tool calls and their output now state running, done or failed, and are labelled as tool output, in text for screen readers and not by colour alone.
+- New-task box: Effort is disabled with an explanation for Codex and Cursor, the `/` menu shows the agent's note about commands that may do nothing in chat, and a failed command load is retried instead of staying empty.
+- Terminal health bar now names the repeated command in its loop warning (for example `Loop 3x go test`).
+- Docs: remove the unimplemented `CULLY_ALERT_CHIME` setting and add a per-agent signal comparison (Claude Code, Codex, Cursor) to Connect an agent.
+- Maintenance: CI now lints MCP tools for annotations and schemas, scans shipped skills and docs for hidden text, container-scans the UI image, and checks that the canonical Cully skill keeps portable frontmatter.
 - Bring more of the agent windows into the Cully chat. The `/` menu in the new-task box and in a task's message box now also lists your own and the project's slash commands and skills for the task's harness (Claude Code, Codex or Cursor) plus the commands Claude Code reported, and inserts the one you pick. Options has a Model box (an alias such as `opus` or `sonnet`, or a full name) and an Effort menu (`low` to `max`, Claude Code only, checked before the task starts). A task's "How this task runs" dialog lists the tools each connected server offered. `GET /api/harness/commands` serves the menu.
 - Fix session analysis stopping for good when the agent is signed out or over its usage limit. Claude Code prints those messages on stdout, so Cully only saw "agent exited unsuccessfully", counted each as a failed try and gave up on a session after three. It now reads both outputs and names the cause ("agent authentication required", "agent usage limit reached"); such account-level failures pause analysis for 30 minutes without using up a session's tries, and sessions that were given up on with the generic message are retried once.
 - Give Cully for Mac an app icon: the Cully "C" on green, built from `apps/macos/icon/AppIcon.svg` with `apps/macos/scripts/make-icon.sh` and copied into the app bundle.
