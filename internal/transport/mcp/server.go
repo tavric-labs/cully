@@ -23,6 +23,9 @@ type AuthConfig struct {
 	Verifier auth.TokenVerifier
 	Issuer   string
 	Resource string
+	// Logs serves cully_logs. Only the local UI server has a log to read, so it is nil elsewhere and the tool
+	// then reports that logs are unavailable.
+	Logs LogSource
 }
 
 func add[I any](server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error), name, description string, write bool, request func(I) memory.Request) {
@@ -65,7 +68,10 @@ type toolRegistration struct {
 	register    func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error))
 }
 
-func toolRegistrations() []toolRegistration {
+// toolRegistrations lists the tools with no deployment-specific sources, as contract tests and the catalog see them.
+func toolRegistrations() []toolRegistration { return toolRegistrationsFor(AuthConfig{}) }
+
+func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 	return []toolRegistration{
 		{name: "cully_optimization_save", description: "Save a concise, private observation of repeated work and an optional researched optimization plan. Reuse a stable pattern_key and session/window pair for retry-safe deduplication. Counts track distinct observations and sessions. Never save transcripts or credentials. A background advisor may save evidence and proposals, but cannot accept, dismiss or implement them. Existing user decisions are preserved.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.OptimizationSaveInput) memory.Request {
@@ -108,6 +114,29 @@ func toolRegistrations() []toolRegistration {
 				return nil, service.Schema(ctx), nil
 			})
 		}},
+		{name: "cully_verify", description: "Check that the signed-in owner's records, full-text rows, vectors and embedding provenance agree. Returns ok, the database integrity result and one count per check (0 is healthy). Read-only; call it before relying on semantic search or after a crash.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+			type none struct{}
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.Health, error) {
+				owner, err := identity(ctx, false)
+				if err != nil {
+					return nil, memory.Health{}, err
+				}
+				h, err := service.Health(ctx, owner)
+				return nil, h, err
+			})
+		}},
+		{name: "cully_stats", description: "Count the signed-in owner's records by kind and status, with the number of sessions, agents and vectors, the embedding model and the oldest and newest record. Read-only.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+			type none struct{}
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.Stats, error) {
+				owner, err := identity(ctx, false)
+				if err != nil {
+					return nil, memory.Stats{}, err
+				}
+				st, err := service.Stats(ctx, owner)
+				return nil, st, err
+			})
+		}},
+		{name: "cully_logs", description: "Read the recent lines of the local Cully UI server log and its recent worker runs, optionally only those of one boot id (the boot= value on each log line and the boot field of a worker run). Local mode only; a hosted server reports that logs are unavailable. Read-only.", register: registerLogs(cfg.Logs)},
 		{name: "cully_log", description: "Save a private, authenticated-owner-scoped work record. Set dry_run to validate and report what would happen (created or duplicate-candidate) without writing.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.LogInput) memory.Request { return memory.Request{Operation: "log", Log: &v} })
 		}},
@@ -180,7 +209,7 @@ func NewServer(service memory.Service, cfg AuthConfig, version string) *sdk.Serv
 		}
 		return ti.UserID, nil
 	}
-	for _, t := range toolRegistrations() {
+	for _, t := range toolRegistrationsFor(cfg) {
 		toolIdentity := identity
 		if strings.HasPrefix(t.name, "cully_workspace_") {
 			toolIdentity = func(ctx context.Context, write bool) (string, error) {

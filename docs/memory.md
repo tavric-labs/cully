@@ -40,6 +40,9 @@ The self-hosted service (`cully mcp serve`) offers the same tools over SQLite; s
 | `cully_session_get` | Read an owned session and its current task. |
 | `cully_capture` | Save or update one record by its stable key (`session/<id>`, `task/<id>`, `agent/<id>`). An unchanged fingerprint writes nothing; a locked or hand-edited record is never overwritten. Cully's own workers use it. |
 | `cully_schema` | List the allowed entry types, kinds, statuses and sources, and what this backend supports. |
+| `cully_verify` | Check that your records, full-text rows, vectors and embedding provenance agree; read-only. Local SQLite only. |
+| `cully_stats` | Count your records by kind and status, with sessions, agents, vectors and the embedding model; read-only. Local SQLite only. |
+| `cully_logs` | Read recent local UI server log lines and worker runs, optionally for one boot id; read-only. Local mode only. |
 | `cully_optimization_save` | Save idempotent workflow evidence and an optional reviewable plan. |
 | `cully_optimizations` | Recall private patterns/plans with text, semantic or recent lookup. |
 | `cully_optimization_decide` | Record a versioned, explicit user decision about a plan. |

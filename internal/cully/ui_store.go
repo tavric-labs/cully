@@ -3,6 +3,8 @@ package cully
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,11 +45,73 @@ CREATE INDEX IF NOT EXISTS log_ns ON log (ns, seq);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 `
 
+// uiStoreVersion is recorded in meta as schema_version. Bump it when the tables above change.
+const uiStoreVersion = "1"
+
+// warn reports a failed write on the server log instead of dropping it.
+func (s *uiStore) warn(op string, err error) {
+	if err != nil {
+		log.Printf("store: %s failed: %v", op, err)
+	}
+}
+
 func uiStorePath() string { return filepath.Join(cullyDir(), "cully.db") }
 
-// uiDB returns the database in the current Cully folder, creating it (and
+// uiState is everything the UI asks of its store: documents by collection and id, append-only logs, and
+// small meta keys. Callers use it through uiDB() and never reach the database behind it, so the store can be
+// served by something other than the local SQLite file (an MCP server, see issue #141). Every method is
+// best-effort: a failed write is reported on the log, not returned.
+type uiState interface {
+	ok() bool
+	put(ns, id string, v any)
+	get(ns, id string, v any) bool
+	del(ns, id string)
+	all(ns string) []json.RawMessage
+	logAdd(ns string, v any, keep int)
+	logDel(ns string)
+	logAll(ns string) []json.RawMessage
+	metaGet(k string) string
+	metaSet(k, v string)
+	// putStrict is put for a setting the caller must know was saved.
+	putStrict(ns, id string, v any) error
+	// count is the number of documents in a collection.
+	count(ns string) (int, error)
+	// hasRecall reports whether keyword recall over named sessions is available; recallReplace rewrites its
+	// index from [id, text] rows and recallSearch returns the ids that match an FTS query, best first.
+	hasRecall() bool
+	recallReplace(rows [][2]string) error
+	recallSearch(query string, limit int) []string
+}
+
+var _ uiState = (*uiStore)(nil)
+
+// uiStateOverride, when set, replaces the local database for every uiDB() caller. It is the seam a remote
+// store plugs into; tests use it to prove callers depend on the interface only.
+var (
+	uiStateMu       sync.RWMutex
+	uiStateOverride uiState
+)
+
+func setUIState(s uiState) {
+	uiStateMu.Lock()
+	defer uiStateMu.Unlock()
+	uiStateOverride = s
+}
+
+// uiDB returns the UI's store: the override when one is set, otherwise the local database.
+func uiDB() uiState {
+	uiStateMu.RLock()
+	o := uiStateOverride
+	uiStateMu.RUnlock()
+	if o != nil {
+		return o
+	}
+	return uiLocalDB()
+}
+
+// uiLocalDB returns the database in the current Cully folder, creating it (and
 // importing any JSON files an earlier version left) the first time.
-func uiDB() *uiStore {
+func uiLocalDB() *uiStore {
 	path := uiStorePath()
 	uiStoresMu.Lock()
 	defer uiStoresMu.Unlock()
@@ -67,6 +131,8 @@ func uiDB() *uiStore {
 		_ = db.Close()
 		return &uiStore{path: path}
 	}
+	_, err = db.Exec(`INSERT INTO meta(k,v) VALUES('schema_version',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, uiStoreVersion)
+	s.warn("record schema_version", err)
 	// Keyword search for local recall. A build without FTS5 simply has no recall.
 	if _, err := db.Exec(`CREATE VIRTUAL TABLE IF NOT EXISTS recall USING fts5(id UNINDEXED, text, tokenize='porter unicode61')`); err == nil {
 		s.fts = true
@@ -91,14 +157,66 @@ func uiCloseStores() {
 func (s *uiStore) ok() bool { return s != nil && s.db != nil }
 
 func (s *uiStore) put(ns, id string, v any) {
+	s.warn("put "+ns, s.putStrict(ns, id, v))
+}
+
+func (s *uiStore) putStrict(ns, id string, v any) error {
 	if !s.ok() {
-		return
+		return errors.New("Cully settings database is unavailable")
 	}
 	b, err := json.Marshal(v)
 	if err != nil {
-		return
+		return err
 	}
-	_, _ = s.db.Exec(`INSERT INTO docs(ns,id,body,updated) VALUES(?,?,?,?) ON CONFLICT(ns,id) DO UPDATE SET body=excluded.body, updated=excluded.updated`, ns, id, string(b), time.Now().UnixNano())
+	_, err = s.db.Exec(`INSERT INTO docs(ns,id,body,updated) VALUES(?,?,?,?) ON CONFLICT(ns,id) DO UPDATE SET body=excluded.body, updated=excluded.updated`, ns, id, string(b), time.Now().UnixNano())
+	return err
+}
+
+func (s *uiStore) count(ns string) (int, error) {
+	if !s.ok() {
+		return 0, errors.New("Cully settings database is unavailable")
+	}
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM docs WHERE ns = ?`, ns).Scan(&n)
+	return n, err
+}
+
+func (s *uiStore) hasRecall() bool { return s.ok() && s.fts }
+
+func (s *uiStore) recallReplace(rows [][2]string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`DELETE FROM recall`); err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if _, err := tx.Exec(`INSERT INTO recall(id, text) VALUES(?, ?)`, r[0], r[1]); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *uiStore) recallSearch(query string, limit int) []string {
+	if !s.hasRecall() {
+		return nil
+	}
+	rows, err := s.db.Query(`SELECT id FROM recall WHERE recall MATCH ? ORDER BY rank LIMIT ?`, query, limit)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 func (s *uiStore) get(ns, id string, v any) bool {
@@ -147,9 +265,11 @@ func (s *uiStore) logAdd(ns string, v any, keep int) {
 	if err != nil {
 		return
 	}
-	_, _ = s.db.Exec(`INSERT INTO log(ns,at,body) VALUES(?,?,?)`, ns, time.Now().UnixNano(), string(b))
+	_, err = s.db.Exec(`INSERT INTO log(ns,at,body) VALUES(?,?,?)`, ns, time.Now().UnixNano(), string(b))
+	s.warn("log "+ns, err)
 	if keep > 0 {
-		_, _ = s.db.Exec(`DELETE FROM log WHERE ns=? AND seq <= (SELECT seq FROM log WHERE ns=? ORDER BY seq DESC LIMIT 1 OFFSET ?)`, ns, ns, keep)
+		_, err = s.db.Exec(`DELETE FROM log WHERE ns=? AND seq <= (SELECT seq FROM log WHERE ns=? ORDER BY seq DESC LIMIT 1 OFFSET ?)`, ns, ns, keep)
+		s.warn("trim log "+ns, err)
 	}
 }
 

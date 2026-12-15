@@ -37,8 +37,15 @@ func (a uiServerAddress) link() string {
 // Record the bound address so foreground servers and ephemeral ports can be
 // discovered independently of the managed background server's ui.json.
 func recordUIServer(a uiServerAddress) func() {
+	pruneDeadServerRecords(cullyDir())
 	path := filepath.Join(cullyDir(), fmt.Sprintf("ui-server-%d.json", os.Getpid()))
-	b, _ := json.Marshal(a)
+	// Extra fields tie the record to this run's log lines; readers decode only the address.
+	b, _ := json.Marshal(struct {
+		uiServerAddress
+		PID     int    `json:"pid"`
+		Boot    string `json:"boot"`
+		Started string `json:"started"`
+	}{a, os.Getpid(), uiBoot, time.Now().UTC().Format(time.RFC3339)})
 	_ = os.WriteFile(path, b, 0o600)
 	return func() { _ = os.Remove(path) }
 }

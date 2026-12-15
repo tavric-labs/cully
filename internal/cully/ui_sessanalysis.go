@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -936,9 +937,12 @@ func (m *uiManager) analysisFailed(cp uiIndexed, reason string, spent int) strin
 	m.budgetUsedLocked()
 	m.index.BudgetUsed += spent
 	m.analyzedAt = append(m.analyzedAt, time.Now())
+	m.anaFailures++
+	m.anaLastFailure = reason
 	if e := m.index.Sessions[cp.ID]; e != nil {
 		e.Tries++
 		e.AnaErr = reason
+		log.Printf("session analysis failed: session=%s try=%d: %s", cp.ID, e.Tries, reason)
 		if e.Tries >= uiAnalyzeMaxTries {
 			e.AnaState, e.NextTry = "dead", time.Time{}
 		} else {
@@ -952,6 +956,15 @@ func (m *uiManager) analysisFailed(cp uiIndexed, reason string, spent int) strin
 	}
 	m.saveIndexLocked()
 	return reason
+}
+
+// takeAnalysisFailures returns how many analysis tries failed since the last call and the latest reason.
+func (m *uiManager) takeAnalysisFailures() (int, string) {
+	m.idxMu.Lock()
+	defer m.idxMu.Unlock()
+	n, why := m.anaFailures, m.anaLastFailure
+	m.anaFailures, m.anaLastFailure = 0, ""
+	return n, why
 }
 
 // uniqueTitleLocked keeps two sessions in one folder from sharing a title: the second gets its date,

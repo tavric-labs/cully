@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -42,5 +43,16 @@ func TestUIHashLinksHaveRoutes(t *testing.T) {
 	sort.Strings(bad)
 	if len(bad) > 0 {
 		t.Fatalf("addresses with no route in parseHash:\n%v", bad)
+	}
+}
+
+// Local mode has no Cully MCP sign-in: the task header must not show the yellow "needs sign-in" chip there.
+func TestTaskHeaderHidesMCPSignInInLocalMode(t *testing.T) {
+	js, err := uiStaticFS.ReadFile("ui_static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(js), "memoryMode() === 'mcp' && (a.mcp || []).some((m) => m.name === 'cully' && needsAuthStatus(m.status))") {
+		t.Fatal("the task header shows the Cully MCP sign-in chip without checking the memory mode")
 	}
 }

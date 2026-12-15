@@ -64,6 +64,20 @@ func TestWorkerNothingDueDoesNotCountAsARun(t *testing.T) {
 	}
 }
 
+func TestWorkerCheckWithAFailureNoteIsNotReportedAsNothingDue(t *testing.T) {
+	r, clk, _ := testRegistry(workerSpec{ID: "w", Label: "W"})
+	r.Do("w", workerOpt{}, func(rc *workerRun) { rc.Detail("2 tries failed and will be retried: model call failed") })
+	clk.add(time.Minute)
+	w := r.Overview().Workers[0]
+	if w.LastResult != "retrying" || !strings.Contains(w.LastDetail, "model call failed") || w.Runs != 0 {
+		t.Fatalf("failure note was dropped: %+v", w)
+	}
+	r.Do("w", workerOpt{}, func(*workerRun) {}) // a later quiet check clears the note
+	if w := r.Overview().Workers[0]; w.LastResult != "" || w.LastDetail != "" {
+		t.Fatalf("the note stayed after a quiet check: %+v", w)
+	}
+}
+
 func TestWorkerBackoffThenDeadLetterThenResume(t *testing.T) {
 	r, clk, _ := testRegistry(workerSpec{ID: "w", Label: "W"})
 	fail := func(rc *workerRun) { rc.Fail(errors.New("advisor unreachable")) }

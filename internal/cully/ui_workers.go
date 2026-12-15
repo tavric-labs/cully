@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math/rand"
 	"sort"
 	"strings"
@@ -164,6 +165,7 @@ type workerRunRec struct {
 	Tokens    int64     `json:"tokens"`
 	Forced    bool      `json:"forced,omitempty"`
 	Err       string    `json:"err,omitempty"`
+	Boot      string    `json:"boot,omitempty"` // the server run that made this record; matches the server log
 }
 
 type workerCacheEntry struct {
@@ -567,7 +569,7 @@ func (r *workerRegistry) Do(id string, opt workerOpt, fn func(*workerRun)) worke
 	r.mu.Lock()
 	sp, ok := r.byID[id]
 	now := r.now()
-	rec := workerRunRec{Worker: id, Start: now, Forced: opt.Force}
+	rec := workerRunRec{Worker: id, Start: now, Forced: opt.Force, Boot: uiBoot}
 	if !ok {
 		r.mu.Unlock()
 		rec.Result, rec.Detail = "unknown", "no such worker"
@@ -650,6 +652,15 @@ func (r *workerRegistry) Do(id string, opt workerOpt, fn func(*workerRun)) worke
 		rec.Result, rec.Detail = "nothing-due", clipWorkerText(rc.detail, 200)
 		st.LastCheck = end
 		st.LastGate = ""
+		// A note on a check that did no work (a failed try that will be retried) must not read as "nothing due".
+		if rec.Detail != "" {
+			if st.LastResult != "retrying" || st.LastDetail != rec.Detail {
+				log.Printf("worker %s: %s", id, rec.Detail)
+			}
+			st.LastResult, st.LastDetail = "retrying", rec.Detail
+		} else if st.LastResult == "retrying" {
+			st.LastResult, st.LastDetail = "", ""
+		}
 		r.persistStateLocked()
 		return rec
 	}

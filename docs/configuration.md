@@ -29,6 +29,7 @@ Run `cully setup --agent AGENT --all` for the default private stack, or follow t
 | `cully mcp serve --db PATH` | The SQLite memory file. Default `~/.cully/memory.db` (inside `CULLY_STATE_DIR` when set). It is separate from `cully.db`, which holds only the UI's own state. |
 | `cully mcp serve --owner NAME` | Whose memory it is. Default `$USER`. Records are scoped to this owner. |
 | `cully mcp serve --addr HOST:PORT` | Serve streamable HTTP at `/mcp` instead of stdio. There is no sign-in: bind to loopback. |
+| `cully mcp serve --url URL [--token-file FILE]` | Forward over stdio to a running Cully MCP server (the UI's `/mcp`, or a hosted deployment) and open no database. The sign-in code is read from `--token-file` or `CULLY_MCP_TOKEN`. |
 | `cully start --mcp-url URL`, `CULLY_MCP_URL` | Use a hosted deployment and embed no service. https, or http to this machine. |
 
 The file takes one embedding size, set by the first vector a coding agent supplies; see [Memory store](/memory-store#embeddings).
