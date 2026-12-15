@@ -108,34 +108,47 @@ func writeCodexPrivateJSON(path string, value any) bool {
 	return writeErr == nil && closeErr == nil && os.Rename(tmp.Name(), path) == nil
 }
 
-func recordCodexSessionTool(session string, class, failure byte) {
+func recordCodexSessionTool(session string, class, failure byte, test, opaque bool) {
 	updateCodexSessionState(session, func(state *sessionState) {
-		state.Stats.Tools++
-		switch class {
-		case 'S':
-			state.Stats.Searches++
-		case 'A':
-			state.Stats.Agents++
-		case 'W':
-			state.Stats.Web++
-		case 'G':
-			state.Stats.Commits++
-		case 'E':
-			state.Stats.Edits++
-			state.Stats.EditsSinceCheck++
-		case 'T':
-			state.Stats.Checks++
-			if failure == '?' {
-				state.Stats.UnknownChecks++
-			}
-			if failure == '.' {
-				state.Stats.EditsSinceCheck = 0
-			}
-		}
-		if failure == '!' {
-			state.Stats.Errors++
-		}
+		applyToolStats(&state.Stats, class, failure, test, opaque)
 	})
+}
+
+func applyToolStats(stats *toolStats, class, failure byte, test, opaque bool) {
+	stats.Tools++
+	switch class {
+	case 'S':
+		stats.Searches++
+	case 'A':
+		stats.Agents++
+	case 'W':
+		stats.Web++
+	case 'G':
+		stats.Commits++
+	case 'E':
+		stats.Edits++
+		stats.EditsSinceCheck++
+		stats.VerifyTracked, stats.TestRun, stats.OpaqueRuns = true, "", 0
+	case 'T':
+		stats.Checks++
+		if failure == '?' {
+			stats.UnknownChecks++
+		}
+		if failure == '.' {
+			stats.EditsSinceCheck = 0
+		}
+	}
+	if failure == '!' {
+		stats.Errors++
+	}
+	switch {
+	case test && failure == '!':
+		stats.TestRun = "failed"
+	case test && failure == '.':
+		stats.TestRun = "passed"
+	case test || opaque:
+		stats.OpaqueRuns++ // a test run with an unknown outcome stays unknown
+	}
 }
 
 func restoreCodexSessionView(session string, view *sessionView) bool {

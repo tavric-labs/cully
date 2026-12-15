@@ -122,3 +122,15 @@ func TestHUDRuleGripFitsWidthAndGrowsStronger(t *testing.T) {
 		t.Fatalf("grip states must look different: %v", weights)
 	}
 }
+
+func TestPaneHUDShowsVerification(t *testing.T) {
+	now := time.Now()
+	view := sessionView{Agent: "codex", Project: "/p/cully"}
+	if got := ansi.Strip(paneHUD(120, toolStats{Edits: 1}, view, now)); strings.Contains(got, "Tests") {
+		t.Fatalf("no verification claim before a tracked edit: %s", got)
+	}
+	got := ansi.Strip(paneHUD(120, toolStats{VerifyTracked: true, OpaqueRuns: 1}, view, now))
+	if !strings.Contains(got, "? Tests unknown") {
+		t.Fatalf("HUD should say tests are unknown: %s", got)
+	}
+}

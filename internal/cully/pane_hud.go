@@ -54,6 +54,9 @@ func paneHUD(cols int, stats toolStats, view sessionView, now time.Time) string 
 	if stats.EditsSinceCheck > 0 {
 		parts = append(parts, yellow+"● "+strconv.Itoa(stats.EditsSinceCheck)+" unchecked"+rst)
 	}
+	if text, color := verifyText(stats); text != "" {
+		parts = append(parts, color+text+rst)
+	}
 	if len(parts) == 0 {
 		return ""
 	}
