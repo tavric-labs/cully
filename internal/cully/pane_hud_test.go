@@ -21,6 +21,11 @@ func TestPaneHUDShowsOnlyMeasuredValues(t *testing.T) {
 			t.Fatalf("HUD missing %q: %s", want, got)
 		}
 	}
+	view.Loops.Loops[0].Label = "go test"
+	if got := ansi.Strip(paneHUD(120, toolStats{}, view, now)); !strings.Contains(got, "⚠ Loop 3x go test") {
+		t.Fatalf("HUD should name the repeated command: %s", got)
+	}
+	view.Loops.Loops[0].Label = ""
 	bare := ansi.Strip(paneHUD(120, toolStats{}, sessionView{Agent: "claude", Project: "/p/cully"}, now))
 	for _, banned := range []string{"Context", "Loop", "unchecked", "Task", "Progress"} {
 		if strings.Contains(bare, banned) {
