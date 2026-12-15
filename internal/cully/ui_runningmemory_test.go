@@ -34,6 +34,9 @@ func TestRunningLocalMemoryGoesThroughTheUIsMCPEndpoint(t *testing.T) {
 	if err := writeUIInfo(uiInfo{Addr: strings.TrimPrefix(srv.URL, "http://"), PID: os.Getpid()}); err != nil {
 		t.Fatal(err)
 	}
+	if url, tok, ok := RunningUIMemory(); !ok || tok != token || !strings.HasSuffix(url, "/mcp") {
+		t.Fatalf("RunningUIMemory = %q, %v", url, ok)
+	}
 	call, closeMemory, ok := runningLocalMemory()
 	if !ok {
 		t.Fatal("did not use the running UI's memory service")

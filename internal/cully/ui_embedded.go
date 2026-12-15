@@ -85,27 +85,43 @@ func embeddedAPI() embeddedMemAPI {
 	return api
 }
 
-// runningLocalMemory connects to the embedded memory service of a Cully UI running on this computer, over its
-// MCP endpoint with the UI's sign-in code. It reports false when no such UI answers (or it keeps memory
-// elsewhere), and the caller then opens the memory file itself.
-func runningLocalMemory() (call func(context.Context, string, string) error, closeFn func(), ok bool) {
+// RunningUIMemory finds the embedded memory service of a Cully UI running on this computer: its MCP URL and the
+// UI's sign-in code (the Bearer token). It reports false when no UI answers, it keeps memory elsewhere, or the
+// sign-in code is refused. `cully mcp serve` uses it to forward to the UI instead of opening memory.db beside it.
+func RunningUIMemory() (url, token string, ok bool) {
 	info, found := readUIInfo()
 	if !found || !uiAlive(info) {
-		return nil, nil, false
+		return "", "", false
 	}
 	b, err := os.ReadFile(filepath.Join(cullyDir(), "ui-token"))
 	if err != nil {
+		return "", "", false
+	}
+	url, token = "http://"+info.Addr+"/mcp", strings.TrimSpace(string(b))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	call, closeFn, err := mcp.RemoteCaller(ctx, url, token, "probe")
+	if err != nil {
+		return "", "", false
+	}
+	defer closeFn()
+	// A UI with hosted memory has no /mcp: prove the endpoint answers before relying on it.
+	if err := call(ctx, "cully_stats", "{}"); err != nil {
+		return "", "", false
+	}
+	return url, token, true
+}
+
+// runningLocalMemory connects to that service for a command that would otherwise open the memory file itself.
+func runningLocalMemory() (call func(context.Context, string, string) error, closeFn func(), ok bool) {
+	url, token, found := RunningUIMemory()
+	if !found {
 		return nil, nil, false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	call, closeFn, err = mcp.RemoteCaller(ctx, "http://"+info.Addr+"/mcp", strings.TrimSpace(string(b)), "cli")
+	call, closeFn, err := mcp.RemoteCaller(ctx, url, token, "cli")
 	if err != nil {
-		return nil, nil, false
-	}
-	// A UI with hosted memory has no /mcp: prove the endpoint answers before relying on it.
-	if err := call(ctx, "cully_stats", "{}"); err != nil {
-		closeFn()
 		return nil, nil, false
 	}
 	return call, closeFn, true
