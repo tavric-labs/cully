@@ -300,7 +300,8 @@ func runAdvisorAgentOptions(parent context.Context, agent, cwd string, opts advi
 	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
 	if err != nil {
-		kind := advisorFailureReason(err)
+		// Claude's print mode reports "not logged in" and usage limits on stdout and exits 1, leaving stderr empty.
+		kind := advisorFailureReasonWith(err, clipAdvisorOutput(out))
 		if ctx.Err() != nil {
 			kind = "timed out"
 		}
@@ -319,7 +320,19 @@ func (e *advisorProcessError) Unwrap() error { return e.Cause }
 
 // Return known categories only. CLI stderr can contain credentials, URLs and
 // tool results; never expose it verbatim in logs, status panels or tests.
-func advisorFailureReason(err error) string {
+func advisorFailureReason(err error) string { return advisorFailureReasonWith(err, "") }
+
+// clipAdvisorOutput keeps the start of what the agent printed, enough to recognise a known message.
+func clipAdvisorOutput(out []byte) string {
+	if len(out) > 4096 {
+		out = out[:4096]
+	}
+	return string(out)
+}
+
+// advisorFailureReasonWith is advisorFailureReason that also reads what the agent printed on stdout. The text is
+// only matched against known phrases, never returned.
+func advisorFailureReasonWith(err error, stdout string) string {
 	var known *advisorProcessError
 	if errors.As(err, &known) {
 		return known.Reason
@@ -331,7 +344,7 @@ func advisorFailureReason(err error) string {
 	if !errors.As(err, &failure) {
 		return "could not start agent"
 	}
-	stderr := strings.ToLower(string(failure.Stderr))
+	stderr := strings.ToLower(string(failure.Stderr) + " " + stdout)
 	switch {
 	case strings.Contains(stderr, "mcp") && (strings.Contains(stderr, "missing field") || strings.Contains(stderr, "invalid") || strings.Contains(stderr, "error loading")):
 		return "invalid MCP configuration"
@@ -341,7 +354,7 @@ func advisorFailureReason(err error) string {
 		return "Cursor workspace not trusted (run cursor-agent once in this folder and trust it)"
 	case strings.Contains(stderr, "unauthorized") || strings.Contains(stderr, "not logged") || strings.Contains(stderr, "authentication") || strings.Contains(stderr, "login required"):
 		return "agent authentication required"
-	case strings.Contains(stderr, "rate limit") || strings.Contains(stderr, "quota"):
+	case strings.Contains(stderr, "rate limit") || strings.Contains(stderr, "quota") || strings.Contains(stderr, "usage limit"):
 		return "agent usage limit reached"
 	case strings.Contains(stderr, "connection") || strings.Contains(stderr, "network"):
 		return "agent connection failed"

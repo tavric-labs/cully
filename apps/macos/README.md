@@ -18,3 +18,7 @@ swift test   # needs full Xcode (XCTest)
 ```
 
 The app is ad-hoc signed. Notarization and a Developer ID signature are not done.
+
+## App icon
+
+The icon is `icon/AppIcon.svg` (the same "C" mark as the browser favicon, with the margin macOS expects), committed as `icon/AppIcon.icns` and copied into the app by `scripts/build-app.sh`. To change it, edit the SVG and run `scripts/make-icon.sh`, which needs Google Chrome plus macOS's `sips` and `iconutil`.

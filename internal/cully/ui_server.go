@@ -181,6 +181,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("GET /api/harness", s.api(s.harnessGet))
 	mux.Handle("POST /api/harness/probe", s.api(s.harnessProbe))
 	mux.Handle("GET /api/harness/server", s.api(s.harnessServerGet))
+	mux.Handle("GET /api/harness/commands", s.api(s.slashGet))
 	mux.Handle("POST /api/harness/server/details", s.api(s.harnessServerLoad))
 	mux.Handle("GET /api/usage", s.api(s.usageGet))
 	mux.Handle("GET /api/agents/health", s.api(s.agentHealthH))

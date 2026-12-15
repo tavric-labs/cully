@@ -1214,3 +1214,6 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 .rn-inside { margin-top: 10px; }
 .bgw-inside { margin-bottom: 14px; }
 .bgw-inside .bgw-row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+
+#view-agents .optinput { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; font-size: var(--t-sm); }
+#view-agents .optinput:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 1px; }
