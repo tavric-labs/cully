@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stop a second process from opening the memory database while the UI serves it (#141, phase 2). `cully memory backfill` now writes through the running UI's MCP endpoint (using the UI's sign-in code) and opens `memory.db` itself only when no UI answers; the memory copy inside the UI reuses the UI's own service instead of opening the file again.
 - Put the UI's own database behind a small store interface (#141, phase 3). Every caller now saves and reads documents, logs, settings and the session recall index through that interface and none reaches the SQLite handle, so a remote store can later replace the local `cully.db` without touching them. Behavior is unchanged: the local file is still the only store.
 - Add `cully mcp serve --url URL [--token-file FILE]`, a stdio MCP server that forwards every tool call to a running Cully MCP server (the UI's built-in `/mcp`, or a hosted deployment) and opens no database itself, so an agent's stdio connection and the UI share one data path. The sign-in code comes from `--token-file` or `CULLY_MCP_TOKEN`. Without `--url`, `cully mcp serve` still opens the SQLite memory file as before.
 - Stop showing the yellow "Cully MCP needs sign-in" chip in a task's header in Local mode, where the memory service is built in and has no sign-in. The chip and the `cully: needs-auth` server chip are shown only when memory runs through an MCP server.

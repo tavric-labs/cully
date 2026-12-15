@@ -295,7 +295,14 @@ func LocalCaller(ctx context.Context, service memory.Service, owner, version str
 		ss.Close()
 		return nil, nil, err
 	}
-	call = func(ctx context.Context, tool, argsJSON string) error {
+	call = toolCaller(cs)
+	return call, func() { cs.Close(); ss.Close() }, nil
+}
+
+// toolCaller turns an MCP client session into the call function the UI uses: it sends one tool call and reports
+// a tool-level refusal as an error carrying the server's own message.
+func toolCaller(cs *sdk.ClientSession) func(ctx context.Context, tool, argsJSON string) error {
+	return func(ctx context.Context, tool, argsJSON string) error {
 		var args map[string]any
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return err
@@ -315,5 +322,4 @@ func LocalCaller(ctx context.Context, service memory.Service, owner, version str
 		}
 		return nil
 	}
-	return call, func() { cs.Close(); ss.Close() }, nil
 }

@@ -2,10 +2,15 @@ package cully
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/mcp-runtime/cully/internal/app"
 	"github.com/mcp-runtime/cully/internal/memory"
+	"github.com/mcp-runtime/cully/internal/transport/mcp"
 )
 
 // The embedded memory service. When `cully start` runs the self-hosted service inside the UI process, the UI's
@@ -78,4 +83,39 @@ func embeddedAPI() embeddedMemAPI {
 		api.Admin = admin
 	}
 	return api
+}
+
+// runningLocalMemory connects to the embedded memory service of a Cully UI running on this computer, over its
+// MCP endpoint with the UI's sign-in code. It reports false when no such UI answers (or it keeps memory
+// elsewhere), and the caller then opens the memory file itself.
+func runningLocalMemory() (call func(context.Context, string, string) error, closeFn func(), ok bool) {
+	info, found := readUIInfo()
+	if !found || !uiAlive(info) {
+		return nil, nil, false
+	}
+	b, err := os.ReadFile(filepath.Join(cullyDir(), "ui-token"))
+	if err != nil {
+		return nil, nil, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	call, closeFn, err = mcp.RemoteCaller(ctx, "http://"+info.Addr+"/mcp", strings.TrimSpace(string(b)), "cli")
+	if err != nil {
+		return nil, nil, false
+	}
+	// A UI with hosted memory has no /mcp: prove the endpoint answers before relying on it.
+	if err := call(ctx, "cully_stats", "{}"); err != nil {
+		closeFn()
+		return nil, nil, false
+	}
+	return call, closeFn, true
+}
+
+// uiOpenEmbeddedOrLocalMemory gives the copy a store without opening memory.db a second time in the process
+// that already serves it.
+func uiOpenEmbeddedOrLocalMemory() (memory.Repository, func(), error) {
+	if svc := embeddedService(); svc != nil && svc.Store != nil {
+		return svc.Store, func() {}, nil
+	}
+	return app.OpenLocalRepository(MemoryDBPath())
 }
