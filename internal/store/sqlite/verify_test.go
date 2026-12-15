@@ -36,8 +36,8 @@ func TestVerifyCleanAfterWritesAndReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	v, err := st.Verify(ctx)
-	if err != nil || !v.OK() || v.Entries != 12 || v.Vectors != 12 || v.Dims != 64 {
+	v, err := st.Health(ctx, "o0")
+	if err != nil || !v.OK || v.Entries != 6 || v.Vectors != 6 || v.Dims != 64 {
 		t.Fatalf("verification = %+v, err = %v", v, err)
 	}
 }
@@ -52,9 +52,30 @@ func TestVerifyReportsOrphanedVector(t *testing.T) {
 	if _, err := st.db.Exec(`INSERT INTO entry_vec(rowid, owner, embedding) VALUES(9999,'me',?)`, mustBlob(t, make([]float32, 16))); err != nil {
 		t.Fatal(err)
 	}
-	v, err := st.Verify(ctx)
-	if err != nil || v.OK() {
+	v, err := st.Health(ctx, "me")
+	if err != nil || v.OK {
 		t.Fatalf("an orphaned vector passed verification: %+v, err = %v", v, err)
+	}
+}
+
+func TestStatsAndHealthAreScopedToTheOwner(t *testing.T) {
+	ctx := context.Background()
+	m, st := svc(t)
+	e := &embed.Fake{Name: "m1", Size: 16}
+	for i, owner := range []string{"a", "a", "b"} {
+		if _, err := m.Execute(ctx, owner, capReq(e, fmt.Sprintf("k/%d", i), fmt.Sprintf("record %d about topic %d", i, i*5), nil)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := st.Stats(ctx, "a")
+	if err != nil || s.Entries != 2 || s.Vectors != 2 || s.Dims != 16 || s.Model != "m1" || s.ByKind["reference"] != 2 || s.ByStatus["active"] != 2 {
+		t.Fatalf("stats = %+v, err = %v", s, err)
+	}
+	if h, err := st.Health(ctx, "b"); err != nil || !h.OK || h.Entries != 1 {
+		t.Fatalf("health = %+v, err = %v", h, err)
+	}
+	if s, _ := st.Stats(ctx, "nobody"); s.Entries != 0 || s.Vectors != 0 {
+		t.Fatalf("another owner's data leaked into the stats: %+v", s)
 	}
 }
 

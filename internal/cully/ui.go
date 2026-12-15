@@ -274,7 +274,7 @@ func RunUI(w io.Writer, args []string) error {
 		uiHostedMCPURL.Store(&o.MCPURL)
 		fmt.Fprintf(w, "memory: hosted service at %s (the UI embeds no data service)\n", o.MCPURL)
 	} else {
-		local, err := app.OpenLocal("embedded", MemoryDBPath(), uiMemoryOwner())
+		local, err := app.OpenLocal("embedded", MemoryDBPath(), uiMemoryOwner(), uiLogSource)
 		if err != nil {
 			return fmt.Errorf("start the embedded memory service: %w", err)
 		}

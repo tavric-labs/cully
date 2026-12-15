@@ -1,16 +1,22 @@
 package cully
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/mcp-runtime/cully/internal/transport/mcp"
 )
 
 // uiBoot identifies one run of this process. It is written on every server log line, in the server record
@@ -80,4 +86,41 @@ func pruneDeadServerRecords(dir string) {
 			_ = os.Remove(p)
 		}
 	}
+}
+
+// uiLogTailBytes is how much of the end of ui.log cully_logs reads.
+const uiLogTailBytes = 256 << 10
+
+// uiLogSource answers cully_logs from ui.log and the worker runs in cully.db, newest last. A boot id keeps
+// only the entries of that run.
+func uiLogSource(_ context.Context, boot string, limit int) (mcp.LogsResult, error) {
+	out := mcp.LogsResult{Boot: boot, Lines: []string{}, Runs: []json.RawMessage{}}
+	if f, err := os.Open(filepath.Join(cullyDir(), "ui.log")); err == nil {
+		defer f.Close()
+		if fi, err := f.Stat(); err == nil && fi.Size() > uiLogTailBytes {
+			_, _ = f.Seek(fi.Size()-uiLogTailBytes, io.SeekStart)
+		}
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 64<<10), 1<<20)
+		for sc.Scan() {
+			if l := sc.Text(); boot == "" || strings.Contains(l, " boot="+boot+" ") {
+				out.Lines = append(out.Lines, l)
+			}
+		}
+	}
+	if len(out.Lines) > limit {
+		out.Lines = out.Lines[len(out.Lines)-limit:]
+	}
+	for _, raw := range uiDB().logAll("workerruns") {
+		var r struct {
+			Boot string `json:"boot"`
+		}
+		if json.Unmarshal(raw, &r) == nil && (boot == "" || r.Boot == boot) {
+			out.Runs = append(out.Runs, raw)
+		}
+	}
+	if len(out.Runs) > limit {
+		out.Runs = out.Runs[len(out.Runs)-limit:]
+	}
+	return out, nil
 }

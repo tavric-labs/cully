@@ -96,6 +96,18 @@ servers:
         description: Describe allowed record values and backend capabilities
         requiredTrust: low
         sideEffect: read
+      - name: cully_verify
+        description: Check that the owner's records, vectors and provenance agree
+        requiredTrust: low
+        sideEffect: read
+      - name: cully_stats
+        description: Count the owner's records by kind and status
+        requiredTrust: low
+        sideEffect: read
+      - name: cully_logs
+        description: Read recent local UI server log lines and worker runs
+        requiredTrust: low
+        sideEffect: read
       - name: cully_tasks
         description: List accepted tasks
         requiredTrust: low

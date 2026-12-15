@@ -3,85 +3,95 @@ package sqlite
 import (
 	"context"
 	"fmt"
+
+	"github.com/mcp-runtime/cully/internal/memory"
 )
 
-// Check is one consistency check: Count is how many rows broke it, so 0 is healthy.
-type Check struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
-}
-
-// Verification is the result of Verify. Integrity is the output of PRAGMA integrity_check ("ok" when healthy).
-type Verification struct {
-	SchemaVersion string  `json:"schema_version"`
-	Entries       int     `json:"entries"`
-	Vectors       int     `json:"vectors"`
-	Dims          int     `json:"dims"`
-	Model         string  `json:"model,omitempty"`
-	Integrity     string  `json:"integrity"`
-	Checks        []Check `json:"checks"`
-}
-
-// OK reports whether the database passed every check.
-func (v Verification) OK() bool {
-	if v.Integrity != "ok" {
-		return false
-	}
-	for _, c := range v.Checks {
-		if c.Count != 0 {
-			return false
-		}
-	}
-	return true
-}
-
-// Verify checks that records, full-text rows, vectors and their provenance agree. It only reads.
-func (s *Store) Verify(ctx context.Context) (Verification, error) {
+// Health implements memory.Diagnoser. It checks that the owner's records, full-text rows, vectors and
+// provenance agree, and only reads. The integrity check covers the whole file, so it reports no one's data.
+func (s *Store) Health(ctx context.Context, owner string) (memory.Health, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var v Verification
-	v.Dims, v.Model = s.dims(ctx, s.db), s.vecModel(ctx, s.db)
-	if err := s.db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&v.Integrity); err != nil {
-		return v, err
+	h := memory.Health{Backend: "sqlite", Dims: s.dims(ctx, s.db), Model: s.vecModel(ctx, s.db)}
+	if err := s.db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&h.Integrity); err != nil {
+		return h, err
 	}
-	_ = s.db.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='schema_version'`).Scan(&v.SchemaVersion)
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM entries`).Scan(&v.Entries); err != nil {
-		return v, err
+	_ = s.db.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='schema_version'`).Scan(&h.SchemaVersion)
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM entries WHERE owner=?`, owner).Scan(&h.Entries); err != nil {
+		return h, err
 	}
-	queries := []Check{
-		{Name: "full-text rows missing a record or count mismatch"},
-		{Name: "embeddings without a record"},
-		{Name: "revisions without a record"},
+	type check struct{ name, sql string }
+	checks := []check{
+		{"records missing from the full-text index", `SELECT count(*) FROM entries WHERE owner=? AND rowid NOT IN (SELECT rowid FROM entries_fts)`},
+		{"revisions of a record with no current version", `SELECT count(*) FROM entry_revisions r JOIN entries e ON e.id=r.entry_id WHERE e.owner=? AND r.rev>e.rev`},
 	}
-	sqls := []string{
-		`SELECT abs((SELECT count(*) FROM entries) - (SELECT count(*) FROM entries_fts))`,
-		`SELECT count(*) FROM embeddings WHERE entry_id NOT IN (SELECT id FROM entries)`,
-		`SELECT count(*) FROM entry_revisions WHERE entry_id NOT IN (SELECT id FROM entries)`,
-	}
-	if v.Dims > 0 {
-		queries = append(queries,
-			Check{Name: "vectors without a record"},
-			Check{Name: "vectors owned by another owner than their record"},
-			Check{Name: "records with a provenance row but no vector"},
-			Check{Name: "vectors without a provenance row"},
-			Check{Name: "provenance rows with a stale text hash"},
+	if h.Dims > 0 {
+		checks = append(checks,
+			check{"vectors owned by the owner without a record", `SELECT count(*) FROM entry_vec WHERE owner=? AND rowid NOT IN (SELECT rowid FROM entries)`},
+			check{"vectors owned by another owner than their record", `SELECT count(*) FROM entry_vec v JOIN entries e ON e.rowid=v.rowid WHERE e.owner=? AND v.owner<>e.owner`},
+			check{"records with a provenance row but no vector", `SELECT count(*) FROM embeddings b JOIN entries e ON e.id=b.entry_id WHERE e.owner=? AND e.rowid NOT IN (SELECT rowid FROM entry_vec)`},
+			check{"vectors without a provenance row", `SELECT count(*) FROM entry_vec v WHERE v.owner=? AND v.rowid NOT IN (SELECT e.rowid FROM entries e JOIN embeddings b ON b.entry_id=e.id)`},
+			check{"provenance rows with a stale text hash", `SELECT count(*) FROM embeddings b JOIN entries e ON e.id=b.entry_id WHERE e.owner=? AND b.model<>'unknown' AND b.text_hash IS NOT e.text_hash`},
 		)
-		sqls = append(sqls,
-			`SELECT count(*) FROM entry_vec WHERE rowid NOT IN (SELECT rowid FROM entries)`,
-			`SELECT count(*) FROM entry_vec v JOIN entries e ON e.rowid=v.rowid WHERE v.owner<>e.owner`,
-			`SELECT count(*) FROM embeddings b JOIN entries e ON e.id=b.entry_id WHERE e.rowid NOT IN (SELECT rowid FROM entry_vec)`,
-			`SELECT count(*) FROM entry_vec WHERE rowid NOT IN (SELECT e.rowid FROM entries e JOIN embeddings b ON b.entry_id=e.id)`,
-			`SELECT count(*) FROM embeddings b JOIN entries e ON e.id=b.entry_id WHERE b.model<>'unknown' AND b.text_hash IS NOT e.text_hash`,
-		)
-		if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM entry_vec`).Scan(&v.Vectors); err != nil {
-			return v, err
+		if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM entry_vec WHERE owner=?`, owner).Scan(&h.Vectors); err != nil {
+			return h, err
 		}
 	}
-	for i, q := range sqls {
-		if err := s.db.QueryRowContext(ctx, q).Scan(&queries[i].Count); err != nil {
-			return v, fmt.Errorf("verify %q: %w", queries[i].Name, err)
+	for _, c := range checks {
+		var n int
+		if err := s.db.QueryRowContext(ctx, c.sql, owner).Scan(&n); err != nil {
+			return h, fmt.Errorf("health check %q: %w", c.name, err)
+		}
+		h.Checks = append(h.Checks, memory.Check{Name: c.name, Count: n})
+	}
+	h.OK = h.Healthy()
+	return h, nil
+}
+
+// Stats implements memory.Diagnoser: counts of the owner's records, by kind and status.
+func (s *Store) Stats(ctx context.Context, owner string) (memory.Stats, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := memory.Stats{Backend: "sqlite", ByKind: map[string]int{}, ByStatus: map[string]int{}, Dims: s.dims(ctx, s.db), Model: s.vecModel(ctx, s.db)}
+	_ = s.db.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='schema_version'`).Scan(&st.SchemaVersion)
+	for _, g := range []struct {
+		col string
+		out map[string]int
+	}{{"kind", st.ByKind}, {"status", st.ByStatus}} {
+		rs, err := s.db.QueryContext(ctx, `SELECT `+g.col+`, count(*) FROM entries WHERE owner=? GROUP BY 1`, owner)
+		if err != nil {
+			return st, err
+		}
+		for rs.Next() {
+			var k string
+			var n int
+			if err := rs.Scan(&k, &n); err != nil {
+				rs.Close()
+				return st, err
+			}
+			g.out[k] = n
+			if g.col == "kind" {
+				st.Entries += n
+			}
+		}
+		rs.Close()
+		if err := rs.Err(); err != nil {
+			return st, err
 		}
 	}
-	v.Checks = queries
-	return v, nil
+	for q, dst := range map[string]*int{
+		`SELECT count(*) FROM sessions WHERE owner=?`: &st.Sessions,
+		`SELECT count(*) FROM agents WHERE owner=?`:   &st.Agents,
+	} {
+		if err := s.db.QueryRowContext(ctx, q, owner).Scan(dst); err != nil {
+			return st, err
+		}
+	}
+	if st.Dims > 0 {
+		if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM entry_vec WHERE owner=?`, owner).Scan(&st.Vectors); err != nil {
+			return st, err
+		}
+	}
+	_ = s.db.QueryRowContext(ctx, `SELECT min(occurred_at), max(occurred_at) FROM entries WHERE owner=?`, owner).Scan(&st.Oldest, &st.Newest)
+	return st, nil
 }
