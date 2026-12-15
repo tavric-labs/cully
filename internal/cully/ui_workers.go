@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math/rand"
 	"sort"
 	"strings"
@@ -651,6 +652,15 @@ func (r *workerRegistry) Do(id string, opt workerOpt, fn func(*workerRun)) worke
 		rec.Result, rec.Detail = "nothing-due", clipWorkerText(rc.detail, 200)
 		st.LastCheck = end
 		st.LastGate = ""
+		// A note on a check that did no work (a failed try that will be retried) must not read as "nothing due".
+		if rec.Detail != "" {
+			if st.LastResult != "retrying" || st.LastDetail != rec.Detail {
+				log.Printf("worker %s: %s", id, rec.Detail)
+			}
+			st.LastResult, st.LastDetail = "retrying", rec.Detail
+		} else if st.LastResult == "retrying" {
+			st.LastResult, st.LastDetail = "", ""
+		}
 		r.persistStateLocked()
 		return rec
 	}
