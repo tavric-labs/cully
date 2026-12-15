@@ -90,3 +90,18 @@ func TestEffortIsCheckedAgainstTheHarness(t *testing.T) {
 		}
 	}
 }
+
+func TestSlashItemsListCodexSharedProjectSkills(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	t.Setenv("CULLY_STATE_DIR", t.TempDir())
+	t.Cleanup(uiCloseStores)
+	repo := t.TempDir()
+	writeSlashFile(t, filepath.Join(repo, ".agents", "skills", "shared", "SKILL.md"), "---\nname: shared\ndescription: Shared skill\n---\n")
+	m := &uiManager{}
+	for _, it := range m.slashItems("codex", repo).Items {
+		if it.Name == "shared" && it.Scope == "project" {
+			return
+		}
+	}
+	t.Fatal("the .agents/skills skill is not listed for Codex")
+}

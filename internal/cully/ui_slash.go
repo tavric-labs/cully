@@ -81,6 +81,7 @@ func (m *uiManager) slashItems(agent, repoDir string) uiSlashList {
 		skills(filepath.Join(uiCodexHome(), "skills"), "yours", false)
 		if repoDir != "" {
 			skills(filepath.Join(repoDir, ".codex", "skills"), "project", false)
+			skills(filepath.Join(repoDir, ".agents", "skills"), "project", false) // the shared location Codex reads in a repository
 		}
 	case "cursor":
 		commands(filepath.Join(uiCursorHome(), "commands"), "yours", "")
