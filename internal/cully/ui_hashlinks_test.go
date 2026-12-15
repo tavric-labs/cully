@@ -56,3 +56,17 @@ func TestTaskHeaderHidesMCPSignInInLocalMode(t *testing.T) {
 		t.Fatal("the task header shows the Cully MCP sign-in chip without checking the memory mode")
 	}
 }
+
+// A tool row's running, done or failed state and its output must be readable without colour, and the output
+// is labelled as tool output rather than the agent's or the user's words.
+func TestUIToolRowsStateAsText(t *testing.T) {
+	js, err := uiStaticFS.ReadFile("ui_static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"' (running)'", "' (failed)' : ' (done)'", "'Tool output, failed: '"} {
+		if !strings.Contains(string(js), want) {
+			t.Fatalf("app.js tool rows lack the text state %s", want)
+		}
+	}
+}

@@ -2196,17 +2196,17 @@
     const reopen = () => { const k = [...g.open.keys()]; g.last = k.length ? k[k.length - 1] : null; f.running = g.last ? g.open.get(g.last) : ''; };
     if (ev.kind === 'tool') {
       g.n += 1; g.names[ev.tool] = (g.names[ev.tool] || 0) + 1;
-      const row = h('div', { class: 'trow2 run' }, h('span', { class: 'tspin' }, icon(toolIcon(ev.tool))), h('b', {}, toolLabel(ev.tool)), h('span', { class: 'tsum' }, ev.text || ''));
+      const row = h('div', { class: 'trow2 run' }, h('span', { class: 'tspin' }, icon(toolIcon(ev.tool))), h('b', {}, toolLabel(ev.tool)), h('span', { class: 'tsum' }, ev.text || ''), h('span', { class: 'visually-hidden tstate' }, ' (running)'));
       g.rows.append(row); g.open.set(row, ev.tool + (ev.text ? ' ' + ev.text : '')); if (ev.id) g.byId.set(ev.id, row); reopen();
       f.callLast = { tool: ev.tool, input: ev.text || '', t0: new Date(ev.t).getTime() || Date.now(), status: 'run', id: ev.id || '' };
     } else {
       // The answer belongs to the call with its id; a harness that sends no id answers the newest open call.
       const byId = ev.id ? g.byId.get(ev.id) : null;
       const row = byId || g.last;
-      if (row) { g.open.delete(row); if (ev.id) g.byId.delete(ev.id); row.classList.remove('run'); row.classList.add(ev.failed ? 'bad' : 'ok'); }
+      if (row) { g.open.delete(row); if (ev.id) g.byId.delete(ev.id); row.classList.remove('run'); row.classList.add(ev.failed ? 'bad' : 'ok'); const st = row.querySelector('.tstate'); if (st) st.textContent = ev.failed ? ' (failed)' : ' (done)'; }
       reopen();
       if (ev.failed) { g.bad = true; g.el.classList.add('bad'); if (g.n <= 3) g.el.open = true; /* a long run stays folded: its summary already says it had a failure */ }
-      const res = h('div', { class: 'tres' + (ev.failed ? ' f' : '') }, (ev.text || 'ok').slice(0, 240));
+      const res = h('div', { class: 'tres' + (ev.failed ? ' f' : '') }, h('span', { class: 'visually-hidden' }, ev.failed ? 'Tool output, failed: ' : 'Tool output: '), (ev.text || 'ok').slice(0, 240));
       if (byId && byId.isConnected) byId.after(res); else g.rows.append(res);
       const c = f.callLast;
       if (c && (!ev.id || !c.id || c.id === ev.id)) {
