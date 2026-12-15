@@ -651,8 +651,7 @@ func setupCounts() []setupCount {
 	}
 	out := []setupCount{}
 	for _, c := range []struct{ ns, label string }{{"session", "Sessions"}, {"task", "Tasks"}, {"agent", "Agents"}, {"agentsuggest", "Agent proposals"}} {
-		var n int
-		if err := db.db.QueryRow(`SELECT COUNT(*) FROM docs WHERE ns = ?`, c.ns).Scan(&n); err == nil {
+		if n, err := db.count(c.ns); err == nil {
 			out = append(out, setupCount{Label: c.label, N: n})
 		}
 	}

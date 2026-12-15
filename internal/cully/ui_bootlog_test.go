@@ -72,7 +72,7 @@ func TestUIStoreRecordsItsSchemaVersion(t *testing.T) {
 	t.Setenv("CULLY_STATE_DIR", t.TempDir())
 	t.Cleanup(uiCloseStores)
 	var v string
-	if err := uiDB().db.QueryRow(`SELECT v FROM meta WHERE k='schema_version'`).Scan(&v); err != nil || v != uiStoreVersion {
+	if err := uiLocalDB().db.QueryRow(`SELECT v FROM meta WHERE k='schema_version'`).Scan(&v); err != nil || v != uiStoreVersion {
 		t.Fatalf("schema_version = %q, %v", v, err)
 	}
 }

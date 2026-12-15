@@ -21,39 +21,28 @@ var uiRecallWord = regexp.MustCompile(`[A-Za-z0-9_]{3,}`)
 // refreshRecall rewrites the search index from the named sessions.
 func (m *uiManager) refreshRecall() {
 	st := uiDB()
-	if !st.ok() || !st.fts {
+	if !st.hasRecall() {
 		return
 	}
-	remote := remoteRecallRows(m) // read before the transaction: the store has one connection
-	tx, err := st.db.Begin()
-	if err != nil {
-		return
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`DELETE FROM recall`); err != nil {
-		return
-	}
+	remote := remoteRecallRows(m) // read before the store's write: it has one connection
+	var rows [][2]string
 	for _, s := range m.sessionLibrary().Sessions {
 		if s.Source != "ai" || uiHidden(s.Cwd, m.cfg.HideSessionsIn) {
 			continue
 		}
 		text := strings.Join([]string{s.Title, s.Task, s.Description, s.Different, strings.Join(s.Criteria, " "), strings.Join(s.Signals, " ")}, " ")
-		if _, err := tx.Exec(`INSERT INTO recall(id, text) VALUES(?, ?)`, s.ID, m.cfg.Tokens.redact(text)); err != nil {
-			return
-		}
+		rows = append(rows, [2]string{s.ID, m.cfg.Tokens.redact(text)})
 	}
 	for _, row := range remote {
-		if _, err := tx.Exec(`INSERT INTO recall(id, text) VALUES(?, ?)`, row[0], row[1]); err != nil {
-			return
-		}
+		rows = append(rows, [2]string{row[0], row[1]})
 	}
-	_ = tx.Commit()
+	_ = st.recallReplace(rows)
 }
 
 // localRecall returns up to a few lines about past sessions that match the task.
 func (m *uiManager) localRecall(task string) string {
 	st := uiDB()
-	if !st.ok() || !st.fts {
+	if !st.hasRecall() {
 		return ""
 	}
 	seen := map[string]bool{}
@@ -68,18 +57,7 @@ func (m *uiManager) localRecall(task string) string {
 		return ""
 	}
 	m.refreshRecall()
-	rows, err := st.db.Query(`SELECT id FROM recall WHERE recall MATCH ? ORDER BY rank LIMIT ?`, strings.Join(terms, " OR "), uiRecallHits)
-	if err != nil {
-		return ""
-	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
-		}
-	}
-	_ = rows.Close()
+	ids := st.recallSearch(strings.Join(terms, " OR "), uiRecallHits)
 	var lines []string
 	byID := map[string]uiIndexed{}
 	for _, s := range m.sessionLibrary().Sessions {
