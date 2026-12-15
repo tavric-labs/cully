@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fix the memory store accepting empty, NaN, infinite and wrong-length embedding vectors; they are now rejected, and `Nearest` reports an invalid vector instead of returning nothing.
+- Fix deleting a memory record leaving superseded-by, supersedes and link references to it on other records.
+- Fix `cully_logs` failing with a schema validation error whenever the UI server had recent worker runs; MCP tests now also check every tool against another owner's records and against its declared output schema.
+- Slash menu, harness info and `cully setup` share one table of where Claude, Codex and Cursor look for skills; Codex's `~/.agents/skills` and Cursor's project `.cursor/skills` now appear in the menu. `cully setup` prints where the Cully skill was installed for each agent and warns when that agent does not scan the location.
+- Session analysis now spots alternating tool-call loops (A, B, A, B) as well as identical repeats, and names the looping call and count in its advisory.
+- Each task shows a Verified, Unverified or Unknown chip in its header and in the task list, based on whether checks ran after its last edit; tool output in a task's stream carries a visible "tool output" label and accent.
+- The `/` menu labels Cully's built-in commands that share a name with an agent command, and the Codex and Cursor menus say entries are inserted as plain text.
+- The terminal health bar shows whether tests ran after the last edit (passed, failed, none since the edit, or unknown).
+- Maintenance: CI fails when docs name a `CULLY_*` variable the code never uses or when eval gold data could be reachable from Docker task mounts; unit-test, lint and Trivy jobs have timeouts and the Trivy action is pinned to a commit SHA.
 - MCP tools now declare destructive, idempotent and closed-world hints, so clients stop treating additive writes such as `cully_log` as destructive.
 - Fix `cully doctor` and memory health never noticing records missing from the full-text search index; the check now uses SQLite FTS5's own integrity check.
 - Fix the local memory database opening the wrong file, or failing to open, when its path contains `?`, `#` or `%`.
