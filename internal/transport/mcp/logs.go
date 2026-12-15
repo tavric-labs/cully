@@ -30,7 +30,7 @@ var ErrNoLogs = errors.New("this server keeps no readable log; cully_logs works 
 
 func registerLogs(src LogSource) func(toolRegistration, *sdk.Server, memory.Service, func(context.Context, bool) (string, error)) {
 	return func(t toolRegistration, server *sdk.Server, _ memory.Service, identity func(context.Context, bool) (string, error)) {
-		sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, in LogsInput) (*sdk.CallToolResult, LogsResult, error) {
+		sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, in LogsInput) (*sdk.CallToolResult, LogsResult, error) {
 			if _, err := identity(ctx, false); err != nil {
 				return nil, LogsResult{}, err
 			}
