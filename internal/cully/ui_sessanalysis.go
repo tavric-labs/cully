@@ -244,12 +244,12 @@ func uiClassifyOutcome(agent string, f uiSessionFacts, t uiEnding, idle time.Dur
 	default:
 		checks = "unknown"
 	}
-	stuck := f.MaxFailRepeat >= 3 || f.MaxRepeat >= 8
+	stuck := f.MaxFailRepeat >= uiLoopFailStuck || f.MaxRepeat >= uiLoopStuck
 	if stuck {
-		if f.MaxFailRepeat >= 3 {
+		if f.MaxFailRepeat >= uiLoopFailStuck {
 			say("The same call failed %d times", f.MaxFailRepeat)
 		} else {
-			say("The same call was repeated %d times in a row", f.MaxRepeat)
+			say("%s", uiLoopText(f))
 		}
 	}
 	if t.Interrupted {
