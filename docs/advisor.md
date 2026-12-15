@@ -151,7 +151,6 @@ Set these environment variables only when you want to change the defaults:
 | `CULLY_ANALYZE_PROMPTS=0` | Exclude recent prompt text from analyzer signals. |
 | `CULLY_DISPLAY` | Use `minimal`, `full` or `debug` display. |
 | `CULLY_COST_INDEX` | Use `eco`, `normal` or `perf` cost estimate. |
-| `CULLY_ALERT_CHIME=1` | Ring a terminal bell at critical context pressure. |
 | `CULLY_DEBUG=1` | Enable local debug logs. |
 | `CULLY_LIGHT_MODE` | `1`, `true` or `yes` forces light-background colors in the terminal panel; any other value forces dark. When unset, Cully reads `COLORFGBG`. |
 | `CULLY_DIAGRAMS=0` | In the browser UI, stop asking the agent to include a small Mermaid diagram when an answer explains structure. |
