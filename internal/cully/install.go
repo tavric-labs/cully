@@ -3,6 +3,7 @@ package cully
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -110,6 +111,7 @@ func installMemorySkill(target string) error {
 	if !wrote {
 		fmt.Printf("Preserved user-owned Cully skill -> %s\n", path)
 	}
+	reportSkillLocation(os.Stdout, target, path)
 	// The setup skill: how an agent installs, checks or repairs Cully's memory stack.
 	setupPath := setupSkillPath(target)
 	if wroteSetup, err := writeOwnedFile(setupPath, "<!-- cully:skill:managed -->", cullysetupskill.Content); err != nil {
@@ -743,4 +745,16 @@ func mdcFrontmatterOnly(text string) bool {
 
 func cullySkill() string {
 	return cullyskill.Content
+}
+
+// reportSkillLocation prints where the Cully skill was installed for an agent and warns, naming the path the
+// agent scans, when it would not find the skill there. Setup stays user-level: nothing is written to a project.
+func reportSkillLocation(w io.Writer, agent, path string) {
+	fmt.Fprintf(w, "Cully skill for %s installed at %s\n", agent, path)
+	if harnessSeesSkill(agent, path) {
+		return
+	}
+	if want := harnessExpectedSkillPath(agent, "cully"); want != "" {
+		fmt.Fprintf(w, "Warning: %s does not scan that folder, so a plain %s session will not see the Cully skill. It looks in %s; sessions started with cully run use the installed copy.\n", agent, agent, want)
+	}
 }
