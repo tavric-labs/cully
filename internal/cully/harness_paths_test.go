@@ -46,12 +46,12 @@ func TestReportSkillLocationWarns(t *testing.T) {
 	var b bytes.Buffer
 	reportSkillLocation(&b, "claude", filepath.Join(home, ".cully-runtime", "skills", "cully", "SKILL.md"))
 	out := b.String()
-	if !strings.Contains(out, "installed at") || !strings.Contains(out, "Warning") || !strings.Contains(out, filepath.Join(home, "skills", "cully", "SKILL.md")) {
+	if !strings.Contains(out, "installed at") || !strings.Contains(out, "Note: ") || !strings.Contains(out, filepath.Join(home, "skills", "cully", "SKILL.md")) {
 		t.Errorf("output: %s", out)
 	}
 	b.Reset()
 	reportSkillLocation(&b, "claude", filepath.Join(home, "skills", "cully", "SKILL.md"))
-	if strings.Contains(b.String(), "Warning") {
+	if strings.Contains(b.String(), "Note: ") {
 		t.Errorf("unexpected warning: %s", b.String())
 	}
 }

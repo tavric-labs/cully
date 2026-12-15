@@ -755,6 +755,6 @@ func reportSkillLocation(w io.Writer, agent, path string) {
 		return
 	}
 	if want := harnessExpectedSkillPath(agent, "cully"); want != "" {
-		fmt.Fprintf(w, "Warning: %s does not scan that folder, so a plain %s session will not see the Cully skill. It looks in %s; sessions started with cully run use the installed copy.\n", agent, agent, want)
+		fmt.Fprintf(w, "Note: %s does not scan that folder, so a plain %s session will not see the Cully skill. It looks in %s; sessions started with cully run use the installed copy.\n", agent, agent, want)
 	}
 }
