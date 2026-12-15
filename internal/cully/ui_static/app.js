@@ -967,9 +967,15 @@
     // Everything optional lives in one menu, in plain sections. The prompt, the tool and the mode stay in view.
     const sect = (title, ...kids) => h('div', { class: 'optsect' }, h('div', { class: 'opt-label' }, title), ...kids);
     const optRow = (control, text) => h('div', { class: 'optrow' }, control, h('small', { class: 'faint optdesc' }, text)); // the explanation is on the page, not only in a hover
+    const modelInput = h('input', { type: 'text', class: 'optinput', id: 'opt-model', placeholder: 'Model (default)', 'aria-label': 'Model', maxlength: 64, autocomplete: 'off', spellcheck: 'false', list: 'opt-model-list', value: S.opts.model || '' });
+    const modelHints = h('datalist', { id: 'opt-model-list' }, ...['opus', 'sonnet', 'fable', 'haiku'].map((m) => h('option', { value: m })));
+    modelInput.addEventListener('input', () => { S.opts.model = modelInput.value.trim(); });
+    const effortSelect = h('select', { class: 'optinput', id: 'opt-effort', 'aria-label': 'Effort' }, ...[['', 'Effort: default'], ['low', 'Effort: low'], ['medium', 'Effort: medium'], ['high', 'Effort: high'], ['xhigh', 'Effort: extra high'], ['max', 'Effort: max']].map(([v, l]) => h('option', { value: v, selected: (S.opts.effort || '') === v }, l)));
+    effortSelect.addEventListener('change', () => { S.opts.effort = effortSelect.value; });
     const optionsPill = h('details', { class: 'menu pillpop optionspill' }, h('summary', { class: 'pillbtn', title: 'Context, checks, limits and voice' }, icon('sliders'), 'Options', icon('down')),
       h('div', { class: 'menu-pop pop-card options-pop' },
         sect('Start with', optRow(toggle('context', 'Context', "This project's latest journal and git state"), "The project's latest journal and git state."), optRow(toggle('recall', 'Recall', 'What Cully memory knows is relevant (needs the Cully MCP signed in)'), 'What Cully memory holds about this work. Needs the Cully MCP signed in.'), optRow(toggle('scout', 'Scout', 'Current practice and pitfalls from the web'), 'Current practice and pitfalls, searched on the web first.')),
+        sect('Model', optRow(h('span', {}, modelInput, modelHints), 'Leave empty for the harness default. Claude takes an alias such as opus or sonnet, or a full name.'), optRow(effortSelect, 'How hard Claude Code thinks. Claude Code tasks only.')),
         sect('Checks', optRow(loopToggle, 'Cully checks the work, steers an agent that loops and judges it against your lines.')), sect('Limits', limits), sect('Voice', voiceEl.autoLabel)));
     // Send is the main action; Queue for later sits under its arrow so it does not compete with it.
     const qItem = h('button', { type: 'button', class: 'folderrow', title: 'Hold this task until a slot is free' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'Queue for later'), h('small', { class: 'faint' }, 'Starts when a slot is free')));
@@ -984,7 +990,7 @@
     // Pasted images get an explanation and dropped files are read or refused with a reason (as in a task's follow-up box), instead of
     // the box ignoring them and the browser opening the dropped file in place of the page.
     composerFiles(ta);
-    if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'home', repo: () => S.opts.repo, sendBtn: start, queueBtn: later, queue: () => later.click(), setMode: (v) => { if (v !== 'edit' && v !== 'plan' && !recipes.some((r) => r.id === v)) return false; pickHow(v); drawHow(); return true; } });
+    if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'home', repo: () => S.opts.repo, harness: () => S.opts.harness || (S.info && S.info.defaultHarness) || 'claude', sendBtn: start, queueBtn: later, queue: () => later.click(), setMode: (v) => { if (v !== 'edit' && v !== 'plan' && !recipes.some((r) => r.id === v)) return false; pickHow(v); drawHow(); return true; } });
     later.addEventListener('click', async () => {
       if (later.disabled) return;
       err.hidden = true;
@@ -992,7 +998,7 @@
       { const r = recipeOf(); if (r && !r.canQueue) { err.textContent = r.label + ' tasks start now; they cannot be queued yet.'; err.hidden = false; return; } }
       later.disabled = true; start.disabled = true;
       try {
-        const qres = await api('/api/queue', { method: 'POST', body: JSON.stringify({ prompt: ta.value, recipe: S.opts.recipe || undefined, repo: S.opts.repo || (repo ? repo.value : ''), mode: S.opts.mode, harness: S.opts.harness || '', context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needDone(), doneWhen: (S.opts.loop || needDone()) && (!S.opts.recipe || needDone()) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needDone()) && S.opts.holdout) }) });
+        const qres = await api('/api/queue', { method: 'POST', body: JSON.stringify({ prompt: ta.value, recipe: S.opts.recipe || undefined, repo: S.opts.repo || (repo ? repo.value : ''), mode: S.opts.mode, harness: S.opts.harness || '', model: S.opts.model || undefined, effort: S.opts.effort || undefined, context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needDone(), doneWhen: (S.opts.loop || needDone()) && (!S.opts.recipe || needDone()) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needDone()) && S.opts.holdout) }) });
         S.draft = ''; S.opts.harness = ''; ta.value = ''; try { localStorage.removeItem('cully-draft-new'); } catch (_) { /* optional */ } if (window.CullyComposer) window.CullyComposer.queued(qres); else toast('Queued. It starts when a slot is free.'); location.hash = '#/';
       } catch (x) { err.textContent = x.message; err.hidden = false; } finally { later.disabled = false; start.disabled = false; }
     });
@@ -1009,7 +1015,7 @@
       if (fan && !(Number.isInteger(S.opts.fanout) && S.opts.fanout >= 2 && S.opts.fanout <= 4)) { err.textContent = rc.label + ' needs 2 to 4 options to compare. Choose how many.'; err.hidden = false; start.disabled = false; return; }
       start.classList.add('spin'); start.setAttribute('aria-busy', 'true'); start.title = 'Starting the task…'; start.replaceChildren(icon('refresh'));
       try {
-        const body = { prompt: ta.value, recipe: rc ? rc.id : undefined, ...(factory ? { factory } : {}), repo: S.opts.repo || (repo ? repo.value : ''), mode: rc ? (rc.forcesMode || 'edit') : S.opts.mode, harness: S.opts.harness || '', context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needs, doneWhen: (S.opts.loop || needs) && (!rc || needs) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needs) && S.opts.holdout), helpers: S.opts.loop ? (S.opts.helpers || []) : [] };
+        const body = { prompt: ta.value, recipe: rc ? rc.id : undefined, ...(factory ? { factory } : {}), repo: S.opts.repo || (repo ? repo.value : ''), mode: rc ? (rc.forcesMode || 'edit') : S.opts.mode, harness: S.opts.harness || '', model: S.opts.model || undefined, effort: S.opts.effort || undefined, context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needs, doneWhen: (S.opts.loop || needs) && (!rc || needs) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needs) && S.opts.holdout), helpers: S.opts.loop ? (S.opts.helpers || []) : [] };
         if (fan) {
           const res = await api('/api/fanout', { method: 'POST', body: JSON.stringify({ ...body, count: S.opts.fanout }) });
           S.draft = ''; S.opts.harness = ''; try { localStorage.removeItem('cully-draft-new'); } catch (_) { /* optional */ } await refresh(); toast('Started ' + S.opts.fanout + ' options' + (res && res.queued ? ' (' + res.queued + ' waiting for a free slot)' : '') + '. Compare them on the board when they finish.'); location.hash = '#/';
@@ -1144,7 +1150,7 @@
       }, 500);
     });
     const composer = h('div', { id: 'composer' }, h('div', { class: 'composer' }, routeHint, h('div', { class: 'box' }, ta, cbar)));
-    if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'task', repo: () => (S.agents.find((x) => x.id === a.id) || {}).repo, sendBtn, busy: taskBusy });
+    if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'task', repo: () => (S.agents.find((x) => x.id === a.id) || {}).repo, harness: () => (S.agents.find((x) => x.id === a.id) || a).agent || 'claude', sendBtn, busy: taskBusy });
     const statusline = h('div', { id: 'statusline', class: 'statusline', role: 'status' });
     const details = h('section', { class: 'col task-detail', id: 'task-detail', 'aria-label': 'Task details', hidden: true }, h('div', { class: 'sidehead', id: 'sidehead' }), h('div', { class: 'sidebody', id: 'sidebody' }));
     const activity = h('div', { id: 'activity', class: 'activity off', role: 'status', 'aria-live': 'polite' });
@@ -1384,6 +1390,13 @@
     const item = (k, v) => h('div', { class: 'ri' }, h('span', { class: 'opt-label' }, k), v);
     const chips = (list, cls) => h('div', { class: 'row' }, ...(list.length ? list.map((x) => h('span', { class: 'chip ' + (cls || '') }, x)) : [h('span', { class: 'faint small' }, 'None')]));
     const servers = (a.mcp || []).length ? h('div', { class: 'row' }, ...a.mcp.map((m) => h('span', { class: 'chip ' + ((needsAuthStatus(m.status) && !(m.name === 'cully' && memoryMode() === 'local')) || m.status === 'failed' ? 'warn' : '') }, m.name + ': ' + m.status))) : null;
+    // What each connected server offers, from the names Claude reported when a task last started.
+    const toolsByServer = h('div', { class: 'faint small' }, 'Loading…');
+    api('/api/harness/tools?agent=claude').then((t) => {
+      const withTools = (t.servers || []).filter((x) => (x.tools || []).length);
+      toolsByServer.replaceChildren(...(withTools.length ? withTools.map((x) => h('details', { class: 'ri-tools' }, h('summary', {}, x.name + ': ' + x.tools.length + (x.tools.length === 1 ? ' tool' : ' tools')), chips(x.tools.map((d) => d.name || String(d)))))
+        : [h('span', { class: 'faint small' }, t.known ? 'No connected server offered tools.' : 'Start a task once and the tool names appear here.')]));
+    }).catch(() => { toolsByServer.textContent = 'Could not load the tool names.'; });
     const modal = h('div', { class: 'modal wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'How this task runs' },
       h('header', {}, h('h2', {}, 'How this task runs'), h('button', { class: 'btn ghost small sp', onclick: closeMCP }, 'Close')),
       h('div', { class: 'mbody riwrap' },
@@ -1391,6 +1404,7 @@
         item('Model', h('p', {}, a.context && a.context.model ? a.context.model : r.model)),
         item('Permission mode', h('p', {}, r.permission === 'plan' ? 'Plan only: it can read and plan but not change files.' : 'It may edit files without asking; it cannot ask a person for anything else, so anything not allowed is refused.')),
         item('Tools it may use', chips(r.groups)),
+        a.agent === 'claude' || !a.agent ? item('Tools by server', toolsByServer) : null,
         (r.asks || []).length ? item('Asks you first', chips(r.asks, 'warn')) : null,
         item('Always blocked', chips(r.blocked, 'warn')),
         item('Connected servers', h('div', {}, h('p', {}, r.mcpMode === 'chosen' ? 'Limited to the servers you chose: ' + r.mcpChosen.join(', ') + '. Fewer servers means fewer tokens every turn.' : 'All of the servers connected to your harness. Limit them on the Harness permissions page to save tokens.'), servers)),

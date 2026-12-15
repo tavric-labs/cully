@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -87,10 +88,12 @@ type uiConfig struct {
 }
 
 type uiStartRequest struct {
-	Repo    string `json:"repo"`
-	Title   string `json:"title"`
-	Prompt  string `json:"prompt"`
-	Model   string `json:"model"`
+	Repo   string `json:"repo"`
+	Title  string `json:"title"`
+	Prompt string `json:"prompt"`
+	Model  string `json:"model"`
+	// Effort is how hard Claude Code thinks: low, medium, high, xhigh or max. Claude Code tasks only.
+	Effort  string `json:"effort"`
 	Context bool   `json:"context"`
 	Recall  bool   `json:"recall"`
 	Scout   bool   `json:"scout"`
@@ -415,6 +418,9 @@ func (m *uiManager) start(req uiStartRequest) (*uiAgent, error) {
 		return nil, errors.New("invalid model name")
 	}
 	if err := m.prepareHarness(&req); err != nil {
+		return nil, err
+	}
+	if err := uiCheckEffort(&req); err != nil {
 		return nil, err
 	}
 	var repo string
@@ -926,6 +932,9 @@ func (a *uiAgent) run(m *uiManager) {
 	}
 	if a.req.Model != "" {
 		args = append(args, "--model", a.req.Model)
+	}
+	if a.req.Effort != "" {
+		args = append(args, "--effort", a.req.Effort)
 	}
 	for _, dir := range a.req.addDirs {
 		args = append(args, "--add-dir", dir)
@@ -1513,4 +1522,23 @@ func (a *uiAgent) enforceLimits() {
 	}
 	a.add(uiEvent{Kind: "note", Text: text})
 	a.stop()
+}
+
+// uiEfforts are the values `claude --effort` accepts.
+var uiEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+
+// uiCheckEffort rejects an effort Claude Code would ignore and one the chosen harness has no flag for, instead
+// of starting a task that quietly runs at the default.
+func uiCheckEffort(req *uiStartRequest) error {
+	req.Effort = strings.ToLower(strings.TrimSpace(req.Effort))
+	if req.Effort == "" {
+		return nil
+	}
+	if !slices.Contains(uiEfforts, req.Effort) {
+		return errors.New("effort must be " + strings.Join(uiEfforts, ", "))
+	}
+	if h := req.Harness; h != "" && h != "claude" {
+		return errors.New("effort applies to Claude Code tasks only")
+	}
+	return nil
 }

@@ -722,6 +722,7 @@ func (m *uiManager) analyzeNext() int {
 		m.idxMu.Unlock()
 		return 0
 	}
+	m.uiReviveGenericFailuresLocked()
 	cut := time.Now().Add(-time.Hour)
 	recent := m.analyzedAt[:0]
 	for _, t := range m.analyzedAt {
