@@ -1383,7 +1383,7 @@
     const r = a.run;
     const item = (k, v) => h('div', { class: 'ri' }, h('span', { class: 'opt-label' }, k), v);
     const chips = (list, cls) => h('div', { class: 'row' }, ...(list.length ? list.map((x) => h('span', { class: 'chip ' + (cls || '') }, x)) : [h('span', { class: 'faint small' }, 'None')]));
-    const servers = (a.mcp || []).length ? h('div', { class: 'row' }, ...a.mcp.map((m) => h('span', { class: 'chip ' + (needsAuthStatus(m.status) || m.status === 'failed' ? 'warn' : '') }, m.name + ': ' + m.status))) : null;
+    const servers = (a.mcp || []).length ? h('div', { class: 'row' }, ...a.mcp.map((m) => h('span', { class: 'chip ' + ((needsAuthStatus(m.status) && !(m.name === 'cully' && memoryMode() === 'local')) || m.status === 'failed' ? 'warn' : '') }, m.name + ': ' + m.status))) : null;
     const modal = h('div', { class: 'modal wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'How this task runs' },
       h('header', {}, h('h2', {}, 'How this task runs'), h('button', { class: 'btn ghost small sp', onclick: closeMCP }, 'Close')),
       h('div', { class: 'mbody riwrap' },
@@ -1549,7 +1549,7 @@
       a.harness ? h('span', { class: 'chip ' + (a.harness.status === 'done' ? 'ok' : a.harness.status === 'stopped' ? 'warn' : ''), title: 'Cully is checking this task\'s work' }, icon('check'), 'Checking: round ' + a.harness.round + ' of ' + a.harness.max + ', ' + ({ working: 'working', verifying: 'asking it to verify', steering: 'steering it', judging: 'judging the work', done: 'checks done', stopped: 'stopped' }[a.harness.status] || a.harness.status)) : null,
       X(a.files && a.files.length ? h('span', { class: 'chip' }, a.files.length + (a.files.length === 1 ? ' file changed' : ' files changed')) : null),
       openAdviceFor(a.id) ? h('button', { class: 'chip warn', title: 'See and send the advisor\'s advice', onclick: () => { location.hash = '#/insights/advisor'; } }, icon('spark'), openAdviceFor(a.id) + (openAdviceFor(a.id) === 1 ? ' piece of advice' : ' pieces of advice')) : null,
-      (a.mcp || []).some((m) => m.name === 'cully' && needsAuthStatus(m.status)) ? h('button', { class: 'chip warn', title: 'This task started without Cully MCP access', onclick: () => openMCP('claude') }, icon('alert'), 'Cully MCP needs sign-in') : null];
+      memoryMode() === 'mcp' && (a.mcp || []).some((m) => m.name === 'cully' && needsAuthStatus(m.status)) ? h('button', { class: 'chip warn', title: 'This task started without Cully MCP access', onclick: () => openMCP('claude') }, icon('alert'), 'Cully MCP needs sign-in') : null];
     const subMain = subChips.filter((c) => c && !c.xtra); const subXtra = subChips.filter((c) => c && c.xtra);
     swapKids($('sub2'), [...subMain, subXtra.length ? h('details', Object.assign({ class: 'menu detailspop', ontoggle: (e) => { S.detailsOpen = e.currentTarget.open; } }, S.detailsOpen ? { open: true } : {}), h('summary', { class: 'chip', title: 'Token, timing, harness setup and usage for this task' }, 'Details', icon('down')), h('div', { class: 'menu-pop detail-card' }, ...subXtra)) : null]);
     keepBack($('sub2'), subKeep);
