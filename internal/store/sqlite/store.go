@@ -358,11 +358,13 @@ func (s *Store) recent(ctx context.Context, owner string, v *memory.RecentInput)
 // quotedSpan matches a double-quoted or backticked span.
 var quotedSpan = regexp.MustCompile("\"[^\"]+\"|`[^`]+`")
 
-// ftsWords splits text into the lower-case words FTS5's tokenizer would see (letters, digits, non-ASCII).
-func ftsWords(q string) []string {
+// ftsWords splits text into the lower-case words FTS5's tokenizer would see (letters, digits, non-ASCII). One-letter
+// words are dropped unless keepShort is set: they add only noise to an OR of loose words, but a phrase must keep
+// them or it no longer matches the text ("open a file" is indexed with its "a").
+func ftsWords(q string, keepShort bool) []string {
 	var out []string
 	for _, w := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r > 127) }) {
-		if len(w) > 1 {
+		if keepShort || len(w) > 1 {
 			out = append(out, w)
 		}
 	}
@@ -389,7 +391,7 @@ func ftsQuery(q string) string {
 	}
 	rest := quotedSpan.ReplaceAllStringFunc(q, func(m string) string {
 		// Inside quotes only the exact phrase counts, not its words on their own.
-		ws := ftsWords(m[1 : len(m)-1])
+		ws := ftsWords(m[1:len(m)-1], true)
 		if len(ws) == 1 {
 			add(`"` + ws[0] + `"`)
 		} else {
@@ -399,10 +401,10 @@ func ftsQuery(q string) string {
 	})
 	for _, f := range strings.Fields(rest) {
 		if identifierToken(f) {
-			phrase(ftsWords(f))
+			phrase(ftsWords(f, true))
 		}
 	}
-	for _, w := range ftsWords(rest) {
+	for _, w := range ftsWords(rest, false) {
 		add(`"` + w + `"`)
 	}
 	return strings.Join(terms, " OR ")
