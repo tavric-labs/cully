@@ -69,3 +69,19 @@ func TestGenericFailuresAreRevivedOnce(t *testing.T) {
 		t.Fatal("revival ran twice")
 	}
 }
+
+func TestSignedOutAgentDoesNotSpendTheBudgetOrTheHourlyCap(t *testing.T) {
+	t.Setenv("CULLY_STATE_DIR", t.TempDir())
+	t.Cleanup(uiCloseStores)
+	m := &uiManager{idxWritten: map[string]string{}, index: &uiIndexFile{Sessions: map[string]*uiIndexed{"s1": {ID: "s1"}}}}
+	for i := 0; i < 50; i++ {
+		m.analysisFailed(uiIndexed{ID: "s1"}, "the model call failed: claude advisor failed: agent authentication required", 5000)
+	}
+	if used, tried := m.budgetUsedLocked(), len(m.analyzedAt); used != 0 || tried != 0 {
+		t.Fatalf("a signed-out agent never ran the model but was charged %d tokens and %d attempts", used, tried)
+	}
+	m.analysisFailed(uiIndexed{ID: "s1"}, "the model call failed: the answer was empty", 5000)
+	if used, tried := m.budgetUsedLocked(), len(m.analyzedAt); used != 5000 || tried != 1 {
+		t.Fatalf("a call that did run must still be charged: %d tokens, %d attempts", used, tried)
+	}
+}

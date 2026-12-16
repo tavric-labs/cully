@@ -935,8 +935,12 @@ func (m *uiManager) analysisFailed(cp uiIndexed, reason string, spent int) strin
 	m.idxMu.Lock()
 	defer m.idxMu.Unlock()
 	m.budgetUsedLocked()
-	m.index.BudgetUsed += spent
-	m.analyzedAt = append(m.analyzedAt, time.Now())
+	if !uiAccountLevelFailure(reason) {
+		// A signed-out, over-limit or offline agent never ran the model: charging it would drain the daily budget
+		// and fill the hourly cap with attempts that analysed nothing.
+		m.index.BudgetUsed += spent
+		m.analyzedAt = append(m.analyzedAt, time.Now())
+	}
 	m.anaFailures++
 	m.anaLastFailure = reason
 	if e := m.index.Sessions[cp.ID]; e != nil && uiAccountLevelFailure(reason) {

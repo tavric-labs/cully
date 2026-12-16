@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -56,5 +57,27 @@ func TestAnalysisProgressReportsNowHourlyAndWhyItIsIdle(t *testing.T) {
 	m.setAnalysis(false)
 	if p = m.analysisProgress(); p.State != "off" {
 		t.Fatalf("state = %q, want off", p.State)
+	}
+}
+
+func TestAnalysisProgressSaysWhyItIsBlockedOrLimited(t *testing.T) {
+	m, _, _ := uiIndexManager(t)
+	m.idxMu.Lock()
+	m.loadIndexLocked()
+	m.index.Analyze = true
+	m.index.Sessions["a"] = &uiIndexed{ID: "a", Agent: "codex", Cwd: "/w/p", Name: "a", Updated: time.Now().Add(-time.Hour),
+		AnaState: "retry", AnaErr: "the model call failed: claude advisor failed: agent authentication required"}
+	m.index.Sessions["a"].Turns = 3
+	m.idxMu.Unlock()
+	if p := m.analysisProgress(); p.State != "blocked" || !strings.Contains(p.Reason, "authentication required") {
+		t.Fatalf("a signed-out agent should read as blocked with its cause, got %q: %s", p.State, p.Reason)
+	}
+
+	m.idxMu.Lock()
+	m.index.Sessions["a"].AnaState, m.index.Sessions["a"].AnaErr = "", ""
+	m.index.BudgetDay, m.index.BudgetUsed = time.Now().Format("2006-01-02"), uiDailyTokenLimit(m.index)+1
+	m.idxMu.Unlock()
+	if p := m.analysisProgress(); p.State != "limited" || !strings.Contains(p.Reason, "Today's analysis budget") || strings.Contains(p.Reason, "hour rolls") {
+		t.Fatalf("a spent daily budget must say so and not promise an hourly reset, got %q: %s", p.State, p.Reason)
 	}
 }
