@@ -85,3 +85,27 @@ func TestSignedOutAgentDoesNotSpendTheBudgetOrTheHourlyCap(t *testing.T) {
 		t.Fatalf("a call that did run must still be charged: %d tokens, %d attempts", used, tried)
 	}
 }
+
+func TestAnalysisTriesAnotherAgentWhenOneIsSignedOut(t *testing.T) {
+	t.Setenv("CULLY_STATE_DIR", t.TempDir())
+	t.Cleanup(uiCloseStores)
+	uiOnlyInstalled(t, "claude", "codex")
+	m := &uiManager{}
+	if got := m.advisorHarness(false); got != "claude" {
+		t.Fatalf("with both installed the usual order starts with claude, got %q", got)
+	}
+	m.markAdvisorDown("claude")
+	if got := m.advisorHarness(false); got != "codex" {
+		t.Fatalf("a signed-out claude should be passed over for codex, got %q", got)
+	}
+	m.markAdvisorDown("codex")
+	if got := m.advisorHarness(false); got != "claude" {
+		t.Fatalf("when every agent is down the usual first choice is asked again, got %q", got)
+	}
+	m.advDownMu.Lock()
+	m.advDown["claude"] = time.Now().Add(-2 * uiAdvisorDownFor)
+	m.advDownMu.Unlock()
+	if got := m.advisorHarness(false); got != "claude" {
+		t.Fatalf("after the pause claude is tried again, got %q", got)
+	}
+}

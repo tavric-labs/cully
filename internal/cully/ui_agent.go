@@ -227,10 +227,12 @@ type uiManager struct {
 	idxMu          sync.Mutex
 	index          *uiIndexFile
 	analyzedAt     []time.Time
-	anaFailures    int             // failed analysis tries since the worker last reported
-	anaLastFailure string          // the latest reason
-	anaPrio        map[string]bool // sessions the owner opened; analysed first (guarded by idxMu)
-	indexerRole    string          // "indexer" when this process runs the background analysis, "follower" when another one does
+	anaFailures    int // failed analysis tries since the worker last reported
+	advDownMu      sync.Mutex
+	advDown        map[string]time.Time // harness -> when it last failed at account level (signed out, over limit, offline)
+	anaLastFailure string               // the latest reason
+	anaPrio        map[string]bool      // sessions the owner opened; analysed first (guarded by idxMu)
+	indexerRole    string               // "indexer" when this process runs the background analysis, "follower" when another one does
 
 	anaBusy map[string]bool // sessions being analysed now (guarded by idxMu)
 
