@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -45,7 +46,8 @@ func Open(path string) (*Store, error) {
 	_ = vec.SerializeFloat32 // the import loads the SQLite build that carries sqlite-vec
 	dsn := "file:" + uriPath(path) + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)"
 	if path != ":memory:" {
-		dsn += "&_pragma=synchronous(NORMAL)"
+		// WAL lets the UI and an `mcp serve` process share the file without readers and writers blocking each other.
+		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	}
 	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
@@ -353,13 +355,57 @@ func (s *Store) recent(ctx context.Context, owner string, v *memory.RecentInput)
 	return res, err
 }
 
-// ftsQuery turns free text into a safe FTS5 query: each word quoted, joined with OR so a long question still matches.
+// quotedSpan matches a double-quoted or backticked span.
+var quotedSpan = regexp.MustCompile("\"[^\"]+\"|`[^`]+`")
+
+// ftsWords splits text into the lower-case words FTS5's tokenizer would see (letters, digits, non-ASCII). One-letter
+// words are dropped unless keepShort is set: they add only noise to an OR of loose words, but a phrase must keep
+// them or it no longer matches the text ("open a file" is indexed with its "a").
+func ftsWords(q string, keepShort bool) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r > 127) }) {
+		if keepShort || len(w) > 1 {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// ftsQuery turns free text into a safe FTS5 query. Each word is quoted and the words are joined with OR so a long
+// question still matches. A quoted or backticked span becomes an FTS5 phrase alone (its words must be adjacent and
+// in order, so it is an exact string), and an identifier-like token (ERR_CODE_77, internal/cully/app.js) also adds its words as a phrase, so an
+// exact string ranks above records that only share some of its words.
 func ftsQuery(q string) string {
 	var terms []string
-	for _, w := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r > 127) }) {
-		if len(w) > 1 {
-			terms = append(terms, `"`+w+`"`)
+	seen := map[string]bool{}
+	add := func(t string) {
+		if !seen[t] {
+			seen[t] = true
+			terms = append(terms, t)
 		}
+	}
+	phrase := func(ws []string) {
+		if len(ws) > 1 {
+			add(`"` + strings.Join(ws, " ") + `"`)
+		}
+	}
+	rest := quotedSpan.ReplaceAllStringFunc(q, func(m string) string {
+		// Inside quotes only the exact phrase counts, not its words on their own.
+		ws := ftsWords(m[1:len(m)-1], true)
+		if len(ws) == 1 {
+			add(`"` + ws[0] + `"`)
+		} else {
+			phrase(ws)
+		}
+		return " "
+	})
+	for _, f := range strings.Fields(rest) {
+		if identifierToken(f) {
+			phrase(ftsWords(f, true))
+		}
+	}
+	for _, w := range ftsWords(rest, false) {
+		add(`"` + w + `"`)
 	}
 	return strings.Join(terms, " OR ")
 }
@@ -425,6 +471,9 @@ func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid i
 	if have := s.vecModel(ctx, tx); dim > 0 && have != "" && have != "caller" && model != "caller" && have != model {
 		return fmt.Errorf("%w: the vectors here were made by %s but this one is from %s; clear them with ResetVectors and embed again", memory.ErrConflict, have, model)
 	}
+	if have := s.vecModel(ctx, tx); dim > 0 && have != "" && have != "caller" && model == "caller" {
+		return fmt.Errorf("%w: the vectors here were made by %s but this one names no model; send its embedding_model, or clear the vectors with ResetVectors and embed again", memory.ErrConflict, have)
+	}
 	if dim == 0 {
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`CREATE VIRTUAL TABLE IF NOT EXISTS entry_vec USING vec0(owner TEXT PARTITION KEY, embedding float[%d])`, len(v))); err != nil {
 			return err
@@ -444,6 +493,11 @@ func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid i
 	}
 	blob, err := vec.SerializeFloat32(v)
 	if err != nil {
+		return err
+	}
+	// SQLite reuses the rowid of a deleted newest record. A vector left behind by a deletion that bypassed the
+	// store would otherwise clash with, or attach to, the new record, so clear the slot first.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO entry_vec(rowid, owner, embedding) VALUES(?,?,?)`, rowid, owner, blob)

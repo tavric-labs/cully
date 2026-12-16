@@ -115,6 +115,12 @@ func (s *Store) storeVector(ctx context.Context, tx *sql.Tx, owner string, rowid
 			return err
 		}
 	}
+	if have := s.vecModel(ctx, tx); model == "caller" && have != "" && have != "caller" && s.dims(ctx, tx) > 0 {
+		// The index was made by a named model and this vector names none, so it cannot be compared with the rest.
+		// Keep the record and leave it without a vector: it is listed as unembedded and the named model embeds it
+		// later. Refusing here would roll back the whole write and lose the record.
+		return nil
+	}
 	if err := s.putVector(ctx, tx, owner, rowid, model, v); err != nil {
 		return err
 	}
@@ -284,15 +290,28 @@ func (s *Store) mergeInto(ctx context.Context, tx *sql.Tx, owner, id string, v *
 func (s *Store) afterUpdate(ctx context.Context, tx *sql.Tx, owner, id string) error {
 	var summary string
 	var a, o, i, l, n *string
-	var rev int
-	if err := tx.QueryRowContext(ctx, `SELECT summary,approach,outcome,issue,learning,next_steps,rev FROM entries WHERE owner=? AND id=?`, owner, id).Scan(&summary, &a, &o, &i, &l, &n, &rev); err != nil {
+	var rev, rowid int64
+	var oldHash sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT summary,approach,outcome,issue,learning,next_steps,rev,rowid,text_hash FROM entries WHERE owner=? AND id=?`, owner, id).Scan(&summary, &a, &o, &i, &l, &n, &rev, &rowid, &oldHash); err != nil {
 		return err
 	}
 	hash := memory.TextHash(summary, a, o, i, l, n)
+	if oldHash.Valid && oldHash.String != hash {
+		// The text changed, so the old vector describes text that no longer exists. Drop it (it stops ranking by
+		// the old words) and its provenance row, which lists the record as unembedded for the next backfill.
+		if s.dims(ctx, tx) > 0 {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE entry_id=?`, id); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE entries SET text_hash=? WHERE id=?`, hash, id); err != nil {
 		return err
 	}
-	return s.writeRevision(ctx, tx, id, rev, summary, a, o, i, l, n, hash, "user")
+	return s.writeRevision(ctx, tx, id, int(rev), summary, a, o, i, l, n, hash, "user")
 }
 
 // dryRun reports what a log or capture would do, without writing. A capture follows the capture rules for an
