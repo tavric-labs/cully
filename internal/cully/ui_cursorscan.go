@@ -116,7 +116,8 @@ func scanCursor(path string, withDigest bool, capture ...*uiSessionActivity) (ui
 	activity := uiActivityCapture(capture)
 	var dg uiDigest
 	files := map[string]struct{}{}
-	last, run, sinceCheck := "", 0, false
+	var loop uiLoopWindow
+	sinceCheck := false
 	r := bufio.NewReaderSize(f, 256<<10)
 	for {
 		line, err := r.ReadBytes('\n')
@@ -144,15 +145,7 @@ func scanCursor(path string, withDigest bool, capture ...*uiSessionActivity) (ui
 						facts.ToolNames[b.Name]++
 						activity.call("", b.Name, "", uiPrettyParams(b.Input))
 						in, _ := json.Marshal(b.Input)
-						hash := b.Name + string(in)
-						if hash == last {
-							run++
-						} else {
-							last, run = hash, 1
-						}
-						if run > facts.MaxRepeat {
-							facts.MaxRepeat = run
-						}
+						loop.note(&facts, "", b.Name, string(in))
 						switch b.Name {
 						case "StrReplace", "Write", "EditNotebook", "Delete":
 							facts.Edits++

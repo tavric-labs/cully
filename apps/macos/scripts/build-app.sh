@@ -13,6 +13,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/Cully"
 if [ -n "${CULLY_BIN_SRC:-}" ]; then cp "$CULLY_BIN_SRC" "$app/Contents/Resources/cully"; chmod 755 "$app/Contents/Resources/cully"; fi
 cp Info.plist "$app/Contents/Info.plist"
+cp icon/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 # Ad-hoc signature so macOS accepts the microphone request; replace with a Developer ID for distribution.
 codesign --force --deep --sign - "$app" >/dev/null
 echo "$app"

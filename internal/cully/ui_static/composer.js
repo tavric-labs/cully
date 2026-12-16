@@ -163,12 +163,15 @@
           ? h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, kit().agentBadge(it.name), h('span', { class: 'cx-cmd' }, '@' + it.name), h('span', { class: 'cx-opt-p' }, 'Ask this agent. ' + (it.role || '')))
           : m.type === 'file'
           ? h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, fileIcon(it.dir), h('span', { class: 'cx-opt-n' }, it.path.replace(/\/$/, '').split('/').pop() + (it.dir ? '/' : '')), h('span', { class: 'cx-opt-p' }, it.path.includes('/') ? it.path.replace(/[^/]*\/?$/, '') : ''))
-          : h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, h('span', { class: 'cx-cmd' }, '/' + it.id), h('span', { class: 'cx-opt-p' }, it.hint));
+          : h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, h('span', { class: 'cx-cmd' }, it.ext ? it.name : '/' + it.id), h('span', { class: 'cx-opt-p' }, it.hint));
         row.addEventListener('mousedown', (e) => { e.preventDefault(); m.i = i; accept(); });
         list.append(row);
       });
       const foot = h('div', { class: 'cx-foot' }, h('kbd', {}, 'Up'), h('kbd', {}, 'Down'), ' move ', h('kbd', {}, 'Enter'), ' or ', h('kbd', {}, 'Tab'), ' choose ', h('kbd', {}, 'Esc'), ' close');
-      pop.replaceChildren(m.items.length ? list : h('div', { class: 'cx-empty' }, m.msg || 'Nothing matches'), foot);
+      // what the agent cannot do with these commands (for example terminal-only built-ins), said in the menu instead of left to a silent no-op
+      const e = m.type === 'cmd' ? extCache.get(harnessId() + '|' + c.repoKey()) : null;
+      const note = e && e.note ? h('div', { class: 'cx-note' }, e.note) : null;
+      pop.replaceChildren(m.items.length ? list : h('div', { class: 'cx-empty' }, m.msg || 'Nothing matches'), ...(note ? [note] : []), foot);
       pop.hidden = false; place();
       ta.setAttribute('aria-expanded', String(!!m.items.length)); ta.setAttribute('aria-controls', list.id);
       if (m.items.length) { ta.setAttribute('aria-activedescendant', 'cx-o-' + id + '-' + m.i); const cur = list.children[m.i]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' }); } else ta.removeAttribute('aria-activedescendant');
@@ -177,6 +180,23 @@
     const agentItems = async (q) => {
       try { const list = await kit().api('/api/identities'); const lq = q.toLowerCase();
         return list.filter((x) => x.approved !== false && !x.archived && x.name.toLowerCase().includes(lq)).slice(0, 6).map((x) => ({ agent: true, name: x.name, role: x.role })); } catch (_) { return []; }
+    };
+    // The agent's own slash commands and skills (yours and the project's), fetched once per agent and folder.
+    const extCache = new Map();
+    const harnessId = () => { try { return opts.harness ? (opts.harness() || '') : ''; } catch (_) { return ''; } };
+    const extItems = () => {
+      const agent = harnessId(); if (!agent) return [];
+      const key = agent + '|' + c.repoKey(); let e = extCache.get(key);
+      if (!e) {
+        e = { items: [], note: '', done: false };
+        extCache.set(key, e);
+        kit().api('/api/harness/commands?agent=' + encodeURIComponent(agent) + '&repo=' + encodeURIComponent(c.repoKey())).then((r) => {
+          e.items = (r.items || []).map((x) => ({ ext: true, id: x.name.replace(/^\//, ''), name: x.name, insert: x.insert, kind: x.kind, scope: x.scope, hint: x.description || (x.kind === 'mcp' ? 'MCP prompt' : x.kind === 'skill' ? 'Skill' : 'Command') + (x.scope === 'project' ? ' in this project' : '') }));
+          e.note = r.note || ''; e.done = true;
+          if (c.menu && c.menu.type === 'cmd') detect(true);
+        }).catch(() => { extCache.delete(key); /* try again next time the menu opens */ });
+      }
+      return e.items;
     };
     let fetchTimer = 0; let fetchCtl = null;
     const loadFiles = (q, from, to) => {
@@ -192,14 +212,17 @@
         } catch (e) { if (e && e.name === 'AbortError') return; if (c.menu) { c.menu.items = []; c.menu.msg = 'Could not list files: ' + (e.message || 'error'); drawMenu(); } }
       }, 70);
     };
-    const detect = () => {
+    const detect = (force) => { force = force === true;
       if (c.panelKind) return;
-      if (c.dismissed !== undefined && c.dismissed === ta.value) return;
+      if (!force && c.dismissed !== undefined && c.dismissed === ta.value) return;
       c.dismissed = undefined;
       const caret = ta.selectionStart; const before = ta.value.slice(0, caret);
       const sl = /^\/([\w-]*)$/.exec(before);
       if (sl) {
-        const q = sl[1]; const items = commandList(c).map((x) => ({ x, s: fuzzy(x.id, q) })).filter((e) => e.s).sort((a, b) => b.s - a.s).map((e) => e.x);
+        const q = sl[1]; const own = commandList(c); const mine = new Set(own.map((x) => x.id));
+        // a name both Cully and the agent offer is listed twice and each row says whose it is, so /debug is never ambiguous
+        const ext = extItems().map((x) => (mine.has(x.id) ? { ...x, hint: 'Agent command, inserted as text. ' + x.hint } : x));
+        const items = own.map((x) => (ext.some((y) => y.id === x.id) ? { ...x, hint: 'Cully: ' + x.hint } : x)).concat(ext).map((x) => ({ x, s: fuzzy(x.id, q) })).filter((e) => e.s).sort((a, b) => b.s - a.s).map((e) => e.x);
         if (!items.length) { closeMenu(true); return; }
         c.menu = { type: 'cmd', items, i: 0, q, from: 0, to: caret }; drawMenu(); return;
       }
@@ -226,6 +249,10 @@
         const pos = m.from + tok.length; ta.setSelectionRange(pos, pos);
         if (!c.mentions.some((x) => x.path === path)) c.mentions.push({ path, dir: !!it.dir });
         c.menu = null; closeMenu(true); drawChips(); fire(ta); say('Mentioned ' + path);
+      } else if (it.ext) {
+        const tok = it.insert.endsWith(' ') ? it.insert : it.insert + ' ';
+        ta.value = tok + ta.value.slice(m.to).replace(/^[ \t]+/, ''); const pos = tok.length; ta.setSelectionRange(pos, pos);
+        c.menu = null; closeMenu(true); fire(ta); say('Inserted ' + it.name);
       } else {
         const rest = ta.value.slice(m.to).replace(/^[ \t]+/, '');
         c.menu = null; closeMenu(true);
@@ -357,7 +384,7 @@
       }
     }, true);
     ta.addEventListener('input', () => { if (!c.quiet) c.hist = -1; syncMentions(); paint(); detect(); });
-    ta.addEventListener('click', detect);
+    ta.addEventListener('click', () => detect());
     ta.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') detect(); });
     ta.addEventListener('blur', () => { setTimeout(() => { if (c.menu && document.activeElement !== ta) closeMenu(true); }, 120); });
 

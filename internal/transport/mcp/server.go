@@ -29,7 +29,7 @@ type AuthConfig struct {
 }
 
 func add[I any](server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error), name, description string, write bool, request func(I) memory.Request) {
-	sdk.AddTool(server, &sdk.Tool{Name: name, Description: description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: !write}}, func(ctx context.Context, _ *sdk.CallToolRequest, input I) (*sdk.CallToolResult, memory.Result, error) {
+	sdk.AddTool(server, &sdk.Tool{Name: name, Description: description, Annotations: toolAnnotations(name, write)}, func(ctx context.Context, _ *sdk.CallToolRequest, input I) (*sdk.CallToolResult, memory.Result, error) {
 		owner, err := identity(ctx, write)
 		if err != nil {
 			return nil, memory.Result{}, err
@@ -57,6 +57,27 @@ func acknowledgeWrite(out memory.Result) memory.Result {
 		out.Entry.Optimization = &memory.Optimization{PatternKey: o.PatternKey, Status: o.Status, Version: o.Version, ObservationCount: o.ObservationCount, SessionCount: o.SessionCount, FirstSeen: o.FirstSeen, LastSeen: o.LastSeen}
 	}
 	return out
+}
+
+// toolAnnotations returns the client hints for a tool. Clients assume an unannotated write tool may destroy data
+// and reach an open world, so every tool states both. Hints never replace owner scoping, which the handlers enforce.
+func toolAnnotations(name string, write bool) *sdk.ToolAnnotations {
+	closed := false
+	a := &sdk.ToolAnnotations{ReadOnlyHint: !write, OpenWorldHint: &closed}
+	if !write {
+		return a
+	}
+	destructive := false
+	switch name {
+	case "cully_delete", "cully_agent_delete", "cully_update", "cully_capture", "cully_agent_save", "cully_workspace_write":
+		destructive = true // removes, clears or overwrites existing data
+	}
+	a.DestructiveHint = &destructive
+	switch name {
+	case "cully_delete", "cully_agent_delete", "cully_agent_save", "cully_capture", "cully_update", "cully_optimization_decide":
+		a.IdempotentHint = true
+	}
+	return a
 }
 
 // toolRegistration is one MCP tool Cully serves. Handler registers exactly
@@ -107,7 +128,7 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 		{name: "cully_workspace_write", description: "Explicit team changes: team_create, team_member, project_create, project_member, task_create, task_claim, task_checkpoint, task_release, task_state, task_submit, task_approve, learning_draft, learning_publish, learning_unshare, learning_edit, learning_delete, playbook_adopt. Requires OAuth and project roles. Supply the current version for task and learning changes. Use manual agent launch; evidence is reported, never an independent attestation. Publishing a lesson is an explicit sharing action.", write: true, register: registerWorkspace},
 		{name: "cully_schema", description: "Describe what a memory record may hold: the allowed entry_type, kind, status and source values, the optional fields cully_log accepts (key, kind, area, status, refs, supersedes, locked) and what this backend supports (backend, upsert, fulltext, semantic, embedder, index_lag). Call it before saving when unsure which values are valid.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			type none struct{}
-			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.SchemaInfo, error) {
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.SchemaInfo, error) {
 				if _, err := identity(ctx, false); err != nil {
 					return nil, memory.SchemaInfo{}, err
 				}
@@ -116,7 +137,7 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 		}},
 		{name: "cully_verify", description: "Check that the signed-in owner's records, full-text rows, vectors and embedding provenance agree. Returns ok, the database integrity result and one count per check (0 is healthy). Read-only; call it before relying on semantic search or after a crash.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			type none struct{}
-			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.Health, error) {
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.Health, error) {
 				owner, err := identity(ctx, false)
 				if err != nil {
 					return nil, memory.Health{}, err
@@ -127,7 +148,7 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 		}},
 		{name: "cully_stats", description: "Count the signed-in owner's records by kind and status, with the number of sessions, agents and vectors, the embedding model and the oldest and newest record. Read-only.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			type none struct{}
-			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.Stats, error) {
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.Stats, error) {
 				owner, err := identity(ctx, false)
 				if err != nil {
 					return nil, memory.Stats{}, err
@@ -155,7 +176,7 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.RecentInput) memory.Request { return memory.Request{Operation: "recent", Recent: &v} })
 		}},
 		{name: "cully_context", description: "Get up to five concise, owner-scoped prior-work previews for a task. Filter by opaque session_ref when known. Use text or semantic mode with a query, or recent mode without one. Optional filters kind, area, project and status narrow results and max_tokens caps the returned text. Recent mode accepts optional since (inclusive) and until (exclusive) RFC3339 timestamps. Results include timestamp, session links and has_more; previews are not complete activity. Fetch full details with cully_get only when needed.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
-			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, input ContextInput) (*sdk.CallToolResult, ContextResult, error) {
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, input ContextInput) (*sdk.CallToolResult, ContextResult, error) {
 				owner, err := identity(ctx, false)
 				if err != nil {
 					return nil, ContextResult{}, err
@@ -262,7 +283,7 @@ func Handler(service memory.Service, cfg AuthConfig, path, version string) http.
 }
 
 func registerWorkspace(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
-	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: !t.write}}, func(ctx context.Context, _ *sdk.CallToolRequest, v workspace.Input) (*sdk.CallToolResult, memory.Result, error) {
+	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, t.write)}, func(ctx context.Context, _ *sdk.CallToolRequest, v workspace.Input) (*sdk.CallToolResult, memory.Result, error) {
 		if v.Write() != t.write {
 			return nil, memory.Result{}, memory.ErrInvalid
 		}

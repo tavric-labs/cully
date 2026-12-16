@@ -217,3 +217,16 @@ func TestLoopCountMatchesDetectionOutsideTheTerminal(t *testing.T) {
 		t.Fatalf("loopCount(nil) = %d", got)
 	}
 }
+
+func TestRepeatFailureCarriesCommandLabel(t *testing.T) {
+	events := mkEvents("FFF")
+	events[2].Cmd = "go test"
+	f, ok := findLoop(detectLoops(events), loopRepeatFailure)
+	if !ok || f.Label != "go test" {
+		t.Fatalf("finding = %+v", f)
+	}
+	events[2].Cmd, events[2].Tool = "", "Bash"
+	if f, _ := findLoop(detectLoops(events), loopRepeatFailure); f.Label != "Bash" {
+		t.Fatalf("tool fallback = %+v", f)
+	}
+}

@@ -32,7 +32,7 @@ type RevisionsResult struct {
 }
 
 func registerBrowse(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
-	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, in BrowseInput) (*sdk.CallToolResult, memory.BrowseResult, error) {
+	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, in BrowseInput) (*sdk.CallToolResult, memory.BrowseResult, error) {
 		owner, err := identity(ctx, false)
 		if err != nil {
 			return nil, memory.BrowseResult{}, err
@@ -49,7 +49,7 @@ func registerBrowse(t toolRegistration, server *sdk.Server, service memory.Servi
 }
 
 func registerRevisions(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
-	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, in RevisionsInput) (*sdk.CallToolResult, RevisionsResult, error) {
+	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, in RevisionsInput) (*sdk.CallToolResult, RevisionsResult, error) {
 		owner, err := identity(ctx, false)
 		if err != nil {
 			return nil, RevisionsResult{}, err

@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/mcp-runtime/cully/internal/memory"
 )
@@ -22,7 +23,6 @@ func (s *Store) Health(ctx context.Context, owner string) (memory.Health, error)
 	}
 	type check struct{ name, sql string }
 	checks := []check{
-		{"records missing from the full-text index", `SELECT count(*) FROM entries WHERE owner=? AND rowid NOT IN (SELECT rowid FROM entries_fts)`},
 		{"revisions of a record with no current version", `SELECT count(*) FROM entry_revisions r JOIN entries e ON e.id=r.entry_id WHERE e.owner=? AND r.rev>e.rev`},
 	}
 	if h.Dims > 0 {
@@ -37,14 +37,16 @@ func (s *Store) Health(ctx context.Context, owner string) (memory.Health, error)
 			return h, err
 		}
 	}
-	// The index is external-content, so counting its rows reads the table it mirrors. integrity-check with rank=1
-	// compares it with the table and fails when records are missing or stale.
-	ftsName := "full-text index does not match the records"
+	// The index is an external-content table, so selecting its rowids reads the records table and can never
+	// show a missing row. FTS5's own check compares the index with the records, for the whole file.
 	ftsBad := 0
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO entries_fts(entries_fts, rank) VALUES('integrity-check', 1)`); err != nil {
+		if !strings.Contains(err.Error(), "malformed") {
+			return h, fmt.Errorf("health check full-text index: %w", err)
+		}
 		ftsBad = 1
 	}
-	h.Checks = append(h.Checks, memory.Check{Name: ftsName, Count: ftsBad})
+	h.Checks = append(h.Checks, memory.Check{Name: "full-text index out of step with the records", Count: ftsBad})
 	for _, c := range checks {
 		var n int
 		if err := s.db.QueryRowContext(ctx, c.sql, owner).Scan(&n); err != nil {

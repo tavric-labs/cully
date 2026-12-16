@@ -87,3 +87,22 @@ func mustBlob(t *testing.T, v []float32) []byte {
 	}
 	return b
 }
+
+func TestVerifyReportsFullTextIndexMissingARecord(t *testing.T) {
+	ctx := context.Background()
+	m, st := svc(t)
+	if _, err := m.Execute(ctx, "me", logReq("log", "alpha beta", nil)); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := st.Health(ctx, "me"); err != nil || !h.OK {
+		t.Fatalf("a fresh store is unhealthy: %+v, err = %v", h, err)
+	}
+	// Drop the record from the index only, as a crashed writer or an old build could.
+	if _, err := st.db.Exec(`INSERT INTO entries_fts(entries_fts, rowid, summary, approach, outcome, issue, learning, next_steps) SELECT 'delete', rowid, summary, approach, outcome, issue, learning, next_steps FROM entries`); err != nil {
+		t.Fatal(err)
+	}
+	h, err := st.Health(ctx, "me")
+	if err != nil || h.OK {
+		t.Fatalf("a record missing from the full-text index passed verification: %+v, err = %v", h, err)
+	}
+}

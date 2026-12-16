@@ -343,7 +343,7 @@ func TestHybridEvaluation(t *testing.T) {
 	}
 	lex, vecOnly, hyb := run(modeLexical), run(modeVector), run(modeAuto)
 	t.Logf("fixture: %d records, %d queries; fake hashed bag-of-words embedder, so these numbers say nothing about real-model quality", len(fx.Records), len(fx.Queries))
-	for _, k := range []string{"all", "identifier", "inflection", "keyword"} {
+	for _, k := range []string{"all", "identifier", "inflection", "keyword", "question"} {
 		t.Logf("%-10s recall@5 lexical %.3f vector %.3f hybrid %.3f | MRR lexical %.3f vector %.3f hybrid %.3f", k,
 			lex[k].recall5, vecOnly[k].recall5, hyb[k].recall5, lex[k].mrr, vecOnly[k].mrr, hyb[k].mrr)
 	}

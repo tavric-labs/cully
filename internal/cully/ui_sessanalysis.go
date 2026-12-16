@@ -244,12 +244,12 @@ func uiClassifyOutcome(agent string, f uiSessionFacts, t uiEnding, idle time.Dur
 	default:
 		checks = "unknown"
 	}
-	stuck := f.MaxFailRepeat >= 3 || f.MaxRepeat >= 8
+	stuck := f.MaxFailRepeat >= uiLoopFailStuck || f.MaxRepeat >= uiLoopStuck
 	if stuck {
-		if f.MaxFailRepeat >= 3 {
+		if f.MaxFailRepeat >= uiLoopFailStuck {
 			say("The same call failed %d times", f.MaxFailRepeat)
 		} else {
-			say("The same call was repeated %d times in a row", f.MaxRepeat)
+			say("%s", uiLoopText(f))
 		}
 	}
 	if t.Interrupted {
@@ -939,7 +939,13 @@ func (m *uiManager) analysisFailed(cp uiIndexed, reason string, spent int) strin
 	m.analyzedAt = append(m.analyzedAt, time.Now())
 	m.anaFailures++
 	m.anaLastFailure = reason
-	if e := m.index.Sessions[cp.ID]; e != nil {
+	if e := m.index.Sessions[cp.ID]; e != nil && uiAccountLevelFailure(reason) {
+		// Not signed in, out of usage, or offline says nothing about this session: wait and ask again without
+		// using up its tries, so a few hours of a signed-out account cannot dead-letter the whole library.
+		e.AnaErr, e.AnaState = reason, "retry"
+		e.NextTry = time.Now().Add(uiAccountBackoff)
+		log.Printf("session analysis paused: session=%s: %s (will ask again in %s)", cp.ID, reason, uiAccountBackoff)
+	} else if e != nil {
 		e.Tries++
 		e.AnaErr = reason
 		log.Printf("session analysis failed: session=%s try=%d: %s", cp.ID, e.Tries, reason)
@@ -956,6 +962,37 @@ func (m *uiManager) analysisFailed(cp uiIndexed, reason string, spent int) strin
 	}
 	m.saveIndexLocked()
 	return reason
+}
+
+// uiAccountBackoff is how long a session waits after a failure that was the account's or the network's.
+const uiAccountBackoff = 30 * time.Minute
+
+// uiAccountLevelFailure reports whether a failed try came from the agent's sign-in, usage limit or connection
+// rather than from the session itself.
+func uiAccountLevelFailure(reason string) bool {
+	for _, k := range []string{"authentication required", "usage limit reached", "connection failed", "executable missing", "could not start agent"} {
+		if strings.Contains(reason, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// uiReviveGenericFailures gives sessions another go once. Before the failure reasons were read from the agent's
+// own output, a sign-in or usage problem was recorded as "agent exited unsuccessfully" and counted against
+// the session until it was dead-lettered.
+func (m *uiManager) uiReviveGenericFailuresLocked() {
+	const key = "ana_revive_generic_v1"
+	if uiDB().metaGet(key) != "" {
+		return
+	}
+	for _, e := range m.index.Sessions {
+		if (e.AnaState == "dead" || e.AnaState == "retry") && strings.Contains(e.AnaErr, "agent exited unsuccessfully") {
+			e.AnaState, e.AnaErr, e.Tries, e.NextTry = "", "", 0, time.Time{}
+		}
+	}
+	m.saveIndexLocked()
+	uiDB().metaSet(key, "1")
 }
 
 // takeAnalysisFailures returns how many analysis tries failed since the last call and the latest reason.

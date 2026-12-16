@@ -68,6 +68,7 @@ type uiTaskRecord struct {
 	Harness   string   `json:"harness,omitempty"`
 	Context   bool     `json:"context,omitempty"`
 	Model     string   `json:"model,omitempty"`
+	Effort    string   `json:"effort,omitempty"`
 	MaxCost   float64  `json:"maxCost,omitempty"`
 	MaxTurns  int      `json:"maxTurns,omitempty"`
 	FileList  []string `json:"fileList,omitempty"` // the files it had changed, as last known (at most uiTaskFileList)
@@ -198,6 +199,7 @@ func (m *uiManager) recordSetup(rec *uiTaskRecord, req uiStartRequest) {
 	}
 	if req.Model != "" {
 		rec.Model = req.Model
+		rec.Effort = req.Effort
 	}
 	if req.Context {
 		rec.Context = true
@@ -222,6 +224,7 @@ func uiRestoreSetup(req *uiStartRequest, rec uiTaskRecord) {
 	}
 	if req.Model == "" {
 		req.Model = rec.Model
+		req.Effort = rec.Effort
 	}
 	if !req.Context {
 		req.Context = rec.Context
@@ -355,6 +358,10 @@ func (m *uiManager) taskContinue(id, next string) (*uiAgent, error) {
 }
 
 func (m *uiManager) taskContinueIn(id, next, repo string) (*uiAgent, error) {
+	// Check here: a resume that fails for length falls back to a handoff that clips the message to 2000 characters.
+	if len([]rune(next)) > uiMaxPromptRunes {
+		return nil, errors.New("prompt is too long")
+	}
 	var rec uiTaskRecord
 	if !uiDB().get("task", id, &rec) {
 		return nil, errors.New("no such task")
