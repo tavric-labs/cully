@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a CI job for the Mac app (`.github/workflows/macos-app.yml`): when `apps/macos` changes it runs the Swift unit tests, builds `Cully.app` with `scripts/build-app.sh` and checks the bundle's executable, icon and signature on a macOS runner. It has not run on GitHub yet, so the first run may need adjustments.
+
 ## 0.42.0
 
 - Fix the memory store accepting empty, NaN, infinite and wrong-length embedding vectors; they are now rejected, and `Nearest` reports an invalid vector instead of returning nothing.
