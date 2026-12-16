@@ -16,7 +16,7 @@ This is the design for where Cully's data lives and how the pieces find it. The 
 | Records | SQLite file `~/.cully/memory.db` | PostgreSQL, behind the Cully data API |
 | Text search | SQLite FTS5 | PostgreSQL full-text |
 | Semantic recall | sqlite-vec, over vectors the coding agent supplies | Mem0 |
-| Who runs it | Nobody: the agent launches it per session | An operator (`cully-mcp`, `cully-data`, PostgreSQL, Mem0) |
+| Who runs it | The agent launches `cully mcp serve` per session; with a Cully UI running it only forwards to the UI, which owns the file | An operator (`cully-mcp`, `cully-data`, PostgreSQL, Mem0) |
 | Owner | The person running the process | The signed-in OAuth subject |
 
 Setup registers exactly one `cully` MCP entry in each agent's own config (a `command` entry for self mode, a `url` entry for hosted mode). It never overwrites a different `cully` entry, and `cully uninstall` removes only an entry it created.
@@ -44,7 +44,7 @@ flowchart TB
 ```
 
 - **`cully start`** (the same command as `cully ui`) serves the browser UI. With no `--mcp-url` it also embeds the memory service at `/mcp` on the same listener, behind the UI's sign-in code sent as a Bearer token, because the local service has no accounts. With `--mcp-url` (or `CULLY_MCP_URL`) it embeds nothing and uses the hosted deployment.
-- **`cully mcp serve`** is the same service on its own: stdio for an agent, or `--addr` for streamable HTTP.
+- **`cully mcp serve`** is the same service on its own: stdio for an agent, or `--addr` for streamable HTTP. With no `--db`, `--owner` or `--addr`, it forwards to a Cully UI running on this computer, so only the UI process holds `memory.db`; with no UI running it opens the file itself. `--url URL [--token-file FILE]` forwards to any running Cully MCP server instead and opens no database.
 - **`memory.Service`** is the one request/validation layer. `memory.Repository` is the storage seam: the SQLite store (`internal/store/sqlite`) and the PostgreSQL store (`internal/store/postgres`, with Mem0) both implement it.
 - `memory.db` is a different file from `cully.db`, which holds only the UI's own state (tasks, agents, jobs, live events). They use different SQLite drivers and never open the same file.
 
@@ -73,7 +73,7 @@ In self mode the UI process holds an in-process MCP connection to the embedded s
 | A task is accepted or linked to a session | `cully_session` |
 | Workflow records and task summaries (only after you consent to sync) | `cully_log` |
 
-In hosted mode there is no embedded service; the UI keeps the older path, where one short headless agent call relays the save through the agent's own OAuth sign-in. Because `memory.db` is one file, anything the UI saves is visible to a coding agent running `cully mcp serve`, and the reverse (SQLite file locking serialises the two processes).
+In hosted mode there is no embedded service; the UI keeps the older path, where one short headless agent call relays the save through the agent's own OAuth sign-in. Because `memory.db` is one file, anything the UI saves is visible to a coding agent running `cully mcp serve`, and the reverse. Normally only one process holds the file, because `cully mcp serve` forwards to the running UI; when both do open it (no UI running at first, or `--db`), the file uses WAL mode and waits for the other writer.
 
 ## Status
 
@@ -84,12 +84,17 @@ Still local to the UI, in `cully.db`: its own working state (live task events, q
 ## Running it by hand
 
 ```sh
-cully mcp serve                       # MCP on stdin/stdout: what a coding agent launches
+cully mcp serve                       # MCP on stdin/stdout: what a coding agent launches (forwards to a running UI)
+cully mcp serve --url http://127.0.0.1:7777/mcp --token-file ~/.cully/ui-token   # forward to a running server, open no file
 cully mcp serve --addr 127.0.0.1:8080 # the same tools over streamable HTTP at /mcp
 cully mcp serve --db ~/notes.db --owner me
 ```
 
 The local service has no sign-in: the process runs as its owner and every record is scoped to `--owner` (default `$USER`). Bind HTTP to loopback only. The release binaries stay `CGO_ENABLED=0`: SQLite and sqlite-vec run as WebAssembly inside the binary.
+
+## Do not VACUUM by hand
+
+The records, the full-text index and the vector table are joined by each record's SQLite `rowid`, and `entries` has no `INTEGER PRIMARY KEY`, so SQLite is allowed to renumber rowids during `VACUUM`. Cully never runs `VACUUM`. Do not run it on `memory.db`. If you did, `cully_verify` reports vectors without a record and records missing from the full-text index; the vector index can then be cleared and rebuilt by the UI's embedding model reset, but the full-text index has no repair command yet, so restore from a backup or export your records from the **Memory** page first.
 
 ## Data model
 
@@ -125,9 +130,9 @@ The tools marked hosted-only answer a clear "needs the hosted Cully service" err
 
 The service itself never runs an embedding model. A vector comes from the caller: a coding agent that passes `embedding` (a list of up to 4096 numbers) on `cully_log`, and on `cully_search` or `cully_recall` for the query, or, in Local mode, the Cully UI's own model (see below). Rules:
 
-- Use one model for the whole database. The first vector fixes the size; a vector of another size is refused with a message naming both sizes. `embedding_model` names the model that made a vector and is kept with it (in `embeddings`); a vector from a different named model is refused with a conflict until the index is cleared.
+- Use one model for the whole database. The first vector fixes the size; a vector of another size is refused with a message naming both sizes. `embedding_model` names the model that made a vector and is kept with it (in `embeddings`); a vector from a different named model is refused with a conflict until the index is cleared. An unnamed vector sent to an index made by a named model is not stored: the record is still saved, has no vector, and is listed as unembedded so the named model embeds it later. An index of unnamed vectors still accepts a named model's vectors (the upgrade path to the UI's local model); it is then a named-model index, and the unnamed vectors already in it stay until they are re-embedded.
 - `cully_recall` and `cully_search` with an `embedding` (or, in the Cully UI, a set-up local model) fuse the FTS5 keyword ranking with the nearest-neighbour ranking by reciprocal rank fusion and mark each result `lexical`, `semantic` or `both` (see [Use Cully memory](/memory#hybrid-search-in-local-mode)). Without one, or before anything is embedded, they fall back to FTS5 text search, so the same call always works.
-- Deleting a record deletes its vector, and editing a record's text drops its old vector so it is embedded again instead of ranking by the old words.
+- Deleting a record deletes its vector (the store's own code does it; SQLite does not allow a trigger on a virtual table without weakening its schema safety, so a deletion that bypasses the store can leave an orphan, which `cully_verify` reports and a later record on the same rowid replaces), and editing a record's text drops its old vector so it is embedded again instead of ranking by the old words.
 - A file store runs in WAL mode, so the UI and another process can share `memory.db` without readers and writers blocking each other; expect `memory.db-wal` and `memory.db-shm` beside it when copying or backing up the file. The hosted service ignores `embedding`; Mem0 indexes the text itself.
 
 ## Semantic duplicate checks in Local mode

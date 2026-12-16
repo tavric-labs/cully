@@ -25,6 +25,7 @@ func TestFtsQueryBuildsPhrasesForQuotedSpansAndIdentifiers(t *testing.T) {
 		`"index out of range" panic`: `"index out of range" OR "panic"`,
 		"`go test` fails":            `"go test" OR "fails"`,
 		`ERR_CODE_77 happened`:       `"err code 77" OR "err" OR "code" OR "77" OR "happened"`,
+		`"open a file" now`:          `"open a file" OR "now"`,
 		`unclosed "quote here`:       `"unclosed" OR "quote" OR "here"`,
 	}
 	for in, want := range cases {
@@ -42,6 +43,16 @@ func TestQuotedQueryRanksTheExactPhraseFirst(t *testing.T) {
 	r := find(t, m, "search", "o", memory.SearchInput{Query: `"index out of range"`})
 	if len(r.Entries) == 0 || r.Entries[0].ID != exact {
 		t.Fatalf("order = %v, want the exact phrase %s before %s", ids(r), exact, scattered)
+	}
+}
+
+// A one-letter word inside a quoted phrase must stay in the phrase, or the phrase no longer matches the text.
+func TestQuotedPhraseKeepsOneLetterWords(t *testing.T) {
+	m, _ := svc(t)
+	id := logFull(t, m, "o", memory.LogInput{Summary: "failed to open a file on startup", EntryType: "work", Assistant: "claude"})
+	r := find(t, m, "search", "o", memory.SearchInput{Query: `"open a file"`})
+	if len(r.Entries) != 1 || r.Entries[0].ID != id {
+		t.Fatalf("results = %v, want %s", ids(r), id)
 	}
 }
 
@@ -148,18 +159,63 @@ func TestHealthNoticesAMissingFullTextIndex(t *testing.T) {
 }
 
 func TestLexicalOnlyOrderIsStable(t *testing.T) {
-	m, _ := svc(t)
+	m, s := svc(t)
 	var want []string
 	for i := 0; i < 4; i++ {
 		want = append(want, logFull(t, m, "o", memory.LogInput{Summary: "identical words here", EntryType: "work", Assistant: "claude"}))
 	}
-	first := ids(find(t, m, "search", "o", memory.SearchInput{Query: "identical words"}))
+	// Equal text and equal timestamps leave only the record order to decide.
+	if _, err := s.db.Exec(`UPDATE entries SET occurred_at='2026-01-01T00:00:00.000000000Z'`); err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 5; i++ {
-		if got := ids(find(t, m, "search", "o", memory.SearchInput{Query: "identical words"})); fmt.Sprint(got) != fmt.Sprint(first) {
-			t.Fatalf("order changed: %v then %v", first, got)
+		if got := ids(find(t, m, "search", "o", memory.SearchInput{Query: "identical words"})); fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Fatalf("order = %v, want record order %v", got, want)
 		}
 	}
-	_ = want
 }
 
 func strp(s string) *string { return &s }
+
+// A vector orphaned by a deletion that bypassed the store must not clash with, or attach to, a record that
+// later reuses its rowid.
+func TestAnOrphanVectorDoesNotBlockOrAttachToAReusedRowid(t *testing.T) {
+	m, s := svc(t)
+	id := logFull(t, m, "o", memory.LogInput{Summary: "to be deleted raw", EntryType: "work", Assistant: "claude", Embedding: []float32{1, 0}, EmbeddingModel: "m1"})
+	if _, err := s.db.Exec(`DELETE FROM entries WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if vecRows(t, s) != 1 {
+		t.Fatal("expected the raw delete to leave an orphan (setup)")
+	}
+	logFull(t, m, "o", memory.LogInput{Summary: "reuses the rowid", EntryType: "work", Assistant: "claude", Embedding: []float32{0, 1}, EmbeddingModel: "m1"})
+	if n := vecRows(t, s); n != 1 {
+		t.Fatalf("%d vectors, want 1: the orphan was not replaced", n)
+	}
+}
+
+func TestAnUnnamedVectorNeverCostsTheRecordInANamedIndex(t *testing.T) {
+	m, s := svc(t)
+	ctx := context.Background()
+	logFull(t, m, "o", memory.LogInput{Summary: "named", EntryType: "work", Assistant: "claude", Embedding: []float32{1, 0}, EmbeddingModel: "m1"})
+	if _, err := m.Execute(ctx, "o", logReq("log", "kept without its vector", []float32{0, 1})); err != nil {
+		t.Fatalf("the write failed instead of saving the record: %v", err)
+	}
+	if vecRows(t, s) != 1 {
+		t.Fatal("the unnamed vector was stored in a named index")
+	}
+	if r := find(t, m, "search", "o", memory.SearchInput{Query: "kept without its vector"}); len(r.Entries) != 1 {
+		t.Fatalf("the record was lost: %v", ids(r))
+	}
+	if un, err := s.Unembedded(ctx, "o", "m1", 10); err != nil || len(un) != 1 {
+		t.Fatalf("the record should be listed as unembedded: %+v %v", un, err)
+	}
+	// The other direction stays allowed: an index of unnamed vectors can move to a named model.
+	m2, _ := svc(t)
+	if _, err := m2.Execute(ctx, "o", logReq("log", "unnamed first", []float32{1, 0})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m2.Execute(ctx, "o", memory.Request{Operation: "log", Log: &memory.LogInput{Summary: "then named", EntryType: "work", Assistant: "claude", Embedding: []float32{0, 1}, EmbeddingModel: "m1"}}); err != nil {
+		t.Fatalf("named after unnamed: %v", err)
+	}
+}
