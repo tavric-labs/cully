@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -163,3 +164,41 @@ func TestLexicalOnlyOrderIsStable(t *testing.T) {
 }
 
 func strp(s string) *string { return &s }
+
+// A vector orphaned by a deletion that bypassed the store must not clash with, or attach to, a record that
+// later reuses its rowid.
+func TestAnOrphanVectorDoesNotBlockOrAttachToAReusedRowid(t *testing.T) {
+	m, s := svc(t)
+	id := logFull(t, m, "o", memory.LogInput{Summary: "to be deleted raw", EntryType: "work", Assistant: "claude", Embedding: []float32{1, 0}, EmbeddingModel: "m1"})
+	if _, err := s.db.Exec(`DELETE FROM entries WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if vecRows(t, s) != 1 {
+		t.Fatal("expected the raw delete to leave an orphan (setup)")
+	}
+	logFull(t, m, "o", memory.LogInput{Summary: "reuses the rowid", EntryType: "work", Assistant: "claude", Embedding: []float32{0, 1}, EmbeddingModel: "m1"})
+	if n := vecRows(t, s); n != 1 {
+		t.Fatalf("%d vectors, want 1: the orphan was not replaced", n)
+	}
+}
+
+func TestAnUnnamedVectorIsRefusedByAnIndexMadeByANamedModel(t *testing.T) {
+	m, s := svc(t)
+	ctx := context.Background()
+	logFull(t, m, "o", memory.LogInput{Summary: "named", EntryType: "work", Assistant: "claude", Embedding: []float32{1, 0}, EmbeddingModel: "m1"})
+	_, err := m.Execute(ctx, "o", logReq("log", "unnamed", []float32{0, 1}))
+	if !errors.Is(err, memory.ErrConflict) {
+		t.Fatalf("an unnamed vector into a named index: %v, want a conflict", err)
+	}
+	if vecRows(t, s) != 1 {
+		t.Fatal("the refused record's vector was stored")
+	}
+	// The other direction stays allowed: an index of unnamed vectors can move to a named model.
+	m2, _ := svc(t)
+	if _, err := m2.Execute(ctx, "o", logReq("log", "unnamed first", []float32{1, 0})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m2.Execute(ctx, "o", memory.Request{Operation: "log", Log: &memory.LogInput{Summary: "then named", EntryType: "work", Assistant: "claude", Embedding: []float32{0, 1}, EmbeddingModel: "m1"}}); err != nil {
+		t.Fatalf("named after unnamed: %v", err)
+	}
+}

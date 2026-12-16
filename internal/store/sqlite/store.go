@@ -469,6 +469,9 @@ func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid i
 	if have := s.vecModel(ctx, tx); dim > 0 && have != "" && have != "caller" && model != "caller" && have != model {
 		return fmt.Errorf("%w: the vectors here were made by %s but this one is from %s; clear them with ResetVectors and embed again", memory.ErrConflict, have, model)
 	}
+	if have := s.vecModel(ctx, tx); dim > 0 && have != "" && have != "caller" && model == "caller" {
+		return fmt.Errorf("%w: the vectors here were made by %s but this one names no model; send its embedding_model, or clear the vectors with ResetVectors and embed again", memory.ErrConflict, have)
+	}
 	if dim == 0 {
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`CREATE VIRTUAL TABLE IF NOT EXISTS entry_vec USING vec0(owner TEXT PARTITION KEY, embedding float[%d])`, len(v))); err != nil {
 			return err
@@ -488,6 +491,11 @@ func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid i
 	}
 	blob, err := vec.SerializeFloat32(v)
 	if err != nil {
+		return err
+	}
+	// SQLite reuses the rowid of a deleted newest record. A vector left behind by a deletion that bypassed the
+	// store would otherwise clash with, or attach to, the new record, so clear the slot first.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO entry_vec(rowid, owner, embedding) VALUES(?,?,?)`, rowid, owner, blob)
