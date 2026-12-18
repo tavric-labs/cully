@@ -40,6 +40,16 @@ current_cully="$(command -v cully 2>/dev/null || true)"
 die() { printf '\033[31mx\033[0m %s\n' "$1" >&2; exit 1; }
 say() { printf '\033[36m==>\033[0m %s\n' "$1"; }
 
+# Fail closed: an unverifiable download is never installed unless the operator
+# explicitly opts out with CULLY_INSTALL_SKIP_CHECKSUM=1.
+skip_checksum() {
+  if [ "${CULLY_INSTALL_SKIP_CHECKSUM:-}" = 1 ]; then
+    printf '\033[33mWARNING: %s; installing UNVERIFIED binary because CULLY_INSTALL_SKIP_CHECKSUM=1\033[0m\n' "$1" >&2
+  else
+    die "$1 — refusing to install an unverified binary. Retry later, or set CULLY_INSTALL_SKIP_CHECKSUM=1 to skip verification at your own risk."
+  fi
+}
+
 say "Installation plan: install the CLI in $BIN_DIR and link agent commands to that one binary."
 if [ -n "$current_cully" ]; then
   say "Current PATH selects: $current_cully ($("$current_cully" version 2>/dev/null || echo 'version unavailable'))"
@@ -97,10 +107,10 @@ else
         fi
         [ "$actual" = "$expected" ] || die "checksum mismatch for $asset (expected $expected, got $actual) — aborting install"
       else
-        say "warning: no checksum entry for $asset — skipping verification"
+        skip_checksum "no checksum entry for $asset"
       fi
     else
-      say "warning: could not fetch checksums.txt — skipping verification"
+      skip_checksum "could not fetch checksums.txt"
     fi
 
     tar -xzf "$tmp/c.tar.gz" -C "$tmp" || die "extract failed"
