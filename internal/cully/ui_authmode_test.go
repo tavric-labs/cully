@@ -2,6 +2,7 @@ package cully
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -121,5 +122,15 @@ func TestMemoryOverrideFollowsEnvironment(t *testing.T) {
 		if got := uiMemoryOverride(); got != want {
 			t.Fatalf("CULLY_MEMORY=%q -> %q, want %q", env, got, want)
 		}
+	}
+}
+
+func TestUIFlagsRejectAMissingRepoFolder(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "nope")
+	if _, err := parseUIFlags([]string{"--repo", missing}); err == nil || !strings.Contains(err.Error(), "--repo") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := parseUIFlags([]string{"--repo", t.TempDir()}); err != nil {
+		t.Fatal(err)
 	}
 }
