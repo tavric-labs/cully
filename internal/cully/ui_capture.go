@@ -336,6 +336,11 @@ func assistantOK(a string) bool {
 
 // captureTask records a settled task: its name, how it ended and what each session did.
 func (m *uiManager) captureTask(r uiTaskRecord, summary, outcome, next string, lastRef string) string {
+	return m.capture(r.Repo, m.taskCaptureInput(r, summary, outcome, next, lastRef))
+}
+
+// taskCaptureInput builds the capture of one settled task; nothing is sent or redacted yet.
+func (m *uiManager) taskCaptureInput(r uiTaskRecord, summary, outcome, next string, lastRef string) memory.CaptureInput {
 	in := memory.CaptureInput{Project: filepath.Base(r.Repo), Fingerprint: uiTaskFingerprint(r), LogInput: memory.LogInput{
 		Summary: summary, Assistant: "other", EntryType: "work", Kind: "note", Area: "tasks", Key: "task/" + r.ID, Status: "active",
 		OccurredAt: r.Updated.UTC().Format(time.RFC3339), Outcome: &outcome}}
@@ -345,7 +350,10 @@ func (m *uiManager) captureTask(r uiTaskRecord, summary, outcome, next string, l
 	if lastRef != "" {
 		in.SessionRef = &lastRef
 	}
-	return m.capture(r.Repo, in)
+	if r.Repo == "" {
+		in.Project = "" // filepath.Base("") is ".", which is not a project
+	}
+	return in
 }
 
 // captureAgents records every approved agent: name, role and the folder it works in (its name only; a path on
