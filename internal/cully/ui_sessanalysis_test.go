@@ -432,6 +432,44 @@ func TestRepeatedAnalyseRequestsAreAnsweredNotRerun(t *testing.T) {
 	}
 }
 
+// A session that was analysed after its last activity is not sent to the model again because its stored key is
+// stale or missing: it is re-keyed for free.
+func TestAnalysedSessionWithAStaleKeyIsRekeyedWithoutAModelCall(t *testing.T) {
+	m, _ := uiCorpusManager(t)
+	rec := &uiPromptLog{}
+	m.cfg.Advisor = rec.advisor
+	m.setAnalysis(true)
+	m.idxMu.Lock()
+	m.index.DailyTokens = 10_000_000
+	m.idxMu.Unlock()
+	for i := 0; i < 200 && m.analyzeNext() > 0; i++ {
+	}
+	var id string
+	m.idxMu.Lock()
+	for _, e := range m.index.Sessions {
+		if e.Source == "ai" && e.DupOf == "" && !e.Provisional && !uiNeedsAnalysis(e) {
+			e.AnaKey, e.FactsV = "", 1 // what an entry analysed under an older version looks like
+			id = e.ID
+			break
+		}
+	}
+	m.idxMu.Unlock()
+	if id == "" {
+		t.Fatal("no analysed session")
+	}
+	sent := rec.calls()
+	for i := 0; i < 5; i++ {
+		m.analyzeNext()
+	}
+	if rec.calls() != sent {
+		t.Fatalf("a stale key cost %d model calls, want 0", rec.calls()-sent)
+	}
+	e, _ := m.sessionEntry(id)
+	if uiNeedsAnalysis(&e) {
+		t.Fatal("the entry still needs analysis after being re-keyed")
+	}
+}
+
 func TestFailuresBackOffThenGoToTheDeadLetterAndRefreshRevives(t *testing.T) {
 	m, cases := uiCorpusManager(t)
 	rec := &uiPromptLog{reply: func(string) (string, error) { return "", errors.New("overloaded token=abcdefgh12345678") }}

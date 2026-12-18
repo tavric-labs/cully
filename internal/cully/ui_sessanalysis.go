@@ -841,6 +841,18 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 			}
 		}
 	}
+	// Analysed at this version and not made while the session was open, and its stored counts come from an older
+	// counting version, so they cannot be compared with this scan: only the stored key is stale. Record the scan and
+	// spend nothing. A session whose counts are current and still differ really changed, and is analysed.
+	if e := m.index.Sessions[cp.ID]; !force && e != nil && e.Mod == cp.Mod && e.Source == "ai" && e.Title != "" &&
+		e.AnalysisV >= uiAnalysisVersion && !e.Provisional && !e.Analyzed.IsZero() &&
+		e.FactsV != uiFactsVersion {
+		adoptScan(e, facts, scanned.EndKey)
+		e.AnaKey, e.AnaFamily, e.AnaState, e.AnaErr, e.NextTry, e.Tries = key, family, "", "", time.Time{}, 0
+		m.saveIndexLocked()
+		m.idxMu.Unlock()
+		return 1, ""
+	}
 	over := !force && !m.index.CatchUp && m.budgetUsedLocked() >= uiDailyTokenLimit(m.index)
 	m.idxMu.Unlock()
 	if over {

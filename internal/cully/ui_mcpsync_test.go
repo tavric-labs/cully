@@ -360,3 +360,21 @@ func TestPolicyFromAnotherMachineOnlyTightens(t *testing.T) {
 		t.Fatalf("default blocks must be kept: %v", got2.Deny)
 	}
 }
+
+// Content already saved to memory is not saved again: the record is keyed by reference and a fingerprint of
+// what it says, so the same text under the same reference is skipped and a changed text is sent.
+func TestSyncFingerprintSkipsContentAlreadySaved(t *testing.T) {
+	uiNewTestRepo(t)
+	ref := uiSyncRef("claude", "s1")
+	fp := uiSyncHash("title", "description", "task", "yes", int64(100), 4)
+	if uiSyncHave(ref, fp) {
+		t.Fatal("nothing was saved yet")
+	}
+	uiSyncMark(ref, fp)
+	if !uiSyncHave(ref, fp) {
+		t.Fatal("the saved record must be recognised and skipped")
+	}
+	if uiSyncHave(ref, uiSyncHash("title", "description", "task", "yes", int64(100), 5)) {
+		t.Fatal("changed content must be sent again")
+	}
+}
