@@ -55,7 +55,10 @@ type stopInput struct {
 }
 
 var searchRe = regexp.MustCompile(`\b(grep|rg|find)\b`)
-var secretRe = regexp.MustCompile(`(?i)(api[_-]?key|authorization|bearer|password|token|secret)\s*[:=]\s*['"]?[^'"\s]+`)
+var secretRe = regexp.MustCompile(`(?i)(api[_-]?key|authorization|bearer|password|token|secret)['"]?\s*[:=]\s*['"]?(?:bearer\s+|basic\s+)?[^'"\s]+`)
+
+// bearerRe finds a credential after a bare "Bearer" word, as in an Authorization header or a curl line.
+var bearerRe = regexp.MustCompile(`(?i)\b(bearer)\s+([A-Za-z0-9._~+/=-]{12,})`)
 
 // errNotFoundRe classifies the ecosystem's most common fault family: the model
 // referencing files, symbols, or commands that do not exist (sniffly measured
@@ -473,7 +476,15 @@ func tailEntries(path string, max int) []tEntry {
 }
 
 func redactSecrets(s string) string {
-	return secretRe.ReplaceAllString(s, "$1=[redacted]")
+	s = secretRe.ReplaceAllString(s, "$1=[redacted]")
+	return bearerRe.ReplaceAllStringFunc(s, func(m string) string {
+		sub := bearerRe.FindStringSubmatch(m)
+		// Prose such as "bearer authentication" has no digit; a credential nearly always does.
+		if !strings.ContainsAny(sub[2], "0123456789") {
+			return m
+		}
+		return sub[1] + " [redacted]"
+	})
 }
 
 func hasGraphifyGraph(cwd string) bool {
