@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -54,7 +55,10 @@ type uiJobSuggestion struct {
 	Decided  time.Time    `json:"decided,omitempty"` // when it was dismissed
 }
 
-var uiJobSuggestMu sync.Mutex
+var (
+	uiJobSuggestMu sync.Mutex
+	jobsEditMu     sync.Mutex // serialises edits of jobs.json inside this process
+)
 
 func uiReadJobSuggestions() []uiJobSuggestion {
 	var out []uiJobSuggestion
@@ -463,6 +467,25 @@ func (m *uiManager) jobSuggestionAccept(id, after string) (string, error) {
 // setting fn does not touch stays exactly as written.
 func uiEditJobsFile(fn func(existing []scheduledJob, raw []json.RawMessage) ([]json.RawMessage, error)) error {
 	path := jobsConfigFile()
+	if cullyUserDir() == "" {
+		return errors.New("cannot locate ~/.cully/jobs.json: the home directory is unknown")
+	}
+	// Read-modify-write under a lock, so two saves at once (two requests, or the page and
+	// another Cully process) cannot overwrite each other's job.
+	jobsEditMu.Lock()
+	defer jobsEditMu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	lf, err := os.OpenFile(filepath.Join(filepath.Dir(path), ".jobs.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lf.Close()
+	if err := syscall.Flock(int(lf.Fd()), syscall.LOCK_EX); err != nil {
+		return err
+	}
+	defer syscall.Flock(int(lf.Fd()), syscall.LOCK_UN)
 	existing, err := loadJobs(path)
 	if err != nil {
 		return err

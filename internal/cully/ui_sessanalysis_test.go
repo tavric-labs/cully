@@ -750,3 +750,58 @@ func TestAnalysisBudgetCountsTheWorkflowContextTheAdvisorAppends(t *testing.T) {
 		t.Fatalf("tokens = %d, want %d (the appended workflow context is %d bytes)", got, want, len(ctx))
 	}
 }
+
+// A provisional analysis (made while the session was open) is redone once the session is idle. When that redo is
+// satisfied by an identical copy's analysis, the entry must stop being provisional, or the worker picks it again on
+// every tick and, being the newest, starves every older session.
+func TestSharedAnalysisClearsTheProvisionalFlag(t *testing.T) {
+	m, cases := uiCorpusManager(t)
+	rec := &uiPromptLog{}
+	m.cfg.Advisor = rec.advisor
+	m.setAnalysis(true)
+	dup := ""
+	for _, c := range cases {
+		if c.Name == "resumed-copy" {
+			dup = c.ID
+		}
+	}
+	if n, why := m.analyzeSessionWhy(uiEntry(m, cases[0].ID), true); n != 1 {
+		t.Fatalf("twin not analysed: %s", why)
+	}
+	m.idxMu.Lock()
+	e := m.index.Sessions[dup]
+	e.Provisional, e.Source, e.Completed, e.Title = true, "ai", "unclear", "Earlier provisional title"
+	e.AnalysisV = uiAnalysisVersion
+	m.saveIndexLocked()
+	m.idxMu.Unlock()
+	if n, why := m.analyzeSessionWhy(uiEntry(m, dup), false); n != 1 {
+		t.Fatalf("copy not analysed: %s", why)
+	}
+	got := uiEntry(m, dup)
+	if got.DupOf == "" {
+		t.Skip("copy was analysed on its own, not shared")
+	}
+	if got.Provisional {
+		t.Fatalf("entry shared from an identical copy is still provisional, so it is re-picked forever")
+	}
+}
+
+// The library's analysed count must agree with the worker: an entry analysed under an older analysis version is
+// still waiting for the worker, so it is pending, not analysed.
+func TestLibraryCountsAnEntryFromAnOlderAnalysisVersionAsPending(t *testing.T) {
+	m, cases := uiCorpusManager(t)
+	rec := &uiPromptLog{}
+	m.cfg.Advisor = rec.advisor
+	if n, why := m.analyzeSessionWhy(uiEntry(m, cases[0].ID), true); n != 1 {
+		t.Fatalf("not analysed: %s", why)
+	}
+	before := m.sessionLibrary().Totals
+	m.idxMu.Lock()
+	m.index.Sessions[cases[0].ID].AnalysisV = uiAnalysisVersion - 1
+	m.saveIndexLocked()
+	m.idxMu.Unlock()
+	after := m.sessionLibrary().Totals
+	if after.Analyzed != before.Analyzed-1 || after.Pending != before.Pending+1 {
+		t.Fatalf("analysed %d -> %d, pending %d -> %d; the stale entry should move from analysed to pending", before.Analyzed, after.Analyzed, before.Pending, after.Pending)
+	}
+}

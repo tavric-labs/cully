@@ -834,7 +834,7 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 				e.State, e.Confidence, e.Evidence = o.State, o.Confidence, append(append([]string{}, o.Evidence...), "Analysis shared with an identical copy of this conversation")
 				e.Source, e.Analyzed, e.AnalysisV, e.AnaKey, e.AnaFamily, e.DupOf = "ai", time.Now().UTC(), uiAnalysisVersion, key, family, oid
 				adoptScan(e, facts, scanned.EndKey)
-				e.AnaState, e.AnaErr, e.Tries, e.Synced = "", "", 0, false
+				e.AnaState, e.AnaErr, e.Tries, e.Synced, e.Provisional = "", "", 0, false, false
 				m.saveIndexLocked()
 				m.idxMu.Unlock()
 				return 1, ""

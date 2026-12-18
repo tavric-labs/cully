@@ -55,6 +55,12 @@ func (s *uiStore) warn(op string, err error) {
 	}
 }
 
+// uiURIPath escapes the characters SQLite's URI parser treats specially, so a state folder whose name holds
+// '?', '#' or '%' opens its own cully.db and not a truncated or decoded path.
+func uiURIPath(p string) string {
+	return strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(p)
+}
+
 func uiStorePath() string { return filepath.Join(cullyDir(), "cully.db") }
 
 // uiState is everything the UI asks of its store: documents by collection and id, append-only logs, and
@@ -121,7 +127,7 @@ func uiLocalDB() *uiStore {
 	if f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600); err == nil { // private from the start
 		_ = f.Close()
 	}
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)")
+	db, err := sql.Open("sqlite", "file:"+uiURIPath(path)+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)")
 	if err != nil {
 		return &uiStore{path: path}
 	}
@@ -184,6 +190,9 @@ func (s *uiStore) count(ns string) (int, error) {
 func (s *uiStore) hasRecall() bool { return s.ok() && s.fts }
 
 func (s *uiStore) recallReplace(rows [][2]string) error {
+	if !s.ok() {
+		return errors.New("Cully settings database is unavailable")
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -257,20 +266,26 @@ func (s *uiStore) all(ns string) []json.RawMessage {
 }
 
 // logAdd appends to a log and keeps only the newest keep rows.
-func (s *uiStore) logAdd(ns string, v any, keep int) {
+func (s *uiStore) logAdd(ns string, v any, keep int) { _ = s.logAddStrict(ns, v, keep) }
+
+func (s *uiStore) logAddStrict(ns string, v any, keep int) error {
 	if !s.ok() {
-		return
+		return errors.New("Cully settings database is unavailable")
 	}
 	b, err := json.Marshal(v)
 	if err != nil {
-		return
+		return err
 	}
 	_, err = s.db.Exec(`INSERT INTO log(ns,at,body) VALUES(?,?,?)`, ns, time.Now().UnixNano(), string(b))
 	s.warn("log "+ns, err)
+	if err != nil {
+		return err
+	}
 	if keep > 0 {
 		_, err = s.db.Exec(`DELETE FROM log WHERE ns=? AND seq <= (SELECT seq FROM log WHERE ns=? ORDER BY seq DESC LIMIT 1 OFFSET ?)`, ns, ns, keep)
 		s.warn("trim log "+ns, err)
 	}
+	return nil
 }
 
 // logDel removes a whole log.
@@ -322,7 +337,21 @@ func (s *uiStore) importLegacy() {
 		return
 	}
 	dir := filepath.Dir(s.path)
-	setAside := func(p string) { _ = os.Rename(p, p+".imported") }
+	// A write that fails must not set its file aside or mark the import done: the next start retries.
+	failed := false
+	put := func(ns, id string, v any) bool {
+		if err := s.putStrict(ns, id, v); err != nil {
+			s.warn("import "+ns, err)
+			failed = true
+			return false
+		}
+		return true
+	}
+	setAside := func(p string) {
+		if !failed {
+			_ = os.Rename(p, p+".imported")
+		}
+	}
 	readJSON := func(name string, v any) (string, bool) {
 		p := filepath.Join(dir, name)
 		b, err := os.ReadFile(p)
@@ -341,16 +370,16 @@ func (s *uiStore) importLegacy() {
 		var sessions map[string]json.RawMessage
 		_ = json.Unmarshal(raw["sessions"], &sessions)
 		for id, body := range sessions {
-			s.put("session", id, json.RawMessage(body))
+			put("session", id, json.RawMessage(body))
 		}
 		delete(raw, "sessions")
-		s.put("index", "meta", raw)
+		put("index", "meta", raw)
 		setAside(p)
 	}
 	for file, ns := range map[string][2]string{"coach.json": {"coach", "latest"}, "rules-proposal.json": {"rules", "proposal"}, "ui-settings.json": {"settings", "policy"}, "harness-init.json": {"cache", "init"}, "mcp-catalog.json": {"cache", "catalog"}} {
 		var v json.RawMessage
 		if p, ok := readJSON(file, &v); ok {
-			s.put(ns[0], ns[1], v)
+			put(ns[0], ns[1], v)
 			setAside(p)
 		}
 	}
@@ -364,7 +393,7 @@ func (s *uiStore) importLegacy() {
 			if h.ID == "" {
 				h.ID = uiItoa(i)
 			}
-			s.put("agentsuggest", h.ID, x)
+			put("agentsuggest", h.ID, x)
 		}
 		setAside(p)
 	}
@@ -373,7 +402,9 @@ func (s *uiStore) importLegacy() {
 		if b, err := os.ReadFile(p); err == nil {
 			for _, line := range strings.Split(string(b), "\n") {
 				if strings.TrimSpace(line) != "" && json.Valid([]byte(line)) {
-					s.logAdd(ns, json.RawMessage(line), 0)
+					if err := s.logAddStrict(ns, json.RawMessage(line), 0); err != nil {
+						failed = true
+					}
 				}
 			}
 			setAside(p)
@@ -404,9 +435,9 @@ func (s *uiStore) importLegacy() {
 			if id == "" {
 				continue
 			}
-			s.put("agent", id, m)
+			put("agent", id, m)
 			if eb, err := os.ReadFile(filepath.Join(base, "evals.json")); err == nil && json.Valid(eb) {
-				s.put("agenteval", id, json.RawMessage(eb))
+				put("agenteval", id, json.RawMessage(eb))
 			}
 			for _, f := range []string{"agent.json", "notes.md", "runs.json", "evals.json"} {
 				setAside(filepath.Join(base, f))
@@ -423,7 +454,7 @@ func (s *uiStore) importLegacy() {
 				var m map[string]any
 				_ = json.Unmarshal(x, &m)
 				m["approved"], m["scope"] = true, "project"
-				s.put("agent", h.ID, m)
+				put("agent", h.ID, m)
 			}
 		}
 		setAside(p)
@@ -438,18 +469,24 @@ func (s *uiStore) importLegacy() {
 			if f.Name() == "runs.json" {
 				var runs []json.RawMessage
 				_ = json.Unmarshal(b, &runs)
-				for _, r := range runs {
+				for i, r := range runs {
 					var h struct {
 						ID string `json:"id"`
 					}
 					_ = json.Unmarshal(r, &h)
-					s.put("evalrun", h.ID, r)
+					if h.ID == "" {
+						h.ID = uiItoa(i)
+					}
+					put("evalrun", h.ID, r)
 				}
 			} else if strings.HasSuffix(f.Name(), ".json") {
-				s.put("eval", strings.TrimSuffix(f.Name(), ".json"), json.RawMessage(b))
+				put("eval", strings.TrimSuffix(f.Name(), ".json"), json.RawMessage(b))
 			}
 			setAside(p)
 		}
+	}
+	if failed {
+		return
 	}
 	s.metaSet("imported", time.Now().UTC().Format(time.RFC3339))
 }

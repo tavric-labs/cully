@@ -217,3 +217,30 @@ func TestEveryOutboundFieldIsCleanedAndASecretBlocksTheCall(t *testing.T) {
 		t.Fatal("the outbound guard is wrong")
 	}
 }
+
+func TestClosingAContinuedTaskStaysClosedWhenItsRunStops(t *testing.T) {
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "tidy the notes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, a, "waiting")
+	if err := m.taskClose(a.id, true); err != nil {
+		t.Fatal(err)
+	}
+	uiWaitFor(t, "the first run to stop", func() bool { return a.snapshot().State == "stopped" })
+	b, err := m.taskContinue(a.id, "one more thing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, b, "waiting")
+	if err := m.taskClose(a.id, true); err != nil {
+		t.Fatal(err)
+	}
+	uiWaitFor(t, "the continued run to stop", func() bool { return b.snapshot().State == "stopped" })
+	var rec uiTaskRecord
+	uiDB().get("task", a.id, &rec)
+	if !rec.Closed {
+		t.Fatalf("the run's final save reopened a task the user closed: %+v", rec)
+	}
+}

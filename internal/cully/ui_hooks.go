@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -28,6 +29,8 @@ import (
 // .claude/settings.local.json (which Claude Code keeps out of version control), after a backup, and the same
 // card can take it out again. The command run is a fixed Cully entry point with a check taken from the
 // project's build files by code, never text from a model or from a session.
+
+var uiHookCheckLimit = 5 * time.Minute
 
 const (
 	uiHookMinSessions = 5
@@ -382,18 +385,25 @@ func RunHookCheck(stdin *os.File, stderr *os.File, verify string) int {
 	if in.Cwd != "" {
 		cmd.Dir = in.Cwd
 	}
-	done := make(chan struct{})
-	var out []byte
+	// Own process group: killing only the shell would leave the check's children running and holding the
+	// output pipe open, so waiting for the output would never end.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	var buf bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &buf, &buf
 	var err error
-	go func() { out, err = cmd.CombinedOutput(); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Minute):
-		_ = cmd.Process.Kill()
-		<-done
-		fmt.Fprintln(stderr, "The check `"+verify+"` took more than 5 minutes and was stopped.")
-		return 0
+	if err = cmd.Start(); err == nil {
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		select {
+		case err = <-done:
+		case <-time.After(uiHookCheckLimit):
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			<-done
+			fmt.Fprintln(stderr, "The check `"+verify+"` took more than "+uiHookCheckLimit.String()+" and was stopped.")
+			return 0
+		}
 	}
+	out := buf.Bytes()
 	if err == nil {
 		return 0
 	}

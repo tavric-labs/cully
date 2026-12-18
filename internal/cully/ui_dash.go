@@ -219,7 +219,10 @@ func uiImpactIn(days int, loc *time.Location) uiImpactView {
 		days = 90
 	}
 	now := time.Now()
-	events := readImpactEvents(impactLedgerFile(), now.AddDate(0, 0, -days))
+	// Count from the start of the first day shown, so the totals and the daily bars cover the same days.
+	first := now.In(loc).AddDate(0, 0, -(days - 1))
+	first = time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, loc)
+	events := readImpactEvents(impactLedgerFile(), first)
 	im := SummarizeImpact(events, days, 0)
 	v := uiImpactView{
 		Days: days, Sessions: im.Sessions, Saved: im.TotalSaved, Cost: im.TotalCost, Net: im.Net,

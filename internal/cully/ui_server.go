@@ -341,13 +341,13 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 
 func uiPageHeaders(h http.Header, path string) {
 	h.Set("Content-Security-Policy", uiCSP)
+	h.Set("Cache-Control", "no-store")
 	if strings.HasPrefix(path, "/diagram/") {
 		h.Set("Content-Security-Policy", uiDiagramCSP)
 		h.Set("Cache-Control", "public, max-age=3600")
 	}
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Cache-Control", "no-store")
 	h.Set("X-Frame-Options", "DENY")
 	if strings.HasPrefix(path, "/diagram/") {
 		h.Set("X-Frame-Options", "SAMEORIGIN")
@@ -423,8 +423,8 @@ func (s *uiServer) signIn(w http.ResponseWriter, r *http.Request) {
 func (s *uiServer) api(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got := ""
-		if auth, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-			got = auth
+		if auth := r.Header.Get("Authorization"); len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
+			got = auth[7:]
 		} else if c, err := r.Cookie(s.cookie); err == nil {
 			got = c.Value
 		} else if c, err := r.Cookie(uiCookieName); err == nil {

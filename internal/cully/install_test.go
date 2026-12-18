@@ -112,3 +112,24 @@ func TestBackupKeepsTheEarlierCopyWhenRunTwiceInOneSecond(t *testing.T) {
 	}
 	t.Fatal("the original content was lost from the backups")
 }
+
+func TestBackupKeepsTheSourceFilePermissions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"env":{"K":"v"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := backup(path); err != nil {
+		t.Fatal(err)
+	}
+	baks, _ := filepath.Glob(path + ".bak.*")
+	if len(baks) != 1 {
+		t.Fatalf("backups = %v", baks)
+	}
+	fi, err := os.Stat(baks[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode().Perm()&0o077 != 0 {
+		t.Fatalf("backup mode = %o, want no group/other access like the 0600 source", fi.Mode().Perm())
+	}
+}

@@ -60,6 +60,9 @@ func readUITokenFile(path string) (*uiTokenPool, uiAPIKeys, error) {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+		if rest, ok := strings.CutPrefix(line, "export "); ok {
+			line = strings.TrimSpace(rest)
+		}
 		key, val, ok := strings.Cut(line, "=")
 		if !ok {
 			continue
@@ -161,7 +164,10 @@ func (p *uiTokenPool) redactLine(line []byte) []byte {
 func applyUIAuthMode(mode, path string) (*uiTokenPool, string, error) {
 	pool, keys, err := readUITokenFile(path)
 	if err != nil {
-		return nil, "", fmt.Errorf("read token file: %w", err)
+		if mode != "login" { // login mode uses no token file
+			return nil, "", fmt.Errorf("read token file: %w", err)
+		}
+		pool, keys = &uiTokenPool{}, uiAPIKeys{}
 	}
 	openAIKey := strings.TrimSpace(keys.openAI)
 	if openAIKey == "" {

@@ -113,13 +113,25 @@ func printHelp(w io.Writer, args []string) error {
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		var exit *cully.AgentExitError
-		if errors.As(err, &exit) {
-			os.Exit(exit.ExitCode())
+		code, show := exitStatus(err)
+		if show {
+			fmt.Fprintln(os.Stderr, err)
 		}
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		os.Exit(code)
 	}
+}
+
+// exitStatus maps a command error to a process exit code and whether to print
+// it. A --help request is a success: the flag package already printed usage.
+func exitStatus(err error) (code int, show bool) {
+	var exit *cully.AgentExitError
+	if errors.As(err, &exit) {
+		return exit.ExitCode(), false
+	}
+	if errors.Is(err, flag.ErrHelp) {
+		return 0, false
+	}
+	return 1, true
 }
 
 // parseRunFlags consumes Cully's own leading flags so they never reach the
@@ -220,6 +232,13 @@ func run(args []string) error {
 			return err
 		}
 		if len(args) == 2 {
+			if strings.HasPrefix(args[1], "-") {
+				if args[1] == "-h" || args[1] == "--help" {
+					fmt.Fprintln(os.Stdout, "usage: cully status [directory]")
+					return flag.ErrHelp
+				}
+				return fmt.Errorf("status: unknown flag %s; usage: cully status [directory]", args[1])
+			}
 			cwd = args[1]
 		}
 		cully.RunStatus(os.Stdout, cwd)
@@ -557,6 +576,11 @@ func parseSetup(args []string) (setupOptions, error) {
 func parseApply(args []string) (n int, yes, dryRun bool, cwd string, err error) {
 	if len(args) == 0 {
 		err = fmt.Errorf("usage: cully apply <n> [--dry-run] [--yes] [--cwd DIR]")
+		return
+	}
+	if args[0] == "-h" || args[0] == "--help" {
+		fmt.Fprintln(os.Stdout, "usage: cully apply <n> [--dry-run] [--yes] [--cwd DIR]")
+		err = flag.ErrHelp
 		return
 	}
 	n, err = strconv.Atoi(args[0])

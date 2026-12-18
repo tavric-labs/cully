@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func hookFixture(t *testing.T) (*uiManager, string) {
@@ -165,5 +166,24 @@ func TestHookIsNeverWrittenThroughASymbolicLink(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(linkDir); len(entries) != 0 {
 		t.Fatalf("something was written behind the .claude link: %v", entries)
+	}
+}
+
+func TestHookCheckTimeoutKillsGrandchildrenAndReturns(t *testing.T) {
+	old := uiHookCheckLimit
+	uiHookCheckLimit = 300 * time.Millisecond
+	defer func() { uiHookCheckLimit = old }()
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "Makefile"), []byte("slow:\n\t@sleep 8\n"), 0o600)
+	start := time.Now()
+	done := make(chan int, 1)
+	go func() { c, _ := hookCheckRun(t, dir, `{"cwd":"DIR"}`, "make slow"); done <- c }()
+	select {
+	case code := <-done:
+		if code != 0 {
+			t.Fatalf("a timed-out check must not block the agent: %d", code)
+		}
+	case <-time.After(4 * time.Second):
+		t.Fatalf("hook-check hung after its time limit (%v): a child kept the output pipe open", time.Since(start))
 	}
 }

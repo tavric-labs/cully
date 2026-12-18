@@ -382,3 +382,29 @@ func TestSubmissionWithImportedPhoto(t *testing.T) {
 		t.Fatalf("imported photo not preserved: %v", err)
 	}
 }
+
+func TestListSkipsUnreadableEntries(t *testing.T) {
+	s := testServer(t)
+	good := strings.Repeat("a", 32)
+	for id, body := range map[string]string{
+		good:                    `{"id":"` + good + `","name":"Ann","quote":"` + strings.Repeat("q", 30) + `","consent":true}`,
+		strings.Repeat("b", 32): `{not json`,
+		strings.Repeat("c", 32): "",
+	} {
+		dir := filepath.Join(s.DataDir, "approved", id)
+		os.MkdirAll(dir, 0700)
+		if body != "" {
+			os.WriteFile(filepath.Join(dir, "testimonial.json"), []byte(body), 0600)
+		}
+	}
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/testimonials.json", nil))
+	if w.Code != 200 {
+		t.Fatalf("status %d: one bad entry must not break the public list", w.Code)
+	}
+	var got []Testimonial
+	json.Unmarshal(w.Body.Bytes(), &got)
+	if len(got) != 1 || got[0].ID != good {
+		t.Fatalf("got %+v", got)
+	}
+}

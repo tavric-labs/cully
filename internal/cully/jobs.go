@@ -976,7 +976,11 @@ func RunJobs(w io.Writer, args []string) error {
 		case strings.HasPrefix(why, "waiting to retry"):
 			next = st.LastEnd.Add(time.Duration(j.RetryMinutes)*time.Minute).Format("2006-01-02 15:04") + " (retry)"
 		case strings.HasPrefix(why, "attempt limit"):
-			next = latestSlot(now, j.After).AddDate(0, 0, 1).Format("2006-01-02 15:04") + " (attempt limit reached)"
+			if k, _ := jobScheduleKind(j); k == jobOnce {
+				next = "attempt limit reached" // a one-shot job never runs again
+			} else {
+				next = jobNext(j, *st, now).Format("2006-01-02 15:04") + " (attempt limit reached)"
+			}
 		case func() bool { k, _ := jobScheduleKind(j); return k == jobInterval || k == jobOnce }():
 			next = jobNext(j, *st, now).Format("2006-01-02 15:04") + " (" + why + ")"
 		default:
@@ -988,6 +992,9 @@ func RunJobs(w io.Writer, args []string) error {
 						slot = slot.AddDate(0, 0, 1)
 					}
 				}
+			}
+			for j.Schedule == jobWeekdays && (slot.Weekday() == time.Saturday || slot.Weekday() == time.Sunday) {
+				slot = slot.AddDate(0, 0, 1)
 			}
 			next = slot.Format("2006-01-02 15:04") + " (" + why + ")"
 		}

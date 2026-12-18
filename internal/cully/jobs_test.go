@@ -568,3 +568,89 @@ func TestMissingProgramIsRecordedNotSilent(t *testing.T) {
 		t.Fatalf("state = %+v, want the failure recorded and not running", st)
 	}
 }
+
+func jobListLine(t *testing.T, name string) string {
+	t.Helper()
+	var out bytes.Buffer
+	if err := RunJobs(&out, []string{"list"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, ln := range strings.Split(out.String(), "\n") {
+		if strings.HasPrefix(ln, name+" ") {
+			return ln
+		}
+	}
+	t.Fatalf("no line for %s in %q", name, out.String())
+	return ""
+}
+
+// The list must not promise a weekday job a Saturday run.
+func TestRunJobsListWeekdaysNextSkipsWeekend(t *testing.T) {
+	home := jobsHome(t)
+	writeJobsFile(t, home, `{"jobs":[{"name":"wk","command":["/bin/true"],"after":"22:30","schedule":"weekdays"}]}`, 0o600)
+	fri := time.Date(2026, 11, 6, 23, 0, 0, 0, time.Local) // a Friday
+	if fri.Weekday() != time.Friday {
+		t.Fatal("test date is not a Friday")
+	}
+	old := jobsNow
+	jobsNow = func() time.Time { return fri }
+	defer func() { jobsNow = old }()
+	if err := updateJobState("wk", func(s *jobState) {
+		s.FirstSeen = fri.AddDate(0, 0, -10)
+		s.LastSuccess = time.Date(2026, 11, 6, 22, 31, 0, 0, time.Local)
+		s.LastEnd = s.LastSuccess
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := jobListLine(t, "wk"); !strings.Contains(got, "2026-11-09 22:30") {
+		t.Fatalf("next run should be Monday 2026-11-09 22:30, got %q", got)
+	}
+}
+
+// A one-shot job that used up its attempts never runs again; the list must not invent a time.
+func TestRunJobsListExhaustedOnceHasNoNextTime(t *testing.T) {
+	home := jobsHome(t)
+	run := time.Date(2026, 11, 2, 10, 0, 0, 0, time.Local).UTC().Format(time.RFC3339)
+	writeJobsFile(t, home, `{"jobs":[{"name":"one","command":["/bin/false"],"schedule":"in 30m","run_at":"`+run+`","max_attempts":1}]}`, 0o600)
+	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.Local)
+	old := jobsNow
+	jobsNow = func() time.Time { return now }
+	defer func() { jobsNow = old }()
+	if err := updateJobState("one", func(s *jobState) {
+		s.FirstSeen = now.Add(-time.Hour)
+		s.Slot, s.Attempts, s.LastExit = "once", 1, 1
+		s.LastEnd = now.Add(-30 * time.Minute)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := jobListLine(t, "one")
+	if strings.Contains(got, "2026-11-03") {
+		t.Fatalf("an exhausted one-shot job has no next run, got %q", got)
+	}
+}
+
+// Two saves at once (two UI requests, or the UI and another process) must both land in jobs.json.
+func TestUISaveJobConcurrentKeepsAll(t *testing.T) {
+	jobsHome(t)
+	const n = 16
+	var wg sync.WaitGroup
+	errs := make(chan error, n)
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			errs <- uiSaveJob(scheduledJob{Name: "j" + strings.Repeat("x", i), Command: []string{"/bin/true"}, After: "01:00"}, false)
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	jobs, err := loadJobs(jobsConfigFile())
+	if err != nil || len(jobs) != n {
+		t.Fatalf("saved %d of %d jobs (err %v): a concurrent save was lost", len(jobs), n, err)
+	}
+}

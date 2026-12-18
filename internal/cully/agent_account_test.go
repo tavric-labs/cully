@@ -133,3 +133,46 @@ func TestRunAccountWarnsOnLooseTokenFile(t *testing.T) {
 	}
 	_ = filepath.Base(path)
 }
+
+func TestRunAccountCorruptRotationStateStillPicksToken(t *testing.T) {
+	accountEnv(t)
+	path := writeTokenFile(t, accountTokens)
+	home, _ := os.UserHomeDir()
+	if err := os.MkdirAll(filepath.Join(home, ".cully"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"-5", "-1", "99"} {
+		if err := os.WriteFile(filepath.Join(home, ".cully", "run-account"), []byte(bad), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		os.Unsetenv("CLAUDE_CODE_OAUTH_TOKEN")
+		var out bytes.Buffer
+		if err := ApplyRunAccount("claude", RunAccount{TokenFile: path}, &out); err != nil {
+			t.Fatalf("state %q: %v", bad, err)
+		}
+		if os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") == "" {
+			t.Fatalf("state %q: empty token exported; output %q", bad, out.String())
+		}
+	}
+}
+
+func TestRunAccountTokenFileAcceptsExportPrefix(t *testing.T) {
+	accountEnv(t)
+	path := writeTokenFile(t, "export CLAUDE_CODE_OAUTH_TOKEN_1=tok-one-aaa\n")
+	var out bytes.Buffer
+	if err := ApplyRunAccount("claude", RunAccount{TokenFile: path}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv("CLAUDE_CODE_OAUTH_TOKEN"); got != "tok-one-aaa" {
+		t.Fatalf("token = %q", got)
+	}
+}
+
+func TestRunAccountLoginModeIgnoresUnreadableTokenFile(t *testing.T) {
+	accountEnv(t)
+	dir := t.TempDir() // a directory where a file is expected
+	var out bytes.Buffer
+	if err := ApplyRunAccount("claude", RunAccount{Mode: "login", TokenFile: dir}, &out); err != nil {
+		t.Fatalf("login mode needs no token file: %v", err)
+	}
+}

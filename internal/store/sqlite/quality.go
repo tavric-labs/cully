@@ -207,7 +207,15 @@ func (s *Store) rewrite(ctx context.Context, tx *sql.Tx, owner string, rowid int
 	if len(v.Embedding) > 0 {
 		return s.storeVector(ctx, tx, owner, rowid, id, v.EmbeddingModel, v.Embedding, hash)
 	}
-	return nil
+	// The text changed and no new vector came with it: the old vector describes words that are gone. Drop it and
+	// its provenance row so the record is listed as unembedded, as a hand edit does.
+	if s.dims(ctx, tx) > 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
+			return err
+		}
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE entry_id=?`, id)
+	return err
 }
 
 // near is an internal candidate with what the merge rule needs.

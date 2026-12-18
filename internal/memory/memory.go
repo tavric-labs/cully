@@ -458,6 +458,7 @@ func (r *Request) Validate() error {
 		if v.EntryType == "task" || v.EntryType == "optimization" {
 			return fmt.Errorf("%w: capture cannot write %s records", ErrInvalid, v.EntryType)
 		}
+		v.Key = strings.TrimSpace(v.Key)
 		if v.Key == "" {
 			return fmt.Errorf("%w: capture requires a key", ErrInvalid)
 		}

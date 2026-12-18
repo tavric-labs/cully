@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -287,17 +288,21 @@ func measureTranscripts(files []transcriptFile, max int, scan func(*TokenWaste, 
 		}
 		w := newTokenWaste()
 		lines, delegations := 0, 0
-		sc := bufio.NewScanner(f)
-		sc.Buffer(make([]byte, 64<<10), 8<<20)
-		for sc.Scan() {
-			if len(strings.TrimSpace(string(sc.Bytes()))) == 0 {
-				continue
+		r := bufio.NewReaderSize(f, 64<<10)
+		readErr := false
+		for {
+			line, err := readLineCapped(r, 8<<20)
+			if len(strings.TrimSpace(string(line))) > 0 {
+				lines++
+				delegations += scan(w, line)
 			}
-			lines++
-			delegations += scan(w, sc.Bytes())
+			if err != nil {
+				readErr = err != io.EOF
+				break
+			}
 		}
 		f.Close()
-		if sc.Err() != nil || lines < 20 {
+		if readErr || lines < 20 {
 			continue
 		}
 		ev.Sessions++
@@ -366,4 +371,27 @@ func detectTranscriptAgent(project, root string) string {
 		}
 	}
 	return best
+}
+
+// readLineCapped returns the next line without its newline. A line longer than
+// max is skipped (returned as nil) so one huge record cannot discard a session.
+func readLineCapped(r *bufio.Reader, max int) ([]byte, error) {
+	var line []byte
+	tooLong := false
+	for {
+		chunk, err := r.ReadSlice('\n')
+		if !tooLong {
+			line = append(line, chunk...)
+			if len(line) > max {
+				tooLong, line = true, nil
+			}
+		}
+		if err == bufio.ErrBufferFull {
+			continue
+		}
+		if tooLong {
+			return nil, err
+		}
+		return []byte(strings.TrimRight(string(line), "\r\n")), err
+	}
 }

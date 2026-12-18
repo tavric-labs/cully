@@ -190,6 +190,9 @@ func installClaude() error {
 	if err != nil {
 		return err
 	}
+	if m == nil { // a settings file holding just "null"
+		m = map[string]any{}
+	}
 	if err := backup(settingsPath); err != nil {
 		return err
 	}
@@ -500,9 +503,15 @@ func backup(path string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return nil
 	}
-	if err := os.WriteFile(dst, b, 0o644); err != nil {
+	// Settings can hold secrets in env; the copy must be no more readable than the original.
+	mode := os.FileMode(0o600)
+	if fi, err := os.Stat(path); err == nil {
+		mode = fi.Mode().Perm()
+	}
+	if err := os.WriteFile(dst, b, mode); err != nil {
 		return err
 	}
+	_ = os.Chmod(dst, mode)
 	fmt.Printf("Backed up settings.json -> %s\n", dst)
 	return nil
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -69,10 +70,14 @@ func uiCopyInput(e memory.Entry) (in memory.CaptureInput, legacy bool) {
 	if key == "" {
 		key, legacy = uiCopyLegacyKey(e), true
 	}
+	status := "active"
+	if slices.Contains(memory.Statuses, e.Status) {
+		status = e.Status // a closed or superseded record must not come back as active
+	}
 	in = memory.CaptureInput{Project: e.Project, LogInput: memory.LogInput{
 		Summary: e.Summary, Assistant: e.Assistant, SessionRef: e.SessionRef, AgentSessionID: e.AgentSessionID, EntryType: e.EntryType,
 		Approach: e.Approach, Outcome: e.Outcome, Issue: e.Issue, Learning: e.Learning, NextSteps: e.NextSteps,
-		OccurredAt: e.OccurredAt.UTC().Format(time.RFC3339), Key: key, Kind: e.Kind, Area: e.Area, Status: "active", Refs: e.Refs}}
+		OccurredAt: e.OccurredAt.UTC().Format(time.RFC3339), Key: key, Kind: e.Kind, Area: e.Area, Status: status, Refs: e.Refs}}
 	if in.Assistant == "" || !assistantOK(strings.SplitN(strings.ToLower(in.Assistant), "-", 2)[0]) {
 		in.Assistant = "other"
 	}

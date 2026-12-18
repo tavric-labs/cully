@@ -57,3 +57,32 @@ func TestProxyForwardsEveryToolAndTheToken(t *testing.T) {
 		t.Fatalf("upstream saw Authorization %q", auth)
 	}
 }
+
+// A redirect from the upstream must not carry the sign-in token to another host: the token is added by the
+// round tripper on every hop, so the client must refuse to follow redirects.
+func TestUpstreamClientsDoNotForwardTokenOnRedirect(t *testing.T) {
+	var leaked string
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		leaked = r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer other.Close()
+	redir := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/mcp", http.StatusTemporaryRedirect)
+	}))
+	defer redir.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if _, _, err := NewProxy(ctx, redir.URL+"/mcp", "secret-code", "test"); err == nil {
+		t.Fatal("NewProxy followed a redirect")
+	}
+	if leaked != "" {
+		t.Fatalf("proxy sent the token to the redirect target: %q", leaked)
+	}
+	if _, _, err := RemoteCaller(ctx, redir.URL+"/mcp", "secret-code", "test"); err == nil {
+		t.Fatal("RemoteCaller followed a redirect")
+	}
+	if leaked != "" {
+		t.Fatalf("remote caller sent the token to the redirect target: %q", leaked)
+	}
+}
