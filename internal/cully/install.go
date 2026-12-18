@@ -190,6 +190,9 @@ func installClaude() error {
 	if err != nil {
 		return err
 	}
+	if m == nil { // a settings file holding just "null"
+		m = map[string]any{}
+	}
 	if err := backup(settingsPath); err != nil {
 		return err
 	}
