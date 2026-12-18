@@ -74,7 +74,7 @@ Usage:
   cully task [NAME]                       Show or set the session task (--clear removes it)
   cully workspace --mcp-url URL --input FILE
                                          Team tasks, handoffs, review and shared lessons (OAuth)
-  cully run [--sidebar] [--ui] AGENT [ARGS...]
+  cully run [--sidebar] [--ui] [--mode subscription|api|login] [--token-file FILE] [--account N] AGENT [ARGS...]
                                          Run any coding agent in the Cully terminal; --ui also prints a browser UI link
   cully claude|codex|cursor [--ui] [ARGS...]
                                          Shortcuts for cully run claude, codex and cursor-agent
@@ -126,18 +126,50 @@ func main() {
 // agent binary. Only --sidebar and --ui are Cully's; everything from the agent
 // name on passes through untouched.
 func parseRunFlags(args []string) (sidebar, ui bool, rest []string) {
+	o, rest, _ := parseRunOptions(args)
+	return o.sidebar, o.ui, rest
+}
+
+type runOptions struct {
+	sidebar, ui bool
+	account     cully.RunAccount
+}
+
+// parseRunOptions is parseRunFlags plus the Claude account flags --mode,
+// --token-file and --account, each also as --flag=value.
+func parseRunOptions(args []string) (o runOptions, rest []string, err error) {
 	for len(args) > 0 {
-		switch args[0] {
+		name, value, hasValue := strings.Cut(args[0], "=")
+		switch name {
 		case "--sidebar":
-			sidebar = true
+			o.sidebar = true
 		case "--ui":
-			ui = true
+			o.ui = true
+		case "--mode", "--token-file", "--account":
+			if !hasValue {
+				if len(args) < 2 {
+					return o, args, fmt.Errorf("%s needs a value", name)
+				}
+				value, args = args[1], args[1:]
+			}
+			switch name {
+			case "--mode":
+				o.account.Mode = value
+			case "--token-file":
+				o.account.TokenFile = value
+			default:
+				n, convErr := strconv.Atoi(value)
+				if convErr != nil || n < 1 {
+					return o, args, fmt.Errorf("--account needs a number from 1")
+				}
+				o.account.Account = n
+			}
 		default:
-			return sidebar, ui, args
+			return o, args, nil
 		}
 		args = args[1:]
 	}
-	return sidebar, ui, args
+	return o, args, nil
 }
 
 func run(args []string) error {
@@ -216,16 +248,28 @@ func run(args []string) error {
 	case "savings":
 		return cully.RunSavings(os.Stdout, args[1:])
 	case "run":
-		sidebar, ui, rest := parseRunFlags(args[1:])
-		if len(rest) < 1 {
-			return fmt.Errorf("usage: cully run [--sidebar] [--ui] AGENT [ARGS...]")
+		o, rest, err := parseRunOptions(args[1:])
+		if err != nil {
+			return err
 		}
-		cully.MaybeAnnounceUI(ui, rest[0], rest[1:], os.Stdin, os.Stdout)
-		return cully.RunAgentOptions(rest[0], rest[1:], os.Stdin, os.Stdout, os.Stderr, sidebar)
+		if len(rest) < 1 {
+			return fmt.Errorf("usage: cully run [--sidebar] [--ui] [--mode subscription|api|login] [--token-file FILE] [--account N] AGENT [ARGS...]")
+		}
+		if err := cully.ApplyRunAccount(rest[0], o.account, os.Stderr); err != nil {
+			return err
+		}
+		cully.MaybeAnnounceUI(o.ui, rest[0], rest[1:], os.Stdin, os.Stdout)
+		return cully.RunAgentOptions(rest[0], rest[1:], os.Stdin, os.Stdout, os.Stderr, o.sidebar)
 	case "claude", "codex", "cursor":
-		sidebar, ui, rest := parseRunFlags(args[1:])
-		cully.MaybeAnnounceUI(ui, args[0], rest, os.Stdin, os.Stdout)
-		return cully.RunAgentOptions(args[0], rest, os.Stdin, os.Stdout, os.Stderr, sidebar)
+		o, rest, err := parseRunOptions(args[1:])
+		if err != nil {
+			return err
+		}
+		if err := cully.ApplyRunAccount(args[0], o.account, os.Stderr); err != nil {
+			return err
+		}
+		cully.MaybeAnnounceUI(o.ui, args[0], rest, os.Stdin, os.Stdout)
+		return cully.RunAgentOptions(args[0], rest, os.Stdin, os.Stdout, os.Stderr, o.sidebar)
 	case "ui", "start":
 		if len(args) > 1 && args[1] == "stack" {
 			return runUIStack(args[2:])
