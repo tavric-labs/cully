@@ -117,3 +117,21 @@ func TestParseRunFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestParseRunOptionsAccountFlags(t *testing.T) {
+	o, rest, err := parseRunOptions([]string{"--mode", "subscription", "--token-file=/x/tokens.env", "--account", "2", "--ui", "claude", "--account", "9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.account.Mode != "subscription" || o.account.TokenFile != "/x/tokens.env" || o.account.Account != 2 || !o.ui || o.sidebar {
+		t.Fatalf("options = %+v", o)
+	}
+	if len(rest) != 3 || rest[0] != "claude" || rest[1] != "--account" || rest[2] != "9" {
+		t.Fatalf("flags after the agent name must pass through: %v", rest)
+	}
+	for _, bad := range [][]string{{"--account"}, {"--account", "x", "claude"}, {"--account=0", "claude"}, {"--mode"}} {
+		if _, _, err := parseRunOptions(bad); err == nil {
+			t.Fatalf("accepted %v", bad)
+		}
+	}
+}
