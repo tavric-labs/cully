@@ -399,6 +399,7 @@
     if (p[0] === 'tasks') return { name: 'tasks' }; // old address: routeNow sends it to #/ in List view
     if (p[0] === 'sessions') {
       if (p[1] === 'analysis' || p[1] === 'evals') return { name: 'sessions', kind: p[1] };
+      if (p[1] === 'live' && !p[2]) return { redirect: '#/sessions' }; // the live page needs a pid; a bare address has nothing to load
       if (p[1] === 'live' && p[2]) return { name: 'session-live', id: p[2] };
       if (p[1]) return { name: 'session', id: p[1] };
       return { name: 'sessions' };

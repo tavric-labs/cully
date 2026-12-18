@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Browser UI: the Preferences page now has its own tab title instead of "Setup · Cully", and a bare `#/sessions/live` address goes to the Sessions list instead of calling a missing API. `docs/setup.md` now gives the real local memory path (`~/.claude/cully-logs/memory.db`, or `CULLY_STATE_DIR`) and says `uninstall --purge-data` leaves `cully.db`.
 - `cully eval advisor --max` with a value below 1 no longer crashes the replay with a slice panic. `cully eval` now rejects `--days` or `--max` below 1 and a negative `--live` with a clear message.
 - Fix the advisor daemon. It rewrote every recent session snapshot every 3 seconds, which refreshed the file time, so an ended session never aged out and was rewritten for good; it now writes only when a rate changed. `cully _internal daemon` stop no longer deletes the pid file and reports success while the daemon is still running after SIGTERM; it returns an error instead.
 - Fix two task bugs. Closing a task that had been continued no longer reopens it when its last run finishes stopping, and the first checkpoint in a folder with no commits (every non-git folder) now lists its files against the real empty tree instead of showing no changes.
