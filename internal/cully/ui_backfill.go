@@ -313,7 +313,7 @@ func (m *uiManager) backfillRun(rt *uiBackfillRT, capTokens int, stop <-chan str
 	end := func(status, msg string) {
 		rt.update(func(s *uiBackfillState) {
 			s.Status, s.Message, s.Finished, s.Current = status, msg, time.Now().UTC(), ""
-			s.Left = max(s.Total-s.Done-s.Unchanged-s.Skipped, 0)
+			s.Left = max(s.Total-s.Done, 0) // Unchanged and Skipped were never part of Total
 			if status == uiBfDone {
 				s.Left = 0
 			}
