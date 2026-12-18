@@ -54,6 +54,9 @@ func uiAnalysisCounts() (analysed, pending, total int) {
 
 // uiAnalysisRunningLine is what a second request to analyse says while analysis is already going.
 func uiAnalysisRunningLine(analysed, pending, total int) string {
+	if total == 0 {
+		return "Session analysis is on. There are no sessions to analyse yet."
+	}
 	if pending == 0 {
 		return fmt.Sprintf("Session analysis is up to date: all %d sessions are analysed. Nothing to redo.", total)
 	}
