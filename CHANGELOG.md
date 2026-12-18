@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Browser UI composer: pressing Enter while the `@` file list is still loading no longer sends a half-typed mention from the in-task box, deleting a template or clearing recent prompts now offers Undo, and the composer help lists the key that actually sends in each box.
 - Fix shared transcripts and task call text leaking secrets. They now redact `client_secret` and other compound key names, Cookie and Set-Cookie values, npm `_authToken`, Stripe `sk_live_` keys, `curl -u user:pass`, Slack webhook URLs, short passwords and whole quoted passphrases. The transcript and call-parameter redactors now share one rule set.
 - Fix setup and uninstall edge cases. `cully uninstall claude|codex|cursor|all` now also removes the Cully MCP entry it created (foreign entries stay). Setup checks every agent file and the existing MCP entry before writing, so a conflicting entry or an invalid Codex `config.toml` leaves nothing half-installed and no longer prints "Installed". `setup --answers` with a bad file fails before changing anything, settings backups are only made when `settings.json` changes, `setup --local` with no coding agent installed no longer creates `~/.claude` or `~/.claude.json`, and `cully ui --repo` rejects a folder that does not exist.
 - Opening a corrupt memory database now says it is corrupt and suggests restoring a backup, instead of "invalid _pragma". Memory text containing NUL bytes or invalid UTF-8 is rejected with a clear error on every transport, and the private data API answers an oversized request body with 413 instead of 400.

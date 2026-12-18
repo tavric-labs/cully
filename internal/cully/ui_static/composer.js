@@ -17,7 +17,8 @@
     { id: 'b-review', name: 'Review my changes', text: 'Review my uncommitted changes. Point out bugs, missing tests, risky edits and anything unclear, most important first. Do not change any files.' },
     { id: 'b-root', name: 'Find the root cause of this error', text: 'Find the root cause of this error, not just the symptom, and explain it before you change anything:\n\n{{error}}' },
   ];
-  const HELP_KEYS = [['@', 'mention a file or folder'], ['/', 'commands'], ['Up / Down', 'earlier prompts, in an empty box'], ['Ctrl+Enter', 'start the task'], ['Esc', 'close a menu']];
+  const HELP_KEYS = [['@', 'mention a file or folder'], ['/', 'commands'], ['Up / Down', 'earlier prompts, in an empty box'], ['Esc', 'close a menu']];
+  const SEND_KEYS = { home: ['Ctrl+Enter', 'start the task'], task: ['Enter', 'send the message (Shift+Enter for a new line)'] };
 
   // ---------- small helpers ----------
   const store = {
@@ -207,9 +208,9 @@
         try {
           const r = await kit().api('/api/files?repo=' + encodeURIComponent(repo) + '&q=' + encodeURIComponent(q), { signal: fetchCtl.signal });
           if (!c.menu || c.menu.type !== 'file' || c.menu.q !== q) return;
-          c.menu.items = (from === 0 && c.kind === 'task' ? await agentItems(q) : []).concat(r.files || []); c.menu.i = 0; c.menu.msg = q ? 'No file or folder matches "' + q + '"' : 'This project has no files yet';
+          c.menu.items = (from === 0 && c.kind === 'task' ? await agentItems(q) : []).concat(r.files || []); c.menu.i = 0; c.menu.loading = false; c.menu.msg = q ? 'No file or folder matches "' + q + '"' : 'This project has no files yet';
           drawMenu(); say(c.menu.items.length ? c.menu.items.length + ' matches. Use the arrow keys.' : 'No matches');
-        } catch (e) { if (e && e.name === 'AbortError') return; if (c.menu) { c.menu.items = []; c.menu.msg = 'Could not list files: ' + (e.message || 'error'); drawMenu(); } }
+        } catch (e) { if (e && e.name === 'AbortError') return; if (c.menu) { c.menu.items = []; c.menu.loading = false; c.menu.msg = 'Could not list files: ' + (e.message || 'error'); drawMenu(); } }
       }, 70);
     };
     const detect = (force) => { force = force === true;
@@ -230,7 +231,7 @@
       if (mm) {
         const q = mm[2]; const from = caret - q.length - 1;
         const same = c.menu && c.menu.type === 'file';
-        c.menu = { type: 'file', items: same ? c.menu.items : [], i: 0, q, from, to: caret, msg: 'Looking for files' };
+        c.menu = { type: 'file', items: same ? c.menu.items : [], i: 0, q, from, to: caret, msg: 'Looking for files', loading: true };
         drawMenu(); loadFiles(q, from, caret); return;
       }
       if (c.menu) closeMenu(true);
@@ -297,7 +298,7 @@
         if (t.builtin) return h('li', { class: 'cx-li' }, use, h('span', { class: 'cx-tag' }, 'Built in'));
         return h('li', { class: 'cx-li' }, use,
           h('button', { type: 'button', class: 'cx-link', 'aria-label': 'Rename ' + t.name, onclick: () => rename(t) }, 'Rename'),
-          h('button', { type: 'button', class: 'cx-link danger', 'aria-label': 'Delete ' + t.name, onclick: () => { store.set(KEY_TPL, templates().filter((x) => x.id !== t.id)); drawTemplates(); say('Deleted ' + t.name); } }, 'Delete'));
+          h('button', { type: 'button', class: 'cx-link danger', 'aria-label': 'Delete ' + t.name, onclick: () => { const before = templates(); store.set(KEY_TPL, before.filter((x) => x.id !== t.id)); drawTemplates(); say('Deleted ' + t.name); kit().toastAction('Deleted template "' + t.name + '".', 'Undo', () => { store.set(KEY_TPL, before); if (c.panelKind === 'templates') drawTemplates(); }); } }, 'Delete'));
       });
       const canSave = !!ta.value.trim();
       pop.replaceChildren(panelHead('Templates'), h('ul', { class: 'cx-ul' }, ...items),
@@ -325,11 +326,11 @@
       const rows = l.map((t) => h('li', { class: 'cx-li' }, h('button', { type: 'button', class: 'cx-use', title: t, onclick: () => { closePanel(false); insertText(t); } }, h('span', { class: 'cx-recent' }, t.replace(/\s+/g, ' ').slice(0, 140)), h('span', { class: 'cx-opt-p' }, lineCount(t) > 1 ? lineCount(t) + ' lines' : ''))));
       pop.replaceChildren(panelHead('Recent prompts'), l.length ? h('ul', { class: 'cx-ul' }, ...rows) : h('p', { class: 'cx-empty' }, 'Nothing yet. Prompts you send for this project are kept here, in this browser.'),
         h('div', { class: 'cx-row' }, h('button', { type: 'button', class: 'btn ghost small', disabled: !l.length, onclick: () => saveAs(drawRecent, l[0]) }, 'Save the latest as a template'),
-          h('button', { type: 'button', class: 'btn ghost small', disabled: !l.length, onclick: () => { store.set(histKey(), []); drawRecent(); } }, 'Clear history')));
+          h('button', { type: 'button', class: 'btn ghost small', disabled: !l.length, onclick: () => { const before = history(); store.set(histKey(), []); drawRecent(); kit().toastAction('Cleared recent prompts.', 'Undo', () => { store.set(histKey(), before); if (c.panelKind === 'recent') drawRecent(); }); } }, 'Clear history')));
       place();
     };
     const drawHelp = () => {
-      pop.replaceChildren(panelHead('Composer help'), h('ul', { class: 'cx-ul' }, ...HELP_KEYS.map(([k, v]) => h('li', { class: 'cx-li' }, h('kbd', {}, k), h('span', {}, v)))),
+      pop.replaceChildren(panelHead('Composer help'), h('ul', { class: 'cx-ul' }, ...[...HELP_KEYS.slice(0, 3), SEND_KEYS[c.kind] || SEND_KEYS.home, HELP_KEYS[3]].map(([k, v]) => h('li', { class: 'cx-li' }, h('kbd', {}, k), h('span', {}, v)))),
         h('p', { class: 'cx-empty' }, 'Type / for commands: ' + commandList(c).map((x) => '/' + x.id).join(', ') + '.'), h('p', { class: 'cx-empty' }, 'Mentions are written into the prompt as plain @path text, so every agent reads them the same way.'));
       place();
     };
@@ -369,6 +370,8 @@
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); m.i = (m.i + (e.key === 'ArrowDown' ? 1 : m.items.length - 1)) % m.items.length; drawMenu(); return; }
         if (e.key === 'Enter' || e.key === 'Tab') { if (e.shiftKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopPropagation(); accept(); return; }
       }
+      // while the file list is still loading, Enter must not send a half-typed @mention
+      if (m && m.loading && !m.items.length && (e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); say('Still looking for files'); return; }
       if (m && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(false); return; }
       if (e.key === 'Escape' && c.panelKind) { closePanel(); return; }
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
