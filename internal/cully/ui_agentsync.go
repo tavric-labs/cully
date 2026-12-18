@@ -135,7 +135,8 @@ var uiCullyMCPConnected = func(m *uiManager) bool {
 func uiAgentSaveArgs(id uiIdentity) (string, error) {
 	def := id
 	def.Memory, def.Runs, def.Synced, def.SyncedAt = "", nil, false, time.Time{}
-	def.Folder = "" // a path on this machine means nothing on another one
+	def.Lifecycle = "" // worked out when listed, so it must not make two copies of one agent differ
+	def.Folder = ""    // a path on this machine means nothing on another one
 	d, err := json.Marshal(def)
 	if err != nil {
 		return "", err
@@ -168,7 +169,11 @@ func (m *uiManager) syncAgents() int {
 		}
 		uiIdentityMu.Lock()
 		for _, y := range m.loadIdentitiesLocked() {
-			if y.ID == x.ID && y.Memory == x.Memory && y.Name == x.Name && y.Role == x.Role && y.Instructions == x.Instructions {
+			// Marked saved only if nothing that was sent has changed since, whatever the setting.
+			if y.ID != x.ID {
+				continue
+			}
+			if now, err := uiAgentSaveArgs(*y); err == nil && now == args {
 				y.Synced, y.SyncedAt = true, time.Now().UTC()
 			}
 		}
