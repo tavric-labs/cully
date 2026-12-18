@@ -93,12 +93,10 @@
   function mount() {
     if (get(K.dismissed) === '1') return;
     const home = document.querySelector('#stage .home');
-    if (!home || home.querySelector('.ob-card') || !location.hash.match(/^#?\/?$/)) return;
+    if (!home || home.querySelector('.ob-card') || !/^#?\/new$/.test(location.hash)) return;
     // under the composer, so the box you came to use stays the first thing on the page
-    const before = home.querySelector(':scope > #fleet');
-    if (!before) return;
     card = h('section', { class: 'ob-card', 'aria-labelledby': 'ob-h' });
-    before.before(card);
+    home.append(card);
     if (state) draw();
     load().then(draw);
   }
