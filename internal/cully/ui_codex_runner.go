@@ -260,6 +260,7 @@ func (r *uiCodexRunner) startTurn(text string) error {
 			r.active = false
 			r.mu.Unlock()
 			r.a.applyParsed(uiParsed{Events: []uiEvent{{Kind: "error", Text: "Codex refused the turn: " + m.Error.Message}, {Kind: "result", Text: "The turn did not start.", Failed: true}}, TurnDone: true})
+			r.sendQueued()
 			return
 		}
 		if t, ok := m.Result["turn"].(map[string]any); ok {
@@ -405,10 +406,6 @@ func (r *uiCodexRunner) turnDone(t map[string]any) {
 	usage := uiTokensSub(r.lastTotal, r.turnBase)
 	final := r.lastFinal
 	r.lastFinal = ""
-	var next string
-	if len(r.queue) > 0 {
-		next, r.queue = r.queue[0], r.queue[1:]
-	}
 	r.mu.Unlock()
 	status := uiCodexStr(t, "status")
 	p := uiParsed{TurnDone: true, Final: final}
@@ -428,6 +425,18 @@ func (r *uiCodexRunner) turnDone(t map[string]any) {
 	}
 	p.Events = append(p.Events, uiEvent{Kind: "result", Text: clipUIText(text), Failed: failed})
 	r.a.applyParsed(p)
+	r.sendQueued()
+}
+
+// sendQueued starts the oldest message that waited for a turn to end. A turn that ends without
+// turn/completed (Codex refused it) must call this too, or the queued messages would never go out.
+func (r *uiCodexRunner) sendQueued() {
+	r.mu.Lock()
+	var next string
+	if len(r.queue) > 0 && !r.active {
+		next, r.queue = r.queue[0], r.queue[1:]
+	}
+	r.mu.Unlock()
 	if next != "" {
 		if err := r.startTurn(next); err != nil {
 			r.a.add(uiEvent{Kind: "error", Text: "could not send the next message: " + err.Error()})

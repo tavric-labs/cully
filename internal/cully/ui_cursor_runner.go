@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -472,11 +473,14 @@ func uiCursorDenyRules(worktree string, deny []string) (note string, ok bool) {
 		return "", true
 	}
 	p := filepath.Join(worktree, ".cursor", "cli.json")
-	if _, err := os.Stat(p); err == nil {
-		return "The project has its own .cursor/cli.json, so your block list could not be added to it.", false
-	}
 	b, _ := json.MarshalIndent(map[string]any{"version": 1, "permissions": map[string]any{"allow": []string{}, "deny": rules}}, "", "  ")
-	if os.MkdirAll(filepath.Dir(p), 0o755) != nil || os.WriteFile(p, b, 0o644) != nil {
+	if have, err := os.ReadFile(p); err == nil {
+		if !bytes.Equal(have, b) { // a file Cully wrote earlier for the same list is fine; any other is the project's own
+			return "The project has its own .cursor/cli.json, so your block list could not be added to it.", false
+		}
+	} else if !os.IsNotExist(err) {
+		return "The project has its own .cursor/cli.json, so your block list could not be added to it.", false
+	} else if os.MkdirAll(filepath.Dir(p), 0o755) != nil || os.WriteFile(p, b, 0o644) != nil {
 		return "Your block list could not be written for Cursor.", false
 	}
 	if out, err := exec.Command("git", "-C", worktree, "rev-parse", "--git-path", "info/exclude").Output(); err == nil {
@@ -484,9 +488,11 @@ func uiCursorDenyRules(worktree string, deny []string) (note string, ok bool) {
 		if !filepath.IsAbs(ex) {
 			ex = filepath.Join(worktree, ex)
 		}
-		if f, err := os.OpenFile(ex, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644); err == nil {
-			_, _ = f.WriteString("\n.cursor/cli.json\n")
-			_ = f.Close()
+		if cur, _ := os.ReadFile(ex); !strings.Contains("\n"+string(cur), "\n.cursor/cli.json\n") {
+			if f, err := os.OpenFile(ex, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644); err == nil {
+				_, _ = f.WriteString("\n.cursor/cli.json\n")
+				_ = f.Close()
+			}
 		}
 	}
 	return fmt.Sprintf("%d block rules were written to .cursor/cli.json for Cursor to apply.", len(rules)), true
