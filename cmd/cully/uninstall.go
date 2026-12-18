@@ -20,7 +20,16 @@ func runUninstall(args []string) error {
 				return fmt.Errorf("usage: cully uninstall [--purge-data] or cully uninstall [claude|codex|cursor|all]")
 			}
 		}
-		return cully.Uninstall(args...)
+		if err := cully.Uninstall(args...); err != nil {
+			return err
+		}
+		agents := args
+		for _, a := range args {
+			if strings.EqualFold(strings.TrimSpace(a), "all") {
+				agents = []string{"claude", "codex", "cursor"}
+			}
+		}
+		return removeMatchingMCP(agents)
 	}
 	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
 	purgeData := fs.Bool("purge-data", false, "delete local Docker volumes, memory, and self-hosted configuration")
@@ -39,21 +48,8 @@ func runUninstall(args []string) error {
 	if err := cully.Uninstall("all"); err != nil {
 		return err
 	}
-	base, err := selfHostedBase()
-	if err != nil {
+	if err := removeMatchingMCP([]string{"claude", "codex", "cursor"}); err != nil {
 		return err
-	}
-	endpoints, err := selfHostedEndpoints(base)
-	if err != nil {
-		return err
-	}
-	if exe, err := os.Executable(); err == nil { // the stdio entry that `setup --local` registered
-		endpoints = append(endpoints, cully.StdioEndpoint(exe))
-	}
-	for _, agent := range []string{"claude", "codex", "cursor"} {
-		if err := cully.RemoveMCPIfMatching(agent, endpoints); err != nil {
-			return err
-		}
 	}
 	if *purgeData {
 		if err := purgeSelfHostedData(); err != nil {
@@ -76,6 +72,27 @@ func runUninstall(args []string) error {
 		fmt.Println("Removed the installed Cully CLI binary.")
 	} else {
 		fmt.Println("The Cully CLI binary was not in a standard installer location; remove it manually if no longer needed.")
+	}
+	return nil
+}
+
+// removeMatchingMCP removes each agent's cully MCP entry only when it is one this install created.
+func removeMatchingMCP(agents []string) error {
+	base, err := selfHostedBase()
+	if err != nil {
+		return err
+	}
+	endpoints, err := selfHostedEndpoints(base)
+	if err != nil {
+		return err
+	}
+	if exe, err := os.Executable(); err == nil { // the stdio entry that `setup --local` registered
+		endpoints = append(endpoints, cully.StdioEndpoint(exe))
+	}
+	for _, agent := range agents {
+		if err := cully.RemoveMCPIfMatching(strings.ToLower(strings.TrimSpace(agent)), endpoints); err != nil {
+			return err
+		}
 	}
 	return nil
 }

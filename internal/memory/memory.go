@@ -268,6 +268,9 @@ func text(v *string, required bool) error {
 		return nil
 	}
 	*v = strings.TrimSpace(*v)
+	if !utf8.ValidString(*v) || strings.ContainsRune(*v, 0) {
+		return fmt.Errorf("%w: text must be valid UTF-8 without NUL bytes", ErrInvalid)
+	}
 	if required && *v == "" {
 		return fmt.Errorf("%w: summary is required", ErrInvalid)
 	}

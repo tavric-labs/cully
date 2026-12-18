@@ -41,11 +41,21 @@ func Handler(service memory.Service, token string, ready func(context.Context) e
 		d.DisallowUnknownFields()
 		var in Envelope
 		if err := d.Decode(&in); err != nil {
+			var tooBig *http.MaxBytesError
+			if errors.As(err, &tooBig) {
+				write(w, 413, map[string]string{"error": "request too large"})
+				return
+			}
 			write(w, 400, map[string]string{"error": "invalid request"})
 			return
 		}
 		var extra any
-		if d.Decode(&extra) != io.EOF {
+		if err := d.Decode(&extra); err != io.EOF {
+			var tooBig *http.MaxBytesError
+			if errors.As(err, &tooBig) {
+				write(w, 413, map[string]string{"error": "request too large"})
+				return
+			}
 			write(w, 400, map[string]string{"error": "invalid request"})
 			return
 		}

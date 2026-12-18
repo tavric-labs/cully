@@ -57,6 +57,9 @@ func Open(path string) (*Store, error) {
 	s := &Store{db: db}
 	if err := migrate(context.Background(), db); err != nil {
 		db.Close()
+		if msg := err.Error(); strings.Contains(msg, "not a database") || strings.Contains(msg, "malformed") || strings.Contains(msg, "SQLITE_CORRUPT") {
+			return nil, fmt.Errorf("sqlite store: the database file %s is corrupt or not a SQLite database; restore it from a backup or move it aside to start a new one", path)
+		}
 		return nil, fmt.Errorf("sqlite store: %w", err)
 	}
 	if err := s.checkVec(); err != nil {

@@ -166,3 +166,17 @@ func TestStatusRejectsFlagsAsDirectory(t *testing.T) {
 		t.Fatalf("status --bogus = %v; want an unknown-flag error", err)
 	}
 }
+
+func TestSetupWithABadAnswersFileFailsBeforeWritingIntegrations(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	t.Setenv("CULLY_STATE_DIR", filepath.Join(home, "state"))
+	err := runSetup([]string{"--local", "--agent", "claude", "--answers", filepath.Join(home, "missing.json")})
+	if err == nil {
+		t.Fatal("a missing answers file was accepted")
+	}
+	if _, statErr := os.Stat(filepath.Join(home, ".claude")); statErr == nil {
+		t.Fatal("integrations were written before the answers file was checked")
+	}
+}

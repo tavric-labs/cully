@@ -155,3 +155,13 @@ func TestCaptureRejectsWhitespaceOnlyKey(t *testing.T) {
 		t.Fatalf("whitespace key accepted, key now %q", r.Capture.Key)
 	}
 }
+
+func TestTextRejectsNULAndInvalidUTF8(t *testing.T) {
+	for _, s := range []string{"a\x00b", "bad \xff\xfe bytes"} {
+		r := Request{Operation: "log", Log: &LogInput{Summary: s, EntryType: "work", Assistant: "claude"}}
+		err := r.Validate()
+		if err == nil || !errors.Is(err, ErrInvalid) {
+			t.Fatalf("summary %q accepted or wrong error: %v", s, err)
+		}
+	}
+}

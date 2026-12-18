@@ -23,7 +23,7 @@ func TestParseUIFlagsRejectsBadInput(t *testing.T) {
 }
 
 func TestParseUIFlagsDefaultsAndRepeatedRepo(t *testing.T) {
-	o, err := parseUIFlags([]string{"--repo", "/a", "--repo", "/b", "--max-agents", "2"})
+	o, err := parseUIFlags([]string{"--repo", t.TempDir(), "--repo", t.TempDir(), "--max-agents", "2"})
 	if err != nil {
 		t.Fatal(err)
 	}

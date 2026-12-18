@@ -228,18 +228,28 @@ func (w *wizard) rules() (skipped bool, err error) {
 	return false, nil
 }
 
+// ValidateAnswersFile checks an --answers file so setup can fail before changing anything.
+func ValidateAnswersFile(path string) error {
+	_, err := readAnswersFile(path)
+	return err
+}
+
+func readAnswersFile(path string) (map[string]*string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read answers: %w", err)
+	}
+	var raw map[string]*string
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil, fmt.Errorf("the answers file must be a JSON object of question id to answer or null: %w", err)
+	}
+	return raw, nil
+}
+
 // collect asks each question, or reads the answers file.
 func (w *wizard) collect() (map[string]*string, error) {
 	if w.o.AnswersFile != "" {
-		b, err := os.ReadFile(w.o.AnswersFile)
-		if err != nil {
-			return nil, fmt.Errorf("read answers: %w", err)
-		}
-		var raw map[string]*string
-		if err := json.Unmarshal(b, &raw); err != nil {
-			return nil, fmt.Errorf("the answers file must be a JSON object of question id to answer or null: %w", err)
-		}
-		return raw, nil
+		return readAnswersFile(w.o.AnswersFile)
 	}
 	w.say("  For each question press Enter to accept the suggestion in brackets, type your own answer,")
 	w.say("  type s to skip it, or q to stop asking.")

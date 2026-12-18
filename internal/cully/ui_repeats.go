@@ -32,7 +32,7 @@ const (
 	uiAgentCheckNew   = 5 // named sessions that must have appeared since the last check
 )
 
-var uiStopWords = map[string]bool{"the": true, "a": true, "an": true, "and": true, "or": true, "to": true, "of": true, "in": true, "on": true, "for": true, "with": true, "is": true, "it": true, "this": true, "that": true, "from": true, "by": true, "as": true, "at": true, "be": true, "are": true, "my": true, "me": true, "our": true, "we": true, "you": true, "your": true, "run": false}
+var uiStopWords = map[string]bool{"the": true, "a": true, "an": true, "and": true, "or": true, "to": true, "of": true, "in": true, "on": true, "for": true, "with": true, "is": true, "it": true, "this": true, "that": true, "from": true, "by": true, "as": true, "at": true, "be": true, "are": true, "my": true, "me": true, "our": true, "we": true, "you": true, "your": true}
 
 func uiGoalWords(task string) map[string]bool {
 	out := map[string]bool{}
@@ -57,6 +57,9 @@ func uiSimilar(a, b map[string]bool) bool {
 	small := len(a)
 	if len(b) < small {
 		small = len(b)
+	}
+	if both < 2 { // one shared word (or a one-word goal) is a coincidence, not repeated work
+		return false
 	}
 	return float64(both)/float64(small) >= uiRepeatSimilar
 }
@@ -92,7 +95,7 @@ func uiAutomatedCall(s uiIndexed) bool {
 		return true
 	}
 	t := strings.ToLower(s.Title + " " + s.Task)
-	return strings.Contains(t, "advisor")
+	return strings.Contains(t, "cully's advisor") || strings.Contains(t, "cully advisor")
 }
 
 // uiRepeatedWork returns the patterns that justify proposing an agent.

@@ -387,6 +387,11 @@ func runSetup(args []string) error {
 	if err != nil {
 		return err
 	}
+	if options.answers != "" {
+		if err := cully.ValidateAnswersFile(options.answers); err != nil {
+			return err
+		}
+	}
 	fmt.Printf("Cully %s setup\n", version)
 	if err := runSetupFlow(options); err != nil {
 		return err

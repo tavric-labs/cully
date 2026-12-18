@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 	cullysessionsskill "github.com/mcp-runtime/cully/skills/cully-sessions"
 	cullysetupskill "github.com/mcp-runtime/cully/skills/cully-setup"
 	starterskills "github.com/mcp-runtime/cully/skills/starter"
+	"github.com/pelletier/go-toml/v2"
 )
 
 // Install registers cully for one or more coding agents. With no target it
@@ -49,10 +51,21 @@ func installAgents(endpoint string, oauth bool, targets ...string) error {
 		}
 	}
 	if len(targets) == 0 {
-		targets = detectedInstallTargets()
+		targets = installedAgents()
+		if len(targets) == 0 {
+			fmt.Println("No coding agents detected; nothing to configure. Install Claude Code, Codex or Cursor, or pass --agent, then rerun setup.")
+			return nil
+		}
 		fmt.Printf("Detected coding agents: %s\n", strings.Join(targets, ", "))
 	}
-	for _, target := range expandInstallTargets(targets) {
+	targets = expandInstallTargets(targets)
+	// Check every target and its MCP entry before writing anything, so a failure leaves nothing changed.
+	for _, target := range targets {
+		if err := preflightInstall(target, endpoint); err != nil {
+			return err
+		}
+	}
+	for _, target := range targets {
 		fmt.Printf("Configuring %s hooks and controls for this user\n", target)
 		switch target {
 		case "claude":
@@ -140,17 +153,71 @@ func installMemorySkill(target string) error {
 	return nil
 }
 
-func detectedInstallTargets() []string {
-	var ordered []string
-	for _, spec := range agentCatalog() {
-		ordered = append(ordered, spec.ID)
+// preflightInstall reports, without changing anything, whether installing for target would fail:
+// unreadable agent files and an existing different cully MCP entry.
+func preflightInstall(target, endpoint string) error {
+	spec, ok := lookupAgentSpec(target)
+	if !ok {
+		return fmt.Errorf("unknown install target %q (use claude, codex, cursor, or all)", target)
 	}
-	var out []string
-	for _, id := range ordered {
-		if codingAgentInstalled(id) {
-			out = append(out, id)
+	switch target {
+	case "claude":
+		if _, err := loadSettings(filepath.Join(ConfigDir(), "settings.json")); err != nil {
+			return err
+		}
+	case "codex":
+		if data, err := os.ReadFile(codexConfigPath()); err == nil {
+			var config map[string]any
+			if err := toml.Unmarshal(data, &config); err != nil {
+				return fmt.Errorf("%s is not valid TOML — fix or move it, then retry: %w", codexConfigPath(), err)
+			}
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		if _, err := loadHookConfig(codexHooksPath()); err != nil {
+			return err
 		}
 	}
+	if endpoint == "" {
+		return nil
+	}
+	path, err := spec.MCPPath()
+	if err != nil {
+		return fmt.Errorf("configure %s MCP: %w", target, err)
+	}
+	// Run the real writer against a scratch copy so the check cannot drift from it.
+	scratch, err := os.MkdirTemp("", "cully-mcp-check-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(scratch)
+	copyPath := filepath.Join(scratch, filepath.Base(path))
+	if data, err := os.ReadFile(path); err == nil {
+		if err := os.WriteFile(copyPath, data, 0o600); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("configure %s MCP: %w", target, err)
+	}
+	if err := spec.SetupMCP(copyPath, endpoint); err != nil {
+		return fmt.Errorf("configure %s MCP: %s: %w", target, path, err)
+	}
+	return nil
+}
+
+// installedAgents lists the coding agents found on this machine, possibly none.
+func installedAgents() []string {
+	var out []string
+	for _, spec := range agentCatalog() {
+		if codingAgentInstalled(spec.ID) {
+			out = append(out, spec.ID)
+		}
+	}
+	return out
+}
+
+func detectedInstallTargets() []string {
+	out := installedAgents()
 	if len(out) == 0 {
 		// Keep first-run installs useful even before config directories exist.
 		out = []string{"claude"}
@@ -193,9 +260,6 @@ func installClaude() error {
 	if m == nil { // a settings file holding just "null"
 		m = map[string]any{}
 	}
-	if err := backup(settingsPath); err != nil {
-		return err
-	}
 
 	setEventHook(m, "Stop", quote(exe)+" _internal analyze", "analyze")
 	setEventHook(m, "SessionStart", quote(exe)+" _internal continuity claude start", "continuity claude start")
@@ -209,7 +273,7 @@ func installClaude() error {
 		fmt.Println("Removed the old Cully status line; the Cully panel under cully run replaces it.")
 	}
 
-	if err := writeSettings(settingsPath, m); err != nil {
+	if err := writeSettingsBackedUp(settingsPath, m); err != nil {
 		return err
 	}
 	if err := writeSlashCommand(exe); err != nil {
@@ -368,7 +432,6 @@ func uninstallClaude() error {
 		if err != nil {
 			return err
 		}
-		_ = backup(settingsPath)
 
 		removeEventHook(m, "Stop", quote(exe)+" _internal analyze", "analyze")
 		removeEventHook(m, "UserPromptSubmit", "", "continuity claude prompt")
@@ -380,7 +443,7 @@ func uninstallClaude() error {
 		if isRemovedCullyStatusLine(m["statusLine"]) {
 			delete(m, "statusLine")
 		}
-		if err := writeSettings(settingsPath, m); err != nil {
+		if err := writeSettingsBackedUp(settingsPath, m); err != nil {
 			return err
 		}
 	}
@@ -488,6 +551,24 @@ func writeSettings(path string, m map[string]any) error {
 		return err
 	}
 	return os.WriteFile(path, append(b, '\n'), 0o644)
+}
+
+// writeSettingsBackedUp saves m to path, first backing up the existing file, and only when the
+// content will actually change.
+func writeSettingsBackedUp(path string, m map[string]any) error {
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	if old, err := os.ReadFile(path); err == nil {
+		if bytes.Equal(old, append(b, '\n')) {
+			return nil
+		}
+		if err := backup(path); err != nil {
+			return err
+		}
+	}
+	return writeSettings(path, m)
 }
 
 func backup(path string) error {

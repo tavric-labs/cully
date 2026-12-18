@@ -105,6 +105,11 @@ func parseUIFlags(args []string) (uiOptions, error) {
 		}
 		o.HideSessionsIn = append(o.HideSessionsIn, filepath.Clean(h))
 	}
+	for _, r := range repos {
+		if info, err := os.Stat(r); err != nil || !info.IsDir() {
+			return o, fmt.Errorf("--repo %q is not an existing folder", r)
+		}
+	}
 	o.Repos = repos
 	if len(o.Repos) == 0 {
 		o.Repos = []string{currentDir()}
