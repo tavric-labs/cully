@@ -126,7 +126,7 @@ func main() {
 func exitStatus(err error) (code int, show bool) {
 	var exit *cully.AgentExitError
 	if errors.As(err, &exit) {
-		return exit.ExitCode(), true
+		return exit.ExitCode(), false
 	}
 	if errors.Is(err, flag.ErrHelp) {
 		return 0, false
