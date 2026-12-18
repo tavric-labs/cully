@@ -4959,7 +4959,7 @@
     const st = SU.state || {};
     if (SU.step) { // one step open: the checklist is a click away
       const body = { mode: suMode, rules: suRules, review: suReview, plan: suPlan, sync: () => window.CullySync.step() }[SU.step]();
-      box.replaceChildren(h('div', { class: 'su' }, h('button', { class: 'btn ghost small', onclick: () => goStep('') }, 'Back to checklist'), SU.err ? h('div', { class: 'err' }, SU.err) : null, body));
+      box.replaceChildren(h('div', { class: 'su' }, h('button', { class: 'btn ghost small', onclick: () => goStep('') }, 'Back to checklist'), SU.err ? h('div', { class: 'err', role: 'alert' }, SU.err) : null, body));
       return;
     }
     const rules = st.rules || {}; const hs = SETUP_HARNESS.map((id) => ({ id, name: AGENT_LABEL[id] || id, ...((st.harnesses || []).find((x) => x.id === id) || { installed: false }) }));
@@ -5031,8 +5031,7 @@
       h('ul', { class: 'su-list' }, ...agents),
       suCapture(),
       window.CullyBackfill ? window.CullyBackfill.panel() : null, // Memory page: attach this same panel() where its sections are listed
-      window.CullyBackfill ? window.CullyBackfill.copyPanel() : null,
-      SU.err ? h('div', { class: 'err' }, SU.err) : null);
+      window.CullyBackfill ? window.CullyBackfill.copyPanel() : null);
   }
   // Automatic memory capture: on or paused, and folders that never capture. It changes only what Cully records on its own.
   async function suCaptureSave(next) {
@@ -5078,8 +5077,8 @@
     const done = (mode) => { SU.changing = false; SU.mcpUrl = mode === 'mcp' ? SU.mcpUrl.trim() : ''; toast('Mode saved. Restart the UI server to apply the storage change.'); };
     const pick = async (mode, btn) => {
       if (SU.busy) return;
-      if (mode === 'mcp' && !SU.mcpUrl.trim()) { SU.err = 'Enter the MCP URL of your shared Cully server first, for example https://your-cully-server/mcp.'; drawSetupPage(); return; }
-      if (mode === 'mcp' && !/^https?:\/\/\S+$/i.test(SU.mcpUrl.trim())) { SU.err = 'The MCP URL must start with http:// or https:// and have no spaces.'; drawSetupPage(); return; }
+      if (mode === 'mcp' && !SU.mcpUrl.trim()) { SU.err = 'Enter the MCP URL of your shared Cully server first, for example https://your-cully-server/mcp.'; drawSetupPage(); $('setup').querySelector('input[aria-label="MCP URL"]')?.focus(); return; }
+      if (mode === 'mcp' && !/^https?:\/\/\S+$/i.test(SU.mcpUrl.trim())) { SU.err = 'The MCP URL must start with http:// or https:// and have no spaces.'; drawSetupPage(); $('setup').querySelector('input[aria-label="MCP URL"]')?.focus(); return; }
       if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
       SU.busy = mode; SU.err = '';
       try { SU.state = await send(mode, false); done(mode); }
@@ -5107,13 +5106,12 @@
     return h('div', {}, h('h2', {}, st.mode ? 'Change mode' : 'Choose a mode'),
       h('p', { class: 'su-lead' }, st.mode ? 'You are using ' + SU_MODE_NAME[st.mode] + '. Switching changes where your agents save and read memory.' : 'You can change this later.'),
       st.mode ? h('div', { class: 'row' }, h('button', { class: 'btn ghost small', onclick: () => { SU.changing = false; SU.err = ''; drawSetupPage(); } }, 'Cancel')) : null,
-      SU.err ? h('div', { class: 'err' }, SU.err) : null,
       h('div', { class: 'su-modes' },
         card('local', 'One machine: Local mode', 'Recommended for one computer', st.hostedState ? h('label', {}, download, ' Copy missing hosted UI data to this computer at restart') : null),
         card('mcp', 'Many machines, VMs or shared hosts: MCP mode', 'Preferred if you can deploy it', h('div', {},
           h('label', { class: 'field' }, h('span', { class: 'opt-label' }, 'MCP URL'), url),
-          h('label', { class: 'field' }, hosted, ' Store private UI state on this server, including task prompts and transcript excerpts. Requires ui-mcp.json. Restart the UI server to apply.'),
-          h('label', { class: 'field' }, upload, ' Copy missing local UI data to this server at restart. Existing destination records are kept. Memory records are copied separately.'),
+          h('label', { class: 'field check' }, hosted, ' Store private UI state on this server, including task prompts and transcript excerpts. Requires ui-mcp.json. Restart the UI server to apply.'),
+          h('label', { class: 'field check' }, upload, ' Copy missing local UI data to this server at restart. Existing destination records are kept. Memory records are copied separately.'),
           h('a', { class: 'linkbtn', href: SETUP_DOCS, target: '_blank', rel: 'noopener' }, icon('external'), 'How to deploy it')))));
   }
 
