@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -133,5 +136,33 @@ func TestParseRunOptionsAccountFlags(t *testing.T) {
 		if _, _, err := parseRunOptions(bad); err == nil {
 			t.Fatalf("accepted %v", bad)
 		}
+	}
+}
+
+func TestHelpFlagIsNotAnError(t *testing.T) {
+	for _, err := range []error{flag.ErrHelp, fmt.Errorf("setup: %w", flag.ErrHelp)} {
+		if code, show := exitStatus(err); code != 0 || show {
+			t.Fatalf("exitStatus(%v) = %d, %v; want 0, false", err, code, show)
+		}
+	}
+	if code, show := exitStatus(errors.New("boom")); code != 1 || !show {
+		t.Fatalf("plain error: %d %v", code, show)
+	}
+	_, _, _, _, err := parseApply([]string{"--help"})
+	if !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("apply --help = %v; want flag.ErrHelp", err)
+	}
+	_, _, _, _, err = parseApply([]string{"1", "-h"})
+	if !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("apply 1 -h = %v; want flag.ErrHelp", err)
+	}
+}
+
+func TestStatusRejectsFlagsAsDirectory(t *testing.T) {
+	if err := run([]string{"status", "--help"}); !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("status --help = %v; want flag.ErrHelp", err)
+	}
+	if err := run([]string{"status", "--bogus"}); err == nil || errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("status --bogus = %v; want an unknown-flag error", err)
 	}
 }
