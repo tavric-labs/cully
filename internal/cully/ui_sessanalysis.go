@@ -4,6 +4,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -759,6 +760,15 @@ func (m *uiManager) analyzeSession(cp uiIndexed, force bool) int {
 	return n
 }
 
+// adoptScan makes an entry carry the facts and end key that an analysis was keyed on, so that
+// uiFactsKey(*e) equals the AnaKey stored with it. An entry indexed under an older counting version, or
+// before the index caught up, otherwise never matches its own analysis: the same sessions go to the model
+// again on every round.
+func adoptScan(e *uiIndexed, facts uiSessionFacts, endKey string) {
+	facts.ToolNames = uiTopTools(facts.ToolNames, 8)
+	e.uiSessionFacts, e.FactsV, e.EndKey = facts, uiFactsVersion, endKey
+}
+
 func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 	m.idxMu.Lock()
 	m.loadIndexLocked()
@@ -823,12 +833,25 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 				e.Criteria, e.Steps, e.Completed = o.Criteria, o.Steps, o.Completed
 				e.State, e.Confidence, e.Evidence = o.State, o.Confidence, append(append([]string{}, o.Evidence...), "Analysis shared with an identical copy of this conversation")
 				e.Source, e.Analyzed, e.AnalysisV, e.AnaKey, e.AnaFamily, e.DupOf = "ai", time.Now().UTC(), uiAnalysisVersion, key, family, oid
+				adoptScan(e, facts, scanned.EndKey)
 				e.AnaState, e.AnaErr, e.Tries, e.Synced = "", "", 0, false
 				m.saveIndexLocked()
 				m.idxMu.Unlock()
 				return 1, ""
 			}
 		}
+	}
+	// Analysed at this version and not made while the session was open, and its stored counts come from an older
+	// counting version, so they cannot be compared with this scan: only the stored key is stale. Record the scan and
+	// spend nothing. A session whose counts are current and still differ really changed, and is analysed.
+	if e := m.index.Sessions[cp.ID]; !force && e != nil && e.Mod == cp.Mod && e.Source == "ai" && e.Title != "" &&
+		e.AnalysisV >= uiAnalysisVersion && !e.Provisional && !e.Analyzed.IsZero() &&
+		e.FactsV != uiFactsVersion {
+		adoptScan(e, facts, scanned.EndKey)
+		e.AnaKey, e.AnaFamily, e.AnaState, e.AnaErr, e.NextTry, e.Tries = key, family, "", "", time.Time{}, 0
+		m.saveIndexLocked()
+		m.idxMu.Unlock()
+		return 1, ""
 	}
 	over := !force && !m.index.CatchUp && m.budgetUsedLocked() >= uiDailyTokenLimit(m.index)
 	m.idxMu.Unlock()
@@ -846,6 +869,11 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 	out, err := m.cfg.Advisor(harness, cwd, false, prompt)
 	// The advisor appends the user's workflow context to every prompt it sends, so that is spent too.
 	spent := uiEstimateTokens(prompt, workflowAdvisorContext(), out)
+	var noted error
+	if err != nil {
+		noted = errors.New(uiScrub(err.Error(), m.cfg.Tokens)) // an error string can carry a key; the run log is stored
+	}
+	m.workers().Note("session-analysis", int64(spent), int64(len(prompt)), int64(len(out)), noted)
 	if err != nil {
 		if uiAccountLevelFailure(err.Error()) {
 			m.markAdvisorDown(harness)
@@ -928,6 +956,7 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 	}
 	e.Source, e.Analyzed, e.Synced, e.AnalysisV = "ai", time.Now().UTC(), false, uiAnalysisVersion
 	e.AnaKey, e.AnaFamily, e.AnaState, e.AnaErr, e.NextTry, e.Tries = key, family, "", "", time.Time{}, 0
+	adoptScan(e, facts, scanned.EndKey)
 	e.TokensUsed, e.DupOf, e.Provisional = spent, "", provisional
 	m.saveIndexLocked()
 	return 1, ""

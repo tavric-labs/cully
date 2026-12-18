@@ -89,27 +89,32 @@ func embeddedAPI() embeddedMemAPI {
 // UI's sign-in code (the Bearer token). It reports false when no UI answers, it keeps memory elsewhere, or the
 // sign-in code is refused. `cully mcp serve` uses it to forward to the UI instead of opening memory.db beside it.
 func RunningUIMemory() (url, token string, ok bool) {
-	info, found := readUIInfo()
-	if !found || !uiAlive(info) {
+	addrs := runningUIAddrs()
+	if len(addrs) == 0 {
 		return "", "", false
 	}
 	b, err := os.ReadFile(filepath.Join(cullyDir(), "ui-token"))
 	if err != nil {
 		return "", "", false
 	}
-	url, token = "http://"+info.Addr+"/mcp", strings.TrimSpace(string(b))
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	call, closeFn, err := mcp.RemoteCaller(ctx, url, token, "probe")
-	if err != nil {
-		return "", "", false
+	token = strings.TrimSpace(string(b))
+	for _, addr := range addrs {
+		url = "http://" + addr + "/mcp"
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		call, closeFn, err := mcp.RemoteCaller(ctx, url, token, "probe")
+		if err != nil {
+			cancel()
+			continue
+		}
+		// A UI with hosted memory has no /mcp: prove the endpoint answers before relying on it.
+		err = call(ctx, "cully_stats", "{}")
+		closeFn()
+		cancel()
+		if err == nil {
+			return url, token, true
+		}
 	}
-	defer closeFn()
-	// A UI with hosted memory has no /mcp: prove the endpoint answers before relying on it.
-	if err := call(ctx, "cully_stats", "{}"); err != nil {
-		return "", "", false
-	}
-	return url, token, true
+	return "", "", false
 }
 
 // runningLocalMemory connects to that service for a command that would otherwise open the memory file itself.
