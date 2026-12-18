@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -199,5 +201,55 @@ func TestAdvisorSignalRefreshIsAtomicAndPrivate(t *testing.T) {
 			return
 		default:
 		}
+	}
+}
+
+func TestRateFanOutDoesNotKeepEndedSessionsAlive(t *testing.T) {
+	t.Setenv("CULLY_STATE_DIR", t.TempDir())
+	if err := os.WriteFile(stateFile(), []byte(`{"five_h":12,"seven_d":34}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeSnapshot("ended", cullySnapshot{Rate5hPct: 12, Rate7dPct: 34})
+	old := time.Now().Add(-hintMaxAge + time.Minute)
+	path := sessionSnapshotFile("ended")
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		fanOutRates()
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.ModTime().Before(time.Now().Add(-time.Hour)) {
+		t.Fatalf("unchanged snapshot was rewritten, so an ended session never ages out: mtime %v", info.ModTime())
+	}
+	// A real change still lands.
+	if err := os.WriteFile(stateFile(), []byte(`{"five_h":50,"seven_d":34}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fanOutRates()
+	if got := readSnapshot("ended").Rate5hPct; got != 50 {
+		t.Fatalf("rate not fanned out: %d", got)
+	}
+}
+
+func TestStopDaemonKeepsPidFileWhileDaemonStillRuns(t *testing.T) {
+	t.Setenv("CULLY_STATE_DIR", t.TempDir())
+	cmd := exec.Command("sh", "-c", `trap "" TERM; while :; do sleep 1; done`)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	time.Sleep(200 * time.Millisecond) // let the shell install its trap
+	if err := os.WriteFile(daemonPIDFile(), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := StopDaemon(); err == nil {
+		t.Fatal("StopDaemon reported success while the daemon is still running")
+	}
+	if !isDaemonRunning() {
+		t.Fatal("pid file was removed while the daemon still runs, so it looks stopped and a second one cannot start")
 	}
 }
