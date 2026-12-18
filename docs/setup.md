@@ -32,7 +32,7 @@ If setup is not done yet, the UI sends you to its Setup page. Prefer the termina
 cully setup
 ```
 
-On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully mcp serve` over stdio in each agent, with memory in `~/.cully/memory.db`; no Docker, no servers) and `--yes` (apply without a prompt). `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
+On a terminal this runs an interactive wizard with the same steps. The existing flags still work: `--all` (local stack), `--mcp-url URL` (connect to a deployment), `--local` (self mode: registers `cully mcp serve` over stdio in each agent, with memory in `~/.claude/cully-logs/memory.db` (or `memory.db` under `CULLY_STATE_DIR` when it is set); no Docker, no servers) and `--yes` (apply without a prompt). `--no-interview` skips the rules questions, and `--answers FILE` takes the answers from a file. See [installer options](/installation) for the rest.
 
 ## Pick the setup path explicitly
 
@@ -77,7 +77,7 @@ For MCP tools that report an authentication failure, sign in separately with `cu
 | Self, with a local stack | `cully setup --all` | `url` of the Docker stack's MCP |
 | Hosted | `cully setup --mcp-url URL` | `url` of your deployment (OAuth if it asks for it) |
 
-Setup preserves unrelated agent settings and refuses to overwrite a different `cully` entry. Repeating the same successful registration is idempotent. `cully uninstall` removes only the entry it created; `cully uninstall --purge-data` also deletes `memory.db`. Run `cully start` afterwards for the browser UI; in self mode it embeds the same service. The design is in [Memory store](/memory-store).
+Setup preserves unrelated agent settings and refuses to overwrite a different `cully` entry. Repeating the same successful registration is idempotent. `cully uninstall` removes only the entry it created; `cully uninstall --purge-data` also deletes `memory.db` (with its `-wal`, `-shm` and `-journal` files) and `~/.cully/self-hosted`. It leaves `cully.db` (browser UI settings, tasks and capture marks) and the rest of the state directory in place. Run `cully start` afterwards for the browser UI; in self mode it embeds the same service. The design is in [Memory store](/memory-store).
 
 ## Where things live
 

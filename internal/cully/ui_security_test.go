@@ -51,6 +51,8 @@ vm.runInNewContext(source.replace(/\n  boot\(\);\n/, '\n  window.taskUI = { drop
     ['#/sessions', 'sessions'], ['#/sessions/analysis', 'sessions', 'analysis'],
     ['#/sessions/evals', 'sessions', 'evals'], ['#/sessions/abc12345', 'session', undefined, 'abc12345'],
     ['#/sessions/live/125', 'session-live', undefined, '125'],
+    ['#/sessions/live', undefined, undefined, undefined, '#/sessions'],
+    ['#/sessions/live/', undefined, undefined, undefined, '#/sessions'],
     ['#/insights/library', undefined, undefined, undefined, '#/sessions'],
     ['#/insights/library/evals', undefined, undefined, undefined, '#/sessions/evals'],
     ['#/insights/activity', undefined, undefined, undefined, '#/insights'],
