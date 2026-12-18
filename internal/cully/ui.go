@@ -160,13 +160,28 @@ func loadOrCreateUIToken() (string, error) {
 		return "", err
 	}
 	tok := hex.EncodeToString(raw)
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	// Write a private temp file and link it into place: link fails if another process got there first, so
+	// every process ends up with the one code in the file and no reader sees a half-written file.
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".ui-token-*")
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
-	if _, err := f.WriteString(tok + "\n"); err != nil {
+	defer os.Remove(tmp.Name())
+	_, err = tmp.WriteString(tok + "\n")
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return "", err
+	}
+	if err := os.Link(tmp.Name(), path); err != nil {
+		if b, rerr := os.ReadFile(path); rerr == nil && len(strings.TrimSpace(string(b))) >= 32 {
+			return strings.TrimSpace(string(b)), nil
+		}
+		// A short or unreadable old file: replace it atomically.
+		if rerr := os.Rename(tmp.Name(), path); rerr != nil {
+			return "", rerr
+		}
 	}
 	return tok, nil
 }
