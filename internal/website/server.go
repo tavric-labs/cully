@@ -295,12 +295,15 @@ func List(data, state string) ([]Testimonial, error) {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(data, state, dir.Name(), "testimonial.json"))
+		if errors.Is(err, os.ErrNotExist) {
+			continue // Removed by a review after the directory listing.
+		}
 		if err != nil {
 			return nil, err
 		}
 		var t Testimonial
-		if err := json.Unmarshal(b, &t); err != nil {
-			return nil, err
+		if json.Unmarshal(b, &t) != nil {
+			continue // One damaged record must not hide every other entry.
 		}
 		entries = append(entries, t)
 	}
