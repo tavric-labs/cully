@@ -56,6 +56,9 @@ func setupFixture(t *testing.T) (*uiManager, string) {
 		t.Fatal("the advisor must not be called unless the user asks")
 		return "", nil
 	}})
+	// The redraft runs in the background and writes to the database; let it finish before the
+	// database and temporary folders are removed.
+	t.Cleanup(m.bg.Wait)
 	return m, repo
 }
 
