@@ -26,7 +26,7 @@ func TestTeamPageAssetsAreWiredAndFollowTheRules(t *testing.T) {
 			t.Fatalf("team.js uses %s", banned)
 		}
 	}
-	for _, want := range []string{"/api/team/history", "/api/team/chat", "preview: true"} {
+	for _, want := range []string{"/api/team/history", "/api/team/chat", "preview: true", "focusAct(", "id: 'tm-add-btn'", "'Paused'"} {
 		if !strings.Contains(string(js), want) {
 			t.Fatalf("team.js lacks %q", want)
 		}
