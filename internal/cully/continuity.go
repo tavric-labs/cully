@@ -161,9 +161,9 @@ func RunContinuityHook(agent, event string, r io.Reader, w io.Writer) {
 	case "stop":
 		switch agent {
 		case "claude":
-			if !in.StopHookActive && usefulResponse(in.LastAssistantMessage) {
-				out = map[string]any{"decision": "block", "reason": continuityPrompt(continuityFinish, agent, in)}
-			}
+			// Older installs still run this hook. It no longer blocks the turn: a block forces an extra
+			// reply and prints the hook text into the chat after every answer. The agent already gets the
+			// "save one record before finishing" instruction when the session starts.
 		case "cursor":
 			useful := takeCursorContinuityState(in)
 			isFollowup := takeCursorFollowup(in)
