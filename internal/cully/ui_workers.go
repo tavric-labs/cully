@@ -781,15 +781,17 @@ func (r *workerRegistry) cachePut(sp *workerSpec, input, out string, toks int64)
 	}
 	now := r.now()
 	for k, e := range c {
-		if now.Sub(e.At) > 24*time.Hour {
+		// An entry from the future (the clock moved back) can never be served, so it goes too.
+		if now.Sub(e.At) > 24*time.Hour || e.At.After(now) {
 			delete(c, k)
 		}
 	}
 	for len(c) >= workerCacheKeep {
-		oldest, at := "", now.Add(time.Hour)
+		oldest, found := "", false
+		var at time.Time
 		for k, e := range c {
-			if e.At.Before(at) {
-				oldest, at = k, e.At
+			if !found || e.At.Before(at) {
+				oldest, at, found = k, e.At, true
 			}
 		}
 		delete(c, oldest)
@@ -1116,6 +1118,18 @@ func (r *workerRegistry) Blocked(id string) string {
 	}
 	if why := r.PauseReason(id); why != "" {
 		return why
+	}
+	return r.budgetBlockedLocked(sp, 0)
+}
+
+// BudgetBlocked says whether only the budget stops id now, whatever its pause state. A run the user asks for
+// ignores a pause but never the budget.
+func (r *workerRegistry) BudgetBlocked(id string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	sp, ok := r.byID[id]
+	if !ok {
+		return ""
 	}
 	return r.budgetBlockedLocked(sp, 0)
 }
