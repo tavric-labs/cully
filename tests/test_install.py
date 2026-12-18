@@ -48,6 +48,7 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
+[ "$source_file" != checksums.txt ] || [ "${CHECKSUMS_FAIL:-0}" = 0 ] || exit 22
 cp "$TEST_ROOT/$source_file" "$destination"
 ''')
         self.stub("go", '''
@@ -258,6 +259,28 @@ cp "$TEST_ROOT/cully" "$GOBIN/cully"
         self.assertIn("checksum mismatch", result.stderr)
         self.assertEqual(old.read_bytes(), contents)
         self.assertFalse((self.root / ".local" / "bin" / "cully").exists())
+
+    def test_missing_checksums_file_aborts_install(self):
+        self.env["CHECKSUMS_FAIL"] = "1"
+        result = self.run_installer()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("could not fetch checksums.txt", result.stderr)
+        self.assertFalse((self.root / ".local" / "bin" / "cully").exists())
+
+    def test_checksums_without_asset_entry_abort_install(self):
+        (self.root / "checksums.txt").write_text("abc  other.tar.gz\n")
+        result = self.run_installer()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no checksum entry", result.stderr)
+        self.assertFalse((self.root / ".local" / "bin" / "cully").exists())
+
+    def test_skip_checksum_opt_out_installs_with_warning(self):
+        self.env["CHECKSUMS_FAIL"] = "1"
+        self.env["CULLY_INSTALL_SKIP_CHECKSUM"] = "1"
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("WARNING", result.stdout + result.stderr)
+        self.assertTrue((self.root / ".local" / "bin" / "cully").exists())
 
 
 if __name__ == "__main__":
