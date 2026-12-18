@@ -49,7 +49,20 @@ func TestMain(m *testing.M) {
 	for _, name := range []string{"CULLY_PANE_SESSION", "CULLY_SESSION", "CULLY_AGENT", "MODEL_HINT_GUARD", "CULLY_MCP_PROBE_SESSION", "CULLY_MCP_METRICS_SESSION", "CULLY_MCP_ORIGIN"} {
 		os.Unsetenv(name)
 	}
-	os.Exit(m.Run())
+	// A test that isolates nothing must not reach the developer's real ~/.claude/cully-logs: with HOME and the
+	// config variables left alone, such a test wrote its fixture sessions into the live database. Give the
+	// whole run a throwaway home; tests that need their own still set one.
+	for _, name := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "CURSOR_HOME", "CURSOR_CONFIG_DIR"} {
+		os.Unsetenv(name)
+	}
+	home, err := os.MkdirTemp("", "cully-test-home-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("HOME", home)
+	code := m.Run()
+	os.RemoveAll(home)
+	os.Exit(code)
 }
 
 // replayFixture is a session with an explore stage, an implement stage, a

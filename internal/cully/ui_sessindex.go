@@ -177,6 +177,7 @@ type uiFolderStat struct {
 }
 
 type uiLibrary struct {
+	Notice   string         `json:"notice,omitempty"` // set when a request changed nothing, and why
 	Sessions []uiIndexed    `json:"sessions"`
 	Folders  []uiFolderStat `json:"folders"`
 	Totals   struct {
@@ -790,13 +791,24 @@ func (m *uiManager) runIndexer(ctx context.Context) {
 
 // summarizeOne names a single session on request, whether or not background
 // analysis is on. It is what the Resume dialog uses for a session not named yet.
-func (m *uiManager) summarizeOne(id string) (uiIndexed, error) {
+func (m *uiManager) summarizeOne(id string) (uiIndexed, error) { return m.summarizeOneWith(id, false) }
+
+// summarizeOneWith is summarizeOne with a choice: a session that was analysed and has not changed since is not
+// sent to the model again (it costs tokens and returns the same answer) unless force is set.
+func (m *uiManager) summarizeOneWith(id string, force bool) (uiIndexed, error) {
 	cp, err := m.sessionEntry(id)
 	if err != nil {
 		return uiIndexed{}, err
 	}
 	if cp.Turns == 0 {
 		return cp, errors.New("this session has nothing to summarize yet")
+	}
+	if !force && cp.Source == "ai" && cp.Title != "" && !uiNeedsAnalysis(&cp) {
+		when := "earlier"
+		if !cp.Analyzed.IsZero() {
+			when = "on " + cp.Analyzed.Local().Format("2 Jan at 15:04")
+		}
+		return cp, errors.New("this session was already analysed " + when + " and has not changed since, so it is not analysed again")
 	}
 	if n, why := m.analyzeSessionWhy(cp, true); n == 0 {
 		if why == "" {

@@ -50,6 +50,40 @@ func recordUIServer(a uiServerAddress) func() {
 	return func() { _ = os.Remove(path) }
 }
 
+// runningUIAddrs returns the http addresses of the Cully UIs that are alive on this computer: the managed
+// background UI in ui.json, and every foreground one (`cully ui --addr ...`) through its per-process record.
+// A UI started by hand never writes ui.json, so reading only that file left `cully mcp serve` opening
+// memory.db beside a running UI.
+func runningUIAddrs() []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(addr string) {
+		if addr != "" && !seen[addr] {
+			seen[addr] = true
+			out = append(out, addr)
+		}
+	}
+	if info, ok := readUIInfo(); ok && uiAlive(info) {
+		add(info.Addr)
+	}
+	paths, _ := filepath.Glob(filepath.Join(cullyDir(), "ui-server-*.json"))
+	sort.Strings(paths)
+	for _, path := range paths {
+		var rec struct {
+			uiServerAddress
+			PID int `json:"pid"`
+		}
+		b, err := os.ReadFile(path)
+		if err != nil || json.Unmarshal(b, &rec) != nil || (rec.Scheme != "" && rec.Scheme != "http") {
+			continue
+		}
+		if uiAlive(uiInfo{Addr: rec.Addr, PID: rec.PID}) {
+			add(rec.Addr)
+		}
+	}
+	return out
+}
+
 func printUIStatus(w io.Writer) error {
 	servers := make(map[uiServerAddress]struct{})
 	paths, _ := filepath.Glob(filepath.Join(cullyDir(), "ui-server-*.json"))

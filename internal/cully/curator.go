@@ -94,7 +94,9 @@ func RunCurator(w io.Writer, args []string) error {
 	release, ok := uiIndexerLock()
 	if !ok {
 		if !quiet {
+			a, pe, to := uiAnalysisCounts()
 			fmt.Fprintln(w, "Another Cully process (the UI or another curator) is already keeping the library up to date, so there is nothing to do here.")
+			fmt.Fprintln(w, uiAnalysisRunningLine(a, pe, to))
 		}
 		return nil
 	}
@@ -104,6 +106,11 @@ func RunCurator(w io.Writer, args []string) error {
 		n := m.curatorPass()
 		if !quiet {
 			fmt.Fprintf(w, "Curator pass done: %d %s analysed.\n", n, map[bool]string{true: "session", false: "sessions"}[n == 1])
+			if a, pe, to := uiAnalysisCounts(); pe == 0 {
+				fmt.Fprintf(w, "All %d sessions are analysed and up to date.\n", to)
+			} else if n == 0 {
+				fmt.Fprintf(w, "%d of %d sessions analysed, %d waiting.\n", a, to, pe)
+			}
 		}
 		return nil
 	}

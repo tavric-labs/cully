@@ -1256,6 +1256,8 @@ func (s *uiServer) analysisSet(w http.ResponseWriter, r *http.Request) {
 	if !uiDecode(w, r, &body) {
 		return
 	}
+	before := s.m.sessionLibrary()
+	wasOn, wasCatch := before.Analysis.On, s.m.catchingUp()
 	if body.DailyTokens != nil {
 		s.m.setAnalysisBudget(*body.DailyTokens)
 	}
@@ -1265,7 +1267,11 @@ func (s *uiServer) analysisSet(w http.ResponseWriter, r *http.Request) {
 	if body.CatchUp != nil {
 		s.m.setCatchUp(*body.CatchUp)
 	}
-	uiJSON(w, http.StatusOK, s.m.sessionLibrary())
+	lib := s.m.sessionLibrary()
+	if body.DailyTokens == nil {
+		lib.Notice = uiAnalysisNotice(body.On, body.CatchUp, wasOn, wasCatch, lib.Totals.Analyzed, lib.Totals.Pending, lib.Totals.Analyzed+lib.Totals.Pending)
+	}
+	uiJSON(w, http.StatusOK, lib)
 }
 
 func (s *uiServer) evalList(w http.ResponseWriter, r *http.Request) {
@@ -1291,7 +1297,7 @@ func (s *uiServer) evalGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *uiServer) summarize(w http.ResponseWriter, r *http.Request) {
-	e, err := s.m.summarizeOne(r.PathValue("id"))
+	e, err := s.m.summarizeOneWith(r.PathValue("id"), r.URL.Query().Get("force") == "1")
 	if err != nil {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return

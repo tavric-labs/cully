@@ -731,6 +731,27 @@ func (r *workerRegistry) Charge(id string, tokens int64) {
 	}
 }
 
+// Note records a model call that a worker made outside Advise: the call, what was sent and received, and
+// whether it failed. It reserves nothing and applies no limit, so a worker with its own budget rules keeps
+// them; the run record and the daily usage show the call instead of zero.
+func (r *workerRegistry) Note(id string, tokens, inBytes, outBytes int64, cerr error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.chargeLocked(id, tokens, 1, 0, 0)
+	if rc := r.inflight[id]; rc != nil {
+		rc.calls++
+		rc.inBytes += inBytes
+		rc.outBytes += outBytes
+		rc.tokens += tokens
+		if cerr != nil {
+			rc.errs++
+			rc.lastErr = cerr.Error()
+		} else {
+			rc.okCalls++
+		}
+	}
+}
+
 // ---- the result cache ----
 
 func workerCacheKey(worker, version, input string) string {
