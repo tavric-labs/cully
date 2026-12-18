@@ -405,7 +405,7 @@ func seedSessions(t *testing.T, m *uiManager, cwd string, n int, task string) {
 		id := "seed-" + uiItoa(i)
 		at := time.Now().Add(-time.Duration(i) * 20 * time.Hour)
 		e := &uiIndexed{ID: id, Agent: "claude", Cwd: cwd, Name: filepath.Base(cwd), Started: at.Add(-30 * time.Minute), Updated: at, Mod: at.UnixNano(),
-			Title: "Fix parser " + uiItoa(i), Task: task, Source: "ai", Completed: "yes", FactsV: uiFactsVersion, Analyzed: at}
+			Title: "Fix parser " + uiItoa(i), Task: task, Source: "ai", Completed: "yes", FactsV: uiFactsVersion, AnalysisV: uiAnalysisVersion, Analyzed: at}
 		e.Turns, e.ActiveSec, e.Unverified = 4, 1800, i%2 == 0
 		e.AnaKey = uiFactsKey(*e) // the library counts a session as analysed only when its analysis matches its facts
 		m.index.Sessions[id] = e

@@ -563,7 +563,7 @@ func (m *uiManager) sessionLibrary() uiLibrary {
 		switch {
 		case e.AnaState == "skipped":
 			lib.Totals.Skipped++
-		case e.Source == "ai" && e.Completed != "" && e.AnaKey == uiFactsKey(*e):
+		case e.Source == "ai" && e.Completed != "" && !uiNeedsAnalysis(e):
 			lib.Totals.Analyzed++
 		case e.AnaState == "dead":
 			lib.Totals.Failed++

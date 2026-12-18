@@ -433,15 +433,22 @@ func tailEntries(path string, max int) []tEntry {
 
 	lines := make([]string, max)
 	count := 0
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		lines[count%max] = sc.Text()
-		count++
-	}
-	if err := sc.Err(); err != nil {
-		debugLog("tailEntries: scan %s: %v", path, err)
-		return nil
+	// A reader, not a Scanner: one oversized line (a pasted image, a huge tool result) is skipped instead of
+	// ending the scan and discarding every entry in the transcript.
+	r := bufio.NewReaderSize(f, 64*1024)
+	for {
+		line, err := r.ReadString('\n')
+		if len(line) > 0 && len(line) <= 4*1024*1024 {
+			lines[count%max] = strings.TrimRight(line, "\r\n")
+			count++
+		}
+		if err != nil {
+			if err != io.EOF {
+				debugLog("tailEntries: read %s: %v", path, err)
+				return nil
+			}
+			break
+		}
 	}
 	n := count
 	if n > max {
