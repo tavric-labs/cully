@@ -332,3 +332,18 @@ func TestAppliedChangesAreRecordedAndComparedPerProject(t *testing.T) {
 		t.Fatalf("no before/after note: %v", s.Notes)
 	}
 }
+
+func TestParseEvalRejectsNonPositiveAdvisorLimits(t *testing.T) {
+	for _, args := range [][]string{{"advisor", "--max", "-1"}, {"advisor", "--max", "0"}, {"advisor", "--days", "0"}, {"advisor", "--days", "-3"}, {"advisor", "--live", "-1"}} {
+		if _, err := parseEval(args); err == nil {
+			t.Errorf("parseEval(%v) accepted an invalid limit", args)
+		}
+	}
+}
+
+func TestReplayAgentTranscriptsNegativeMaxDoesNotPanic(t *testing.T) {
+	src := transcriptSources["claude"]
+	if _, _, err := replayAgentTranscripts(src, t.TempDir(), "x", 30, -1); err != nil {
+		t.Fatal(err)
+	}
+}
