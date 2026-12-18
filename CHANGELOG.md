@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add opt-in, owner-private encrypted UI storage and two-way copy in Setup. Hosted memory supports browsing, revisions, pinning, forgetting and health checks through MCP (#141).
+- Resume local uploads from Setup’s Sync page or `cully ui sync` with checkpoints for each machine and account.
 
 - Session analysis skips token and hourly charges when the model cannot start, explains agent failures and daily limits, and tries another installed agent when no default is set and the first is signed out or over its limit.
 - Add a CI job for the Mac app (`.github/workflows/macos-app.yml`): when `apps/macos` changes it runs the Swift unit tests, builds `Cully.app` with `scripts/build-app.sh` and checks the bundle's executable, icon and signature on a macOS runner. It has not run on GitHub yet, so the first run may need adjustments.

@@ -167,8 +167,12 @@ type Session struct {
 	StartedAt      time.Time `json:"started_at"`
 	LastSeenAt     time.Time `json:"last_seen_at"`
 }
+type SessionPage struct {
+	After string `json:"after,omitempty"`
+}
 type Diagnostics struct{}
 type Request struct {
+	SessionPage        *SessionPage             `json:"session_page,omitempty"`
 	Review             *ReviewInput             `json:"review,omitempty"`
 	Diagnostics        *Diagnostics             `json:"diagnostics,omitempty"`
 	UI                 *UIInput                 `json:"ui,omitempty"`
@@ -190,6 +194,7 @@ type Request struct {
 	Update             *UpdateInput             `json:"update,omitempty"`
 }
 type Result struct {
+	Sessions  []Session         `json:"sessions,omitempty"`
 	Review    *ReviewResult     `json:"review,omitempty"`
 	Health    *Health           `json:"health,omitempty"`
 	Stats     *Stats            `json:"stats,omitempty"`
@@ -344,13 +349,19 @@ func limit(v *int, max int) {
 }
 func (r *Request) Validate() error {
 	n := 0
-	for _, b := range []bool{r.Review != nil, r.Diagnostics != nil, r.UI != nil, r.Workspace != nil, r.Log != nil, r.Capture != nil, r.Search != nil, r.Recent != nil, r.ID != nil, r.Update != nil, r.Session != nil, r.SessionGet != nil, r.OptimizationSave != nil, r.OptimizationQuery != nil, r.OptimizationDecide != nil, r.AgentSave != nil, r.AgentQuery != nil, r.AgentRef != nil} {
+	for _, b := range []bool{r.SessionPage != nil, r.Review != nil, r.Diagnostics != nil, r.UI != nil, r.Workspace != nil, r.Log != nil, r.Capture != nil, r.Search != nil, r.Recent != nil, r.ID != nil, r.Update != nil, r.Session != nil, r.SessionGet != nil, r.OptimizationSave != nil, r.OptimizationQuery != nil, r.OptimizationDecide != nil, r.AgentSave != nil, r.AgentQuery != nil, r.AgentRef != nil} {
 		if b {
 			n++
 		}
 	}
 	if n != 1 {
 		return fmt.Errorf("%w: provide exactly one operation input", ErrInvalid)
+	}
+	if r.Operation == "sessions" && r.SessionPage != nil {
+		if r.SessionPage.After != "" && !sessionRefRE.MatchString(r.SessionPage.After) {
+			return ErrInvalid
+		}
+		return nil
 	}
 	if r.Review != nil && r.Operation == "review" {
 		v := r.Review

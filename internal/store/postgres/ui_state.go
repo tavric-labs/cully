@@ -20,6 +20,12 @@ func (s *Store) uiState(ctx context.Context, owner string, in memory.UIInput) (m
 		}
 	}
 	switch in.Action {
+	case "replace":
+		tag, e := tx.Exec(ctx, "UPDATE cully_ui_state SET payload=$4,seq=DEFAULT WHERE owner_subject=$1 AND bucket=$2 AND item=$3 AND seq=$5", owner, in.Bucket, in.Item, in.Payload, in.Expected)
+		if e != nil {
+			return result, e
+		}
+		out.Count = int(tag.RowsAffected())
 	case "put", "insert", "append":
 		sql := "INSERT INTO cully_ui_state(owner_subject,bucket,item,payload) VALUES($1,$2,$3,$4) ON CONFLICT(owner_subject,bucket,item) DO "
 		if in.Action == "put" {

@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,7 +51,7 @@ func TestUIStatePostgresRoundTrip(t *testing.T) {
 	if err = migrations.Apply(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	data := httptest.NewServer(datahttp.Handler(memory.Service{Store: &postgres.Store{Pool: pool}}, "test", nil))
+	data := httptest.NewServer(datahttp.Handler(memory.Service{Store: &postgres.Store{Pool: pool, Mem0Enabled: true}}, "test", nil))
 	defer data.Close()
 	repo, err := remote.New(data.URL, "test")
 	if err != nil {
@@ -110,6 +112,53 @@ func TestUIStatePostgresRoundTrip(t *testing.T) {
 			t.Fatal("forget", n, err)
 		}
 	}()
+	// Upload this computer's remaining memory and UI rows, then resume an unchanged run.
+	src, closeLocal, err := uiOpenLocalMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := "track local upload"
+	for _, req := range []memory.Request{
+		{Operation: "session", Session: &memory.SessionInput{SessionRef: "codex-1234567890abcdef", Task: &task, Assistant: "codex"}},
+		{Operation: "log", Log: &memory.LogInput{Summary: "local note", Assistant: "codex"}},
+		{Operation: "agent_save", AgentSave: &memory.AgentInput{AgentID: "testagent", Name: "Test agent", Scope: "global", Definition: "{}"}},
+	} {
+		if _, err = src.Execute(ctx, uiMemoryOwner(), req); err != nil {
+			closeLocal()
+			t.Fatal(err)
+		}
+	}
+	closeLocal()
+	local.put("task", "three", "from this computer")
+	var output bytes.Buffer
+	if err = RunUI(&output, []string{"sync"}); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = pool.QueryRow(ctx, "SELECT count(*) FROM cully_entries e JOIN cully_mem0_jobs j ON e.id=j.entry_id AND e.owner_subject=j.owner_subject WHERE e.owner_subject='first' AND e.summary='local note'").Scan(&count); err != nil || count != 1 {
+		t.Fatal("missing Mem0 job", count, err)
+	}
+	output.Reset()
+	if err = RunUI(&output, []string{"sync"}); err != nil || !strings.HasPrefix(output.String(), "0 saved,") {
+		t.Fatal("resume", output.String(), err)
+	}
+	local.put("task", "three", "changed offline")
+	if err = RunUI(&output, []string{"sync"}); err != nil {
+		t.Fatal(err)
+	}
+	check, closeCheck, err := openState(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var value string
+	if !check.get("task", "three", &value) || value != "changed offline" {
+		t.Fatal("changed UI data was not uploaded")
+	}
+	var sessions memory.Result
+	if err = check.call(ctx, "cully_sessions", memory.SessionPage{}, &sessions); err != nil || len(sessions.Sessions) != 1 || sessions.Sessions[0].Task == nil {
+		t.Fatal("session", err)
+	}
+	closeCheck()
 	local.put("bootstrap", "state", statePlan{URL: url, Account: s.account, Copy: uiCopyToLocal})
 	newSetupEngine(nil).RecordMode("local", "")
 	empty := ""

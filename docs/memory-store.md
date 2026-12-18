@@ -25,6 +25,12 @@ The optional copy runs on restart and keeps existing destination records. Return
 
 If a changed account or an expired credential prevents startup, restore the approved credential or run `cully setup --local` before restarting without a hosted URL. Review the server and approve hosted storage again in Setup. Changing the key does not re-encrypt existing rows.
 
+### Sync local data from each machine
+
+After working locally, choose MCP mode in Setup, approve private UI storage and save the connection. Open **Setup → Open sync → Sync local data** or run `cully ui sync` on that machine. The manual upload can run before the restart that activates hosted storage. Run it on each machine with the same account and encryption key. If a connection fails, run it again. A checkpoint in the local database records each successful write by machine, endpoint and account. Unchanged items are skipped, and a changed UI row replaces only the version previously uploaded by this machine.
+
+Active memory records, tasks, current session links and named agents use the authenticated MCP tools. PostgreSQL holds the authoritative records and queues memory for Mem0 when indexing is enabled. Encrypted UI rows stay in PostgreSQL. The command leaves local originals in place and never propagates local deletions. It reports withheld items, including protected memory, conflicting UI edits and data blocked by the credential check. It does not migrate old revisions, inactive notes, optimization observations, raw workspace files, credentials or machine-specific settings.
+
 ### Agent connections
 
 | | Self mode | Hosted mode |

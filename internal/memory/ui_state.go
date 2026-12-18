@@ -4,12 +4,13 @@ import "strings"
 
 // UIInput carries opaque rows. The transport supplies the authenticated owner.
 type UIInput struct {
-	Action  string `json:"action"`
-	Bucket  string `json:"bucket,omitempty"`
-	Item    string `json:"item,omitempty"`
-	Payload string `json:"payload,omitempty"`
-	Keep    int    `json:"keep,omitempty"`
-	After   int64  `json:"after,omitempty"`
+	Expected int64  `json:"expected,omitempty"`
+	Action   string `json:"action"`
+	Bucket   string `json:"bucket,omitempty"`
+	Item     string `json:"item,omitempty"`
+	Payload  string `json:"payload,omitempty"`
+	Keep     int    `json:"keep,omitempty"`
+	After    int64  `json:"after,omitempty"`
 }
 type UIRow struct {
 	Bucket  string `json:"bucket"`
@@ -26,7 +27,7 @@ type UIResult struct {
 
 func (in UIInput) Write() bool {
 	switch in.Action {
-	case "put", "append", "delete", "clear", "insert":
+	case "replace", "put", "append", "delete", "clear", "insert":
 		return true
 	}
 	return false
@@ -39,6 +40,11 @@ func (in UIInput) Validate() error {
 		return ErrInvalid
 	}
 	switch in.Action {
+	case "replace":
+		if in.Expected <= 0 {
+			return ErrInvalid
+		}
+		fallthrough
 	case "put", "append", "insert":
 		if in.Payload == "" || in.Item == "" {
 			return ErrInvalid

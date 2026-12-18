@@ -197,6 +197,11 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 				return memory.Request{Operation: "recent", Recent: &memory.RecentInput{EntryType: &kind, SessionRef: v.SessionRef, Since: v.Since, Limit: v.Limit}}
 			})
 		}},
+		{name: "cully_sessions", description: "List up to 50 of the signed-in owner's sessions by session_ref. Use the last reference as after for the next page.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+			add(server, service, identity, t.name, t.description, false, func(v memory.SessionPage) memory.Request {
+				return memory.Request{Operation: "sessions", SessionPage: &v}
+			})
+		}},
 		{name: "cully_session_get", description: "Get one session by its opaque session_ref, including its task.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.SessionRefInput) memory.Request {
 				return memory.Request{Operation: "session_get", SessionGet: &v}

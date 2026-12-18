@@ -118,6 +118,34 @@ func (s *Store) execute(ctx context.Context, owner string, r memory.Request) (me
 		return s.capture(ctx, owner, r.Capture)
 	case "session":
 		return s.session(ctx, owner, r.Session)
+	case "sessions":
+		var out memory.Result
+		rows, err := s.db.QueryContext(ctx, "SELECT session_ref FROM sessions WHERE owner=? AND session_ref>? ORDER BY session_ref LIMIT 50", owner, r.SessionPage.After)
+		if err != nil {
+			return out, err
+		}
+		var refs []string
+		for rows.Next() {
+			var ref string
+			if err = rows.Scan(&ref); err != nil {
+				rows.Close()
+				return out, err
+			}
+			refs = append(refs, ref)
+		}
+		if err = rows.Err(); err != nil {
+			return out, err
+		}
+		for _, ref := range refs {
+			v, err := s.loadSession(ctx, owner, ref)
+			if err != nil {
+				return out, err
+			}
+			if v != nil {
+				out.Sessions = append(out.Sessions, *v)
+			}
+		}
+		return out, nil
 	case "session_get":
 		sess, err := s.loadSession(ctx, owner, r.SessionGet.SessionRef)
 		return memory.Result{Session: sess}, err
@@ -582,7 +610,7 @@ ON CONFLICT(owner,agent_id) DO UPDATE SET name=excluded.name, scope=excluded.sco
 }
 
 func (s *Store) agentList(ctx context.Context, owner string, v memory.AgentQueryInput) (memory.Result, error) {
-	rs, err := s.db.QueryContext(ctx, `SELECT agent_id,name,scope,approved,definition,notes,updated_at FROM agents WHERE owner=? ORDER BY lower(name) LIMIT ?`, owner, v.Limit)
+	rs, err := s.db.QueryContext(ctx, `SELECT agent_id,name,scope,approved,definition,notes,updated_at FROM agents WHERE owner=? ORDER BY lower(name),agent_id LIMIT ? OFFSET ?`, owner, v.Limit, v.Offset)
 	if err != nil {
 		return memory.Result{}, err
 	}

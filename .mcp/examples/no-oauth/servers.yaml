@@ -100,6 +100,10 @@ servers:
         description: Pin or forget the signed-in owner's memory from the UI (OAuth only)
         requiredTrust: medium
         sideEffect: write
+      - name: cully_sessions
+        description: List the authenticated owner's sessions
+        requiredTrust: low
+        sideEffect: read
       - name: cully_ui_read
         description: read encrypted private UI state (OAuth only)
         requiredTrust: medium

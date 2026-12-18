@@ -15,6 +15,11 @@ func (h hostedMemory) Execute(ctx context.Context, _ string, r memory.Request) (
 		in = r.ID
 	case "update":
 		in = r.Update
+	case "sessions":
+		in = r.SessionPage
+	case "agent_list":
+		in = r.AgentQuery
+		r.Operation = "agents"
 	case "recent":
 		in = r.Recent
 	case "capture":

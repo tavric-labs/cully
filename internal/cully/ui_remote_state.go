@@ -65,18 +65,35 @@ func (s *remoteUIState) request(in memory.UIInput) (memory.UIResult, error) {
 	return out, err
 }
 func (s *remoteUIState) save(action string, r uiPrivateRow, keep int) error {
+	_, err := s.writeRow(action, r, keep, 0)
+	return err
+}
+func (s *remoteUIState) writeRow(action string, r uiPrivateRow, keep int, expected int64) (bool, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
-		return err
+		return false, err
 	}
-	in := memory.UIInput{Action: action, Bucket: r.bucket(), Item: r.item(), Keep: keep}
+	in := memory.UIInput{Action: action, Bucket: r.bucket(), Item: r.item(), Keep: keep, Expected: expected}
 	// Authenticate the addressing too. An MCP writer cannot forge a task or transplant settings.
 	in.Payload = base64.StdEncoding.EncodeToString(s.seal.Seal(nil, nil, data, []byte(in.Bucket+in.Item)))
 	if err = in.Validate(); err != nil {
-		return errors.New("UI row exceeds the hosted size limit")
+		return false, errors.New("UI row exceeds the hosted size limit")
 	}
-	_, err = s.request(in)
-	return err
+	out, err := s.request(in)
+	return out.Count == 1, err
+}
+
+func (s *remoteUIState) decodeRow(v memory.UIRow) (uiPrivateRow, error) {
+	var r uiPrivateRow
+	data, err := base64.StdEncoding.DecodeString(v.Payload)
+	if err != nil {
+		return r, err
+	}
+	b, err := s.seal.Open(nil, nil, data, []byte(v.Bucket+v.Item))
+	if err != nil || json.Unmarshal(b, &r) != nil || r.bucket() != v.Bucket || r.item() != v.Item {
+		return r, errors.New("cannot authenticate hosted UI state; check the key")
+	}
+	return r, nil
 }
 func (s *remoteUIState) read(in memory.UIInput) ([]uiPrivateRow, error) {
 	var rows []uiPrivateRow
@@ -89,14 +106,9 @@ func (s *remoteUIState) read(in memory.UIInput) ([]uiPrivateRow, error) {
 			if v.Seq <= in.After || in.Action != "scan" && in.Bucket != v.Bucket || in.Action == "get" && in.Item != v.Item {
 				return nil, errors.New("unexpected hosted UI row")
 			}
-			data, err := base64.StdEncoding.DecodeString(v.Payload)
+			r, err := s.decodeRow(v)
 			if err != nil {
 				return nil, err
-			}
-			b, err := s.seal.Open(nil, nil, data, []byte(v.Bucket+v.Item))
-			var r uiPrivateRow
-			if err != nil || json.Unmarshal(b, &r) != nil || r.bucket() != v.Bucket || r.item() != v.Item {
-				return nil, errors.New("cannot authenticate hosted UI state; check the key")
 			}
 			rows = append(rows, r)
 			in.After = v.Seq

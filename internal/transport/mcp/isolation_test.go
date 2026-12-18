@@ -175,6 +175,7 @@ func crossOwnerCalls(f *isoFixture) map[string]map[string]any {
 		"cully_context":             {"mode": "text", "query": isoMarker, "session_ref": ref},
 		"cully_session":             {"session_ref": ref, "assistant": "codex", "task": "B task", "clear_task": nil},
 		"cully_tasks":               {"session_ref": ref},
+		"cully_sessions":            {},
 		"cully_session_get":         {"session_ref": ref},
 		"cully_get":                 {"entry_id": f.entryID},
 		"cully_update":              {"entry_id": f.entryID, "summary": "B overwrote"},

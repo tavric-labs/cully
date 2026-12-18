@@ -38,6 +38,7 @@ The self-hosted service (`cully mcp serve`) offers the same tools over SQLite; s
 | `cully_session` | Link a session to a task or explicitly clear that link. |
 | `cully_tasks` | List accepted tasks, newest first. A task spans many sessions. |
 | `cully_session_get` | Read an owned session and its current task. |
+| `cully_sessions` | List private sessions by reference in pages of 50. |
 | `cully_capture` | Save or update one record by its stable key (`session/<id>`, `task/<id>`, `agent/<id>`). An unchanged fingerprint writes nothing; a locked or hand-edited record is never overwritten. Cully's own workers use it. |
 | `cully_schema` | List the allowed entry types, kinds, statuses and sources, and what this backend supports. |
 | `cully_verify` | Check local records, full-text rows, vectors and embedding provenance. PostgreSQL checks for missing current revisions of versioned records. |
