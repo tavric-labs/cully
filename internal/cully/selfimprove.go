@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
@@ -108,6 +109,9 @@ func stripControls(s string) string {
 func clipText(s string, n int) string {
 	s = strings.Join(strings.Fields(redactSecrets(terminalSafe(s))), " ")
 	if len(s) > n {
+		for n > 0 && !utf8.RuneStart(s[n]) {
+			n--
+		}
 		s = s[:n]
 	}
 	return s
