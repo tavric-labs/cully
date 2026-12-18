@@ -115,6 +115,12 @@ func (s *Store) storeVector(ctx context.Context, tx *sql.Tx, owner string, rowid
 			return err
 		}
 	}
+	if have := s.vecModel(ctx, tx); model == "caller" && have != "" && have != "caller" && s.dims(ctx, tx) > 0 {
+		// The index was made by a named model and this vector names none, so it cannot be compared with the rest.
+		// Keep the record and leave it without a vector: it is listed as unembedded and the named model embeds it
+		// later. Refusing here would roll back the whole write and lose the record.
+		return nil
+	}
 	if err := s.putVector(ctx, tx, owner, rowid, model, v); err != nil {
 		return err
 	}

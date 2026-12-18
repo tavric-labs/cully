@@ -26,6 +26,19 @@ cully run my-agent   # any other agent on your PATH
 | Codex | `cully run codex` | Run `codex mcp login cully`. |
 | Cursor | `cully run cursor` (the `cursor-agent` CLI) | Use Cursor's MCP settings. |
 
+### Choose the Claude account in the terminal
+
+`cully run claude` takes the same account settings as the browser UI:
+
+```sh
+cully run claude --mode subscription --account 2   # the second token in the file
+cully run claude --mode subscription               # the next token in turn, each run
+cully run claude --mode api                        # ANTHROPIC_API_KEY from the file or environment
+cully run claude --mode login                      # Claude's own login
+```
+
+Tokens come from `~/.cully/tokens.env` (or `CULLY_UI_TOKENS_FILE`, or `--token-file FILE`), one `CLAUDE_CODE_OAUTH_TOKEN_<N>=...` line each; make one with `claude setup-token`. Cully names the account by number and never prints a token. Without these flags the agent keeps its own login. A terminal run does not switch account when one reaches its limit; exit and start the next. The flags apply to `claude` only.
+
 The Cursor editor itself is not a terminal program, so the Cully terminal wraps the `cursor-agent` CLI. The editor can use its configured MCP tools and user command. Automatic terminal hooks activate only when the CLI runs through Cully; setup does not add runtime guidance to every native editor session.
 
 Prefer the agent's plugin marketplace? See [install as a plugin](/plugins). Use one route per agent.
