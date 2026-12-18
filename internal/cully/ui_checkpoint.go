@@ -27,7 +27,7 @@ const (
 	uiCheckpointFiles   = 200 // changed files recorded per checkpoint
 	uiCheckpointNoGit   = "This is a named agent's own folder, which Cully does not snapshot."
 	uiShadowMaxFiles    = 20000 // a folder with more files than this is not snapshotted
-	uiGitEmptyTree      = "4b825dc642cb6eb9a060e54bf8d69288fbf2c15"
+	uiGitEmptyTree      = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 	uiCheckpointRefBase = "refs/cully/checkpoints/"
 )
 

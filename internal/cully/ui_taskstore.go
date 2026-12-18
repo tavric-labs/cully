@@ -129,8 +129,11 @@ func (m *uiManager) saveTask(a *uiAgent) {
 			rec.Sessions = append(rec.Sessions, uiTaskSession{ID: a.req.originID, Agent: a.req.originAgent, At: v.Created, Role: "origin"})
 		}
 	}
-	if a.req.taskRef != "" && rec.Closed {
-		rec.Closed, rec.ClosedAt = false, time.Time{} // continuing a closed task reopens it
+	a.mu.Lock()
+	firstSave := !a.counted
+	a.mu.Unlock()
+	if a.req.taskRef != "" && rec.Closed && firstSave {
+		rec.Closed, rec.ClosedAt = false, time.Time{} // continuing a closed task reopens it; later saves of that run must not undo a close
 	}
 	rec.Interrupted = false
 	rec.State, rec.Branch, rec.Worktree, rec.Updated, rec.Files = v.State, v.Branch, v.Worktree, time.Now().UTC(), len(v.Files)
