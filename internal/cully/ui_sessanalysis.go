@@ -842,10 +842,14 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	out, err := m.cfg.Advisor(m.advisorHarness(false), cwd, false, prompt)
+	harness := m.advisorHarness(false)
+	out, err := m.cfg.Advisor(harness, cwd, false, prompt)
 	// The advisor appends the user's workflow context to every prompt it sends, so that is spent too.
 	spent := uiEstimateTokens(prompt, workflowAdvisorContext(), out)
 	if err != nil {
+		if uiAccountLevelFailure(err.Error()) {
+			m.markAdvisorDown(harness)
+		}
 		return 0, m.analysisFailed(cp, "the model call failed: "+uiClipWords(uiScrub(err.Error(), m.cfg.Tokens), 140), spent)
 	}
 	ans, good := uiParseModelAnswer(uiScrub(out, m.cfg.Tokens))
@@ -935,8 +939,12 @@ func (m *uiManager) analysisFailed(cp uiIndexed, reason string, spent int) strin
 	m.idxMu.Lock()
 	defer m.idxMu.Unlock()
 	m.budgetUsedLocked()
-	m.index.BudgetUsed += spent
-	m.analyzedAt = append(m.analyzedAt, time.Now())
+	if !uiAccountLevelFailure(reason) {
+		// A signed-out, over-limit or offline agent never ran the model: charging it would drain the daily budget
+		// and fill the hourly cap with attempts that analysed nothing.
+		m.index.BudgetUsed += spent
+		m.analyzedAt = append(m.analyzedAt, time.Now())
+	}
 	m.anaFailures++
 	m.anaLastFailure = reason
 	if e := m.index.Sessions[cp.ID]; e != nil && uiAccountLevelFailure(reason) {

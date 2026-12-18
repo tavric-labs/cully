@@ -3414,7 +3414,7 @@
     const stats = h('div', { class: 'an-stats' }, stat(st.analyzed, 'analysed'), stat(st.pending, 'waiting'), stat(p.lastHour, 'in the last hour'), stat(eta.replace(' left', ''), p.etaMinutes ? 'left' : 'to finish'),
       p.failed ? stat(p.failed, 'could not be read') : null);
     const dot = h('span', { class: 'an-dot ' + p.state, 'aria-hidden': 'true' });
-    const head = h('div', { class: 'an-head' }, dot, h('b', {}, { running: 'Running', waiting: 'Between checks', limited: 'Resting at its limit', paused: 'Paused', off: 'Off', following: 'Running in another Cully process', done: 'Finished' }[p.state] || p.state), h('span', { class: 'faint small' }, p.reason));
+    const head = h('div', { class: 'an-head' }, dot, h('b', {}, { running: 'Running', waiting: 'Between checks', limited: 'Resting at its limit', blocked: 'Cannot reach the agent', paused: 'Paused', off: 'Off', following: 'Running in another Cully process', done: 'Finished' }[p.state] || p.state), h('span', { class: 'faint small' }, p.reason));
     const nowList = p.now.length ? h('div', { class: 'an-now' }, ...p.now.map((n) => h('div', { class: 'an-row' }, h('span', { class: 'an-spin', 'aria-hidden': 'true' }), h('span', { class: 'an-title' }, n.title), h('span', { class: 'faint small' }, n.agent + ' in ' + n.folder))))
       : null;
     // 24 hourly bars: the number analysed in each hour, oldest on the left.
