@@ -22,13 +22,19 @@ func (b bearerRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	return b.next.RoundTrip(r)
 }
 
+// upstreamClient is the HTTP client for an upstream Cully server. It never follows a redirect, because the round
+// tripper would attach the sign-in token to the redirect target, which may be another host.
+func upstreamClient(token string) *http.Client {
+	return &http.Client{Transport: bearerRoundTripper{token, http.DefaultTransport}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
 // NewProxy returns an MCP server that offers exactly the tools of the Streamable HTTP server at url and forwards
 // every call to it, so a stdio client and the upstream server share one data path: the upstream (the local UI's
 // embedded service, or a hosted deployment) owns the database and decides the owner from token. The proxy opens
 // no database and keeps no data. Close the returned function when done.
 func NewProxy(ctx context.Context, url, token, version string) (*sdk.Server, func(), error) {
 	client := sdk.NewClient(&sdk.Implementation{Name: "cully-proxy", Version: version}, nil)
-	transport := &sdk.StreamableClientTransport{Endpoint: url, HTTPClient: &http.Client{Transport: bearerRoundTripper{token, http.DefaultTransport}}, DisableStandaloneSSE: true}
+	transport := &sdk.StreamableClientTransport{Endpoint: url, HTTPClient: upstreamClient(token), DisableStandaloneSSE: true}
 	up, err := client.Connect(ctx, transport, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("connect to Cully MCP at %s: %w", url, err)
