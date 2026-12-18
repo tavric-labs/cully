@@ -16,7 +16,11 @@ for dir in "$claude_dir" "$codex_dir" "$cursor_dir"; do
 done
 test ! -e "$codex_dir/AGENTS.md"
 if [[ -f "$claude_dir/settings.json" ]]; then
-  ! grep -Fq 'statusLine' "$claude_dir/settings.json"
+  # A bare `! cmd` is exempt from errexit, so test and exit explicitly.
+  if grep -Fq 'statusLine' "$claude_dir/settings.json"; then
+    echo "$claude_dir/settings.json: Cully must not set a statusLine" >&2
+    exit 1
+  fi
 fi
 
 python3 - "$claude_dir/settings.json" "$codex_dir/hooks.json" "$cursor_dir/hooks.json" <<'PY'
