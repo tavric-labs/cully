@@ -2657,9 +2657,10 @@
       const drawBar = () => {
         bar.hidden = !notes.length;
         bar.replaceChildren(h('span', {}, notes.length + (notes.length === 1 ? ' comment' : ' comments') + ' ready for the task'),
-          h('button', { class: 'btn small', onclick: async () => {
+          h('button', { class: 'btn small', onclick: async (e) => {
+            const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true; // a double click must not send the same comments twice
             const text = 'Please address these review comments on your change:\n' + notes.map((n, i) => (i + 1) + '. ' + n.file + ' — "' + n.line + '": ' + n.text).join('\n');
-            try { await api('/api/agents/' + a.id + '/message', { method: 'POST', body: JSON.stringify({ text }) }); notes.length = 0; drawBar(); toast('Comments sent to ' + a.title); if (S.route === current) setTab('chat'); } catch (x) { toast(x.message, true); }
+            try { await api('/api/agents/' + a.id + '/message', { method: 'POST', body: JSON.stringify({ text }) }); notes.length = 0; drawBar(); toast('Comments sent to ' + a.title); if (S.route === current) setTab('chat'); } catch (x) { toast(x.message, true); btn.disabled = false; }
           } }, icon('send'), 'Send to task'),
           h('button', { class: 'btn ghost small', onclick: () => { notes.length = 0; drawBar(); } }, 'Clear'));
       };
@@ -4410,8 +4411,9 @@
       x.action === 'handoff' ? h('button', { class: 'btn small', onclick: async () => {
         try { await writeClip(await api('/api/agents/' + g.agentId + '/handoff')); toast('Handoff copied. Paste it into the session you are continuing.'); } catch (e) { toast('Could not copy: ' + e.message, true); }
       } }, icon('copy'), 'Copy handoff from this session') : null,
-      h('button', { class: x.action === 'handoff' ? 'btn ghost small' : 'btn small', disabled: !live(g.agentState), title: live(g.agentState) ? '' : 'This task has finished', onclick: async () => {
-        try { await api('/api/agents/' + g.agentId + '/advice/' + x.id + '/apply', { method: 'POST' }); toast('Sent to ' + g.agentTitle); drawPanel('advisor', true); } catch (e) { toast(e.message, true); }
+      h('button', { class: x.action === 'handoff' ? 'btn ghost small' : 'btn small', disabled: !live(g.agentState), title: live(g.agentState) ? '' : 'This task has finished', onclick: async (ev) => {
+        const btn = ev.currentTarget; if (btn.disabled) return; btn.disabled = true; // a double click must not send the advice twice
+        try { await api('/api/agents/' + g.agentId + '/advice/' + x.id + '/apply', { method: 'POST' }); toast('Sent to ' + g.agentTitle); drawPanel('advisor', true); } catch (e) { toast(e.message, true); btn.disabled = false; }
       } }, icon('send'), 'Send to ' + g.agentTitle),
       h('button', { class: 'btn ghost small', onclick: async () => { try { await api('/api/agents/' + g.agentId + '/advice/' + x.id + '/dismiss', { method: 'POST' }); drawPanel('advisor', true); } catch (e) { toast(e.message, true); } } }, 'Dismiss')));
     return h('div', { class: 'advcard ' + x.level + ' ' + state }, ...kids);
