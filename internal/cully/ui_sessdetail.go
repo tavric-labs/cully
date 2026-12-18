@@ -189,6 +189,7 @@ func uiRedactValue(v any) any {
 // uiRedactParamsText is the second pass over the finished text: the structured pass cannot see a secret
 // inside a shell command or a file's content.
 func uiRedactParamsText(s string) string {
+	s = uiApplyRedactRules(s)
 	s = uiSecretShape.ReplaceAllString(s, "[redacted]")
 	return uiSecretPair.ReplaceAllStringFunc(s, func(m string) string {
 		g := uiSecretPair.FindStringSubmatch(m)
