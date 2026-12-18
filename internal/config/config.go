@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -41,7 +42,7 @@ func Load(data bool) (Settings, error) {
 	if err != nil || n < 1 || n > 65535 {
 		return Settings{}, fmt.Errorf("invalid CULLY_PORT")
 	}
-	s := Settings{Address: value("CULLY_HOST", "0.0.0.0") + ":" + port, DatabaseURL: os.Getenv("CULLY_DATABASE_URL"), DataAPIURL: os.Getenv("CULLY_DATA_API_URL"), DataAPIToken: os.Getenv("CULLY_DATA_API_TOKEN"), MCPPath: value("MCP_PATH", "/mcp"), Mem0URL: os.Getenv("CULLY_MEM0_URL"), Mem0APIKey: os.Getenv("CULLY_MEM0_API_KEY"), MaxConns: 8}
+	s := Settings{Address: net.JoinHostPort(strings.Trim(value("CULLY_HOST", "0.0.0.0"), "[]"), port), DatabaseURL: value("CULLY_DATABASE_URL", ""), DataAPIURL: value("CULLY_DATA_API_URL", ""), DataAPIToken: value("CULLY_DATA_API_TOKEN", ""), MCPPath: value("MCP_PATH", "/mcp"), Mem0URL: value("CULLY_MEM0_URL", ""), Mem0APIKey: value("CULLY_MEM0_API_KEY", ""), MaxConns: 8}
 	if !strings.HasPrefix(s.MCPPath, "/") || strings.ContainsAny(s.MCPPath, " {}?#") {
 		return s, fmt.Errorf("invalid MCP_PATH")
 	}
@@ -77,7 +78,7 @@ func LoadMCP(oauthFlag bool) (Settings, error) {
 			return s, fmt.Errorf("CULLY_MCP_OWNER is required in no-OAuth mode (1–512 bytes, no surrounding whitespace or control characters)")
 		}
 		if strings.TrimSpace(os.Getenv("CULLY_HOST")) == "" {
-			s.Address = "127.0.0.1:" + value("CULLY_PORT", "8080")
+			s.Address = net.JoinHostPort("127.0.0.1", value("CULLY_PORT", "8080"))
 		}
 		return s, nil
 	}
@@ -86,7 +87,7 @@ func LoadMCP(oauthFlag bool) (Settings, error) {
 	}
 	s.Issuer = strings.TrimRight(value("MCP_AUTH_ISSUER", value("CULLY_AUTH_ISSUER", "")), "/")
 	s.Resource = strings.TrimRight(value("MCP_AUTH_RESOURCE", value("CULLY_AUTH_RESOURCE", "")), "/")
-	s.JWKSURL = os.Getenv("CULLY_JWKS_URL")
+	s.JWKSURL = value("CULLY_JWKS_URL", "")
 	for key, raw := range map[string]string{"MCP_AUTH_ISSUER or CULLY_AUTH_ISSUER": s.Issuer, "MCP_AUTH_RESOURCE or CULLY_AUTH_RESOURCE": s.Resource, "CULLY_JWKS_URL": s.JWKSURL} {
 		u, e := url.Parse(raw)
 		if e != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
