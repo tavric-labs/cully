@@ -240,3 +240,17 @@ func TestWriteValidationLeavesNothingBehind(t *testing.T) {
 		t.Fatalf("repeat capture left %d rows, err = %v", n, err)
 	}
 }
+
+func TestOpenCorruptDatabaseExplainsRestore(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "cully.db")
+	if err := os.WriteFile(p, []byte(strings.Repeat("this is not a sqlite database ", 400)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Open(p)
+	if err == nil {
+		t.Fatal("corrupt database opened")
+	}
+	if strings.Contains(err.Error(), "_pragma") || !strings.Contains(err.Error(), "corrupt") || !strings.Contains(err.Error(), "restore") {
+		t.Fatalf("unclear error: %v", err)
+	}
+}
