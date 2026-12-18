@@ -281,11 +281,19 @@
     const items = [...reg[s].values()];
     const kept = items.filter((it) => ops.every((o) => opMatch(o, it)));
     const frm = ui[s];
-    const tab = (name, q, count, on, edited) => h('button', { type: 'button', role: 'tab', class: 'ltab' + (on ? ' on' : ''), 'aria-selected': String(on), onclick: () => { const v = viewByName(s, name); if (v) applyView(s, v); else applyView(s, null); } },
+    const tab = (name, q, count, on, edited) => h('button', { type: 'button', role: 'tab', class: 'ltab' + (on ? ' on' : ''), 'aria-selected': String(on), tabindex: on ? '0' : '-1', onclick: () => { const v = viewByName(s, name); if (v) applyView(s, v); else applyView(s, null); } },
       h('span', { class: 'ltab-n' }, name), edited ? h('span', { class: 'ltab-e', title: 'Changed since it was saved' }, 'edited') : null, h('span', { class: 'lcnt' }, String(count)));
     const tabs = h('div', { class: 'ltabs', role: 'tablist', 'aria-label': 'Saved views' },
       tab('All ' + NOUN[s][1], '', items.length, !p.view && !ops.length && !text),
       ...V(s).map((v) => tab(v.name, v.q, matching(s, v.q), p.view === v.name, p.view === v.name && !current(s, v.name))));
+    tabs.addEventListener('keydown', (e) => {
+      const keys = { ArrowRight: 1, ArrowLeft: -1, Home: 'first', End: 'last' }; if (!(e.key in keys)) return;
+      const all = [...tabs.querySelectorAll('[role="tab"]')]; const at = all.indexOf(document.activeElement); if (at < 0) return;
+      e.preventDefault();
+      const to = keys[e.key] === 'first' ? 0 : keys[e.key] === 'last' ? all.length - 1 : (at + keys[e.key] + all.length) % all.length;
+      all[to].click();
+      const cur = node.querySelector('.ltabs [role="tab"][aria-selected="true"]'); if (cur) cur.focus();
+    });
     const rowTabs = V(s).length || p.view || ui[s].mode ? [tabs] : [];
     if (frm.mode) {
       const inp = h('input', { type: 'text', class: 'lname', 'aria-label': frm.mode === 'rename' ? 'New name for this view' : 'Name for this view', placeholder: 'Name this view', maxlength: '40', autocomplete: 'off', value: frm.mode === 'rename' ? p.view : '' });
