@@ -46,6 +46,12 @@ func one(ctx context.Context, tx pgx.Tx, sql string, args ...any) (*memory.Entry
 	return decode(data)
 }
 func (s *Store) Execute(ctx context.Context, owner string, r memory.Request) (memory.Result, error) {
+	if r.Diagnostics != nil {
+		return s.diagnostics(ctx, owner, r.Operation)
+	}
+	if r.Operation == "ui_state" {
+		return s.uiState(ctx, owner, *r.UI)
+	}
 	if r.Operation == "workspace" {
 		return s.workspace(ctx, owner, *r.Workspace)
 	}
@@ -113,6 +119,24 @@ func (s *Store) execute(ctx context.Context, tx pgx.Tx, owner string, r memory.R
 		return s.capture(ctx, tx, owner, r.Capture)
 	case "session":
 		return s.session(ctx, tx, owner, r.Session)
+	case "sessions":
+		rows, err := tx.Query(ctx, "SELECT "+sessionRecord+" FROM cully_sessions s LEFT JOIN cully_entries t ON t.id=s.task_id AND t.owner_subject=s.owner_subject WHERE s.owner_subject=$1 AND s.session_ref>$2 ORDER BY s.session_ref LIMIT 50", owner, r.SessionPage.After)
+		if err != nil {
+			return out, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var data []byte
+			var sess memory.Session
+			if err = rows.Scan(&data); err != nil {
+				return out, err
+			}
+			if err = json.Unmarshal(data, &sess); err != nil {
+				return out, err
+			}
+			out.Sessions = append(out.Sessions, sess)
+		}
+		return out, rows.Err()
 	case "session_get":
 		sess, err := loadSession(ctx, tx, owner, r.SessionGet.SessionRef)
 		out.Session = sess

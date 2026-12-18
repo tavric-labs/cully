@@ -29,7 +29,7 @@
     try { S.st = await X.api('/api/sync/state'); S.err = ''; } catch (e) { S.err = e.message; }
     const run = (S.st && S.st.run) || {};
     if (run.busy && !S.timer) S.timer = setInterval(() => { redrawAll(true); }, 3000);
-    if (!run.busy && S.timer) { clearInterval(S.timer); S.timer = 0; if (run.last) { X.toast(run.kind === 'push' ? 'Shared: ' + plural(run.last.sent || 0, 'record') : 'Fetched: ' + plural(run.last.sent || 0, 'new session')); S.agents = null; S.remote = null; } }
+    if (!run.busy && S.timer) { clearInterval(S.timer); S.timer = 0; if (run.last) { X.toast(run.kind === 'local' ? run.last.error || run.last.note : run.kind === 'push' ? 'Shared: ' + plural(run.last.sent || 0, 'record') : 'Fetched: ' + plural(run.last.sent || 0, 'new session')); S.agents = null; S.remote = null; } }
     return S.st;
   }
 
@@ -68,9 +68,11 @@
     const run = st.run || {};
     if (!run.busy) {
       const l = run.last;
+      if (l && run.kind === 'local') return X.h('p', { class: l.error ? 'err' : 'faint small' }, [l.note, l.error].filter(Boolean).join(' '));
       if (!l) return null;
       return X.h('p', { class: 'faint small' }, (run.kind === 'push' ? 'Last share: ' : 'Last check: ') + plural(l.calls || 0, 'call') + ', ' + (l.done ? 'finished.' : 'more is waiting, run it again to continue.') + (l.error ? ' ' + l.error : '') + (l.note ? ' ' + l.note : ''));
     }
+    if (run.busy === 'local') return X.h('p', { role: 'status' }, 'Syncing local data. Each saved record is checkpointed.');
     const left = (st.pending || {}).push || 0;
     const pct = run.kind === 'push' && S.base ? Math.max(5, Math.min(95, Math.round(100 * (S.base - left) / S.base))) : 40;
     const fill = X.h('div', { class: 'sy-bar' + (run.kind === 'push' ? '' : ' sy-indet') });
@@ -82,6 +84,9 @@
   function controls(st) {
     const busy = !!(st.run || {}).busy;
     return X.h('div', { class: 'row' },
+      st.localUpload ? X.h('button', { class: 'btn', disabled: busy, onclick: () => {
+        if (confirm('Sync this machine’s local memory, tasks, agents and encrypted UI data to your approved MCP account? UI data can include prompts and transcript excerpts. Existing checkpoints will be reused.')) run('local');
+      } }, X.icon('send'), 'Sync local data') : null,
       X.h('button', { class: 'btn', disabled: busy || !st.connected, onclick: () => run('pull') }, X.icon('down'), 'Bring them here'),
       X.h('button', { class: 'btn ghost', disabled: busy || !st.connected, onclick: () => run('push') }, X.icon('send'), 'Share this machine\'s sessions'));
   }
@@ -90,7 +95,9 @@
     if (!st) return [X.h('p', { class: 'faint' }, S.err || 'Loading')];
     if (st.mode !== 'mcp') return [X.h('p', { class: 'faint' }, 'MCP mode only. In local mode everything stays on this machine. Choose MCP mode in Setup to keep your sessions across machines.')];
     const kids = [X.h('p', {}, summarySentence(st))];
-    if (!st.connected) kids.push(X.h('p', { class: 'err' }, 'The Cully MCP is not connected yet, so there is nothing to sync with. Sign in from the MCP chip at the top.'));
+    if (st.localUpload) kids.push(X.h('p', {}, 'Sync local data uploads this machine’s memory, agents and encrypted UI history. You can resume an interrupted upload here or with ', X.h('code', {}, 'cully ui sync'), '.'));
+    else kids.push(X.h('p', { class: 'faint small' }, 'To sync all local data, approve private UI storage under Change mode in Setup.'));
+    if (!st.connected && !st.localUpload) kids.push(X.h('p', { class: 'err' }, 'The Cully MCP is not connected yet, so there is nothing to sync with. Sign in from the MCP chip at the top.'));
     kids.push(controls(st), progress(st), X.h('p', { class: 'faint small' }, budgetNote(st)));
     if (st.waiting) kids.push(X.h('p', { class: 'faint small' }, plural(st.waiting, 'session') + ' on this machine are not summarised yet and wait until they are.'));
     if (S.err) kids.push(X.h('div', { class: 'err' }, S.err));
@@ -245,7 +252,7 @@
   window.CullySync = {
     init(ctx) { X = ctx; },
     card() { return mount('card', () => [X.h('h3', {}, 'Sync from your Cully memory'), ...body(S.st), found(S.st)]); },
-    step() { return mount('step', () => [X.h('h2', {}, 'Sync from your Cully memory'), X.h('p', { class: 'faint' }, 'Only session records sync: title, a one-sentence summary, harness, folder name, branch, times and counts. Never transcripts or files. A past session from another machine is continued from its summary, not resumed.'), ...body(S.st), found(S.st)]); },
+    step() { return mount('step', () => [X.h('h2', {}, 'Sync from your Cully memory'), X.h('p', { class: 'faint' }, 'Share sessions sends summaries. Bring them here fetches summaries from your other machines. You can use a summary to start a new task.'), ...body(S.st), found(S.st)]); },
     sessionsPanel,
     synced() { return !!(S.st && (S.st.lastPull || S.st.lastPush)); },
     // sync is in use (or failed to say): a page shows its sync box only then, not just to say it is for MCP mode only

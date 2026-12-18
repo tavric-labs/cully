@@ -323,7 +323,18 @@ func (m *uiManager) copyRun(rt *uiCopyRT, direction string, dryRun bool, capToke
 	defer closeRepo()
 	var src uiCopySource
 	var sink uiCopySink
-	if direction == uiCopyToMCP {
+	if state := hostedState(); state != nil {
+		if err = state.check(); err != nil {
+			finish(uiBfFailed, err.Error(), uiCopyResult{})
+			return
+		}
+		remote := hostedMemory{state.call}
+		if direction == uiCopyToMCP {
+			src, sink = uiLocalSource(repo), uiLocalSink(remote)
+		} else {
+			src, sink = uiLocalSource(remote), uiLocalSink(repo)
+		}
+	} else if direction == uiCopyToMCP {
 		src, sink = uiLocalSource(repo), m.hostedSink()
 	} else {
 		src, sink = m.hostedSource(), uiLocalSink(repo)
@@ -343,6 +354,12 @@ func (m *uiManager) copyRun(rt *uiCopyRT, direction string, dryRun bool, capToke
 		}
 		finish(uiBfCapped, "Stopped at the limit ("+limit+"). Copy again to carry on.", res)
 	default:
+		if state := hostedState(); state != nil {
+			if e := state.check(); e != nil {
+				finish(uiBfFailed, e.Error(), res)
+				return
+			}
+		}
 		finish(uiBfDone, "Done.", res)
 	}
 }

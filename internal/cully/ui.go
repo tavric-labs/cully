@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--mode auto|subscription|api|login] [--token-file FILE] [--memory auto|local|mcp] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code"
+const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--mode auto|subscription|api|login] [--token-file FILE] [--memory auto|local|mcp] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code\n       cully ui sync"
 
 type uiOptions struct {
 	Addr      string
@@ -173,6 +173,9 @@ func loadOrCreateUIToken() (string, error) {
 
 // RunUI implements `cully ui`: the browser UI for spawning and talking to agents.
 func RunUI(w io.Writer, args []string) error {
+	if len(args) > 0 && args[0] == "sync" {
+		return runLocalSyncCLI(w, args[1:])
+	}
 	if len(args) > 0 && args[0] == "frontend" {
 		return runUIFrontend(w, args[1:])
 	}
@@ -224,6 +227,11 @@ func RunUI(w io.Writer, args []string) error {
 	if err != nil {
 		return fmt.Errorf("create UI token: %w", err)
 	}
+	closeState, err := activateState(&o.MCPURL)
+	if err != nil {
+		return err
+	}
+	defer closeState()
 	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, OpenAIKey: openAIKey, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, TrackGoals: true, ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
 	m.launchAgents = append([]string(nil), o.Agents...)
 	for _, a := range o.Agents {

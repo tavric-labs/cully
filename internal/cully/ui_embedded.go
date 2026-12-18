@@ -131,7 +131,20 @@ func runningLocalMemory() (call func(context.Context, string, string) error, clo
 // that already serves it.
 func uiOpenEmbeddedOrLocalMemory() (memory.Repository, func(), error) {
 	if svc := embeddedService(); svc != nil && svc.Store != nil {
-		return svc.Store, func() {}, nil
+		return *svc, func() {}, nil
 	}
-	return app.OpenLocalRepository(MemoryDBPath())
+	if url, token, ok := RunningUIMemory(); ok {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		call, closeFn, err := mcp.ConnectUI(ctx, url, token)
+		if err != nil {
+			return nil, nil, err
+		}
+		return hostedMemory{call}, closeFn, nil
+	}
+	local, err := app.OpenLocal("copy", MemoryDBPath(), uiMemoryOwner())
+	if err != nil {
+		return nil, nil, err
+	}
+	return local.Service, local.Close, nil
 }

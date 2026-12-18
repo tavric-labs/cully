@@ -161,6 +161,9 @@ func crossOwnerCalls(f *isoFixture) map[string]map[string]any {
 		"cully_schema":              {},
 		"cully_verify":              {},
 		"cully_stats":               {},
+		"cully_ui_review":           {"entry_id": f.entryID, "locked": true},
+		"cully_ui_read":             {"action": "scan"},
+		"cully_ui_write":            {"action": "clear", "bucket": "a"},
 		"cully_logs":                {},
 		"cully_browse":              {"q": isoMarker},
 		"cully_revisions":           {"entry_id": f.entryID},
@@ -172,6 +175,7 @@ func crossOwnerCalls(f *isoFixture) map[string]map[string]any {
 		"cully_context":             {"mode": "text", "query": isoMarker, "session_ref": ref},
 		"cully_session":             {"session_ref": ref, "assistant": "codex", "task": "B task", "clear_task": nil},
 		"cully_tasks":               {"session_ref": ref},
+		"cully_sessions":            {},
 		"cully_session_get":         {"session_ref": ref},
 		"cully_get":                 {"entry_id": f.entryID},
 		"cully_update":              {"entry_id": f.entryID, "summary": "B overwrote"},
@@ -312,6 +316,14 @@ func TestEveryToolResultMatchesItsOutputSchema(t *testing.T) {
 				if err := resolved.Validate(generic); err != nil {
 					t.Fatalf("%s violates outputSchema: %v\n%s", label, err, toJSON(instance))
 				}
+			}
+			if tool.Name == "cully_ui_review" || tool.Name == "cully_ui_read" || tool.Name == "cully_ui_write" {
+				validate("empty result", memory.UIResult{})
+				res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: tool.Name, Arguments: calls[tool.Name]})
+				if err != nil || !res.IsError {
+					t.Fatal("UI state must require OAuth", err)
+				}
+				return
 			}
 			if unsupported[tool.Name] {
 				validate("empty result", memory.Result{})

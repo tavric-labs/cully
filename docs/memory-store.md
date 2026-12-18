@@ -9,6 +9,30 @@ This is the design for where Cully's data lives and how the pieces find it. The 
 
 ## Choosing a mode in setup
 
+### Private hosted UI state
+
+In Setup, choose **Change mode**, enter your OAuth MCP endpoint and select **Store private UI state**. The box starts unchecked for a new connection and clears when the URL changes. Merely connecting an agent never authorizes sending UI state. Restart the UI server after changing modes. The old server continues using its previous selection until restart. Remove a conflicting explicit `--mcp-url` when switching back to local storage.
+
+The hosted server needs migration 014 and OAuth. Run `cully-data migrate` before starting the updated data API. In the Cully data directory, create a private `ui-mcp.json` file with permissions 0600. Its JSON object takes three string fields.
+
+- `url` must match the exact HTTPS MCP endpoint. Loopback HTTP is supported for testing.
+- `token` is a current OAuth access token for that endpoint with both `tools:read` and `tools:write`. Replace expired tokens and restart. Changing accounts requires new approval.
+- `key` is a random 32-byte AES key encoded in standard base64. Store a backup privately. Other trusted machines need the same account and key. Losing the key makes existing encrypted rows unreadable.
+
+Cully encrypts documents, logs and portable metadata before uploading them. These can include task prompts and transcript excerpts. Only use a trusted server. Machine settings, capture policy, consent and credentials stay local. The server can observe row sizes and timing. The encoded row limit is 200 KiB. A larger row stops a copy. Hosted state has no SQLite full-text index.
+
+The optional copy runs on restart and keeps existing destination records. Returning to local mode offers a separate download. Originals remain in place. Cully checks hosted memory with `cully_verify` and `cully_stats` before and after copying. Use the separate memory copy panel to preview and copy memory records. No team workspace receives UI state.
+
+If a changed account or an expired credential prevents startup, restore the approved credential or run `cully setup --local` before restarting without a hosted URL. Review the server and approve hosted storage again in Setup. Changing the key does not re-encrypt existing rows.
+
+### Sync local data from each machine
+
+After working locally, choose MCP mode in Setup, approve private UI storage and save the connection. Open **Setup → Open sync → Sync local data** or run `cully ui sync` on that machine. The manual upload can run before the restart that activates hosted storage. Run it on each machine with the same account and encryption key. If a connection fails, run it again. A checkpoint in the local database records each successful write by machine, endpoint and account. Unchanged items are skipped, and a changed UI row replaces only the version previously uploaded by this machine.
+
+Active memory records, tasks, current session links and named agents use the authenticated MCP tools. PostgreSQL holds the authoritative records and queues memory for Mem0 when indexing is enabled. Encrypted UI rows stay in PostgreSQL. The command leaves local originals in place and never propagates local deletions. It reports withheld items, including protected memory, conflicting UI edits and data blocked by the credential check. It does not migrate old revisions, inactive notes, optimization observations, raw workspace files, credentials or machine-specific settings.
+
+### Agent connections
+
 | | Self mode | Hosted mode |
 | --- | --- | --- |
 | Setup | `cully setup --local` | `cully setup --mcp-url https://your-cully/mcp` |

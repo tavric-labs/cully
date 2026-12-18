@@ -46,5 +46,6 @@ build/
 
 # User-managed Cully installation/state belongs in the user home.
 /.cully/
+ui-mcp.json
 dist-plugins/
 release-notes-composed.md

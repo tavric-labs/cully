@@ -44,7 +44,7 @@ func (s *Store) agentSave(ctx context.Context, owner string, v memory.AgentInput
 }
 
 func (s *Store) agentList(ctx context.Context, owner string, v memory.AgentQueryInput) (memory.Result, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT agent_id,name,scope,approved,definition::text,notes,updated_at FROM cully_agents WHERE owner_subject=$1 ORDER BY lower(name) LIMIT $2`, owner, v.Limit)
+	rows, err := s.Pool.Query(ctx, `SELECT agent_id,name,scope,approved,definition::text,notes,updated_at FROM cully_agents WHERE owner_subject=$1 ORDER BY lower(name),agent_id LIMIT $2 OFFSET $3`, owner, v.Limit, v.Offset)
 	if err != nil {
 		return memory.Result{}, memory.ErrUnavailable
 	}

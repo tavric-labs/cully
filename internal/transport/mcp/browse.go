@@ -10,6 +10,7 @@ import (
 // BrowseInput is cully_browse's input: the Memory page's filters. Paging is capped lower than the page's, because
 // an agent reads every record it gets in full.
 type BrowseInput struct {
+	Pinned     *bool  `json:"pinned,omitempty"`
 	Kind       string `json:"kind,omitempty" jsonschema:"only records of this kind"`
 	Area       string `json:"area,omitempty" jsonschema:"only records of this area"`
 	Project    string `json:"project,omitempty" jsonschema:"only records of this project (folder) label"`
@@ -31,6 +32,22 @@ type RevisionsResult struct {
 	Revisions []memory.Revision `json:"revisions"`
 }
 
+func registerReview(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, true)}, func(ctx context.Context, _ *sdk.CallToolRequest, in memory.ReviewInput) (*sdk.CallToolResult, memory.ReviewResult, error) {
+		owner, err := identity(ctx, true)
+		if err != nil {
+			return nil, memory.ReviewResult{}, err
+		}
+		if in.Query != nil || in.Locked == nil && in.Forget == nil {
+			return nil, memory.ReviewResult{}, memory.ErrInvalid
+		}
+		r, err := service.Execute(ctx, owner, memory.Request{Operation: "review", Review: &in})
+		if err != nil {
+			return nil, memory.ReviewResult{}, err
+		}
+		return nil, *r.Review, nil
+	})
+}
 func registerBrowse(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, in BrowseInput) (*sdk.CallToolResult, memory.BrowseResult, error) {
 		owner, err := identity(ctx, false)
@@ -43,7 +60,7 @@ func registerBrowse(t toolRegistration, server *sdk.Server, service memory.Servi
 		if in.Limit > 50 {
 			in.Limit = 50
 		}
-		out, err := service.Browse(ctx, owner, memory.BrowseQuery{Kind: in.Kind, Area: in.Area, Project: in.Project, Status: in.Status, Source: in.Source, Query: in.Query, SessionRef: in.SessionRef, Limit: in.Limit, Offset: in.Offset})
+		out, err := service.Browse(ctx, owner, memory.BrowseQuery{Pinned: in.Pinned, Kind: in.Kind, Area: in.Area, Project: in.Project, Status: in.Status, Source: in.Source, Query: in.Query, SessionRef: in.SessionRef, Limit: in.Limit, Offset: in.Offset})
 		return nil, out, err
 	})
 }

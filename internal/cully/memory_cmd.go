@@ -63,6 +63,16 @@ func RunMemory(w io.Writer, in io.Reader, args []string) error {
 	if err != nil {
 		return errors.New(memoryUsage + ": " + err.Error())
 	}
+	if plan := savedPlan(); plan.URL != "" && setupMode() == "mcp" && plan.URL == uiLocalDB().metaGet(metaSetupURL) && (o.MCPURL == "" || o.MCPURL == plan.URL) {
+		if plan.Copy != "" {
+			return errors.New("restart the UI to finish the pending state copy before backfill")
+		}
+		closeFn, err := activateState(&o.MCPURL)
+		if err != nil {
+			return err
+		}
+		defer closeFn()
+	}
 	if o.MCPURL != "" {
 		if err := setupMCPURLOK(o.MCPURL); err != nil {
 			return fmt.Errorf("--mcp-url: %w", err)

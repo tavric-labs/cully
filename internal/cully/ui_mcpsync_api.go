@@ -14,6 +14,7 @@ const uiSyncLocalMsg = "MCP mode only: sync needs your Cully MCP. In local mode 
 func (s *uiServer) registerSyncRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/sync/state", s.api(s.syncState))
 	mux.Handle("POST /api/sync/push", s.api(s.syncRun("push")))
+	mux.Handle("POST /api/sync/local", s.api(s.syncRun("local")))
 	mux.Handle("POST /api/sync/pull", s.api(s.syncRun("pull")))
 	mux.Handle("POST /api/sync/machine", s.api(s.syncMachine))
 	mux.Handle("GET /api/sync/remote/sessions", s.api(s.syncRemoteSessions))
@@ -88,6 +89,7 @@ func (m *uiManager) syncState() map[string]any {
 	}
 	capCalls := uiSyncManualCalls
 	st["connected"] = m.syncConnected()
+	_, st["localUpload"] = localSyncPlan()
 	st["lastPush"], st["lastPull"] = db.metaGet("last_push"), db.metaGet("last_pull")
 	st["pending"] = map[string]int{"push": len(plan.items) + len(plan.agents), "pull": pullCalls}
 	st["remote"] = map[string]any{"sessions": len(rs), "machines": machines, "agents": agents, "rules": hasRules, "checked": checked}
@@ -96,7 +98,7 @@ func (m *uiManager) syncState() map[string]any {
 	st["consent"] = db.metaGet("sync_consent") == "1"
 	st["paused"] = m.paused()
 	st["run"] = map[string]any{"busy": busy, "kind": lastKind, "last": last}
-	note := "Only session records sync (title, summary, harness, folder name, repo, branch, times, counts), never transcripts or files. A past session from another machine is continued from its summary, not resumed."
+	note := "Session summaries include the title, harness, folder name, repo, branch, times and counts. They exclude transcripts and files."
 	if plan.rulesSkipped != "" {
 		note += " " + plan.rulesSkipped
 	}
@@ -112,6 +114,12 @@ func (s *uiServer) syncState(w http.ResponseWriter, r *http.Request) {
 // the page reads progress from the state. Calling it again continues where a capped run stopped.
 func (s *uiServer) syncRun(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if kind == "local" {
+			if _, approved := localSyncPlan(); !approved {
+				uiError(w, http.StatusConflict, "Approve private UI storage in Setup before uploading.")
+				return
+			}
+		}
 		if s.syncLocalOnly(w) || s.askIfPaused(w, r) {
 			return
 		}
@@ -124,10 +132,14 @@ func (s *uiServer) syncRun(kind string) http.HandlerFunc {
 		}
 		rt.busy = kind
 		rt.mu.Unlock()
-		uiDB().metaSet("sync_consent", "1")
+		if kind != "local" {
+			uiDB().metaSet("sync_consent", "1")
+		}
 		go func() {
 			var res uiSyncResult
-			if kind == "push" {
+			if kind == "local" {
+				res = s.m.syncLocalData()
+			} else if kind == "push" {
 				res = s.m.syncPush(uiSyncManualCalls)
 			} else {
 				res = s.m.syncPull(uiSyncPullCap)
