@@ -56,7 +56,9 @@ func ApplyRunAccount(agent string, a RunAccount, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	warnLooseTokenFile(path, stderr)
+	if mode != "login" {
+		warnLooseTokenFile(path, stderr)
+	}
 	switch mode {
 	case "subscription":
 		idx := a.Account
@@ -96,6 +98,9 @@ func nextRunAccount(n int) int {
 	}
 	file := filepath.Join(home, ".cully", "run-account")
 	last, _ := strconv.Atoi(readSmallFile(file))
+	if last < 0 {
+		last = 0 // a damaged state file must not yield an index below 1
+	}
 	next := last%n + 1
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err == nil {
 		_ = os.WriteFile(file, []byte(strconv.Itoa(next)), 0o600)
