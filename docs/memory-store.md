@@ -129,6 +129,10 @@ Every row carries its owner, and every query filters on it.
 | `entries` | Work, issue, learning, decision, task and optimization records | `summary`, `approach`, `outcome`, `issue`, `learning`, `next_steps`, `occurred_at` |
 | `entries_fts` | FTS5 index over the text columns | Kept in step by triggers |
 | `entry_vec` | sqlite-vec `vec0` table, one vector per entry | Partitioned by owner; created when the first embedding arrives, with that vector's size |
+| `entry_revisions` | Earlier saved versions of one record: its text fields, a text hash, the source and the time | Key `(entry_id, rev)`; deleted with the record |
+| `entry_refs` | External references on a record, one `ref` string per row | Key `(entry_id, ref)` |
+| `entry_links` | Typed edges between records of one owner (`rel` defaults to `related`) | Key `(entry_id, to_id, rel)` |
+| `embeddings` | Where each stored vector came from: the model, its size and a hash of the text it embedded | Key `(entry_id, model)`; the vectors themselves are in `entry_vec` |
 | `sessions` | An agent session: native id, branch, assistant, linked task | `(owner, session_ref)` is the key |
 | `agents` | Named agents as JSON definitions plus notes | Names are unique per owner, ignoring case |
 | `meta` | `schema_version`, `embedding_dims` | |

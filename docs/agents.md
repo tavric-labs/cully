@@ -28,13 +28,13 @@ cully run my-agent   # any other agent on your PATH
 
 ### Choose the Claude account in the terminal
 
-`cully run claude` takes the same account settings as the browser UI:
+`cully run claude` takes the same account settings as the browser UI. Put these flags before the agent name; everything after it goes to the agent:
 
 ```sh
-cully run claude --mode subscription --account 2   # the second token in the file
-cully run claude --mode subscription               # the next token in turn, each run
-cully run claude --mode api                        # ANTHROPIC_API_KEY from the file or environment
-cully run claude --mode login                      # Claude's own login
+cully run --mode subscription --account 2 claude   # the second token in the file
+cully run --mode subscription claude               # the next token in turn, each run
+cully run --mode api claude                        # ANTHROPIC_API_KEY from the file or environment
+cully run --mode login claude                      # Claude's own login
 ```
 
 Tokens come from `~/.cully/tokens.env` (or `CULLY_UI_TOKENS_FILE`, or `--token-file FILE`), one `CLAUDE_CODE_OAUTH_TOKEN_<N>=...` line each; make one with `claude setup-token`. Cully names the account by number and never prints a token. Without these flags the agent keeps its own login. A terminal run does not switch account when one reaches its limit; exit and start the next. The flags apply to `claude` only.
