@@ -136,7 +136,7 @@ func uiSetupFor(keep func(agent string) bool) uiSetupView {
 	agents := []uiSetupAgent{
 		{Agent: "claude", Items: []uiSetupItem{
 			item("Session tracking", hookConfigured(settings, "Stop", "analyze") && hookConfigured(settings, "SessionStart", "continuity claude start") &&
-				hookConfigured(settings, "Stop", "continuity claude stop") && hookConfigured(settings, "SessionEnd", "cleanup"), "Claude"),
+				hookConfigured(settings, "SessionEnd", "cleanup"), "Claude"),
 			item("Live status in the Cully terminal", hookConfigured(settings, "PostToolUse", "pane-signal claude"), "Claude"),
 		}},
 		{Agent: "codex", Items: []uiSetupItem{

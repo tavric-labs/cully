@@ -84,7 +84,6 @@ func writeIntegrations(w io.Writer, cwd string) {
 	settings, _ := loadSettings(filepath.Join(ConfigDir(), "settings.json"))
 	printIntegrationLine(w, "Stop/analyze", hookConfigured(settings, "Stop", "analyze"))
 	printIntegrationLine(w, "SessionStart/continuity", hookConfigured(settings, "SessionStart", "continuity claude start"))
-	printIntegrationLine(w, "Stop/continuity", hookConfigured(settings, "Stop", "continuity claude stop"))
 	printIntegrationLine(w, "SessionEnd/cleanup", hookConfigured(settings, "SessionEnd", "cleanup"))
 	printIntegrationLine(w, "Terminal signals", hookConfigured(settings, "PostToolUse", "pane-signal claude"))
 	fmt.Fprintln(w)

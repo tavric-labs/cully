@@ -197,7 +197,7 @@ func installClaude() error {
 	setEventHook(m, "Stop", quote(exe)+" _internal analyze", "analyze")
 	setEventHook(m, "SessionStart", quote(exe)+" _internal continuity claude start", "continuity claude start")
 	setEventHook(m, "UserPromptSubmit", quote(exe)+" _internal continuity claude prompt", "continuity claude prompt")
-	setEventHook(m, "Stop", quote(exe)+" _internal continuity claude stop", "continuity claude stop")
+	removeEventHook(m, "Stop", "", "continuity claude stop") // migrate older blocking installs
 	setEventHook(m, "SessionEnd", quote(exe)+" _internal cleanup", "cleanup")
 	setClaudePaneSignalHook(m, exe)
 	setGuardHook(m, exe, "claude", claudeGuardMatcher)
