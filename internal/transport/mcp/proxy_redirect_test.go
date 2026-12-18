@@ -16,7 +16,7 @@ func TestProxyClientDoesNotSendTokenToRedirectTarget(t *testing.T) {
 		http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
 	}))
 	defer up.Close()
-	resp, err := proxyHTTPClient("secret-token").Post(up.URL, "application/json", nil)
+	resp, err := upstreamClient("secret-token").Post(up.URL, "application/json", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
