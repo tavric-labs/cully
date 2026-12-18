@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -219,5 +220,38 @@ func TestRemoveInstallerLinksPreservesOtherFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, ".cursor", "bin", "cully")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPositionalUninstallRemovesTheMatchingCullyMCPEntry(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	t.Setenv("CURSOR_CONFIG_DIR", filepath.Join(home, ".cursor"))
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := `{"mcpServers":{"other":{"command":"other"},"cully":{"command":` + strconv.Quote(exe) + `,"args":["mcp","serve"]}}}`
+	foreign := `{"mcpServers":{"cully":{"url":"https://elsewhere.example.net/mcp"}}}`
+	cursor := filepath.Join(home, ".cursor", "mcp.json")
+	claude := filepath.Join(home, ".claude.json")
+	for path, content := range map[string]string{cursor: mine, claude: foreign} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := runUninstall([]string{"all"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(cursor); strings.Contains(string(got), "cully") || !strings.Contains(string(got), "other") {
+		t.Fatalf("cursor mcp.json = %s", got)
+	}
+	if got, _ := os.ReadFile(claude); !strings.Contains(string(got), "elsewhere.example.net") {
+		t.Fatalf("a foreign cully entry was removed: %s", got)
 	}
 }
