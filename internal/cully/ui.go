@@ -224,6 +224,11 @@ func RunUI(w io.Writer, args []string) error {
 	if err != nil {
 		return fmt.Errorf("create UI token: %w", err)
 	}
+	closeState, err := activateState(&o.MCPURL)
+	if err != nil {
+		return err
+	}
+	defer closeState()
 	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, OpenAIKey: openAIKey, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, TrackGoals: true, ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
 	m.launchAgents = append([]string(nil), o.Agents...)
 	for _, a := range o.Agents {

@@ -96,6 +96,18 @@ servers:
         description: Describe allowed record values and backend capabilities
         requiredTrust: low
         sideEffect: read
+      - name: cully_ui_review
+        description: Pin or forget the signed-in owner's memory from the UI (OAuth only)
+        requiredTrust: medium
+        sideEffect: write
+      - name: cully_ui_read
+        description: read encrypted private UI state (OAuth only)
+        requiredTrust: medium
+        sideEffect: read
+      - name: cully_ui_write
+        description: write encrypted private UI state (OAuth only)
+        requiredTrust: medium
+        sideEffect: write
       - name: cully_verify
         description: Check that the owner's records, vectors and provenance agree
         requiredTrust: low

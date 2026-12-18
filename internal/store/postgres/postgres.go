@@ -46,6 +46,12 @@ func one(ctx context.Context, tx pgx.Tx, sql string, args ...any) (*memory.Entry
 	return decode(data)
 }
 func (s *Store) Execute(ctx context.Context, owner string, r memory.Request) (memory.Result, error) {
+	if r.Diagnostics != nil {
+		return s.diagnostics(ctx, owner, r.Operation)
+	}
+	if r.Operation == "ui_state" {
+		return s.uiState(ctx, owner, *r.UI)
+	}
 	if r.Operation == "workspace" {
 		return s.workspace(ctx, owner, *r.Workspace)
 	}

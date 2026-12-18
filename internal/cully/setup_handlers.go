@@ -26,12 +26,40 @@ func (s *uiServer) setupStateH(w http.ResponseWriter, r *http.Request) {
 
 func (s *uiServer) setupModeH(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Mode    string `json:"mode"`
-		McpURL  string `json:"mcpUrl"`
-		Replace bool   `json:"replace"`
+		Mode        string `json:"mode"`
+		McpURL      string `json:"mcpUrl"`
+		Replace     bool   `json:"replace"`
+		HostedState bool   `json:"hostedState"`
+		CopyState   bool   `json:"copyState"`
 	}
 	if !uiDecode(w, r, &body) {
 		return
+	}
+	plan := statePlan{}
+	if body.HostedState && body.Mode == "mcp" {
+		plan.URL = body.McpURL
+		if body.CopyState {
+			plan.Copy = uiCopyToMCP
+		}
+	} else if body.CopyState && body.Mode == "local" && savedPlan().URL != "" {
+		plan = savedPlan()
+		plan.Copy = uiCopyToLocal
+	} else if body.CopyState || body.HostedState {
+		uiError(w, 400, "select a valid state destination first")
+		return
+	}
+	if plan.URL != "" {
+		remote, closeFn, e := openState(plan.URL)
+		if e != nil {
+			uiError(w, 400, e.Error())
+			return
+		}
+		closeFn()
+		if plan.Account != "" && remote.account != plan.Account {
+			uiError(w, 400, "the signed-in account changed")
+			return
+		}
+		plan.Account = remote.account
 	}
 	st, err := newSetupEngine(s.m).SetModeReplace(body.Mode, body.McpURL, body.Replace)
 	var conflict *setupConflictError
@@ -43,6 +71,12 @@ func (s *uiServer) setupModeH(w http.ResponseWriter, r *http.Request) {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if err = uiLocalDB().putStrict("bootstrap", "state", plan); err != nil {
+		uiError(w, 500, "could not save state location")
+		return
+	}
+	st.Storage = setupStorageFor(body.Mode)
+	st.HostedState = plan.URL != "" && plan.Copy != uiCopyToLocal
 	uiJSON(w, http.StatusOK, st)
 }
 

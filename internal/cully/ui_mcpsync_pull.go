@@ -30,6 +30,13 @@ const (
 // uiCullyToolRead calls one Cully MCP tool and returns the tool's own result text, taken from the stream
 // (never from the model's words). It is a variable so tests need no real MCP.
 var uiCullyToolRead = func(cwd, tool, argsJSON string) (string, error) {
+	if state := hostedState(); state != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		var out json.RawMessage
+		err := state.call(ctx, tool, json.RawMessage(argsJSON), &out)
+		return string(out), err
+	}
 	config, cleanup, err := claudeAdvisorMCP(cwd, false)
 	if err != nil {
 		return "", err

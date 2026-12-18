@@ -4937,7 +4937,7 @@
   async function renderSetupPage() {
     if (!SU.state) setupFrame('setup').replaceChildren(h('p', { class: 'faint' }, 'Loading…'));
     try { SU.state = await api('/api/setup/state'); } catch (e) { if (!SU.state) { setupFrame('setup').replaceChildren(failCard(e, renderSetupPage)); return; } }
-    if (SU.state.mode && !SU.mcpUrl) SU.mcpUrl = SU.state.mcpUrl || '';
+    if (SU.state.mode && !SU.mcpUrl) SU.mcpUrl = (SU.state.storage && SU.state.storage.url) || SU.state.mcpUrl || '';
     drawSetupPage();
     if (!SU.interview) loadInterview();
   }
@@ -5021,6 +5021,7 @@
         h('p', {}, (st.modes || {})[mode] || ''),
         counts, facts),
       h('h3', {}, mode === 'local' ? 'Files on this computer' : 'Server and local cache'),
+      st.hostedState ? h('p', {}, 'Encrypted private UI state is enabled for this server. Changes take effect on restart.') : null,
       sg.url ? h('p', {}, 'MCP server: ', h('code', {}, sg.url)) : null,
       h('ul', { class: 'su-list' }, ...files),
       h('h3', {}, 'How your agents are connected'),
@@ -5058,8 +5059,20 @@
     if (st.mode && !SU.changing) return suModeDetail(st);
     const url = h('input', { type: 'text', 'aria-label': 'MCP URL', placeholder: 'https://your-cully-server/mcp', autocomplete: 'off', spellcheck: 'false' });
     url.value = SU.mcpUrl; url.addEventListener('input', () => { SU.mcpUrl = url.value; });
-    const send = (mode, replace) => suPost('/api/setup/mode', Object.assign({ mode, replace: !!replace }, mode === 'mcp' ? { mcpUrl: SU.mcpUrl.trim() } : {}));
-    const done = (mode) => { SU.changing = false; toast(mode === 'mcp' ? 'MCP mode saved' : 'Local mode saved'); };
+    const hosted = h('input', { type: 'checkbox' });
+    hosted.checked = !!(st.hostedState && st.storage && st.storage.url && st.storage.url === url.value);
+    const upload = h('input', { type: 'checkbox' });
+    const download = h('input', { type: 'checkbox' });
+    hosted.onchange = () => { upload.disabled = !hosted.checked; if (!hosted.checked) upload.checked = false; };
+    hosted.onchange();
+    url.addEventListener('input', () => { hosted.checked = false; hosted.onchange(); });
+    const send = (mode, replace) => suPost('/api/setup/mode', {
+      mode, replace: !!replace,
+      hostedState: mode === 'mcp' && hosted.checked,
+      copyState: mode === 'mcp' ? hosted.checked && upload.checked : download.checked,
+      ...(mode === 'mcp' ? { mcpUrl: SU.mcpUrl.trim() } : {})
+    });
+    const done = (mode) => { SU.changing = false; SU.mcpUrl = mode === 'mcp' ? SU.mcpUrl.trim() : ''; toast('Mode saved. Restart the UI server to apply the storage change.'); };
     const pick = async (mode, btn) => {
       if (SU.busy) return;
       if (mode === 'mcp' && !SU.mcpUrl.trim()) { SU.err = 'Enter the MCP URL of your shared Cully server first, for example https://your-cully-server/mcp.'; drawSetupPage(); return; }
@@ -5093,9 +5106,11 @@
       st.mode ? h('div', { class: 'row' }, h('button', { class: 'btn ghost small', onclick: () => { SU.changing = false; SU.err = ''; drawSetupPage(); } }, 'Cancel')) : null,
       SU.err ? h('div', { class: 'err' }, SU.err) : null,
       h('div', { class: 'su-modes' },
-        card('local', 'One machine: Local mode', 'Recommended for one computer', null),
+        card('local', 'One machine: Local mode', 'Recommended for one computer', st.hostedState ? h('label', {}, download, ' Copy missing hosted UI data to this computer at restart') : null),
         card('mcp', 'Many machines, VMs or shared hosts: MCP mode', 'Preferred if you can deploy it', h('div', {},
           h('label', { class: 'field' }, h('span', { class: 'opt-label' }, 'MCP URL'), url),
+          h('label', { class: 'field' }, hosted, ' Store private UI state on this server, including task prompts and transcript excerpts. Requires ui-mcp.json. Restart the UI server to apply.'),
+          h('label', { class: 'field' }, upload, ' Copy missing local UI data to this server at restart. Existing destination records are kept. Memory records are copied separately.'),
           h('a', { class: 'linkbtn', href: SETUP_DOCS, target: '_blank', rel: 'noopener' }, icon('external'), 'How to deploy it')))));
   }
 

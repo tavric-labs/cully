@@ -69,7 +69,7 @@ func toolAnnotations(name string, write bool) *sdk.ToolAnnotations {
 	}
 	destructive := false
 	switch name {
-	case "cully_delete", "cully_agent_delete", "cully_update", "cully_capture", "cully_agent_save", "cully_workspace_write":
+	case "cully_ui_review", "cully_ui_write", "cully_delete", "cully_agent_delete", "cully_update", "cully_capture", "cully_agent_save", "cully_workspace_write":
 		destructive = true // removes, clears or overwrites existing data
 	}
 	a.DestructiveHint = &destructive
@@ -135,6 +135,9 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 				return nil, service.Schema(ctx), nil
 			})
 		}},
+		{name: "cully_ui_review", description: "Pin or unpin one memory record or forget a project or session for the signed-in owner. Only on explicit user request.", write: true, register: registerReview},
+		{name: "cully_ui_read", description: "Read private encrypted Cully UI rows for the signed-in owner. Used by the UI only.", register: registerUI},
+		{name: "cully_ui_write", description: "Save or remove private encrypted Cully UI rows for the signed-in owner. Used by the UI only.", write: true, register: registerUI},
 		{name: "cully_verify", description: "Check that the signed-in owner's records, full-text rows, vectors and embedding provenance agree. Returns ok, the database integrity result and one count per check (0 is healthy). Read-only; call it before relying on semantic search or after a crash.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			type none struct{}
 			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.Health, error) {
@@ -158,8 +161,8 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 			})
 		}},
 		{name: "cully_logs", description: "Read the recent lines of the local Cully UI server log and its recent worker runs, optionally only those of one boot id (the boot= value on each log line and the boot field of a worker run). Local mode only; a hosted server reports that logs are unavailable. Read-only.", register: registerLogs(cfg.Logs)},
-		{name: "cully_browse", description: "Page through the signed-in owner's records with the Memory page's filters (kind, area, project, status, source, session_ref, q) and see the values present in all of them as facets. Returns whole records, at most 50 a page; use cully_search or cully_recent to find a few. Read-only; pinning and deleting stay in the browser UI. Local SQLite only.", register: registerBrowse},
-		{name: "cully_revisions", description: "List the saved versions of one of the owner's records, newest first, by entry_id. A record that is not the owner's has none. Read-only. Local SQLite only.", register: registerRevisions},
+		{name: "cully_browse", description: "Page through the signed-in owner's records with the Memory page's filters (kind, area, project, status, source, session_ref, q) and see the values present in all of them as facets. Returns whole records, at most 50 a page; use cully_search or cully_recent to find a few. Read-only.", register: registerBrowse},
+		{name: "cully_revisions", description: "List the saved versions of one of the owner's records, newest first, by entry_id. A record that is not the owner's has none. Read-only.", register: registerRevisions},
 		{name: "cully_log", description: "Save a private, authenticated-owner-scoped work record. Set dry_run to validate and report what would happen (created or duplicate-candidate) without writing.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.LogInput) memory.Request { return memory.Request{Operation: "log", Log: &v} })
 		}},
@@ -234,6 +237,9 @@ func NewServer(service memory.Service, cfg AuthConfig, version string) *sdk.Serv
 	}
 	for _, t := range toolRegistrationsFor(cfg) {
 		toolIdentity := identity
+		if strings.HasPrefix(t.name, "cully_ui_") && cfg.Mode != "oauth" {
+			toolIdentity = func(context.Context, bool) (string, error) { return "", memory.ErrForbidden }
+		}
 		if strings.HasPrefix(t.name, "cully_workspace_") {
 			toolIdentity = func(ctx context.Context, write bool) (string, error) {
 				if cfg.Mode != "oauth" || cfg.Issuer == "" {

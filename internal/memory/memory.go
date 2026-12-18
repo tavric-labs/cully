@@ -167,7 +167,11 @@ type Session struct {
 	StartedAt      time.Time `json:"started_at"`
 	LastSeenAt     time.Time `json:"last_seen_at"`
 }
+type Diagnostics struct{}
 type Request struct {
+	Review             *ReviewInput             `json:"review,omitempty"`
+	Diagnostics        *Diagnostics             `json:"diagnostics,omitempty"`
+	UI                 *UIInput                 `json:"ui,omitempty"`
 	OptimizationSave   *OptimizationSaveInput   `json:"optimization_save,omitempty"`
 	OptimizationQuery  *OptimizationQueryInput  `json:"optimization_query,omitempty"`
 	OptimizationDecide *OptimizationDecideInput `json:"optimization_decide,omitempty"`
@@ -186,6 +190,10 @@ type Request struct {
 	Update             *UpdateInput             `json:"update,omitempty"`
 }
 type Result struct {
+	Review    *ReviewResult     `json:"review,omitempty"`
+	Health    *Health           `json:"health,omitempty"`
+	Stats     *Stats            `json:"stats,omitempty"`
+	UI        *UIResult         `json:"ui,omitempty"`
 	Since     string            `json:"since,omitempty"` // verified recent-store bounds
 	Until     string            `json:"until,omitempty"`
 	Workspace *workspace.Result `json:"workspace,omitempty"`
@@ -215,6 +223,9 @@ func (s Service) Execute(ctx context.Context, owner string, r Request) (Result, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
+	if r.Review != nil {
+		return s.review(ctx, owner, *r.Review)
+	}
 	out, err := s.Store.Execute(ctx, owner, r)
 	if err != nil {
 		return out, err
@@ -333,13 +344,26 @@ func limit(v *int, max int) {
 }
 func (r *Request) Validate() error {
 	n := 0
-	for _, b := range []bool{r.Workspace != nil, r.Log != nil, r.Capture != nil, r.Search != nil, r.Recent != nil, r.ID != nil, r.Update != nil, r.Session != nil, r.SessionGet != nil, r.OptimizationSave != nil, r.OptimizationQuery != nil, r.OptimizationDecide != nil, r.AgentSave != nil, r.AgentQuery != nil, r.AgentRef != nil} {
+	for _, b := range []bool{r.Review != nil, r.Diagnostics != nil, r.UI != nil, r.Workspace != nil, r.Log != nil, r.Capture != nil, r.Search != nil, r.Recent != nil, r.ID != nil, r.Update != nil, r.Session != nil, r.SessionGet != nil, r.OptimizationSave != nil, r.OptimizationQuery != nil, r.OptimizationDecide != nil, r.AgentSave != nil, r.AgentQuery != nil, r.AgentRef != nil} {
 		if b {
 			n++
 		}
 	}
 	if n != 1 {
 		return fmt.Errorf("%w: provide exactly one operation input", ErrInvalid)
+	}
+	if r.Review != nil && r.Operation == "review" {
+		v := r.Review
+		if v.Query != nil && v.EntryID == "" && v.Locked == nil && v.Forget == nil || v.Forget != nil && v.EntryID == "" && v.Locked == nil && v.Query == nil || v.EntryID != "" && v.Forget == nil && v.Query == nil {
+			return nil
+		}
+		return ErrInvalid
+	}
+	if r.Diagnostics != nil && (r.Operation == "stats" || r.Operation == "verify") {
+		return nil
+	}
+	if r.Operation == "ui_state" && r.UI != nil {
+		return r.UI.Validate()
 	}
 	if r.Operation == "agent_save" && r.AgentSave != nil {
 		return r.AgentSave.Validate()

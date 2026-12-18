@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in, owner-private encrypted UI storage and two-way copy in Setup. Hosted memory supports browsing, revisions, pinning, forgetting and health checks through MCP (#141).
+
 - Session analysis skips token and hourly charges when the model cannot start, explains agent failures and daily limits, and tries another installed agent when no default is set and the first is signed out or over its limit.
 - Add a CI job for the Mac app (`.github/workflows/macos-app.yml`): when `apps/macos` changes it runs the Swift unit tests, builds `Cully.app` with `scripts/build-app.sh` and checks the bundle's executable, icon and signature on a macOS runner. It has not run on GitHub yet, so the first run may need adjustments.
 - Tighten the local memory store's vector handling and correct its docs. A vector with no model name sent to an index made by a named model is no longer stored, so two models' vectors cannot be mixed that way; the record is still saved and is listed as unembedded for the named model. An index of unnamed vectors can still move to a named model. Also fix a quoted phrase containing a one-letter word (`"open a file"`), which found nothing because the word was dropped from the phrase. A new vector clears any stale vector left at its record's rowid. `docs/memory-store.md` now describes `cully mcp serve` forwarding to a running UI (or `--url`), WAL mode, and a new warning not to run `VACUUM` on `memory.db`. Still open: a deletion that bypasses the store can leave an orphan vector (SQLite does not allow a trigger on a virtual table without relaxing `trusted_schema`, so there is no database-level guard; `cully_verify` reports orphans), and rowids are not protected against `VACUUM` beyond that warning.

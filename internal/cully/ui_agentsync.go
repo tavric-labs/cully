@@ -22,6 +22,12 @@ const uiAgentSyncEvery = 10 * time.Minute
 
 // uiCullyToolCall calls one Cully MCP tool with exact arguments. It is a variable so tests need no real MCP.
 var uiCullyToolCall = func(cwd, tool, argsJSON string) error {
+	if state := hostedState(); state != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		var out any
+		return state.call(ctx, tool, json.RawMessage(argsJSON), &out)
+	}
 	if ok, err := uiEmbeddedToolCall(tool, argsJSON); ok {
 		return err
 	}
@@ -113,7 +119,7 @@ func uiVerifyToolCall(stream []byte, fullName, wantJSON string) error {
 
 // uiCullyMCPConnected reports whether the Cully MCP is signed in and reachable for Claude.
 var uiCullyMCPConnected = func(m *uiManager) bool {
-	if embeddedMemory() != nil { // the service runs inside this process
+	if hostedState() != nil || embeddedMemory() != nil { // the UI has its own connection
 		return true
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

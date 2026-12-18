@@ -94,14 +94,3 @@ func Proxy(version, url, token string) error {
 	defer cancel()
 	return mcpt.ServeProxyStdio(ctx, url, token, version)
 }
-
-// OpenLocalRepository opens the SQLite memory file as a repository, for a one-off read or write of its records
-// (copying memory between modes). Call the returned function to close it. The file is the same one the embedded
-// service uses; SQLite lets both open it.
-func OpenLocalRepository(dbPath string) (memory.Repository, func(), error) {
-	store, err := sqlite.Open(dbPath)
-	if err != nil {
-		return nil, nil, err
-	}
-	return store, func() { _ = store.Close() }, nil
-}
