@@ -49,7 +49,7 @@
         h('div', { class: 'tl-meta faint small' }, h('time', { datetime: x.time, title: new Date(x.time).toLocaleString() }, ago(x.time)), h('span', {}, 'By ' + sourceText(x.source).toLowerCase()), h('span', { class: 'chip' }, (KINDS.find((k) => k[0] === x.kind) || ['', x.kind])[1])),
         diffRows(x.changes),
         h('div', { class: 'row' },
-          x.canRollback ? h('button', { class: 'btn ghost small', onclick: () => ask(x) }, 'Roll back') : h('span', { class: 'faint small' }, x.whyNot || 'This change cannot be rolled back.'))));
+          x.canRollback ? h('button', { class: 'btn ghost small', 'aria-label': 'Roll back: ' + x.summary, onclick: () => ask(x) }, 'Roll back') : h('span', { class: 'faint small' }, x.whyNot || 'This change cannot be rolled back.'))));
     const pills = h('div', { class: 'pills', role: 'tablist', 'aria-label': 'Filter by kind' }, ...KINDS.map(([k, label]) => h('a', { class: 'pill', role: 'tab', 'aria-selected': k === (kind || '') ? 'true' : 'false', href: '#/insights/advisor/changes' + (k ? '/' + k : '') }, label)));
     // 50 entries at a time; "Show more" appends in place, so the scroll position and focus stay where they are
     const PAGE = 50; let shown = Math.min(PAGE, list.length);
@@ -117,7 +117,7 @@
   function proposalButtons(p, again, archived) {
     const { h, api, toast } = K();
     const go = (what, on) => async () => { try { await api('/api/suggestions/' + p.id + '/' + what, { method: 'POST', body: JSON.stringify({ on }) }); again(); } catch (e) { toast(e.message, true); } };
-    if (archived) return [h('button', { class: 'btn ghost small', onclick: go('archive', false) }, 'Restore')];
+    if (archived) return [h('button', { class: 'btn ghost small', 'aria-label': 'Restore ' + (p.title || 'proposal'), onclick: go('archive', false) }, 'Restore')];
     return [
       h('button', { class: 'btn ghost small', title: p.pinned ? 'Let it archive itself when nobody acts on it' : 'Keep it here even if nobody acts on it for 14 days', onclick: go('pin', !p.pinned) }, p.pinned ? 'Unpin' : 'Pin'),
       h('button', { class: 'btn ghost small', title: 'Hide it for now. Nothing is deleted.', onclick: go('archive', true) }, 'Archive'),
