@@ -77,11 +77,19 @@ func runningUIAddrs() []string {
 		if err != nil || json.Unmarshal(b, &rec) != nil || (rec.Scheme != "" && rec.Scheme != "http") {
 			continue
 		}
-		if uiAlive(uiInfo{Addr: rec.Addr, PID: rec.PID}) {
+		if uiAlive(uiInfo{Addr: rec.Addr, PID: rec.PID}) && uiPIDIsMyCully(rec.PID) {
 			add(rec.Addr)
 		}
 	}
 	return out
+}
+
+// uiPIDIsMyCully reports whether pid is a running cully process of this user. The UI token is sent to the
+// recorded address, so a record left by a dead UI, whose port another program has taken, must not qualify.
+func uiPIDIsMyCully(pid int) bool {
+	out, err := exec.Command("ps", "-o", "uid=,comm=", "-p", strconv.Itoa(pid)).Output()
+	f := strings.Fields(string(out))
+	return err == nil && len(f) >= 2 && f[0] == strconv.Itoa(os.Getuid()) && strings.Contains(filepath.Base(strings.Join(f[1:], " ")), "cully")
 }
 
 func printUIStatus(w io.Writer) error {

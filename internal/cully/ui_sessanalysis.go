@@ -4,6 +4,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -856,7 +857,11 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 	out, err := m.cfg.Advisor(harness, cwd, false, prompt)
 	// The advisor appends the user's workflow context to every prompt it sends, so that is spent too.
 	spent := uiEstimateTokens(prompt, workflowAdvisorContext(), out)
-	m.workers().Note("session-analysis", int64(spent), int64(len(prompt)), int64(len(out)), err)
+	var noted error
+	if err != nil {
+		noted = errors.New(uiScrub(err.Error(), m.cfg.Tokens)) // an error string can carry a key; the run log is stored
+	}
+	m.workers().Note("session-analysis", int64(spent), int64(len(prompt)), int64(len(out)), noted)
 	if err != nil {
 		if uiAccountLevelFailure(err.Error()) {
 			m.markAdvisorDown(harness)

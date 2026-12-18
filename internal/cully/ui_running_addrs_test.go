@@ -46,6 +46,7 @@ func TestRunningUIAddrsFindsAForegroundUIThatWroteNoUIJSON(t *testing.T) {
 	record("ui-server-999999.json", 999999, "http", addr)          // dead process
 	record("ui-server-1.json", os.Getpid(), "https", addr)         // not plain http
 	record("ui-server-2.json", os.Getpid(), "http", "127.0.0.1:1") // nothing listens
+	record("ui-server-3.json", 1, "http", addr)                    // a live process that is not this user's cully: its port may be reused
 	got := runningUIAddrs()
 	if len(got) != 1 || got[0] != addr {
 		t.Fatalf("got %v, want only %s", got, addr)
