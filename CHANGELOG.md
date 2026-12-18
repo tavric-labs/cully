@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Make the desktop Memory page easier to scan with a compact storage summary, clearer search and filters, a record browser and editor, and expandable capture and import settings. Refresh backfill status when capture changes.
 - Stop the Claude Stop hook from blocking every reply. `cully _internal continuity claude stop` returned a block decision after each useful answer, which forced an extra turn and printed "Stop hook blocking error" text into the chat each time. It now returns nothing, so installs that still have the hook stop blocking as soon as the binary updates. `cully setup` no longer registers it and removes an older copy, and the Claude plugin hooks and the setup status checks no longer expect it. The agent still gets the "save one record before finishing" instruction when the session starts.
 - Fix the `cully run` account examples in `docs/agents.md`: `--mode`, `--token-file` and `--account` go before the agent name, because everything after it goes to the agent. Document the four memory tables that `docs/memory-store.md` left out: `entry_revisions`, `entry_refs`, `entry_links` and `embeddings`.
 - Add opt-in, owner-private encrypted UI storage and two-way copy in Setup. Hosted memory supports browsing, revisions, pinning, forgetting and health checks through MCP (#141).

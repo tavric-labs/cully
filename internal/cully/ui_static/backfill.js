@@ -39,6 +39,7 @@
   async function loadBackfill() {
     try {
       const r = await X.api('/api/memory-backfill');
+      if (B.paused !== r.paused) B.plan = null;
       B.st = r.state; B.defaultCap = r.defaultCap; B.paused = r.paused; B.hosted = r.hosted; B.err = '';
     } catch (e) { B.err = e.message; }
     return !!(B.st && B.st.status === 'running');
@@ -104,12 +105,16 @@
     if (running) start();
     const cap = X.h('input', { type: 'number', min: '5000', step: '1000', 'aria-label': 'Optional token cap for one run', placeholder: 'No limit', autocomplete: 'off' });
     cap.value = B.cap;
-    cap.addEventListener('input', () => { B.cap = cap.value; B.plan = null; });
+    cap.addEventListener('input', () => {
+      B.cap = cap.value; B.plan = null;
+      // A preview describes one cap. Hide its action as soon as that cap changes.
+      if (bfRoot) { const plan = bfRoot.querySelector('.bf-plan'); if (plan) plan.remove(); }
+    });
     const kids = [X.h('h3', {}, 'Backfill memory from past sessions'),
-      X.h('p', {}, 'Sessions Cully analysed before automatic capture existed can be added to memory now, so you do not start empty. Preview first: it counts the sessions and estimates the tokens and writes nothing. It uses the analysis already stored, never the conversation, and follows the pause and the folders left out above.')];
-    if (B.paused) kids.push(X.h('p', { class: 'faint small' }, 'Capture is paused, so a backfill would write nothing. Resume it above first.'));
-    kids.push(X.h('div', { class: 'row' }, X.h('label', { class: 'faint small' }, 'Token cap (optional, empty means none)'), cap,
-      X.h('button', { class: 'btn ghost small', disabled: running || B.busy, onclick: preview }, B.busy ? 'Working' : 'Preview (dry run)')));
+      X.h('p', { class: 'faint small' }, 'Add summaries from sessions Cully already analysed. Preview the records and estimated cost before saving. Existing capture exclusions apply; conversations are never imported.')];
+    if (B.paused) kids.push(X.h('p', { class: 'faint small', role: 'status' }, 'Capture is paused. Resume capture to import past sessions.'));
+    kids.push(X.h('div', { class: 'row bf-controls' }, X.h('label', { class: 'mem-lab' }, 'Token cap (optional)', cap),
+      X.h('button', { class: 'btn ghost small', disabled: running || B.busy, onclick: preview }, B.busy ? 'Previewing…' : 'Preview (dry run)')));
     if (running) kids.push(progressView(st));
     else {
       if (st.status !== 'idle' && st.message) {
@@ -169,7 +174,7 @@
     const running = st.status === 'running';
     if (running) start();
     const kids = [X.h('h3', {}, 'Copy memory between modes'),
-      X.h('p', {}, 'Switching mode does not move your memory. Copy what you had on this computer into your server, or the other way round. It always asks first, shows a preview, and never deletes anything.')];
+      X.h('p', { class: 'faint small' }, 'Copy records between this computer and your server. Preview first; existing protected records are kept and nothing is deleted.')];
     if (!C.hosted) {
       kids.push(X.h('p', { class: 'faint small' }, 'To copy, switch to MCP mode, then start Cully against your server (cully ui --mcp-url URL) and open this page again. From there you can copy in either direction.'));
     } else {
@@ -192,5 +197,12 @@
     return cpRoot;
   }
 
-  window.CullyBackfill = { init, panel, copyPanel };
+  // Capture settings can change while this cached card remains mounted. Refresh
+  // from the server rather than leaving an obsolete paused warning or preview.
+  async function refresh() {
+    await loadBackfill();
+    refreshBackfill();
+  }
+
+  window.CullyBackfill = { init, panel, copyPanel, refresh };
 })();
