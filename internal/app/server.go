@@ -36,7 +36,7 @@ func serve(ctx context.Context, address string, handler http.Handler) error {
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
 		}
-		return fmt.Errorf("HTTP listener failed")
+		return fmt.Errorf("HTTP listener on %s failed: %w", address, err)
 	case <-ctx.Done():
 	}
 	stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)
