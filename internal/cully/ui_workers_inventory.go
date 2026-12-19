@@ -107,6 +107,12 @@ func registerDaemonWorkers(r *workerRegistry) {
 		Inv: workerInv{Trigger: "A 5 minute ticker in the daemon", Reads: "jobs.json and the job state file", Sends: "Nothing to a model", Writes: "A log file for each job (rotated at a size limit) and a run history of the last runs",
 			Fails: "Retries up to the job's attempts, then waits for the next slot", Pause: "Not pausable here: Pause new work stops it, and each job has its own Pause in the Scheduled jobs section of Background work"},
 		Live: jobsLive})
+	r.Register(workerSpec{ID: "job-heal", Label: "Scheduled job repair", Process: "daemon", Class: workerCheap, Budget: 60000, Typical: 4000,
+		Does: "When a scheduled job that has \"self_heal\" set keeps failing, reads its log and the script and prompt files it runs, and fixes them with a small exact replacement. It backs the files up and runs the job once to check, and puts them back if the job still fails.", Why: "A typo or a changed output format should not leave a nightly job failing until you notice.",
+		Schedule: "Only after a job has used its attempts or failed in a way that cannot fix itself; at most 2 repairs per slot and 4 a day for each job", Harnesses: workerAllHarnesses,
+		Inv: workerInv{Trigger: "The 5 minute job check finds an opted-in job whose attempts are used up or whose error is permanent", Reads: "The job's command, the end of its log and up to 3 files it names in your home folder, redacted", Sends: "Those, to a run with no Cully tools, about 4,000 tokens", Writes: "Changes to those files with copies of the originals in ~/.cully/jobs/heal, and a short result note on the job; jobs.json is never changed",
+			Fails: "Puts the files back and leaves the job failed with the reason shown", Pause: "Pause new work or Pause background analysis; jobs without self_heal are never touched"},
+		Live: daemonLive("", nil)})
 	r.Register(workerSpec{ID: "daemon-self-eval", Label: "Cully self-check", Process: "daemon", Class: workerFree, Every: 24 * time.Hour,
 		Does: "Re-runs Cully's own checks (setup, hooks, memory) and lists what failed as improvement proposals.", Why: "So a broken hook or a missing registration shows up instead of silently costing you.",
 		Schedule: "Every five hours by default (CULLY_EVAL_INTERVAL changes it, or off)", Harnesses: "Checks the Claude, Codex and Cursor integrations that are installed.",

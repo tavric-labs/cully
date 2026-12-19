@@ -35,6 +35,7 @@ cully jobs
 | `min_hours` | Least time between two successful runs. | 20 |
 | `timeout_minutes` | The job is stopped, with its child processes, after this long. | 240 |
 | `max_attempts` | Attempts per scheduled time before Cully waits for the next one. | 2 |
+| `self_heal` | Let Cully repair the script and prompt files the command names when the job keeps failing (see Self-healing). | false |
 | `retry_minutes` | Wait after a failed attempt before the next one. | 60 |
 
 ## Schedules
@@ -63,7 +64,7 @@ An interval is measured from the start of the last run, and the first run comes 
 - Downtime never queues runs: whatever the schedule, a daemon that was off for many periods starts one catch-up run, then continues normally.
 - A tick is skipped while the job's previous run is still running; nothing is queued behind it.
 - A one-shot (`in`) job stops after it succeeds. A job with `max_runs` stops once that many scheduled runs have started. Manual runs do not count toward the limit.
-- One run at a time per job, across the daemon and `cully jobs run`. A failed run is retried after `retry_minutes`, up to `max_attempts` for that scheduled time.
+- One run at a time per job, across the daemon and `cully jobs run`. A failed run is retried after `retry_minutes` (doubling each attempt, up to a day), up to `max_attempts` for that scheduled time.
 - The command starts detached at low priority, in your home directory, with `CULLY_JOB=<name>` added to the environment of the process that started the daemon (so `PATH` and other variables come from the session that launched it; use absolute paths for anything that matters). Its output goes to `~/.cully/jobs/<name>.log`. When a run starts and the log is over 1 MiB, the old log is kept as `<name>.log.1`. State is in `~/.cully/jobs/state.json`; a state file that cannot be read is moved aside as `state.json.corrupt-<time>`, never overwritten.
 - A timeout stops the job's whole process group: SIGTERM, then SIGKILL for anything still left after a short grace period.
 - If the daemon restarts while a job is running, the job keeps running without a timeout. The next daemon marks it failed once its process has gone, or once it has run for twice its timeout.
@@ -103,3 +104,9 @@ Set `CULLY_JOBS_DISABLE=1` to stop the daemon from starting jobs.
 - Cully refuses the file if group or others can write it, or if another user owns it, and rejects unknown fields and trailing data.
 - A job is an exact program and arguments with no shell, so nothing in the file is interpreted as a command line.
 - A job runs with your permissions. Treat the file as you would your shell profile: anything that runs as you, including a coding agent, can edit it, and these checks are not a defence against that. Review changes to it the way you would review changes to a login script.
+
+## Self-healing
+
+Set `"self_heal": true` on a job to let the daemon repair it. A transient failure (timeout, network error, rate limit) is only retried. When the attempts for a scheduled time are used up, or the error cannot fix itself (a syntax error, a missing module or file), one model run with no Cully tools reads the command, the redacted end of the log and up to three files the command names in your home folder. It may answer with small exact text replacements in those files.
+
+Cully backs each file up in `~/.cully/jobs/heal/<job>/`, applies the change, runs a syntax check where one exists (`.py`, `.sh`, `.json`), runs the job once, and puts the files back if the check or the run fails. At most 2 repairs per scheduled time and 4 a day per job. The result shows in the job's detail. `jobs.json` is never edited: an argument inside the command that needs changing is not rewritten. Pause new work stops repairs.

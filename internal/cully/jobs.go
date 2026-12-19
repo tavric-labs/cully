@@ -89,6 +89,8 @@ type scheduledJob struct {
 	MaxRuns int `json:"max_runs,omitempty"`
 	// RunAt is when a one-shot "in" job runs. Cully sets it when the job is saved.
 	RunAt time.Time `json:"run_at,omitempty"`
+	// SelfHeal lets the daemon repair the script and prompt files this job runs when it keeps failing.
+	SelfHeal bool `json:"self_heal,omitempty"`
 
 	timeoutOverride time.Duration // tests only
 }
@@ -333,7 +335,7 @@ func jobDue(j scheduledJob, st jobState, now time.Time) (bool, string) {
 		if st.Attempts >= j.MaxAttempts {
 			return false, "attempt limit reached for this slot"
 		}
-		if now.Sub(st.LastEnd) < time.Duration(j.RetryMinutes)*time.Minute {
+		if now.Sub(st.LastEnd) < jobRetryDelay(j, st.Attempts) {
 			return false, "waiting to retry after a failed attempt"
 		}
 		return true, "due"
@@ -384,7 +386,7 @@ func jobDue(j scheduledJob, st jobState, now time.Time) (bool, string) {
 		if st.Attempts >= j.MaxAttempts {
 			return false, "attempt limit reached for this slot"
 		}
-		if st.Attempts > 0 && now.Sub(st.LastEnd) < time.Duration(j.RetryMinutes)*time.Minute {
+		if st.Attempts > 0 && now.Sub(st.LastEnd) < jobRetryDelay(j, st.Attempts) {
 			return false, "waiting to retry after a failed attempt"
 		}
 	}
@@ -859,6 +861,7 @@ func checkScheduledJobs(now time.Time) {
 		}
 		daemonLog("jobs: started %s", j.Name)
 	}
+	healFailedJobs(jobs, readJobStates(), now)
 }
 
 // scheduledJobLoop starts due jobs. It mirrors selfImproveLoop: a short delay,

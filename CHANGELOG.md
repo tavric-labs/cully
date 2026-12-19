@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add opt-in self-healing for scheduled jobs: with `"self_heal": true`, a job that uses up its attempts or fails in a way that cannot fix itself is repaired by a tool-less model run that makes small exact replacements in the script and prompt files it names, backs them up, runs the job once to prove it and rolls back otherwise (2 repairs per slot, 4 a day; `jobs.json` is never edited). Retries of a failed job now back off (the retry time doubles each attempt, up to a day).
 - Improve "Ways to work better": the coach now runs with no Cully memory tools (session text is untrusted), asks for patterns seen in at least 2 sessions and skips generic or already-suggested advice, and drops suggestions with no reason or step. A failed or empty run is no longer retried every tick, two runs cannot overlap, and a load error shows instead of looking like an empty card. "Apply" is now "Use suggestion…", with a repo note and a double-click guard.
 - Run Claude Code and Codex tasks side by side with `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, or use an OpenAI key alongside Claude subscriptions. The browser shows each harness's sign-in mode and Codex keeps its saved CLI login.
 - Build all four Cully executables with `make build` and install them in `~/.local/bin` with `make install`.
