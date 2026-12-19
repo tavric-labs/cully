@@ -58,28 +58,28 @@ func (p OptimizationProposal) Text() string {
 }
 
 type OptimizationSaveInput struct {
-	PatternKey     string                `json:"pattern_key"`
-	Summary        string                `json:"summary"`
-	Evidence       string                `json:"evidence"`
-	SessionRef     string                `json:"session_ref"`
-	AgentSessionID *string               `json:"agent_session_id,omitempty"`
-	WindowID       string                `json:"window_id"`
-	Assistant      string                `json:"assistant"`
-	Proposal       *OptimizationProposal `json:"proposal,omitempty"`
+	PatternKey     string                `json:"pattern_key" jsonschema:"stable lowercase key of the pattern"`
+	Summary        string                `json:"summary" jsonschema:"the pattern"`
+	Evidence       string                `json:"evidence" jsonschema:"bounded evidence text"`
+	SessionRef     string                `json:"session_ref" jsonschema:"opaque session reference, as supplied by the Cully hook"`
+	AgentSessionID *string               `json:"agent_session_id,omitempty" jsonschema:"the agent's native session ID, used to resume the conversation"`
+	WindowID       string                `json:"window_id" jsonschema:"identifier of the analysed window"`
+	Assistant      string                `json:"assistant" jsonschema:"agent name"`
+	Proposal       *OptimizationProposal `json:"proposal,omitempty" jsonschema:"optional reviewable plan for the pattern"`
 }
 
 type OptimizationQueryInput struct {
-	Query  string `json:"query,omitempty"`
-	Mode   string `json:"mode,omitempty"`   // text, semantic, recent
-	Status string `json:"status,omitempty"` // active, all, observing, proposed, accepted, dismissed, implemented
-	Limit  int    `json:"limit,omitempty"`
+	Query  string `json:"query,omitempty" jsonschema:"focused text query"`
+	Mode   string `json:"mode,omitempty" jsonschema:"text, semantic or recent"`                                                         // text, semantic, recent
+	Status string `json:"status,omitempty" jsonschema:"active (default), all, observing, proposed, accepted, dismissed or implemented"` // active, all, observing, proposed, accepted, dismissed, implemented
+	Limit  int    `json:"limit,omitempty" jsonschema:"patterns to return, 1 to 10; default 3; larger values are clamped to 10"`
 }
 
 type OptimizationDecideInput struct {
-	EntryID string `json:"entry_id"`
-	Version int    `json:"version"`
-	Status  string `json:"status"` // accepted, dismissed, implemented, or observing (explicit reopen)
-	Reason  string `json:"reason,omitempty"`
+	EntryID string `json:"entry_id" jsonschema:"ID of the memory record"`
+	Version int    `json:"version" jsonschema:"current version of the plan"`
+	Status  string `json:"status" jsonschema:"accepted, dismissed, implemented or observing"` // accepted, dismissed, implemented, or observing (explicit reopen)
+	Reason  string `json:"reason,omitempty" jsonschema:"why the user decided this"`
 }
 
 var optimizationKeyRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._:-]{0,127}$`)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -295,12 +296,20 @@ func Handler(service memory.Service, cfg AuthConfig, path, version string) http.
 
 func registerWorkspace(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, t.write)}, func(ctx context.Context, _ *sdk.CallToolRequest, v workspace.Input) (*sdk.CallToolResult, memory.Result, error) {
-		if v.Write() != t.write {
-			return nil, memory.Result{}, memory.ErrInvalid
-		}
+		// Authenticate first so an unauthenticated caller learns nothing about which actions exist.
 		actor, err := identity(ctx, t.write)
 		if err != nil {
 			return nil, memory.Result{}, err
+		}
+		if v.Write() != t.write {
+			other, kind := "cully_workspace_write", "a write"
+			if t.write {
+				other, kind = "cully_workspace_read", "a read"
+			}
+			if !workspace.KnownAction(v.Action) {
+				return nil, memory.Result{}, fmt.Errorf("%w: unknown workspace action %q", memory.ErrInvalid, v.Action)
+			}
+			return nil, memory.Result{}, fmt.Errorf("%w: action %q is %s action; use %s", memory.ErrInvalid, v.Action, kind, other)
 		}
 		out, err := service.Execute(ctx, actor, memory.Request{Operation: "workspace", Workspace: &v})
 		return nil, out, err
@@ -309,9 +318,9 @@ func registerWorkspace(t toolRegistration, server *sdk.Server, service memory.Se
 
 // TasksInput filters cully_tasks.
 type TasksInput struct {
-	SessionRef *string `json:"session_ref,omitempty"`
-	Since      string  `json:"since,omitempty"`
-	Limit      int     `json:"limit,omitempty"`
+	SessionRef *string `json:"session_ref,omitempty" jsonschema:"only tasks of this opaque session"`
+	Since      string  `json:"since,omitempty" jsonschema:"only tasks at or after this RFC3339 time with timezone offset"`
+	Limit      int     `json:"limit,omitempty" jsonschema:"tasks to return, 1 to 50; default 20; larger values are clamped to 50"`
 }
 
 // LocalCaller calls this server's tools in-process, over an in-memory MCP connection, so a program that embeds

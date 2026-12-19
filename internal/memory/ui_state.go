@@ -4,13 +4,13 @@ import "strings"
 
 // UIInput carries opaque rows. The transport supplies the authenticated owner.
 type UIInput struct {
-	Expected int64  `json:"expected,omitempty"`
-	Action   string `json:"action"`
-	Bucket   string `json:"bucket,omitempty"`
-	Item     string `json:"item,omitempty"`
-	Payload  string `json:"payload,omitempty"`
-	Keep     int    `json:"keep,omitempty"`
-	After    int64  `json:"after,omitempty"`
+	Expected int64  `json:"expected,omitempty" jsonschema:"revision the caller last saw, for a conflict check"`
+	Action   string `json:"action" jsonschema:"operation to run"`
+	Bucket   string `json:"bucket,omitempty" jsonschema:"row bucket name"`
+	Item     string `json:"item,omitempty" jsonschema:"row identifier within the bucket"`
+	Payload  string `json:"payload,omitempty" jsonschema:"encrypted row payload"`
+	Keep     int    `json:"keep,omitempty" jsonschema:"rows to keep when pruning"`
+	After    int64  `json:"after,omitempty" jsonschema:"return only rows after this revision"`
 }
 type UIRow struct {
 	Bucket  string `json:"bucket"`

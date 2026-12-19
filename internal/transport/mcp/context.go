@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -13,17 +14,17 @@ import (
 // underlying search/recent request still passes through memory.Service so its
 // validation and owner scoping are identical to the full MCP tools.
 type ContextInput struct {
-	Query      string  `json:"query,omitempty"`
-	SessionRef *string `json:"session_ref,omitempty"`
-	Mode       string  `json:"mode,omitempty"`  // text, semantic, or recent
-	Since      string  `json:"since,omitempty"` // recent mode only; inclusive RFC3339
-	Until      string  `json:"until,omitempty"` // recent mode only; exclusive RFC3339
-	Limit      int     `json:"limit,omitempty"`
-	Kind       string  `json:"kind,omitempty"`
-	Area       string  `json:"area,omitempty"`
-	Project    string  `json:"project,omitempty"`
-	Status     string  `json:"status,omitempty"`
-	MaxTokens  int     `json:"max_tokens,omitempty"` // caps the text of the returned notes, about four characters per token
+	Query      string  `json:"query,omitempty" jsonschema:"focused task query; omit in recent mode"`
+	SessionRef *string `json:"session_ref,omitempty" jsonschema:"only records of this opaque session"`
+	Mode       string  `json:"mode,omitempty" jsonschema:"text, semantic or recent; default text with a query, recent without"` // text, semantic, or recent
+	Since      string  `json:"since,omitempty" jsonschema:"recent mode only; inclusive RFC3339 time with timezone offset"`      // recent mode only; inclusive RFC3339
+	Until      string  `json:"until,omitempty" jsonschema:"recent mode only; exclusive RFC3339 time with timezone offset"`      // recent mode only; exclusive RFC3339
+	Limit      int     `json:"limit,omitempty" jsonschema:"notes to return, 1 to 5; default 3; larger values are clamped to 5"`
+	Kind       string  `json:"kind,omitempty" jsonschema:"only records of this kind; see cully_schema"`
+	Area       string  `json:"area,omitempty" jsonschema:"only records of this area"`
+	Project    string  `json:"project,omitempty" jsonschema:"only records of this project label"`
+	Status     string  `json:"status,omitempty" jsonschema:"only records with this status; see cully_schema"`
+	MaxTokens  int     `json:"max_tokens,omitempty" jsonschema:"cap on the returned text, about four characters per token including note metadata; 0 means no cap, at most 100000"` // caps the text of the returned notes, about four characters per token
 }
 
 type ContextNote struct {
@@ -143,12 +144,13 @@ func preview(s string, max int) string {
 	return strings.TrimSpace(string(r[:max-1])) + "…"
 }
 
+// tokens estimates the note as it is serialized, so its metadata counts against max_tokens with its text.
 func (n ContextNote) tokens() int {
-	t := 0
-	for _, s := range []string{n.Summary, n.Approach, n.Outcome, n.Issue, n.Learning, n.NextSteps} {
-		t += memory.EstimateTokens(s)
+	b, err := json.Marshal(n)
+	if err != nil {
+		return memory.EstimateTokens(n.Summary)
 	}
-	return t
+	return memory.EstimateTokens(string(b))
 }
 
 // limitTokens keeps whole notes while their text fits; the first note is kept and shortened if it alone is too long.
@@ -161,9 +163,15 @@ func (r *ContextResult) limitTokens(max int) {
 			continue
 		}
 		if i == 0 {
-			chars := max * 4
-			r.Notes[0].Summary = preview(r.Notes[0].Summary, chars)
-			left := max - memory.EstimateTokens(r.Notes[0].Summary)
+			first := &r.Notes[0]
+			textOnly := *first
+			textOnly.Summary, textOnly.Approach, textOnly.Outcome, textOnly.Issue, textOnly.Learning, textOnly.NextSteps = "", "", "", "", "", ""
+			budget := max - textOnly.tokens() // metadata is not shortened
+			if budget < 8 {
+				budget = 8
+			}
+			r.Notes[0].Summary = preview(r.Notes[0].Summary, budget*4)
+			left := budget - memory.EstimateTokens(r.Notes[0].Summary)
 			for _, f := range []*string{&r.Notes[0].Approach, &r.Notes[0].Outcome, &r.Notes[0].Issue, &r.Notes[0].Learning, &r.Notes[0].NextSteps} {
 				if left <= 0 {
 					*f = ""

@@ -68,78 +68,78 @@ func (e *Entry) NormalizeTimes() {
 }
 
 type LogInput struct {
-	Summary        string  `json:"summary"`
-	Assistant      string  `json:"assistant"`
-	SessionRef     *string `json:"session_ref,omitempty"`
-	AgentSessionID *string `json:"agent_session_id,omitempty"`
-	EntryType      string  `json:"entry_type,omitempty"`
-	Approach       *string `json:"approach,omitempty"`
-	Outcome        *string `json:"outcome,omitempty"`
-	Issue          *string `json:"issue,omitempty"`
-	Learning       *string `json:"learning,omitempty"`
-	NextSteps      *string `json:"next_steps,omitempty"`
-	OccurredAt     string  `json:"occurred_at,omitempty"`
+	Summary        string  `json:"summary" jsonschema:"concise task summary, required, at most 8000 characters; no credentials or transcripts"`
+	Assistant      string  `json:"assistant" jsonschema:"agent name such as codex, claude, cursor, chatgpt or other"`
+	SessionRef     *string `json:"session_ref,omitempty" jsonschema:"opaque session reference, as supplied by the Cully hook"`
+	AgentSessionID *string `json:"agent_session_id,omitempty" jsonschema:"the agent's native session ID, used to resume the conversation"`
+	EntryType      string  `json:"entry_type,omitempty" jsonschema:"record entry type; see cully_schema"`
+	Approach       *string `json:"approach,omitempty" jsonschema:"how the work was done"`
+	Outcome        *string `json:"outcome,omitempty" jsonschema:"what resulted"`
+	Issue          *string `json:"issue,omitempty" jsonschema:"problems or missed steps"`
+	Learning       *string `json:"learning,omitempty" jsonschema:"what to remember next time"`
+	NextSteps      *string `json:"next_steps,omitempty" jsonschema:"what remains to do"`
+	OccurredAt     string  `json:"occurred_at,omitempty" jsonschema:"RFC3339 time with timezone offset when the work happened; default now"`
 	// Optional quality fields. Key makes the record addressable for capture; Locked protects it from capture.
-	Key  string `json:"key,omitempty"`
-	Kind string `json:"kind,omitempty"`
-	Area string `json:"area,omitempty"`
+	Key  string `json:"key,omitempty" jsonschema:"stable key that makes the record addressable"`
+	Kind string `json:"kind,omitempty" jsonschema:"only records of this kind; see cully_schema"`
+	Area string `json:"area,omitempty" jsonschema:"only records of this area"`
 	// Project is not accepted from cully_log callers (a privacy test forbids caller-chosen project fields there);
 	// capture sets it through CaptureInput.Project.
 	Project    string   `json:"-"`
-	Status     string   `json:"status,omitempty"`
-	Refs       []string `json:"refs,omitempty"`
-	Supersedes *string  `json:"supersedes,omitempty"`
-	Locked     *bool    `json:"locked,omitempty"`
+	Status     string   `json:"status,omitempty" jsonschema:"only records with this status; see cully_schema"`
+	Refs       []string `json:"refs,omitempty" jsonschema:"references such as URLs or record IDs"`
+	Supersedes *string  `json:"supersedes,omitempty" jsonschema:"ID of a record this one replaces"`
+	Locked     *bool    `json:"locked,omitempty" jsonschema:"protect the record from capture overwrites"`
 	// Embedding is an optional vector for the summary, made by the caller. The self-hosted SQLite store keeps it in
 	// sqlite-vec for semantic recall; the hosted store ignores it (Mem0 indexes the text itself).
-	Embedding []float32 `json:"embedding,omitempty"`
+	Embedding []float32 `json:"embedding,omitempty" jsonschema:"optional vector made by the caller for the text"`
 	// DryRun validates and reports what would happen (Result.Outcome) without writing anything.
-	DryRun bool `json:"dry_run,omitempty"`
+	DryRun bool `json:"dry_run,omitempty" jsonschema:"validate and report the outcome without writing"`
 	// EmbeddingModel names the model that made Embedding (for example BAAI/bge-small-en-v1.5), kept with the
 	// vector so a later change of model is noticed and the vectors are made again. Empty means "caller".
-	EmbeddingModel string `json:"embedding_model,omitempty"`
+	EmbeddingModel string `json:"embedding_model,omitempty" jsonschema:"name of the model that made embedding"`
 }
 type SearchInput struct {
-	Query string `json:"query,omitempty"`
+	Query string `json:"query,omitempty" jsonschema:"full-text query, required"`
 	// Embedding is an optional vector for the query, made by the same model as the stored ones; with it, recall
 	// ranks by meaning in the self-hosted store.
-	Embedding  []float32 `json:"embedding,omitempty"`
-	SessionRef *string   `json:"session_ref,omitempty"`
-	EntryType  *string   `json:"entry_type,omitempty"`
-	Since      string    `json:"since,omitempty"`
-	Limit      int       `json:"limit,omitempty"`
+	Embedding  []float32 `json:"embedding,omitempty" jsonschema:"optional query vector from the same model as the stored ones"`
+	SessionRef *string   `json:"session_ref,omitempty" jsonschema:"opaque session reference, as supplied by the Cully hook"`
+	EntryType  *string   `json:"entry_type,omitempty" jsonschema:"record entry type; see cully_schema"`
+	Since      string    `json:"since,omitempty" jsonschema:"only records at or after this RFC3339 time with timezone offset"`
+	Limit      int       `json:"limit,omitempty" jsonschema:"records to return, 1 to 50; default 20; larger values are clamped to 50"`
 	// Optional filters on the record's quality fields. Mem0 metadata is never extended for them: SQL stores filter
 	// in the query and the Mem0 recall path filters the live source records after retrieval.
-	Kind    string `json:"kind,omitempty"`
-	Area    string `json:"area,omitempty"`
-	Project string `json:"project,omitempty"`
-	Status  string `json:"status,omitempty"`
+	Kind    string `json:"kind,omitempty" jsonschema:"only records of this kind; see cully_schema"`
+	Area    string `json:"area,omitempty" jsonschema:"only records of this area"`
+	Project string `json:"project,omitempty" jsonschema:"only records of this project label"`
+	Status  string `json:"status,omitempty" jsonschema:"only records with this status; see cully_schema"`
 	// MaxTokens caps the text the result returns (about four characters per token). Zero means no cap.
-	MaxTokens int `json:"max_tokens,omitempty"`
+	MaxTokens int `json:"max_tokens,omitempty" jsonschema:"cap on the returned text, about four characters per token including record metadata; 0 means no cap, at most 100000"`
 }
 type RecentInput struct {
-	SessionRef *string `json:"session_ref,omitempty"`
-	EntryType  *string `json:"entry_type,omitempty"`
-	Since      string  `json:"since,omitempty"`
-	Until      string  `json:"until,omitempty"`
-	Limit      int     `json:"limit,omitempty"`
-	Kind       string  `json:"kind,omitempty"`
-	Area       string  `json:"area,omitempty"`
-	Project    string  `json:"project,omitempty"`
-	Status     string  `json:"status,omitempty"`
-	MaxTokens  int     `json:"max_tokens,omitempty"`
+	SessionRef *string `json:"session_ref,omitempty" jsonschema:"opaque session reference, as supplied by the Cully hook"`
+	EntryType  *string `json:"entry_type,omitempty" jsonschema:"record entry type; see cully_schema"`
+	Since      string  `json:"since,omitempty" jsonschema:"only records at or after this RFC3339 time with timezone offset"`
+	Until      string  `json:"until,omitempty" jsonschema:"only records before this RFC3339 time with timezone offset"`
+	Limit      int     `json:"limit,omitempty" jsonschema:"records to return, 1 to 50; default 20; larger values are clamped to 50"`
+	Kind       string  `json:"kind,omitempty" jsonschema:"only records of this kind; see cully_schema"`
+	Area       string  `json:"area,omitempty" jsonschema:"only records of this area"`
+	Project    string  `json:"project,omitempty" jsonschema:"only records of this project label"`
+	Status     string  `json:"status,omitempty" jsonschema:"only records with this status; see cully_schema"`
+	MaxTokens  int     `json:"max_tokens,omitempty" jsonschema:"cap on the returned text, about four characters per token including record metadata; 0 means no cap, at most 100000"`
 }
 type IDInput struct {
-	EntryID string `json:"entry_id"`
+	EntryID string `json:"entry_id" jsonschema:"ID of the memory record"`
 }
 type UpdateInput struct {
-	EntryID   string  `json:"entry_id"`
-	Summary   *string `json:"summary,omitempty"`
-	Approach  *string `json:"approach,omitempty"`
-	Outcome   *string `json:"outcome,omitempty"`
-	Issue     *string `json:"issue,omitempty"`
-	Learning  *string `json:"learning,omitempty"`
-	NextSteps *string `json:"next_steps,omitempty"`
+	EntryID   string  `json:"entry_id" jsonschema:"ID of the memory record"`
+	Summary   *string `json:"summary,omitempty" jsonschema:"new summary; empty clears optional text"`
+	Approach  *string `json:"approach,omitempty" jsonschema:"new approach; empty clears it"`
+	Outcome   *string `json:"outcome,omitempty" jsonschema:"new outcome; empty clears it"`
+	Issue     *string `json:"issue,omitempty" jsonschema:"new issue; empty clears it"`
+	Learning  *string `json:"learning,omitempty" jsonschema:"new learning; empty clears it"`
+	NextSteps *string `json:"next_steps,omitempty" jsonschema:"new next steps; empty clears it"`
 }
 
 // SessionInput starts or updates one agent session. A non-empty Task creates
@@ -147,15 +147,15 @@ type UpdateInput struct {
 // An omitted Task preserves the current link; ClearTask unlinks it while
 // keeping the task record. Task and ClearTask are mutually exclusive.
 type SessionInput struct {
-	AgentSessionID *string `json:"agent_session_id,omitempty"`
-	SessionRef     string  `json:"session_ref"`
-	Assistant      string  `json:"assistant"`
-	Branch         *string `json:"branch,omitempty"`
-	Task           *string `json:"task,omitempty"`
-	ClearTask      *bool   `json:"clear_task,omitempty"`
+	AgentSessionID *string `json:"agent_session_id,omitempty" jsonschema:"the agent's native session ID, used to resume the conversation"`
+	SessionRef     string  `json:"session_ref" jsonschema:"opaque session reference, required"`
+	Assistant      string  `json:"assistant" jsonschema:"agent name such as codex, claude, cursor, chatgpt or other"`
+	Branch         *string `json:"branch,omitempty" jsonschema:"current Git branch"`
+	Task           *string `json:"task,omitempty" jsonschema:"task name the user accepted; at most 60 characters"`
+	ClearTask      *bool   `json:"clear_task,omitempty" jsonschema:"unlink the current task while keeping its record"`
 }
 type SessionRefInput struct {
-	SessionRef string `json:"session_ref"`
+	SessionRef string `json:"session_ref" jsonschema:"opaque session reference"`
 }
 type Session struct {
 	AgentSessionID *string   `json:"agent_session_id,omitempty"`
@@ -168,7 +168,7 @@ type Session struct {
 	LastSeenAt     time.Time `json:"last_seen_at"`
 }
 type SessionPage struct {
-	After string `json:"after,omitempty"`
+	After string `json:"after,omitempty" jsonschema:"last session_ref of the previous page, for the next page"`
 }
 type Diagnostics struct{}
 type Request struct {
