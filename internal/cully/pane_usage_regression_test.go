@@ -44,6 +44,7 @@ func TestWrappedPaneRequestsNativeUsage(t *testing.T) {
 }
 
 func TestCursorPaneUsesNativeHookModel(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_RUN_ACTIVE", "1")
 	t.Setenv("CULLY_PANE_SESSION", "cursor-usage")

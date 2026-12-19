@@ -27,6 +27,7 @@ func uiEvalReady(t *testing.T) (*uiManager, string, string) {
 }
 
 func TestRunningAnEvalStartsAnAgentAndJudgesIt(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, id := uiEvalReady(t)
 	run, err := m.runEval(id)
 	if err != nil || run.Status != "running" || run.AgentID == "" {
@@ -49,6 +50,7 @@ func TestRunningAnEvalStartsAnAgentAndJudgesIt(t *testing.T) {
 }
 
 func TestEvalRunsSurviveARestartAndInterruptedOnesAreMarked(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, id := uiEvalReady(t)
 	m.updateEvalRunForTest(&uiEvalRun{ID: "r1", EvalID: id, Task: "x", Started: time.Now(), Status: "running"})
 	m2 := newUIManager(m.cfg)

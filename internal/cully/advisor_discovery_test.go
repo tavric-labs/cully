@@ -133,6 +133,7 @@ func TestWorkerDiscoveryFailureOrOptOutPreservesNormalAdvice(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
+			t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 			t.Setenv("CODEX_HOME", root)
 			t.Setenv("CLAUDE_CONFIG_DIR", root)
 			t.Setenv("CULLY_DISCOVERY", tc.setting)
@@ -189,6 +190,7 @@ printf 'SOURCE|MEMORY|checked\nCAUT|🔍 Inspect the repeated failure before ret
 }
 
 func TestWorkerDiscoversWithoutToolGapThenFiltersFindingsForTheTask(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CODEX_HOME", root)
 	t.Setenv("CLAUDE_CONFIG_DIR", root)

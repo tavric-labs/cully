@@ -8,6 +8,7 @@ import (
 )
 
 func TestClaudeInstallRegistersAsyncPaneSignalHook(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	path := filepath.Join(root, "settings.json")
@@ -38,6 +39,7 @@ func TestClaudeInstallRegistersAsyncPaneSignalHook(t *testing.T) {
 }
 
 func TestClaudeInstallRejectsInvalidSettings(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	path := filepath.Join(root, "settings.json")
@@ -78,6 +80,7 @@ func TestCursorInstallRegistersPaneSignalHooks(t *testing.T) {
 }
 
 func TestCursorPaneSignalEvents(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "cursor-pane")
 	for _, payload := range []string{

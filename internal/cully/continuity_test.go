@@ -84,6 +84,7 @@ func TestContinuityStartPointsAtProjectNotesOnlyWhenTheyExist(t *testing.T) {
 }
 
 func TestCursorContinuityUsesOnlyCurrentResponse(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("MODEL_HINT_GUARD", "")
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	response := `{"conversation_id":"session-a","generation_id":"turn-1","text":"I implemented a useful memory workflow, tested the integration, and documented one limitation that the next session needs to know."}`

@@ -15,6 +15,7 @@ import (
 // A fullscreen agent decides how it hears the wheel. Without mouse reports it
 // must still scroll, as arrow keys; with them it must get the real wheel.
 func TestPaneWheelReachesAlternateScreenAgent(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	for _, tc := range []struct {
 		name, enable, want string
 	}{

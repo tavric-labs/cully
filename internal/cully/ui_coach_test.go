@@ -17,6 +17,7 @@ func TestCoachParsesOnlyWellFormedSuggestions(t *testing.T) {
 }
 
 func TestCoachNeedsNamedSessionsThenSavesAndRunsOncePerHour(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	dir := filepath.Join(ConfigDir(), "projects", "enc")
 	ids := []string{uiTestSessA, uiTestSessB, uiTestSessC}

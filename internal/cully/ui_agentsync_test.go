@@ -7,6 +7,7 @@ import (
 )
 
 func TestApprovedAgentsAreSavedToCullyMemoryOnlyWhenTheMCPIsConnected(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	var calls []string
 	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
@@ -62,6 +63,7 @@ func TestApprovedAgentsAreSavedToCullyMemoryOnlyWhenTheMCPIsConnected(t *testing
 }
 
 func TestAFailedSaveKeepsTheAgentToBeRetriedAndNeverLosesIt(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
 	fail := true

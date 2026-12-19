@@ -104,6 +104,7 @@ func TestMatrixHasSteeringColumnsWithReasons(t *testing.T) {
 }
 
 func TestPauseBlocksEveryStarterAndNeverStopsRunningTasks(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	var run []*uiAgent
 	for i := 0; i < 2; i++ {

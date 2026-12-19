@@ -86,6 +86,7 @@ func TestSetupDescribesEachAgentWithoutInternals(t *testing.T) {
 }
 
 func TestImpactViewSummarisesTheLedger(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	recordImpact("s1", impactAnalysisSkipped, "", 1000)
 	recordImpact("s1", impactAnalysisSkipped, "", 1700)

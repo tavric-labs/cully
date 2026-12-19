@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Logging & per-session artifacts live under ~/.claude/cully-logs/. They are
+// Logging & per-session artifacts live under ~/.cully/. They are
 // kept for the life of the session (so you can inspect what the analyzer saw and
 // suggested) and removed only when the session ends (see RunCleanup), not the
 // moment a worker reads them.

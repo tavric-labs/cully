@@ -440,6 +440,7 @@ func TestTailEntriesBounded(t *testing.T) {
 }
 
 func TestGatherSignalsAndCadence(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
@@ -494,10 +495,10 @@ func TestGatherSignalsAndCadence(t *testing.T) {
 	if got := bumpCounter("c1"); got != 2 {
 		t.Errorf("second bump=%d want 2", got)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "cully-logs", ".sa-count-c1")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(cullyDir(), ".sa-count-c1")); !os.IsNotExist(err) {
 		t.Fatalf("raw session id should not be used as filename")
 	}
-	if matches, _ := filepath.Glob(filepath.Join(dir, "cully-logs", ".sa-count-*")); len(matches) != 1 {
+	if matches, _ := filepath.Glob(filepath.Join(cullyDir(), ".sa-count-*")); len(matches) != 1 {
 		t.Fatalf("want one hashed counter file, got %v", matches)
 	}
 }
@@ -546,6 +547,7 @@ func TestDetectedInstallTargets(t *testing.T) {
 }
 
 func TestMultiAgentDiscovery(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	home := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
@@ -641,6 +643,7 @@ func TestScanSourceLang(t *testing.T) {
 }
 
 func TestReadSuggestionsBoundedAndStale(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 
@@ -673,6 +676,7 @@ func TestReadSuggestionsBoundedAndStale(t *testing.T) {
 // previously a single global .session-report meant the daemon's last-processed
 // session leaked its advice into every other session's status bar and apply.
 func TestSuggestionSessionIsolation(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 
@@ -706,6 +710,7 @@ func TestSuggestionSessionIsolation(t *testing.T) {
 // Fault acquisition: failed tool_results are counted, attributed to their
 // originating tool via tool_use id, and classified into the not-found family.
 func TestCollectSignalsToolErrors(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 
@@ -756,6 +761,7 @@ func TestLeverKey(t *testing.T) {
 // later runs, standing fixes persist until applied, and instrument notes are
 // regenerated fresh each run.
 func TestMergeSuggestionsDedup(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 
@@ -807,6 +813,7 @@ func rawTexts(cs []classifiedSuggestion) []string {
 // SessionEnd records the session's final instruments in the black-box history,
 // and debrief reports a 7-day baseline from it.
 func TestHistoryBaseline(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 
@@ -829,6 +836,7 @@ func TestHistoryBaseline(t *testing.T) {
 }
 
 func TestResolveSession(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 
@@ -964,6 +972,7 @@ func TestRuleBasedSuggestions(t *testing.T) {
 }
 
 func TestEnqueueAdvisorJob(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	sigPath := filepath.Join(dir, "s.signals")
@@ -1145,6 +1154,7 @@ func TestAnalyzeCadence(t *testing.T) {
 }
 
 func TestRunAnalyzeWaitsForTwelveCompletedPrompts(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	t.Setenv("CULLY_ANALYZE_CADENCE", "")
@@ -1187,6 +1197,7 @@ func TestRunAnalyzeWaitsForTwelveCompletedPrompts(t *testing.T) {
 // "5h 53% · 7d 9%" instead of falling back to 0%.
 
 func TestRunCleanupRemovesOnlyThisSession(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 
@@ -1220,9 +1231,11 @@ func TestRunCleanupRemovesOnlyThisSession(t *testing.T) {
 }
 
 func TestCullyDirConsolidatesState(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	logsDir := filepath.Join(dir, "cully-logs")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	t.Setenv("CULLY_STATE_DIR", "")
+	stateDir := filepath.Join(home, ".cully")
 
 	paths := map[string]string{
 		"stateFile": stateFile(), "snapshotFile": sessionSnapshotFile("s"), "chimeFile": sessionChimeFile("s"),
@@ -1230,16 +1243,51 @@ func TestCullyDirConsolidatesState(t *testing.T) {
 		"jobDir": jobDir(), "daemonPIDFile": daemonPIDFile(), "daemonLogFile": daemonLogFile(),
 	}
 	for name, got := range paths {
-		if !strings.HasPrefix(got, logsDir) {
-			t.Errorf("%s = %q, want under %q", name, got, logsDir)
+		if !strings.HasPrefix(got, stateDir) {
+			t.Errorf("%s = %q, want under %q", name, got, stateDir)
 		}
 	}
-	if _, err := os.Stat(logsDir); err != nil {
+	if _, err := os.Stat(stateDir); err != nil {
 		t.Errorf("cullyDir() should create the directory: %v", err)
 	}
 }
 
+func TestCullyDirMigratesLegacyState(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	t.Setenv("CULLY_STATE_DIR", "")
+	legacy := filepath.Join(home, ".claude", "cully-logs")
+	if err := os.MkdirAll(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"old.log": "old", "memory.db": "legacy"} {
+		if err := os.WriteFile(filepath.Join(legacy, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A file already in the new directory is never replaced by the old one.
+	if err := os.MkdirAll(filepath.Join(home, ".cully"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".cully", "memory.db"), []byte("current"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := cullyDir()
+	if b, _ := os.ReadFile(filepath.Join(dir, "old.log")); string(b) != "old" {
+		t.Errorf("old.log was not moved: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "memory.db")); string(b) != "current" {
+		t.Errorf("existing memory.db was replaced: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(legacy, "memory.db")); string(b) != "legacy" {
+		t.Errorf("unmoved legacy file must stay in place: %q", b)
+	}
+}
+
 func TestRemoveSuggestion(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	if err := writeReportLines("s", "/proj/a", []string{"🔍 one", "💰 two", "🔄 three"}, "claude"); err != nil {

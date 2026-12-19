@@ -28,6 +28,7 @@ func addAgent(id, name, role, folder string) {
 }
 
 func TestCaptureReportsSemanticCandidatesAndKeepsBothRecords(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	f := &embed.Fake{Name: embed.DefaultModel}
 	m, repo, svc, st := semanticFixture(t, f)
 	addAgent("a1", "Reviewer", "Reviews open pull requests and reports the risky changes in them.", repo)
@@ -53,6 +54,7 @@ func TestCaptureReportsSemanticCandidatesAndKeepsBothRecords(t *testing.T) {
 }
 
 func TestCaptureWithoutAModelOrInMCPModeEmbedsNothing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	f := &embed.Fake{Name: embed.DefaultModel}
 	m, repo, svc, st := semanticFixture(t, f)
 	addAgent("a1", "Reviewer", "Reviews pull requests.", repo)

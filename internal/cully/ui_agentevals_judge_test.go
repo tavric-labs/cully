@@ -23,6 +23,7 @@ func uiOnlyInstalled(t *testing.T, names ...string) {
 }
 
 func TestDraftingEvalCasesUsesAnInstalledHarnessNotAlwaysClaude(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())                              // state lives under HOME/.cully
 	uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1") // a temp HOME so the saved judge choice is empty
 
 	uiOnlyInstalled(t, "codex")
@@ -86,6 +87,7 @@ func TestAgentEvalResultNamesItsJudgeWithTheSameFieldsAsASessionRun(t *testing.T
 }
 
 func TestTheAdvisorAsksTheHarnessYouWorkInNotAlwaysClaude(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m := &uiManager{}
 	uiOnlyInstalled(t, "claude", "codex", "cursor")
 	if got := m.advisorHarness(false); got != "claude" {

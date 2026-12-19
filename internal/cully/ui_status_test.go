@@ -10,6 +10,7 @@ import (
 )
 
 func TestUIStatusListsOnlyRespondingUIServers(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("PATH", t.TempDir()) // Isolate this check from other running Cully UIs.
 	ui := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

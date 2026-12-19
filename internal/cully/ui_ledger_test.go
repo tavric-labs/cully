@@ -14,6 +14,7 @@ import (
 func ledgerKinds(m *uiManager, kind string) []uiLedgerView { return m.ledgerList(kind, 0) }
 
 func TestLedgerRecordsAgentChangesWithoutNotesAndRollsThemBack(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	in := uiIdentityInputFor(repo)
 	in.Proposal = "p1"
@@ -71,6 +72,7 @@ func TestLedgerRecordsAgentChangesWithoutNotesAndRollsThemBack(t *testing.T) {
 }
 
 func TestLedgerRollbackRefusesWhenChangedSinceUnlessForced(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	a, _ := m.identityCreate(uiIdentityInputFor(repo))
 	u1 := uiIdentityInputFor(repo)
@@ -101,6 +103,7 @@ func TestLedgerRollbackRefusesWhenChangedSinceUnlessForced(t *testing.T) {
 }
 
 func TestLedgerRollbackChecksTheRestoredAgentLikeANewOne(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	a, _ := m.identityCreate(uiIdentityInputFor(repo))
 	u := uiIdentityInputFor(repo)
@@ -226,6 +229,7 @@ func TestLedgerRulesAndPolicyRollBack(t *testing.T) {
 }
 
 func TestProposalPreviewsShowWhatWillChange(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	p := m.agentPreview(uiAgentSuggestion{Name: "New one", Role: "Does a thing.", Folder: repo, Groups: map[string]bool{"read": true}, Schedule: "daily"})
 	if p.Action != "create" || len(p.Changes) == 0 {
@@ -255,6 +259,7 @@ func TestProposalPreviewsShowWhatWillChange(t *testing.T) {
 }
 
 func TestLifecycleStaleArchivedAndPinned(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	a, _ := m.identityCreate(uiIdentityInputFor(repo))
 	now := time.Now()

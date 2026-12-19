@@ -12,6 +12,7 @@ import (
 )
 
 func TestWorkerRoutesAnalysisAndScoutThroughCodex(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CODEX_HOME", root)
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
@@ -51,6 +52,7 @@ printf 'SOURCE|MEMORY|checked\nCAUT|🔍 Narrow repeated searches.\nTOOLGAP: bro
 }
 
 func TestWorkerDoesNotSuggestToolWithoutConfirmedResearch(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CODEX_HOME", root)
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
@@ -86,6 +88,7 @@ printf 'SOURCE|MEMORY|checked\nCAUT|🔍 Narrow repeated searches.\nTOOLGAP: bro
 }
 
 func TestWorkerStartupFailureDoesNotBlameMemory(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	t.Setenv("CODEX_HOME", root)
@@ -121,6 +124,7 @@ func TestAdvisorStartupDiagnosticsDoNotExposeStderr(t *testing.T) {
 }
 
 func TestCursorStopQueuesCoarseAgentSignals(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	t.Setenv("MODEL_HINT_GUARD", "")
@@ -209,6 +213,7 @@ func TestAdvisorChildUsesHostAndDropsForegroundBinding(t *testing.T) {
 }
 
 func TestAdvisorScopesConfiguredIntegrations(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	t.Setenv("CODEX_HOME", root)
@@ -266,6 +271,7 @@ func TestAdvisorScopesOnlyRealCullyRegistrations(t *testing.T) {
 }
 
 func TestExtendedAdviceDoesNotCrowdNativeStatusline(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	var lines []string
 	for i := 0; i < maxReportLines; i++ {

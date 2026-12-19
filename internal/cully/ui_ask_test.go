@@ -22,6 +22,7 @@ func TestAskTargetMatchesAgentNamesNotFiles(t *testing.T) {
 }
 
 func TestAskAgentPutsItsAnswerInTheTaskChatAndSendsOnRequest(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	m.cfg.NoConflictAlerts = true
 	id, err := m.identityCreate(uiIdentityInput{Name: "Deploy Check", Role: "Deploys and verifies", Scope: "global", Mode: "plan"})

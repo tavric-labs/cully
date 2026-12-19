@@ -13,6 +13,7 @@ func uiIdentityInputFor(repo string) uiIdentityInput {
 }
 
 func TestAgentsAreCreatedValidatedAndKeptOnDisk(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	for _, bad := range []uiIdentityInput{
 		{Name: "", Role: "x", Folder: repo}, {Name: "ok", Role: "", Folder: repo}, {Name: "bad/name", Role: "x", Folder: repo},
@@ -49,6 +50,7 @@ func TestAgentsAreCreatedValidatedAndKeptOnDisk(t *testing.T) {
 }
 
 func TestRunningAnAgentUsesItsIdentityToolsAndKeepsItsNotes(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	body := uiFakeHead + `  echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Checked 3 pull requests; none need you.\nMEMORY: PR 12 waits on CI"}]}}'
 ` + uiFakeTail
 	m, repo, out := uiTestManager(t, uiWriteScript(t, body), "tok-aaa1")
@@ -113,6 +115,7 @@ func TestAgentNotesAreBoundedAndOnlyTheNewestKept(t *testing.T) {
 }
 
 func TestScheduledAgentsRunWhenDueAndOnlyOnce(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	a, _ := m.identityCreate(uiIdentityInputFor(repo))
 	m.identitiesDue()
@@ -134,6 +137,7 @@ func TestScheduledAgentsRunWhenDueAndOnlyOnce(t *testing.T) {
 }
 
 func TestAgentEndpoints(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, _, repo := uiTestServer(t, true)
 	if r := uiDo(t, "GET", srv.URL+"/api/identities", nil, nil); r.StatusCode != 401 {
 		t.Fatalf("no token: %d", r.StatusCode)
@@ -169,6 +173,7 @@ func TestAgentsPageAndGoodSessionCardExist(t *testing.T) {
 }
 
 func TestDraftAgentsCannotRunUntilApproved(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	in := uiIdentityInputFor(repo)
 	in.Approve = false
@@ -193,6 +198,7 @@ func TestDraftAgentsCannotRunUntilApproved(t *testing.T) {
 }
 
 func TestAgentsDoNotNeedGitAndGlobalOnesBelongToNoFolder(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, out := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	plain := t.TempDir()
 	in := uiIdentityInputFor(plain)
@@ -236,6 +242,7 @@ func TestAgentsDoNotNeedGitAndGlobalOnesBelongToNoFolder(t *testing.T) {
 }
 
 func TestAgentsAndTheirNotesAreKeptInTheDatabase(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	a, _ := m.identityCreate(uiIdentityInputFor(repo))
 	uiIdentityMu.Lock()
@@ -255,6 +262,7 @@ func TestAgentsAndTheirNotesAreKeptInTheDatabase(t *testing.T) {
 }
 
 func TestFilesFromEarlierVersionsAreImportedOnceAndSetAside(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Cleanup(uiCloseStores)

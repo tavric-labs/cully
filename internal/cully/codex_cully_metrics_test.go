@@ -10,6 +10,7 @@ import (
 )
 
 func TestCullyMetricsCountOnlyObservedSessionTools(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "mcp-pane")
 	t.Setenv("MODEL_HINT_GUARD", "")
@@ -47,6 +48,7 @@ func TestCullyMetricsCountOnlyObservedSessionTools(t *testing.T) {
 }
 
 func TestCullyMetricsResponseEvidenceAndRecovery(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	for _, tc := range []struct{ raw, health, auth string }{
 		{`{}`, "unknown", "unknown"},
 		{`"Unauthorized"`, "unknown", "unknown"},
@@ -80,6 +82,7 @@ func TestCullyMetricsResponseEvidenceAndRecovery(t *testing.T) {
 }
 
 func TestCullyMetricsConcurrentHooksAndEndedPane(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	if err := registerPane("concurrent", t.TempDir(), "codex"); err != nil {
 		t.Fatal(err)
@@ -101,6 +104,7 @@ func TestCullyMetricsConcurrentHooksAndEndedPane(t *testing.T) {
 }
 
 func TestCullyMetricsShutdownDuringConcurrentEvents(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	if err := registerPane("closing", t.TempDir(), "codex"); err != nil {
 		t.Fatal(err)
@@ -118,6 +122,7 @@ func TestCullyMetricsShutdownDuringConcurrentEvents(t *testing.T) {
 }
 
 func TestCullyMetricsBackgroundWorkerDoesNotCount(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "worker")
 	t.Setenv("MODEL_HINT_GUARD", "1")

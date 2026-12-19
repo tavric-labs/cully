@@ -42,6 +42,7 @@ func uiWriteTranscript(t *testing.T, dir, id, cwd, title string, age time.Durati
 }
 
 func TestHistoryListsRecentClaudeSessionsAndOffersOlder(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	uiListProcsSaved := uiListProcs
 	uiListProcs = func() []uiProc { return nil }
@@ -143,6 +144,7 @@ func uiResumeFixture(t *testing.T) (*uiManager, string, string) {
 }
 
 func TestResumeRunsClaudeInTheOriginalFolderWithTheSameSession(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, out := uiResumeFixture(t)
 	a, err := m.resumeSession(uiTestSessA, "carry on", false)
 	if err != nil {
@@ -263,6 +265,7 @@ func TestHistoryAllMergesHarnessesNewestFirst(t *testing.T) {
 }
 
 func TestRunningNowGathersEverythingInOnePlace(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, repo := uiTestServer(t, true)
 	if r := uiDo(t, "GET", srv.URL+"/api/running", nil, nil); r.StatusCode != 401 {
 		t.Fatalf("no token: %d", r.StatusCode)

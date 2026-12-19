@@ -9,6 +9,7 @@ import (
 )
 
 func TestOnlyOneProcessHoldsTheIndexerLock(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	release, ok := uiIndexerLock()
 	if !ok {
@@ -26,6 +27,7 @@ func TestOnlyOneProcessHoldsTheIndexerLock(t *testing.T) {
 }
 
 func TestACuratorStandsDownWhenAnotherProcessIsIndexing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	release, ok := uiIndexerLock()
 	if !ok {
@@ -46,6 +48,7 @@ func TestACuratorStandsDownWhenAnotherProcessIsIndexing(t *testing.T) {
 }
 
 func TestACuratorPassRunsWhenItHoldsTheLock(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("CURSOR_HOME", t.TempDir())

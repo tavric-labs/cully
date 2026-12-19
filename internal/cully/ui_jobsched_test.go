@@ -177,6 +177,7 @@ func TestJobRunHistoryStreakAndRedaction(t *testing.T) {
 }
 
 func TestSkipTickWhileRunningAndRunLimitCounts(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	home := jobsHome(t)
 	writeJobsFile(t, home, `{"jobs":[{"name":"slow","command":["/bin/sh","-c","sleep 2"],"schedule":"every 15m","max_runs":1}]}`, 0o600)
 	now := time.Now()

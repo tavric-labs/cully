@@ -168,6 +168,7 @@ func TestBrowserCookiesDoNotCollideAcrossCullyPorts(t *testing.T) {
 }
 
 func TestServerStartRejectsRepoOutsideAllowList(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, _, _ := uiTestServer(t, false)
 	res := uiDo(t, "POST", srv.URL+"/api/agents", map[string]any{"repo": "/etc", "prompt": "x"}, uiAuthed)
 	if res.StatusCode != 400 {
@@ -194,6 +195,7 @@ func TestInfoNeverContainsTokenValue(t *testing.T) {
 }
 
 func TestAgentLifecycleOverHTTPAndSSE(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, repo := uiTestServer(t, false)
 	res := uiDo(t, "POST", srv.URL+"/api/agents", map[string]any{"repo": repo, "prompt": "hello"}, uiAuthed)
 	if res.StatusCode != 201 {
@@ -265,6 +267,7 @@ func TestSecurityHeaders(t *testing.T) {
 }
 
 func TestBodyLimit(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, _, repo := uiTestServer(t, false)
 	big := strings.Repeat("a", 2<<20)
 	res := uiDo(t, "POST", srv.URL+"/api/agents", map[string]any{"repo": repo, "prompt": big}, uiAuthed)
@@ -274,6 +277,7 @@ func TestBodyLimit(t *testing.T) {
 }
 
 func TestBoardAndDiffEndpoints(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, repo := uiTestServer(t, false)
 	res := uiDo(t, "POST", srv.URL+"/api/agents", map[string]any{"repo": repo, "prompt": "go", "mode": "plan"}, uiAuthed)
 	var view uiAgentView
@@ -350,6 +354,7 @@ func TestMCPLoginFlowOverHTTP(t *testing.T) {
 }
 
 func TestRelayAndReviewEndpoints(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, repo := uiTestServer(t, false)
 	mk := func(prompt string) uiAgentView {
 		r := uiDo(t, "POST", srv.URL+"/api/agents", map[string]any{"repo": repo, "prompt": prompt}, uiAuthed)

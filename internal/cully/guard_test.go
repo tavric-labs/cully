@@ -26,6 +26,7 @@ func runGuard(agent string, event []byte) string {
 }
 
 func TestGuardNudgesOnceOnAWholeReadOfALargeFile(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_GUARD", "")
 	dir := t.TempDir()
@@ -62,6 +63,7 @@ func TestGuardNudgesOnceOnAWholeReadOfALargeFile(t *testing.T) {
 }
 
 func TestGuardStaysSilentWhenItShould(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_GUARD", "")
 	dir := t.TempDir()
@@ -93,6 +95,7 @@ func TestGuardStaysSilentWhenItShould(t *testing.T) {
 }
 
 func TestGuardWarnsBeforeAThirdFailureOfTheSameCommand(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_GUARD", "")
 	t.Setenv("CULLY_PANE_SESSION", "pane-1")

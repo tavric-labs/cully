@@ -7,6 +7,7 @@ import (
 )
 
 func TestAnalysisProgressReportsNowHourlyAndWhyItIsIdle(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, _ := uiIndexManager(t)
 	m.idxMu.Lock()
 	m.loadIndexLocked()

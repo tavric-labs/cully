@@ -148,6 +148,7 @@ func TestBestOfNNeedsFanoutAndAVerifier(t *testing.T) {
 }
 
 func TestQueuedAndFannedOutTasksGetTheRecipe(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	var first []*uiAgent
 	for i := 0; i < 2; i++ {
@@ -204,6 +205,7 @@ func TestQueuedAndFannedOutTasksGetTheRecipe(t *testing.T) {
 }
 
 func TestSwitchHarnessCarriesTheRecipe(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	uiSwitchFast(t)
 	m, _, _ := uiTestManager(t, uiWriteScript(t, switchClaude), "tok-aaa1")
 	m.cfg.CodexBin = uiWriteScript(t, fakeCodex)

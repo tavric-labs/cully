@@ -110,6 +110,7 @@ func TestDefaultHarnessRejectsInvalidJSON(t *testing.T) {
 }
 
 func TestGlobalBackgroundExecutorPreservesOriginatingHarnessOwnership(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	t.Setenv("CODEX_HOME", root)
@@ -140,6 +141,7 @@ func TestGlobalBackgroundExecutorPreservesOriginatingHarnessOwnership(t *testing
 }
 
 func TestChangingDefaultInvalidatesWorkerModelCache(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	var calls []string
 	m.cfg.Advisor = func(h, cwd string, research bool, prompt string) (string, error) {
@@ -160,6 +162,7 @@ func TestChangingDefaultInvalidatesWorkerModelCache(t *testing.T) {
 }
 
 func TestTaskResumesKeepTheirHarnessAfterDefaultChange(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	m.cfg.CodexBin = "/fake/codex"
 	if err := saveDefaultHarness(defaultHarnessConfig{Harness: "codex"}); err != nil {
@@ -199,6 +202,7 @@ func TestBackgroundCursorUsesDetectedAlternateExecutable(t *testing.T) {
 }
 
 func TestSubscriptionTokenFileDefaultsTasksToClaudeUntilChosen(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	m.cfg.CodexBin = "/fake/codex"
 	uiOnlyInstalled(t, "claude", "codex")

@@ -165,7 +165,7 @@ The service itself never runs an embedding model. A vector comes from the caller
 
 ## Semantic duplicate checks in Local mode
 
-In Local mode `cully ui` can compare texts by meaning. The model is `BAAI/bge-small-en-v1.5` (384 dimensions, 512 tokens), run by fastembed in a private Python environment under `~/.claude/cully-logs/embed` (set up once, with one worker that stops after ten idle minutes, the same pattern as voice input). It adds no Go dependency. Set `CULLY_EMBED_MODEL=all-MiniLM-L6-v2` to use the smaller model instead; each model needs its own setup and has its own thresholds.
+In Local mode `cully ui` can compare texts by meaning. The model is `BAAI/bge-small-en-v1.5` (384 dimensions, 512 tokens), run by fastembed in a private Python environment under `~/.cully/embed` (set up once, with one worker that stops after ten idle minutes, the same pattern as voice input). It adds no Go dependency. Set `CULLY_EMBED_MODEL=all-MiniLM-L6-v2` to use the smaller model instead; each model needs its own setup and has its own thresholds.
 
 ```
 cully embed setup                  # one time: Python environment, fastembed, the model (about 100 MB)

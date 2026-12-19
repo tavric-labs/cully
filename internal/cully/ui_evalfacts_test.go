@@ -31,6 +31,7 @@ func TestEvalFactsAreCountedFromStoredRunsWithNoModel(t *testing.T) {
 }
 
 func TestEvalScheduleIsOffByDefaultAndOnlyStartsWhenDue(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, id := uiEvalReady(t)
 	if cfg := uiEvalSchedGet(); cfg.Mode != "off" {
 		t.Fatalf("default = %+v", cfg)

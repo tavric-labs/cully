@@ -133,6 +133,7 @@ func TestMCPInvalidConfigPreserved(t *testing.T) {
 }
 
 func TestAddMCPSingleAgentSelfHosted(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(dir, "claude"))
 	t.Setenv("CODEX_HOME", filepath.Join(dir, "codex"))
@@ -168,6 +169,7 @@ func TestAddMCPSingleAgentSelfHosted(t *testing.T) {
 }
 
 func TestAddMCPAutoDetectionChoosesOneAgent(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Chdir(dir)
 	t.Setenv("PATH", dir)

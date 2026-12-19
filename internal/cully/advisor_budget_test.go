@@ -80,6 +80,7 @@ func TestAdvisorBudgetConcurrentAdmissionAndBrokenAccounting(t *testing.T) {
 }
 
 func TestAdvisorDispatchReportsDeferralAndKeepsLocalWarnings(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	cwd := journalTestEnv(t)
 	t.Setenv("CULLY_ANALYZE_DISABLE", "")
 	if err := os.MkdirAll(cullyDir(), 0o700); err != nil {

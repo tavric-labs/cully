@@ -184,6 +184,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"Use the 
 `
 
 func TestStreamScoutReportsProgressAndTheFullFindings(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	bin := uiWriteScript(t, fakeScoutClaude)
 	old := uiScoutBinary

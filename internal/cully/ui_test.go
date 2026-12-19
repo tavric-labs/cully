@@ -37,6 +37,7 @@ func TestParseUIFlagsDefaultsAndRepeatedRepo(t *testing.T) {
 }
 
 func TestUITokenFileCreated0600AndReused(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	first, err := loadOrCreateUIToken()
 	if err != nil {
