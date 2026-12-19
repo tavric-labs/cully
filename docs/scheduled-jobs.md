@@ -105,6 +105,10 @@ Each run is recorded in Cully's database (`cully.db`): when it started and ended
 
 A job can also report a structured result. Print one line that starts with `CULLY_RESULT ` followed by a single JSON object, for example `CULLY_RESULT {"merged": 2, "fixes_pushed": 1}`. Cully stores the object from the last such line of the run next to that run (compacted, secrets redacted, at most 2000 characters) and shows it on the job card. A line that is not one JSON object, or is too long, is ignored. Keep it to counts and short labels; it is kept in `cully.db`, not in Cully memory.
 
+### What a run did
+
+Each job card has a **Runs** button, and each row of its run history has **What it did**. They open a page under Background work (`#/background/runs/<job>`) that lists the job's last 20 runs and, for one run, shows how it was triggered (the schedule or you), how it ended, the structured result it reported, and what it printed. The output is that run's part of `~/.cully/jobs/<name>.log`, with secrets redacted, the marker lines and the `CULLY_RESULT` line removed, and at most the last 64 KiB. When the log has been rotated away, the page shows the short tail kept in the database. The page only reads; it never starts, changes or removes a job.
+
 Pause and resume are kept in `~/.cully/jobs/state.json`, not in `jobs.json`. A paused job never starts on its own; Run now still works.
 
 ## Jobs and the global harness default

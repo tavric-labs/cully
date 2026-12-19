@@ -25,8 +25,9 @@ Cursor edit tasks require a working native sandbox. On a Linux VM where AppArmor
 | Task continuity | Continue or reopen work, resume supported sessions, switch harness and retain its session history | [Tasks](/tasks), [saved tasks](#tasks-that-outlast-the-page), [switching](#out-of-tokens-and-switching-harness-mid-task) |
 | Sessions | Session library, live sessions, analysis, search, resume/fork, continue as a task and eval cases | [Sessions](#every-session-on-this-machine), [session insights](#sessions-and-health), [evals](#evals) |
 | Agents | Define, approve, schedule, ask, evaluate and improve reusable personal workers | [Agents](#agents), [reviewers](#workflow-rules-and-reviewing-agents) |
-| Insights | Overview, usage/savings, advisor, scout/history, activity and background work | [Advisor/Scout](#advisor-and-scout), [token use](#token-use-and-savings), [background work](/background-work) |
-| Memory (`#/memory`) | Review, search and filter what Cully remembers, read a record's history, edit, pin, delete one record or forget a whole session or folder, export, and pause capture | [Memory page](#the-memory-page) |
+| Background (`#/background`) | Workers, budgets and scheduled jobs, with the runs of each job |
+| Insights | Overview, usage/savings, advisor, scout/history, activity and memory | [Advisor/Scout](#advisor-and-scout), [token use](#token-use-and-savings), [background work](/background-work) |
+| Memory (`#/insights/memory`) | Review, search and filter what Cully remembers, read a record's history, edit, pin, delete one record or forget a whole session or folder, export, and pause capture | [Memory page](#the-memory-page) |
 | Inbox and Status | Answer permissions/questions, review proposals, inspect connection/authentication and pause new work | [Inbox](#the-inbox), [connection](#connection-panels-and-filters) |
 | Setup | Setup interview and approval, memory storage, integrations, suggested agents/jobs and installed skills | [Setup](#setup), [setup guide](/setup) |
 | Harness | Agent configuration, permissions, connected servers, tools/prompts, skills, hooks and failure-log suggestions | [Harness page](#the-harness-page), [servers/tools](#servers-tools-and-prompts), [hooks](#hooks-agentsmd-and-your-failure-log) |
@@ -234,7 +235,7 @@ Handoff is a plain summary: what was asked, where the agent stopped, what change
 
 ## The Memory page
 
-**Memory** (`#/memory`) shows what Cully has remembered, so you can check it, correct it and remove what you do not want kept. The top of the page says which mode your memory is in and which file holds it.
+**Memory** (`#/insights/memory`) shows what Cully has remembered, so you can check it, correct it and remove what you do not want kept. The top of the page says which mode your memory is in and which file holds it.
 
 In Local mode the page reads and writes the embedded service's `memory.db` for the person running Cully, so it only ever shows your own records. You can:
 

@@ -1064,6 +1064,11 @@ details.sgroup > summary { cursor: pointer; } details.sgroup > summary::-webkit-
 .jnum { width: 80px; }
 .jedit { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; border-top: 1px solid var(--line); }
 .jtext { width: 100%; min-height: 56px; margin: 8px 0; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); color: var(--ink); padding: 8px 10px; font: inherit; resize: vertical; }
+.jr { display: grid; gap: 16px; margin-top: 12px; }
+.jr-result { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 8px 0; font-size: var(--t-b); }
+.jr-result dt { color: var(--soft); }
+.jr-result dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.jr-out { margin: 8px 0 0; padding: 12px 16px; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--raised); font-family: var(--mono, monospace); font-size: var(--t-xs); }
 .jtail { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono, monospace); font-size: var(--t-xs); }
 
 /* Switches: the knob was built as a span but styled as an i, so no knob ever showed. One look for both,

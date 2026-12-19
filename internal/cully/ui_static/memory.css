@@ -1,5 +1,5 @@
 /* Memory is a desktop review workspace. All colours follow the active theme. */
-#view-memory .boardwrap { padding: 0; }
+#panel[data-page="memory"] { padding: 0; }
 .mem-page { display: flex; flex-direction: column; gap: 20px; max-width: var(--page-max); margin: 0 auto; padding: 28px var(--page-pad) 48px; }
 .mem-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); }
 .mem-title h1 { font: 600 28px/1.2 var(--serif); letter-spacing: -.025em; margin: 0 0 7px; }

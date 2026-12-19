@@ -66,6 +66,7 @@ func AGENTNAME(agent string) string {
 // ---- jobs ----
 
 type uiJobRunView struct {
+	ID      string    `json:"id"`
 	Start   time.Time `json:"start"`
 	Seconds int       `json:"seconds"`
 	Status  string    `json:"status"` // ok, failed or timeout
@@ -130,7 +131,7 @@ func uiJobs() []uiJobView {
 		runs := jobHistory(j.Name)
 		v.Streak = jobFailureStreak(runs)
 		for _, r := range runs {
-			v.History = append(v.History, uiJobRunView{Start: r.Start, Seconds: int(r.End.Sub(r.Start).Seconds()), Status: r.Status, Tail: r.Tail, Result: r.Result, Manual: r.Manual})
+			v.History = append(v.History, uiJobRunView{ID: jobRunID(r), Start: r.Start, Seconds: int(r.End.Sub(r.Start).Seconds()), Status: r.Status, Tail: r.Tail, Result: r.Result, Manual: r.Manual})
 		}
 		v.Next = jobNext(j, *st, now)
 		switch due, why := jobDue(j, *st, now); {

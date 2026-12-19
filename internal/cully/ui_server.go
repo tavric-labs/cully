@@ -152,6 +152,8 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("POST /api/setup/advisor/start", s.api(s.startAdvisor))
 	mux.Handle("POST /api/mcp/{agent}/connect", s.api(s.connectMCP))
 	mux.Handle("GET /api/jobs", s.api(s.jobList))
+	mux.Handle("GET /api/jobs/{name}/runs", s.api(s.jobRunsList))
+	mux.Handle("GET /api/jobs/{name}/runs/{id}", s.api(s.jobRunGet))
 	mux.Handle("POST /api/jobs/{name}/run", s.api(s.runJob))
 	mux.Handle("POST /api/jobs/draft", s.api(s.jobDraftH))
 	mux.Handle("POST /api/jobs", s.api(s.jobCreateH))

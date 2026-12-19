@@ -31,8 +31,8 @@
       <a data-route="sessions" href="#/sessions">Sessions <span id="sbadge" class="badge" hidden></span></a>
       <a data-route="team" href="#/agents">Agents</a>
       <a data-route="teammates" href="#/team">Team</a>
+      <a data-route="background" href="#/background">Background</a>
       <a data-route="dashboard" href="#/insights">Insights <span id="dbadge" class="badge" hidden></span></a>
-      <a data-route="memory" href="#/memory">Memory</a>
       <a data-route="setup" href="#/setup">Setup</a>
     </nav>
     <div class="meta">
@@ -86,9 +86,10 @@
 
   <main id="view-inbox" aria-label="Inbox" tabindex="-1" class="view" hidden><div id="inbox" class="boardwrap inbox-wrap"></div></main>
 
-  <main id="view-memory" aria-label="Memory" tabindex="-1" class="view" hidden><div id="memory" class="boardwrap"></div></main>
 
   <main id="view-prefs" aria-label="Preferences" tabindex="-1" class="view" hidden><div id="prefs" class="boardwrap"></div></main>
+
+  <main id="view-background" aria-label="Background work" tabindex="-1" class="view" hidden><div id="background-page" class="boardwrap"></div></main>
 
   <main id="view-dashboard" aria-label="Insights" tabindex="-1" class="view dash-view" hidden>
     <nav id="panels" class="panels" aria-label="Insights sections"></nav>
@@ -100,6 +101,7 @@
   <script src="/md.js"></script>
   <script src="/ledger.js"></script>
   <script src="/background.js"></script>
+  <script src="/jobruns.js"></script>
   <script src="/graph.js"></script>
   <script src="/reviewcore.js"></script>
   <script src="/diffview.js"></script>

@@ -47,7 +47,7 @@ func (m *uiManager) suggestionsRaw() []uiSuggestion {
 		out = append(out, uiSuggestion{ID: s.ID, Kind: "agent", Title: "Agent: " + s.Name, Why: s.Why, Detail: s.Role, At: s.Created, Href: "#/agents", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.agentPreview(s), Pinned: s.Pinned, Lifecycle: "active", Gate: s.Gate})
 	}
 	for _, s := range m.jobSuggestionsList() {
-		out = append(out, uiSuggestion{ID: s.ID, Kind: "job", Title: "Background job: " + s.Name, Why: s.Why, Command: uiShowArgv(s.Command), After: s.After, At: s.Created, Href: "#/insights/background", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.jobPreview(s), Pinned: s.Pinned, Lifecycle: "active"})
+		out = append(out, uiSuggestion{ID: s.ID, Kind: "job", Title: "Background job: " + s.Name, Why: s.Why, Command: uiShowArgv(s.Command), After: s.After, At: s.Created, Href: "#/background", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Preview: m.jobPreview(s), Pinned: s.Pinned, Lifecycle: "active"})
 	}
 	for _, s := range m.hookSuggestionsList() {
 		out = append(out, uiSuggestion{ID: s.ID, Kind: "hook", Title: "Hook: check the work in " + filepath.Base(s.Folder), Why: s.Why, Command: s.Verify, Detail: "Adds a Stop hook to " + s.File + ". It runs `" + s.Verify + "` when the agent finishes and sends a failure back so it keeps working.", At: s.At, Href: "#/insights/advisor", Evidence: s.Evidence, Count: s.Count, Days: s.Days, Lifecycle: "active"})
@@ -130,7 +130,7 @@ func uiShowArgv(cmd []string) string {
 func uiCoachHref(kind string) string {
 	switch kind {
 	case "job":
-		return "#/insights/background"
+		return "#/background"
 	case "workflow":
 		return "#/improve/rules"
 	case "eval":

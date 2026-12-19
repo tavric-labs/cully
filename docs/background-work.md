@@ -1,6 +1,6 @@
 # Background work
 
-Everything Cully does without you asking, what it reads, what it sends to a model, what it costs, how it fails and how to stop it. The live version is the Background work page (`#/insights/background`, under Insights or the command palette). Token figures are estimates (four bytes a token over what was sent and received); the model's own count is not returned to Cully, so none of this is a bill.
+Everything Cully does without you asking, what it reads, what it sends to a model, what it costs, how it fails and how to stop it. The live version is the Background work page (`#/background`, under Insights or the command palette). Token figures are estimates (four bytes a token over what was sent and received); the model's own count is not returned to Cully, so none of this is a bill.
 
 ## Inventory
 

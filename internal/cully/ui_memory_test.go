@@ -238,10 +238,13 @@ func TestMemoryPageRequiresSignIn(t *testing.T) {
 
 func TestMemoryPageAssetsAreWiredAndFollowTheRules(t *testing.T) {
 	html, _ := uiStaticFS.ReadFile("ui_static/index.html")
-	for _, want := range []string{`href="/memory.css"`, `src="/memory.js"`, `id="view-memory"`, `id="memory"`, `href="#/memory"`} {
+	for _, want := range []string{`href="/memory.css"`, `src="/memory.js"`, `id="panel"`} {
 		if !strings.Contains(string(html), want) {
 			t.Fatalf("index.html lacks %q", want)
 		}
+	}
+	if strings.Contains(string(html), `href="#/memory"`) || strings.Contains(string(html), `id="view-memory"`) {
+		t.Fatal("Memory is an Insights panel now; index.html must not keep its own nav item or view")
 	}
 	js, _ := uiStaticFS.ReadFile("ui_static/memory.js")
 	for _, banned := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", " · ", ".style.cssText", "setAttribute('style'"} {
@@ -254,7 +257,7 @@ func TestMemoryPageAssetsAreWiredAndFollowTheRules(t *testing.T) {
 		t.Fatalf("memory.css has a literal colour %q: use the theme tokens", m)
 	}
 	app, _ := uiStaticFS.ReadFile("ui_static/app.js")
-	if !strings.Contains(string(app), "name: 'memory'") || !strings.Contains(string(app), "CullyMemory.page") {
+	if !strings.Contains(string(app), "'#/insights/memory'") || !strings.Contains(string(app), "CullyMemory.page") {
 		t.Fatal("app.js has no #/memory route")
 	}
 }

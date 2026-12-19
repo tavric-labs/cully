@@ -21,7 +21,7 @@
     draw();
     loadInfo().then(() => { if (!M.info || !M.info.browsable) return; loadList(); if (M.sel) loadRecord(M.sel); });
   }
-  const here = () => M.root && document.body.contains(M.root) && /^#\/memory/.test(location.hash);
+  const here = () => M.root && document.body.contains(M.root) && /^#\/insights\/memory/.test(location.hash);
 
   async function loadInfo() {
     try { M.info = await api('/api/memory'); M.capture = M.info.capture; M.infoErr = ''; } catch (e) { M.infoErr = e.message; }
@@ -37,12 +37,12 @@
     try { const r = await api('/api/memory/records?' + p); if (seq === M.seq) { M.list = r; M.err = ''; } } catch (e) { if (seq === M.seq) M.err = e.message; }
     if (seq === M.seq) {
       M.loading = false;
-      if (here() && /^#\/memory\/?$/.test(location.hash) && !M.sel && !Object.keys(M.drafts).length && !Object.values(M.f).some(Boolean) && M.list && M.list.entries.length) {
+      if (here() && /^#\/insights\/memory\/?$/.test(location.hash) && !M.sel && !Object.keys(M.drafts).length && !Object.values(M.f).some(Boolean) && M.list && M.list.entries.length) {
         M.sel = M.list.entries[0].id;
         M.rec = null;
         M.recErr = '';
         M.editing = false;
-        window.history.replaceState(null, '', '#/memory/' + M.sel);
+        window.history.replaceState(null, '', '#/insights/memory/' + M.sel);
         loadRecord(M.sel);
       }
     }
@@ -162,7 +162,7 @@
     return c;
   }
   function row(e) {
-    return h('li', {}, h('a', { class: 'mem-row' + (e.id === M.sel ? ' sel' : ''), href: '#/memory/' + e.id, ...(e.id === M.sel ? { 'aria-current': 'true' } : {}) },
+    return h('li', {}, h('a', { class: 'mem-row' + (e.id === M.sel ? ' sel' : ''), href: '#/insights/memory/' + e.id, ...(e.id === M.sel ? { 'aria-current': 'true' } : {}) },
       h('span', { class: 'mem-sum' }, clip(e.summary, 160)),
       h('span', { class: 'mem-chips' }, ...chips(e), h('span', { class: 'faint small' }, when(e.updated_at)))));
   }
@@ -186,7 +186,7 @@
     const kv = [['Source', SOURCE_WORD[e.source] || e.source || 'Saved by an agent'], ['Assistant', e.assistant], ['Revision', e.rev], ['Created', when(e.created_at)], ['Changed', when(e.updated_at)], ['Key', e.key], ['Session', e.session_ref || e.agent_session_id]].filter(([, v]) => v);
     return h('dl', { class: 'mem-meta' }, ...kv.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v))]),
       e.refs && e.refs.length ? [h('dt', {}, 'Refs'), h('dd', {}, e.refs.join(', '))] : null,
-      e.superseded_by ? [h('dt', {}, 'Superseded by'), h('dd', {}, h('a', { href: '#/memory/' + e.superseded_by }, 'a newer record'))] : null);
+      e.superseded_by ? [h('dt', {}, 'Superseded by'), h('dd', {}, h('a', { href: '#/insights/memory/' + e.superseded_by }, 'a newer record'))] : null);
   }
   function editor(e) {
     const areas = {};
@@ -219,7 +219,7 @@
   }
   function delOne(e) {
     confirmDialog({ title: 'Delete this record?', body: ['"' + clip(e.summary, 120) + '" and its history will be removed from your memory file. This cannot be undone.', 'Capture will not bring it back until the thing it came from changes.'], confirmLabel: 'Delete record',
-      onConfirm: async () => { await api('/api/memory/records/' + e.id, { method: 'DELETE' }); M.rec = null; M.sel = ''; toast('Record deleted'); location.hash = '#/memory'; await loadInfo(); loadList(true); } });
+      onConfirm: async () => { await api('/api/memory/records/' + e.id, { method: 'DELETE' }); M.rec = null; M.sel = ''; toast('Record deleted'); location.hash = '#/insights/memory'; await loadInfo(); loadList(true); } });
   }
   function forgetRow(e) {
     const targets = [];
@@ -232,7 +232,7 @@
   }
   function forget(label, what, body) {
     confirmDialog({ title: label + '?', body: ['This deletes ' + what + ', pinned or not, with their history. This cannot be undone.', 'It does not stop capture: opt the folder out below if it should not be captured again.'], confirmLabel: 'Delete all of them',
-      onConfirm: async () => { const r = await api('/api/memory/forget', { method: 'POST', body: JSON.stringify(body) }); toast(r.deleted + (r.deleted === 1 ? ' record' : ' records') + ' deleted'); M.rec = null; M.sel = ''; location.hash = '#/memory'; await loadInfo(); loadList(); } });
+      onConfirm: async () => { const r = await api('/api/memory/forget', { method: 'POST', body: JSON.stringify(body) }); toast(r.deleted + (r.deleted === 1 ? ' record' : ' records') + ' deleted'); M.rec = null; M.sel = ''; location.hash = '#/insights/memory'; await loadInfo(); loadList(); } });
   }
   function history(revs, cur) {
     if (!revs.length) return h('section', { class: 'mem-hist' }, h('h3', {}, 'History'), h('p', { class: 'faint small' }, 'No saved versions.'));
@@ -269,5 +269,5 @@
 
   window.addEventListener('beforeunload', (event) => { if (Object.keys(M.drafts).length) { event.preventDefault(); event.returnValue = ''; } });
   window.CullyMemory = { page };
-  if (/^#\/memory/.test(location.hash)) window.dispatchEvent(new Event('hashchange')); // this file loads after app.js drew the first route
+  if (/^#\/insights\/memory/.test(location.hash)) window.dispatchEvent(new Event('hashchange')); // this file loads after app.js drew the first route
 })();

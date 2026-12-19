@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move **Background** to the top navigation bar (`#/background`) and **Memory** under Insights (`#/insights/memory`). The old `#/insights/background...` and `#/memory...` addresses redirect, so saved links keep working.
+- Add a page for what a scheduled job did each time it ran. Each job card has a **Runs** button, and each row of its run history links to **What it did**: how the run was triggered, how it ended, the result it reported, and its redacted output. See [scheduled jobs](docs/scheduled-jobs.md#what-a-run-did).
 - Fix `TestMCPConfigWritePreservesSymlinkAndMode` failing under a restrictive umask such as `077`: the test's fixture file now has its mode set explicitly instead of depending on the umask. No change to Cully itself.
 - Keep one copy of each Cully-managed skill (`cully`, `cully-setup`, `cully-sessions` and the starter skills) in `~/.cully/skills/` and link it from `~/.claude`, `~/.codex` and `~/.cursor` under `.cully-runtime`, instead of writing a copy per agent. Links stay out of the agents' native `skills` folders, so plain sessions are unchanged; a skill you wrote or edited is never replaced, a plain copy from an earlier version becomes a link on the next `cully setup`, and uninstall removes only that agent's links.
 - Tell you when the move of old state into `~/.cully/` skips a file because one already exists there. The skipped names are written to `~/.cully/MIGRATION-SKIPPED.txt` instead of being left behind silently.

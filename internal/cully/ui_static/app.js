@@ -409,7 +409,7 @@
     if (p[0] === 'preferences') return { name: 'prefs', section: p[1] || '' };
     if (p[0] === 'prefs') return { redirect: '#/preferences' + (p[1] ? '/' + p[1] : '') }; // a link built from the route name once pointed here
     if (p[0] === 'inbox') return { name: 'inbox', tab: p[1] || '' };
-    if (p[0] === 'memory') return { name: 'memory', id: p[1] || '' };
+    if (p[0] === 'memory') return { redirect: '#/insights/memory' + (p[1] ? '/' + p[1] : '') }; // Memory moved under Insights
     if (p[0] === 'agents') return { name: 'team' };
     if (p[0] === 'team') return { name: 'teammates' };
     if (p[0] === 'harness') return { name: 'harness', tab: p[1] || '' };
@@ -417,7 +417,9 @@
     if (p[0] === 'improve') return { name: 'improve', tab: p[1] || 'ideas' };
     if (p[0] === 'insights' && p[1] === 'library') return { redirect: p[2] === 'evals' ? '#/sessions/evals' : '#/sessions' };
     if (p[0] === 'insights' && p[1] === 'activity') return { redirect: p[2] === 'history' ? '#/insights/advisor/changes' + (p[3] ? '/' + p[3] : '') : '#/insights' };
-    if (p[0] === 'insights') return { name: 'dashboard', panel: p[1] || 'overview', kind: p[2] || '', sub: p[3] || '' }; // panel/tab/sub-filter
+    if (p[0] === 'insights' && p[1] === 'background') return { redirect: '#/background' + (p.length > 2 ? '/' + p.slice(2).join('/') : '') }; // Background work used to be an Insights panel
+    if (p[0] === 'background') return { name: 'background', kind: p[1] || '', sub: p[2] || '', run: p[3] || '' };
+    if (p[0] === 'insights') return { name: 'dashboard', panel: p[1] || 'overview', kind: p[2] || '', sub: p[3] || '', run: p[4] || '' }; // panel/tab/sub-filter; run is one job run
     if (p[0] === '') return { name: 'tasks' };
     return { name: 'notfound', path: p.join('/') };
   }
@@ -455,10 +457,10 @@
       if (a) { showTaskView(a); return; }
     }
     { const nb = document.querySelector('.newbtn'); if (nb && nb.getAttribute('href') !== '#/new') nb.setAttribute('href', '#/new'); } // the rail's New task opens the composer; #/ is the tasks page
-    const section = ['harness', 'improve', 'prefs'].includes(S.route.name) ? 'setup' : S.route.name === 'team' ? 'team' : S.route.name === 'teammates' ? 'teammates' : ['board', 'tasks'].includes(S.route.name) ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'memory' ? 'memory' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
+    const section = ['harness', 'improve', 'prefs'].includes(S.route.name) ? 'setup' : S.route.name === 'team' ? 'team' : S.route.name === 'teammates' ? 'teammates' : ['board', 'tasks'].includes(S.route.name) ? 'board' : S.route.name === 'prefs' ? 'prefs' : S.route.name === 'inbox' ? 'inbox' : S.route.name === 'setup' ? 'setup' : S.route.name === 'improve' ? 'improve' : S.route.name === 'dashboard' ? 'dashboard' : S.route.name === 'background' ? 'background' : ['sessions', 'session', 'session-live'].includes(S.route.name) ? 'sessions' : S.route.name === 'notfound' ? 'notfound' : 'agents';
     const navKey = { agents: 'tasks', board: 'tasks' }[section] || section; // Board is a Tasks view; Harness and Improve Cully already map to the Setup page
     for (const a of $('nav').querySelectorAll('a')) a.classList.toggle('active', a.dataset.route === navKey);
-    for (const s of ['agents', 'board', 'dashboard', 'sessions', 'team', 'teammates', 'harness', 'setup', 'improve', 'inbox', 'memory', 'prefs']) $('view-' + s).hidden = s !== (section === 'notfound' ? 'board' : section); // the not-found page borrows the Board's frame
+    for (const s of ['agents', 'board', 'dashboard', 'background', 'sessions', 'team', 'teammates', 'harness', 'setup', 'improve', 'inbox', 'prefs']) $('view-' + s).hidden = s !== (section === 'notfound' ? 'board' : section); // the not-found page borrows the Board's frame
     if (S.es) { S.es.close(); S.es = null; }
     S.feed = null;
     $('stage').className = 'stage';
@@ -467,7 +469,6 @@
     if (S.route.name === 'agent') mountAgent(S.route.id);
     else if (S.route.name === 'home') mountHome();
     else if (S.route.name === 'inbox') { if (window.CullyInbox) window.CullyInbox.page($('inbox'), S.route.tab); }
-    else if (S.route.name === 'memory') { if (window.CullyMemory) window.CullyMemory.page($('memory'), S.route.id); }
     else if (S.route.name === 'prefs') window.CullyPrefs.render(setupFrame('prefs'));
     else if (S.route.name === 'notfound') renderNotFound(S.route.path);
     else if (S.route.name === 'tasks') mountTasksPage();
@@ -487,6 +488,7 @@
         }
       }
     }
+    else if (S.route.name === 'background') mountBackground();
     else if (S.route.name === 'session') renderSessionDetail(S.route.id);
     else if (S.route.name === 'session-live') renderLiveSession(S.route.id);
     else mountDashboard(S.route.panel);
@@ -4614,12 +4616,13 @@
           h('button', { class: 'btn small', disabled: j.state === 'running', title: 'Start one run now, even when paused', onclick: () => act(() => api('/api/jobs/' + encodeURIComponent(j.name) + '/run', { method: 'POST' }), 'Started ' + j.name) }, icon('send'), j.state === 'running' ? 'Running' : 'Run now'),
           h('button', { class: 'btn ghost small', onclick: () => act(() => api('/api/jobs/' + encodeURIComponent(j.name) + '/' + (j.paused ? 'resume' : 'pause'), { method: 'POST' }), j.paused ? 'Resumed ' + j.name : 'Paused ' + j.name) }, j.paused ? 'Resume' : 'Pause'),
           h('span', { class: 'sp' }),
+          h('a', { class: 'btn ghost small', href: '#/background/runs/' + encodeURIComponent(j.name), title: 'What this job did each time it ran' }, 'Runs'),
           h('button', { class: 'btn ghost small', onclick: () => { ed.hidden = !ed.hidden; } }, 'Edit'),
           h('button', { class: 'btn ghost small', 'aria-label': 'Remove ' + j.name, onclick: () => remove(j) }, icon('x'))),
         ed,
         j.history.length > 1 ? h('details', { class: 'rl' }, h('summary', {}, h('span', { class: 'rq' }, 'Run history'), h('span', { class: 'faint small' }, 'the last ' + j.history.length)),
           h('ul', { class: 'hrows' }, ...j.history.map((r) => h('li', { class: 'hrow' }, h('div', { class: 'hmain' },
-            h('div', { class: 'row' }, h('span', { class: 'chip run-' + (r.status === 'ok' ? 'pass' : 'fail') }, r.status === 'ok' ? 'finished' : r.status), h('span', { class: 'faint small' }, ago(r.start) + ', ' + secs(r.seconds) + (r.manual ? ', started by you' : ''))),
+            h('div', { class: 'row' }, h('span', { class: 'chip run-' + (r.status === 'ok' ? 'pass' : 'fail') }, r.status === 'ok' ? 'finished' : r.status), h('span', { class: 'faint small' }, ago(r.start) + ', ' + secs(r.seconds) + (r.manual ? ', started by you' : '')), r.id ? h('a', { class: 'faint small', href: '#/background/runs/' + encodeURIComponent(j.name) + '/' + encodeURIComponent(r.id) }, 'What it did') : null),
             r.result ? h('p', { class: 'hdesc jresult' }, jobResultText(r.result)) : null,
             r.tail ? h('p', { class: 'hdesc jtail' }, r.tail) : null))))) : null);
     };
@@ -4650,7 +4653,7 @@
     const count = (st) => jobs.filter((j) => j.state === st).length;
     const stat = (n, label, tone) => h('div', { class: 'astat' + (tone ? ' ' + tone : '') }, h('b', {}, String(n)), h('span', {}, label));
     const failing = jobs.filter((j) => j.streak > 0).length;
-    out.replaceChildren(head(h('a', { class: 'btn ghost small', href: '#/insights/background', title: 'Everything Cully runs by itself, with its cost' }, 'Background work'), window.CullyLedger.link('job'), refreshBtn(again)), describe, props,
+    out.replaceChildren(head(h('a', { class: 'btn ghost small', href: '#/background', title: 'Everything Cully runs by itself, with its cost' }, 'Background work'), window.CullyLedger.link('job'), refreshBtn(again)), describe, props,
       jobs.length ? h('div', { class: 'astats' }, stat(jobs.length, jobs.length === 1 ? 'job' : 'jobs'), stat(count('running'), 'running now', count('running') ? 'hot' : ''), stat(count('paused'), 'paused'), stat(failing, 'failing')) : null,
       jobs.length ? h('div', { class: 'agentgrid' }, ...jobs.map(card)) : emptyCard(EMPTY_TEXT.jobs[0], EMPTY_TEXT.jobs[1], null, null));
   }
@@ -4776,10 +4779,10 @@
   const DASH = [
     ['overview', 'Overview', 'Tasks, savings and usage limits', 'panelL'],
     ['advisor', 'Advisor', 'Recommendations and Scout findings', 'spark'],
-    ['background', 'Background work', 'Workers and scheduled jobs', 'clock'],
+    ['memory', 'Memory', 'What Cully remembers', 'folder'],
   ];
   const DASH_TABS = { overview: [['', 'Summary'], ['savings', 'Savings']], advisor: [['', 'For your tasks'], ['terminal', 'From terminals'], ['scout', 'Scout']] };
-  const DASH_TITLES = Object.fromEntries(DASH.map(([k, title, sub]) => [k, [title, sub]]));
+  const DASH_TITLES = Object.fromEntries([...DASH, ['background', 'Background work', 'Workers and scheduled jobs', 'clock']].map(([k, title, sub]) => [k, [title, sub]])); // Background work has its own nav item and page, but is drawn by drawPanel
   const fmtTokens = (n) => {
     if (n == null || n === '' || !Number.isFinite(+n)) return '—'; // never NaN or undefined
     n = +n; const v = Math.abs(n);
@@ -5357,8 +5360,9 @@
     const max = Math.max(...sum.groups.map((g) => g.count));
     return h('ul', { class: 'gbars' }, ...sum.groups.map((g) => { const bar = h('i'); bar.style.width = Math.max(4, Math.round((g.count / max) * 100)) + '%'; return h('li', {}, h('span', { class: 'gn' }, g.name), h('span', { class: 'gb' }, bar), h('span', { class: 'gc' }, String(g.count))); }));
   }
+  function mountBackground() { S.dashSig = ''; $('background-page').dataset.page = ''; drawPanel('background', true); }
   async function drawPanel(name, force, arg) {
-    const out = $('panel');
+    const out = name === 'background' ? $('background-page') : $('panel');
     if (!DASH_TITLES[name]) { out.replaceChildren(toolbar('Page not found', ''), h('div', { class: 'emptycard' }, h('h3', {}, 'There is no dashboard page called "' + name + '"'), h('p', {}, 'The address may be out of date. Pick a page from the list on the left.'), h('a', { class: 'btn small', href: '#/insights/overview' }, 'Go to Overview'))); return; }
     const [title, sub] = DASH_TITLES[name];
     const route = S.route;
@@ -5373,6 +5377,20 @@
     const fpath = (() => { const a = document.activeElement; if (!a || a === document.body || !out.contains(a)) return null; const p = []; for (let n = a; n !== out; n = n.parentNode) p.unshift([...n.parentNode.children].indexOf(n)); return { p, v: 'value' in a && a.tagName !== 'BUTTON' ? a.value : null }; })();
     const refocus = () => { if (!fpath || !out.isConnected || (document.activeElement && document.activeElement !== document.body)) return; let n = out; for (const i of fpath.p) n = n && n.children[i]; if (n && n.focus) { if (fpath.v != null && !n.value) n.value = fpath.v; n.focus({ preventScroll: true }); } };
     try {
+      if (name === 'memory') {
+        out.dataset.page = 'memory';
+        out.replaceChildren();
+        if (window.CullyMemory) window.CullyMemory.page(out, decodeURIComponent(route.kind || ''));
+        return;
+      }
+      if (name === 'background' && view === 'runs') {
+        const header = toolbar('Job runs', 'What a scheduled job did each time it ran', h('a', { class: 'btn small ghost', href: '#/background' }, 'Background work'));
+        out.dataset.page = '';
+        out.replaceChildren(header, loadingCard());
+        const body = window.CullyJobRuns ? await window.CullyJobRuns.page(decodeURIComponent(route.sub || ''), decodeURIComponent(route.run || ''), again) : null;
+        if (live() && body) out.replaceChildren(header, body);
+        return;
+      }
       if (name === 'advisor' && view === 'changes') {
         if (!force) return;
         const header = toolbar('History of changes', '', h('a', { class: 'btn small ghost', href: '#/insights/advisor' }, 'Back to Advisor'));
@@ -5402,7 +5420,7 @@
         return;
       }
       // Refresh, a period change or a job action on the page already showing keeps it on screen until the new data lands (no skeleton flash, no scroll jump)
-      const jobsHead = (...acts) => h('div', { class: 'row bg-jobs-h' }, h('h3', { class: 'section-h' }, 'Scheduled jobs'), h('span', { class: 'faint small' }, 'One fixed command at a time you choose. No model, no tokens.'), h('span', { class: 'sp' }), ...acts.filter((x) => !(x && x.getAttribute && x.getAttribute('href') === '#/insights/background')));
+      const jobsHead = (...acts) => h('div', { class: 'row bg-jobs-h' }, h('h3', { class: 'section-h' }, 'Scheduled jobs'), h('span', { class: 'faint small' }, 'One fixed command at a time you choose. No model, no tokens.'), h('span', { class: 'sp' }), ...acts.filter((x) => !(x && x.getAttribute && x.getAttribute('href') === '#/background')));
       const pageKey = name + '/' + view; const keep = out.dataset.page === pageKey && out.childElementCount > 1 && !out.querySelector(':scope > .skeleton');
       out.dataset.page = pageKey;
       if (keep && name === 'background' && out.querySelector('.bg-jobs')) {
