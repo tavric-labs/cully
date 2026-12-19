@@ -15,7 +15,10 @@ func uiCaptureCullyCalls(t *testing.T, connected bool) *[]uiToolCallLog {
 	t.Helper()
 	var calls []uiToolCallLog
 	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
-	uiCullyToolCall = func(_, tool, args string) error { calls = append(calls, uiToolCallLog{tool, args}); return nil }
+	uiCullyToolCall = func(_ *uiManager, _, tool, args string) error {
+		calls = append(calls, uiToolCallLog{tool, args})
+		return nil
+	}
 	uiCullyMCPConnected = func(*uiManager) bool { return connected }
 	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
 	return &calls

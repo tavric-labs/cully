@@ -12,8 +12,13 @@ func TestAnalysisProgressReportsNowHourlyAndWhyItIsIdle(t *testing.T) {
 	m.loadIndexLocked()
 	now := time.Now()
 	m.index.Analyze = true
-	m.index.Sessions["a"] = &uiIndexed{ID: "a", Agent: "claude", Cwd: "/w/proj", Title: "Fix login", Analyzed: now.Add(-20 * time.Minute), Updated: now.Add(-3 * time.Hour)}
-	m.index.Sessions["b"] = &uiIndexed{ID: "b", Agent: "codex", Cwd: "/w/other", Name: "other", Analyzed: now.Add(-5 * time.Hour), Updated: now.Add(-9 * time.Hour)}
+	m.index.Sessions["a"] = &uiIndexed{ID: "a", Agent: "claude", Cwd: "/w/proj", Title: "Fix login", Analyzed: now.Add(-20 * time.Minute), Updated: now.Add(-3 * time.Hour), Source: "ai", Completed: "yes", AnalysisV: uiAnalysisVersion}
+	m.index.Sessions["b"] = &uiIndexed{ID: "b", Agent: "codex", Cwd: "/w/other", Name: "other", Analyzed: now.Add(-5 * time.Hour), Updated: now.Add(-9 * time.Hour), Source: "ai", Completed: "yes", AnalysisV: uiAnalysisVersion}
+	for _, id := range []string{"a", "b"} {
+		e := m.index.Sessions[id]
+		e.Turns = 3
+		e.AnaKey = uiFactsKey(*e)
+	}
 	m.index.Sessions["c"] = &uiIndexed{ID: "c", Agent: "claude", Cwd: "/w/proj", Name: "queued", Updated: now.Add(-6 * time.Hour)}
 	m.index.Sessions["c"].Turns = 3
 	m.idxMu.Unlock()
@@ -37,6 +42,14 @@ func TestAnalysisProgressReportsNowHourlyAndWhyItIsIdle(t *testing.T) {
 	}
 	if len(p.ByHarness) != 2 || p.ByHarness[0].Agent != "claude" || p.ByHarness[0].Total != 2 || p.ByHarness[0].Analyzed != 1 {
 		t.Fatalf("by harness = %+v", p.ByHarness)
+	}
+	m.idxMu.Lock()
+	// The saved result is now older than the session facts.
+	m.index.Sessions["b"].Turns++
+	m.idxMu.Unlock()
+	status := m.analysisStatus()
+	if status.Analyzed != 1 || status.Pending != 2 || status.Progress.Historical != 1 || status.Progress.ByHarness[1].Analyzed != 0 {
+		t.Fatalf("a saved result for older facts must not count as current: %+v, %+v", status, status.Progress)
 	}
 
 	m.idxMu.Lock()

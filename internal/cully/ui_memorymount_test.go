@@ -68,10 +68,10 @@ func TestUISavesGoToTheEmbeddedServiceWithoutAModelAndAreVisibleToOtherProcesses
 		t.Fatal("the embedded service counts as connected")
 	}
 	args := `{"agent_id":"agent001","name":"Reviewer","scope":"global","approved":true,"definition":"{\"role\":\"reviews\"}"}`
-	if err := uiCullyToolCall(t.TempDir(), "cully_agent_save", args); err != nil {
+	if err := uiCullyToolCall(&uiManager{}, t.TempDir(), "cully_agent_save", args); err != nil {
 		t.Fatalf("save: %v", err)
 	}
-	if err := uiCullyToolCall(t.TempDir(), "cully_agent_save", `{"agent_id":"BAD"}`); err == nil {
+	if err := uiCullyToolCall(&uiManager{}, t.TempDir(), "cully_agent_save", `{"agent_id":"BAD"}`); err == nil {
 		t.Fatal("an invalid save must be refused with the service's message")
 	}
 	// A second process (an agent's `cully mcp serve`) opens the same file and sees the agent.

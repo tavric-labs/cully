@@ -3414,6 +3414,7 @@
     const eta = p.etaMinutes ? (p.etaMinutes >= 120 ? 'about ' + Math.round(p.etaMinutes / 60) + ' hours left' : 'about ' + p.etaMinutes + ' minutes left') : 'time left unknown yet';
     const stat = (n, label) => h('div', { class: 'an-stat' }, h('b', {}, String(n)), h('span', { class: 'faint small' }, label));
     const stats = h('div', { class: 'an-stats' }, stat(st.analyzed, 'analysed'), stat(st.pending, 'waiting'), stat(p.lastHour, 'in the last hour'), stat(eta.replace(' left', ''), p.etaMinutes ? 'left' : 'to finish'),
+      p.historical ? stat(p.historical, 'with older results') : null,
       p.failed ? stat(p.failed, 'could not be read') : null);
     const dot = h('span', { class: 'an-dot ' + p.state, 'aria-hidden': 'true' });
     const head = h('div', { class: 'an-head' }, dot, h('b', {}, { running: 'Running', waiting: 'Between checks', limited: 'Resting at its limit', blocked: 'Cannot reach the agent', paused: 'Paused', off: 'Off', following: 'Running in another Cully process', done: 'Finished' }[p.state] || p.state), h('span', { class: 'faint small' }, p.reason));

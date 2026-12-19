@@ -212,7 +212,7 @@ func TestBackfillCanBeStoppedAndFailsCleanlyWhenMemoryIsUnreachable(t *testing.T
 	uiCullyMCPConnected = func(*uiManager) bool { return true }
 	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
 	n := 0
-	uiCullyToolCall = func(_, _, _ string) error {
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error {
 		n++
 		if n == 2 {
 			m.backfillStop() // the person presses Stop while the second record is going in
@@ -237,7 +237,7 @@ func TestBackfillCanBeStoppedAndFailsCleanlyWhenMemoryIsUnreachable(t *testing.T
 	// A server that fails stops the run at the first failure instead of trying every session.
 	uiDB().del("capture", uiCaptureLedgerID("session/seed-0"))
 	tries := 0
-	uiCullyToolCall = func(_, _, _ string) error { tries++; return errors.New("server down") }
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error { tries++; return errors.New("server down") }
 	if err := m.backfillStart(0); err != nil {
 		t.Fatal(err)
 	}
@@ -577,7 +577,7 @@ func TestHostedBackfillRunsUncappedUntilEveryClaudeAccountIsOutOfBudget(t *testi
 	saved := *calls
 	_ = saved
 	n := 0
-	uiCullyToolCall = func(_, _, _ string) error {
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error {
 		n++
 		if n == 3 { // all three accounts run out while the third record is being saved
 			for i := 1; i <= 3; i++ {
@@ -618,7 +618,7 @@ func TestHostedBackfillReportsBudgetNotFailureWhenASaveFailsOnTheLastToken(t *te
 	uiCullyMCPConnected = func(*uiManager) bool { return true }
 	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
 	uiCaptureCullyCalls(t, true)
-	uiCullyToolCall = func(_, _, _ string) error {
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error {
 		m.markClaudeQuotaRejected(1, time.Now().Add(time.Hour))
 		return errors.New("claude exited: usage limit reached")
 	}
@@ -641,7 +641,7 @@ func TestBackfillLeftCountsOnlyWhatIsStillToWrite(t *testing.T) {
 	uiCaptureCullyCalls(t, true)
 	n := 0
 	limit := 3
-	uiCullyToolCall = func(_, _, _ string) error {
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error {
 		n++
 		if n == limit { // every account runs out while this record is saved
 			for i := 1; i <= 3; i++ {

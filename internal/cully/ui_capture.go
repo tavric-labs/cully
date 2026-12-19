@@ -247,7 +247,7 @@ func (m *uiManager) captureCall(args string) bool {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	if err := uiCullyToolCall(cwd, "cully_capture", args); err != nil {
+	if err := uiCullyToolCall(m, cwd, "cully_capture", args); err != nil {
 		// A server older than the schema has no such tool. Say so once, then leave it alone for a while.
 		log.Printf("cully: hosted memory could not capture (%s); the server may be older than the schema, trying again in an hour", uiClipWords(err.Error(), 120))
 		uiCaptureMu.Lock()

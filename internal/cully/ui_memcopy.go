@@ -109,7 +109,7 @@ func (m *uiManager) hostedSource() uiCopySource {
 			args["until"] = until
 		}
 		b, _ := json.Marshal(args)
-		out, err := uiCullyToolRead(m.copyCwd(), "cully_recent", string(b))
+		out, err := uiCullyToolRead(m, m.copyCwd(), "cully_recent", string(b))
 		if err != nil {
 			return nil, err
 		}
@@ -130,7 +130,7 @@ func (m *uiManager) hostedSource() uiCopySource {
 func (m *uiManager) hostedSink() uiCopySink {
 	return func(in memory.CaptureInput) (string, error) {
 		b, _ := json.Marshal(in)
-		return "", uiCullyToolCall(m.copyCwd(), "cully_capture", string(b))
+		return "", uiCullyToolCall(m, m.copyCwd(), "cully_capture", string(b))
 	}
 }
 

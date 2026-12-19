@@ -21,6 +21,7 @@ type uiAnalysisProgress struct {
 	ETAMinutes  int              `json:"etaMinutes"` // 0 when the rate is unknown
 	ByHarness   []uiAnaHarness   `json:"byHarness"`
 	Recent      []uiAnaRecent    `json:"recent"`
+	Historical  int              `json:"historical"`
 	Failed      int              `json:"failed"`   // tried three times and given up
 	Retrying    int              `json:"retrying"` // failed once or twice, will be tried again
 	Skipped     int              `json:"skipped"`
@@ -96,14 +97,25 @@ func (m *uiManager) analysisProgress() *uiAnalysisProgress {
 	var done []*uiIndexed
 	pending, last3h := 0, 0
 	for _, e := range m.index.Sessions {
+		if uiHidden(e.Cwd, m.cfg.HideSessionsIn) || uiIsCullyCall(e) {
+			continue
+		}
 		h := byAgent[e.Agent]
 		if h == nil {
 			h = &uiAnaHarness{Agent: e.Agent}
 			byAgent[e.Agent] = h
 		}
 		h.Total++
-		if !e.Analyzed.IsZero() {
+		current := uiAnalysisCurrent(e)
+		if current {
 			h.Analyzed++
+		} else if e.AnaState != "dead" && uiNeedsAnalysis(e) {
+			pending++
+		}
+		if !e.Analyzed.IsZero() && !current {
+			p.Historical++
+		}
+		if current && !e.Analyzed.IsZero() {
 			done = append(done, e)
 			if age := now.Sub(e.Analyzed); age < 24*time.Hour && age >= 0 {
 				idx := 23 - int(hourStart.Sub(e.Analyzed.Truncate(time.Hour))/time.Hour)
@@ -117,8 +129,6 @@ func (m *uiManager) analysisProgress() *uiAnalysisProgress {
 					last3h++
 				}
 			}
-		} else if uiNeedsAnalysis(e) {
-			pending++
 		}
 		switch e.AnaState {
 		case "dead":

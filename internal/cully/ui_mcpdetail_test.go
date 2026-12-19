@@ -29,7 +29,7 @@ func TestServerDetailListsToolsAndPromptsAndLoadsDescriptionsOnRequest(t *testin
 	}
 	// descriptions are loaded only when asked, and then remembered
 	calls := 0
-	uiToolDetailsCall = func(cwd, server string, def json.RawMessage, tools []string) ([]uiToolDetail, error) {
+	uiToolDetailsCall = func(_ *uiManager, cwd, server string, def json.RawMessage, tools []string) ([]uiToolDetail, error) {
 		calls++
 		if server != "gitlab" || len(tools) != 2 || !strings.Contains(string(def), "g.example") {
 			t.Fatalf("call = %s %v %s", server, tools, def)
@@ -94,7 +94,7 @@ func TestTheHarnessIsProbedOnceToLearnItsServersAndNotRepeatedWhileFresh(t *test
 	t.Cleanup(func() { uiHarnessVersion, uiProbeCall = saved, savedProbe })
 	_ = os.WriteFile(filepath.Join(ConfigDir(), ".claude.json"), []byte(`{"mcpServers":{"gitlab":{"type":"http","url":"https://g.example/mcp"},"gerrit":{"type":"http","url":"https://r.example/mcp"}}}`), 0o600)
 	calls := 0
-	uiProbeCall = func() ([]byte, error) {
+	uiProbeCall = func(*uiManager) ([]byte, error) {
 		calls++
 		return []byte(`{"type":"system","subtype":"init","model":"m","tools":["Bash","mcp__gitlab__get_issue"],"slash_commands":["/mcp__gitlab__review"],"mcp_servers":[{"name":"gitlab","status":"connected"},{"name":"gerrit","status":"needs-auth"}]}` + "\n"), nil
 	}
@@ -119,7 +119,7 @@ func TestTheHarnessIsProbedOnceToLearnItsServersAndNotRepeatedWhileFresh(t *test
 	if len(g.Tools) != 0 || !strings.Contains(g.Note, "needs-auth") {
 		t.Fatalf("a server that is not connected should say why it has no tools: %+v", g)
 	}
-	uiProbeCall = func() ([]byte, error) { return []byte("nothing useful\n"), nil }
+	uiProbeCall = func(*uiManager) ([]byte, error) { return []byte("nothing useful\n"), nil }
 	if _, err := m.probeHarness(); err == nil {
 		t.Fatal("a probe that reported no servers was treated as success")
 	}

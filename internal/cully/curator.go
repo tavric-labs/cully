@@ -20,7 +20,7 @@ import (
 // overwrite each other. A lock file decides which. The process without the lock does not index: the UI then
 // re-reads what the curator wrote every few seconds.
 
-const curatorUsage = "usage: cully curator [--once] [--quiet] [--hide-sessions-in DIR]..."
+const curatorUsage = "usage: cully curator [--once] [--quiet] [--mode auto|subscription|api|login] [--token-file FILE] [--hide-sessions-in DIR]..."
 
 // uiFollowEvery is how often a UI that is not the indexer re-reads the library from the database. It is a
 // variable only so a test need not wait.
@@ -101,7 +101,12 @@ func RunCurator(w io.Writer, args []string) error {
 		return nil
 	}
 	defer release()
-	m := newUIManager(uiConfig{ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
+	tokens, openAIKey, err := applyUIAuthMode(o.Mode, o.Tokens)
+	if err != nil {
+		return err
+	}
+	m := newUIManager(uiConfig{Tokens: tokens, OpenAIKey: openAIKey, HideSessionsIn: o.HideSessionsIn})
+	m.cfg.ScoutStream = m.streamScout
 	if once {
 		n := m.curatorPass()
 		if !quiet {

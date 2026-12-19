@@ -35,7 +35,7 @@ func newTeamAPIEnv(t *testing.T) *teamAPIEnv {
 			return TeamReply{Teammate: tm.Name, Text: "fake answer from " + tm.Name}
 		}
 	}
-	uiCullyToolCall = func(cwd, tool, args string) error {
+	uiCullyToolCall = func(_ *uiManager, cwd, tool, args string) error {
 		e.mu.Lock()
 		e.saved = append(e.saved, tool+" "+args)
 		e.mu.Unlock()

@@ -85,6 +85,13 @@ func (m *uiManager) markClaudeQuotaRejected(index int, retryAt time.Time) {
 	}
 }
 
+// The caller holds limitMu.
+func (m *uiManager) claudeTakeAccountLocked(now time.Time) (int, string) {
+	return m.cfg.Tokens.takeUnless(func(i int) bool {
+		return m.claudeBlockedUntilLocked(i, now).After(now)
+	})
+}
+
 func (a *uiAgent) waitForClaudeAccount(m *uiManager) (int, string, bool) {
 	if m.cfg.Tokens.count() == 0 {
 		return 0, "", !a.isStopped()
@@ -98,9 +105,7 @@ func (a *uiAgent) waitForClaudeAccount(m *uiManager) (int, string, bool) {
 			a.fail(uiClaudeAllRejectedHelp(m.cfg.Tokens.count()))
 			return 0, "", false
 		}
-		index, token := m.cfg.Tokens.takeUnless(func(i int) bool {
-			return m.claudeBlockedUntilLocked(i, now).After(now)
-		})
+		index, token := m.claudeTakeAccountLocked(now)
 		if index != 0 {
 			m.limitMu.Unlock()
 			return index, token, true

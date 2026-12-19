@@ -22,14 +22,14 @@ func uiSyncSetup(t *testing.T) (*uiManager, string, *uiSyncFake) {
 	m, repo, _ := uiIndexManager(t)
 	f := &uiSyncFake{agents: `{"agents":[]}`}
 	savedCall, savedRead, savedConn := uiCullyToolCall, uiCullyToolRead, uiCullyMCPConnected
-	uiCullyToolCall = func(_, tool, args string) error {
+	uiCullyToolCall = func(_ *uiManager, _, tool, args string) error {
 		if f.fail {
 			return errors.New("refused")
 		}
 		f.calls = append(f.calls, uiToolCallLog{tool, args})
 		return nil
 	}
-	uiCullyToolRead = func(_, tool, args string) (string, error) {
+	uiCullyToolRead = func(_ *uiManager, _, tool, args string) (string, error) {
 		f.reads = append(f.reads, uiToolCallLog{tool, args})
 		if tool == "cully_agents" {
 			return f.agents, nil
