@@ -4,7 +4,9 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -243,12 +245,12 @@ func uiClassifyOutcome(agent string, f uiSessionFacts, t uiEnding, idle time.Dur
 	default:
 		checks = "unknown"
 	}
-	stuck := f.MaxFailRepeat >= 3 || f.MaxRepeat >= 8
+	stuck := f.MaxFailRepeat >= uiLoopFailStuck || f.MaxRepeat >= uiLoopStuck
 	if stuck {
-		if f.MaxFailRepeat >= 3 {
+		if f.MaxFailRepeat >= uiLoopFailStuck {
 			say("The same call failed %d times", f.MaxFailRepeat)
 		} else {
-			say("The same call was repeated %d times in a row", f.MaxRepeat)
+			say("%s", uiLoopText(f))
 		}
 	}
 	if t.Interrupted {
@@ -681,6 +683,10 @@ func uiNeedsAnalysis(e *uiIndexed) bool {
 	return true
 }
 
+func uiAnalysisCurrent(e *uiIndexed) bool {
+	return e.AnaState != "skipped" && e.Source == "ai" && e.Completed != "" && !uiNeedsAnalysis(e)
+}
+
 // ---- budget ----
 
 func uiDailyTokenLimit(idx *uiIndexFile) int {
@@ -758,6 +764,15 @@ func (m *uiManager) analyzeSession(cp uiIndexed, force bool) int {
 	return n
 }
 
+// adoptScan makes an entry carry the facts and end key that an analysis was keyed on, so that
+// uiFactsKey(*e) equals the AnaKey stored with it. An entry indexed under an older counting version, or
+// before the index caught up, otherwise never matches its own analysis: the same sessions go to the model
+// again on every round.
+func adoptScan(e *uiIndexed, facts uiSessionFacts, endKey string) {
+	facts.ToolNames = uiTopTools(facts.ToolNames, 8)
+	e.uiSessionFacts, e.FactsV, e.EndKey = facts, uiFactsVersion, endKey
+}
+
 func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 	m.idxMu.Lock()
 	m.loadIndexLocked()
@@ -822,12 +837,25 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 				e.Criteria, e.Steps, e.Completed = o.Criteria, o.Steps, o.Completed
 				e.State, e.Confidence, e.Evidence = o.State, o.Confidence, append(append([]string{}, o.Evidence...), "Analysis shared with an identical copy of this conversation")
 				e.Source, e.Analyzed, e.AnalysisV, e.AnaKey, e.AnaFamily, e.DupOf = "ai", time.Now().UTC(), uiAnalysisVersion, key, family, oid
-				e.AnaState, e.AnaErr, e.Tries, e.Synced = "", "", 0, false
+				adoptScan(e, facts, scanned.EndKey)
+				e.AnaState, e.AnaErr, e.Tries, e.Synced, e.Provisional = "", "", 0, false, false
 				m.saveIndexLocked()
 				m.idxMu.Unlock()
 				return 1, ""
 			}
 		}
+	}
+	// Analysed at this version and not made while the session was open, and its stored counts come from an older
+	// counting version, so they cannot be compared with this scan: only the stored key is stale. Record the scan and
+	// spend nothing. A session whose counts are current and still differ really changed, and is analysed.
+	if e := m.index.Sessions[cp.ID]; !force && e != nil && e.Mod == cp.Mod && e.Source == "ai" && e.Title != "" &&
+		e.AnalysisV >= uiAnalysisVersion && !e.Provisional && !e.Analyzed.IsZero() &&
+		e.FactsV != uiFactsVersion {
+		adoptScan(e, facts, scanned.EndKey)
+		e.AnaKey, e.AnaFamily, e.AnaState, e.AnaErr, e.NextTry, e.Tries = key, family, "", "", time.Time{}, 0
+		m.saveIndexLocked()
+		m.idxMu.Unlock()
+		return 1, ""
 	}
 	over := !force && !m.index.CatchUp && m.budgetUsedLocked() >= uiDailyTokenLimit(m.index)
 	m.idxMu.Unlock()
@@ -841,10 +869,19 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	out, err := m.cfg.Advisor(m.advisorHarness(false), cwd, false, prompt)
+	harness := m.advisorHarness(false)
+	out, err := m.cfg.Advisor(harness, cwd, false, prompt)
 	// The advisor appends the user's workflow context to every prompt it sends, so that is spent too.
 	spent := uiEstimateTokens(prompt, workflowAdvisorContext(), out)
+	var noted error
 	if err != nil {
+		noted = errors.New(uiScrub(err.Error(), m.cfg.Tokens)) // an error string can carry a key; the run log is stored
+	}
+	m.workers().Note("session-analysis", int64(spent), int64(len(prompt)), int64(len(out)), noted)
+	if err != nil {
+		if uiAccountLevelFailure(err.Error()) {
+			m.markAdvisorDown(harness)
+		}
 		return 0, m.analysisFailed(cp, "the model call failed: "+uiClipWords(uiScrub(err.Error(), m.cfg.Tokens), 140), spent)
 	}
 	ans, good := uiParseModelAnswer(uiScrub(out, m.cfg.Tokens))
@@ -923,6 +960,7 @@ func (m *uiManager) analyzeSessionWhy(cp uiIndexed, force bool) (int, string) {
 	}
 	e.Source, e.Analyzed, e.Synced, e.AnalysisV = "ai", time.Now().UTC(), false, uiAnalysisVersion
 	e.AnaKey, e.AnaFamily, e.AnaState, e.AnaErr, e.NextTry, e.Tries = key, family, "", "", time.Time{}, 0
+	adoptScan(e, facts, scanned.EndKey)
 	e.TokensUsed, e.DupOf, e.Provisional = spent, "", provisional
 	m.saveIndexLocked()
 	return 1, ""
@@ -934,11 +972,24 @@ func (m *uiManager) analysisFailed(cp uiIndexed, reason string, spent int) strin
 	m.idxMu.Lock()
 	defer m.idxMu.Unlock()
 	m.budgetUsedLocked()
-	m.index.BudgetUsed += spent
-	m.analyzedAt = append(m.analyzedAt, time.Now())
-	if e := m.index.Sessions[cp.ID]; e != nil {
+	if !uiAccountLevelFailure(reason) {
+		// A signed-out, over-limit or offline agent never ran the model: charging it would drain the daily budget
+		// and fill the hourly cap with attempts that analysed nothing.
+		m.index.BudgetUsed += spent
+		m.analyzedAt = append(m.analyzedAt, time.Now())
+	}
+	m.anaFailures++
+	m.anaLastFailure = reason
+	if e := m.index.Sessions[cp.ID]; e != nil && uiAccountLevelFailure(reason) {
+		// Not signed in, out of usage, or offline says nothing about this session: wait and ask again without
+		// using up its tries, so a few hours of a signed-out account cannot dead-letter the whole library.
+		e.AnaErr, e.AnaState = reason, "retry"
+		e.NextTry = time.Now().Add(uiAccountBackoff)
+		log.Printf("session analysis paused: session=%s: %s (will ask again in %s)", cp.ID, reason, uiAccountBackoff)
+	} else if e != nil {
 		e.Tries++
 		e.AnaErr = reason
+		log.Printf("session analysis failed: session=%s try=%d: %s", cp.ID, e.Tries, reason)
 		if e.Tries >= uiAnalyzeMaxTries {
 			e.AnaState, e.NextTry = "dead", time.Time{}
 		} else {
@@ -952,6 +1003,46 @@ func (m *uiManager) analysisFailed(cp uiIndexed, reason string, spent int) strin
 	}
 	m.saveIndexLocked()
 	return reason
+}
+
+// uiAccountBackoff is how long a session waits after a failure that was the account's or the network's.
+const uiAccountBackoff = 30 * time.Minute
+
+// uiAccountLevelFailure reports whether a failed try came from the agent's sign-in, usage limit or connection
+// rather than from the session itself.
+func uiAccountLevelFailure(reason string) bool {
+	for _, k := range []string{"authentication required", "usage limit reached", "connection failed", "executable missing", "could not start agent"} {
+		if strings.Contains(reason, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// uiReviveGenericFailures gives sessions another go once. Before the failure reasons were read from the agent's
+// own output, a sign-in or usage problem was recorded as "agent exited unsuccessfully" and counted against
+// the session until it was dead-lettered.
+func (m *uiManager) uiReviveGenericFailuresLocked() {
+	const key = "ana_revive_generic_v1"
+	if uiDB().metaGet(key) != "" {
+		return
+	}
+	for _, e := range m.index.Sessions {
+		if (e.AnaState == "dead" || e.AnaState == "retry") && strings.Contains(e.AnaErr, "agent exited unsuccessfully") {
+			e.AnaState, e.AnaErr, e.Tries, e.NextTry = "", "", 0, time.Time{}
+		}
+	}
+	m.saveIndexLocked()
+	uiDB().metaSet(key, "1")
+}
+
+// takeAnalysisFailures returns how many analysis tries failed since the last call and the latest reason.
+func (m *uiManager) takeAnalysisFailures() (int, string) {
+	m.idxMu.Lock()
+	defer m.idxMu.Unlock()
+	n, why := m.anaFailures, m.anaLastFailure
+	m.anaFailures, m.anaLastFailure = 0, ""
+	return n, why
 }
 
 // uniqueTitleLocked keeps two sessions in one folder from sharing a title: the second gets its date,

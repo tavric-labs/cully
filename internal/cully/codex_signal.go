@@ -28,9 +28,15 @@ type toolStats struct {
 	Tools, Errors, Searches, Edits, Checks, EditsSinceCheck int
 	Agents, Web, Commits                                    int
 	UnknownChecks                                           int
-	Partial                                                 bool `json:",omitempty"` // legacy event window was truncated or damaged
-	Cully                                                   cullyStats
-	Impact                                                  Impact `json:"-"` // loaded by the pane, never persisted
+	// Verification since the last edit, tracked only once an edit was seen:
+	// TestRun is "passed", "failed" or "" and OpaqueRuns counts shell commands
+	// that were not recognised as a test, so they may have been one.
+	VerifyTracked bool   `json:",omitempty"`
+	TestRun       string `json:",omitempty"`
+	OpaqueRuns    int    `json:",omitempty"`
+	Partial       bool   `json:",omitempty"` // legacy event window was truncated or damaged
+	Cully         cullyStats
+	Impact        Impact `json:"-"` // loaded by the pane, never persisted
 }
 
 var (
@@ -213,7 +219,8 @@ func RunPaneSignalHook(agent string, r io.Reader) {
 		recordCodexCullyOriginCall(session, tool, health, auth, "foreground", cullySemantic(event.ToolInput))
 		noteCullyLookup(session, tool, event.ToolResponse)
 	}
-	recordCodexSessionTool(session, class, failure)
+	test, opaque := verifyKind(event, class)
+	recordCodexSessionTool(session, class, failure, test, opaque)
 	recordJournalTool(agent, session, event, class, failure == '!')
 	f, err := os.OpenFile(signalFile(session), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {

@@ -45,3 +45,16 @@ func TestInboxAssetsAreWiredAndFollowTheRules(t *testing.T) {
 		t.Fatal("app.js has no #/inbox route")
 	}
 }
+
+// The Snoozed filter must explain itself when nothing is snoozed instead of showing a blank list.
+func TestInboxSnoozedFilterHasEmptyState(t *testing.T) {
+	js, err := uiStaticFS.ReadFile("ui_static/inbox.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"f === 'snoozed' && shown.length", "Nothing is snoozed"} {
+		if !strings.Contains(string(js), want) {
+			t.Fatalf("inbox.js lacks %q", want)
+		}
+	}
+}

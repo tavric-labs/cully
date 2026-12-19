@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -33,9 +34,8 @@ func init() {
 
 // Store is a memory.Repository on a SQLite file.
 type Store struct {
-	db  *sql.DB
-	mu  sync.Mutex // one writer at a time; the vector table is created lazily under it
-	dim int        // dimensions of the vector table, 0 until the first embedding arrives
+	db *sql.DB
+	mu sync.Mutex // one writer at a time; the vector table is created lazily under it
 	// queryEmbedder, when set, supplies the embedder used to embed a search or recall query that arrived
 	// without a vector, so the two rankings can be fused. It may return nil (no model set up).
 	queryEmbedder atomic.Pointer[func() embed.Embedder]
@@ -44,9 +44,10 @@ type Store struct {
 // Open opens (creating if needed) the store at path. ":memory:" gives a private in-memory store for tests.
 func Open(path string) (*Store, error) {
 	_ = vec.SerializeFloat32 // the import loads the SQLite build that carries sqlite-vec
-	dsn := "file:" + path + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)"
+	dsn := "file:" + uriPath(path) + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)"
 	if path != ":memory:" {
-		dsn += "&_pragma=synchronous(NORMAL)"
+		// WAL lets the UI and an `mcp serve` process share the file without readers and writers blocking each other.
+		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	}
 	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
@@ -56,17 +57,22 @@ func Open(path string) (*Store, error) {
 	s := &Store{db: db}
 	if err := migrate(context.Background(), db); err != nil {
 		db.Close()
+		if msg := err.Error(); strings.Contains(msg, "not a database") || strings.Contains(msg, "malformed") || strings.Contains(msg, "SQLITE_CORRUPT") {
+			return nil, fmt.Errorf("sqlite store: the database file %s is corrupt or not a SQLite database; restore it from a backup or move it aside to start a new one", path)
+		}
 		return nil, fmt.Errorf("sqlite store: %w", err)
-	}
-	var d string
-	if db.QueryRow(`SELECT value FROM meta WHERE key='embedding_dims'`).Scan(&d) == nil {
-		fmt.Sscan(d, &s.dim)
 	}
 	if err := s.checkVec(); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return s, nil
+}
+
+// uriPath escapes the characters that a SQLite file: URI would read as a query, a fragment or a percent
+// escape, so a path holding "?", "#" or "%" opens that file instead of another one.
+func uriPath(p string) string {
+	return strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(p)
 }
 
 // checkVec fails early when the SQLite build has no sqlite-vec, instead of at the first semantic query.
@@ -115,6 +121,34 @@ func (s *Store) execute(ctx context.Context, owner string, r memory.Request) (me
 		return s.capture(ctx, owner, r.Capture)
 	case "session":
 		return s.session(ctx, owner, r.Session)
+	case "sessions":
+		var out memory.Result
+		rows, err := s.db.QueryContext(ctx, "SELECT session_ref FROM sessions WHERE owner=? AND session_ref>? ORDER BY session_ref LIMIT 50", owner, r.SessionPage.After)
+		if err != nil {
+			return out, err
+		}
+		var refs []string
+		for rows.Next() {
+			var ref string
+			if err = rows.Scan(&ref); err != nil {
+				rows.Close()
+				return out, err
+			}
+			refs = append(refs, ref)
+		}
+		if err = rows.Err(); err != nil {
+			return out, err
+		}
+		for _, ref := range refs {
+			v, err := s.loadSession(ctx, owner, ref)
+			if err != nil {
+				return out, err
+			}
+			if v != nil {
+				out.Sessions = append(out.Sessions, *v)
+			}
+		}
+		return out, nil
 	case "session_get":
 		sess, err := s.loadSession(ctx, owner, r.SessionGet.SessionRef)
 		return memory.Result{Session: sess}, err
@@ -229,9 +263,27 @@ func (s *Store) delete(ctx context.Context, owner, id string) (memory.Result, er
 }
 
 // deleteRow removes one record, its vector and any session link to it, inside tx.
+//
+// Decision: deleting a record never leaves dangling references on the owner's other records. Their
+// superseded_by / supersedes_id pointers to it are set to NULL and entry_links rows that point at it are
+// removed (rows owned by the record itself go with it). A record that was superseded by the deleted one keeps
+// its status: the replacement decision was made, and silently reviving old text would be a surprise.
 func (s *Store) deleteRow(ctx context.Context, tx *sql.Tx, owner, id string, rowid int64) error {
-	if s.dim > 0 {
+	if s.dims(ctx, tx) > 0 {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
+			return err
+		}
+	}
+	for _, q := range []string{
+		`UPDATE entries SET superseded_by=NULL WHERE owner=? AND superseded_by=?`,
+		`UPDATE entries SET supersedes_id=NULL WHERE owner=? AND supersedes_id=?`,
+		`DELETE FROM entry_links WHERE (entry_id=? OR to_id=?) AND entry_id IN (SELECT id FROM entries WHERE owner=?)`,
+	} {
+		args := []any{owner, id}
+		if strings.HasPrefix(q, "DELETE") {
+			args = []any{id, id, owner}
+		}
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 			return err
 		}
 	}
@@ -334,13 +386,57 @@ func (s *Store) recent(ctx context.Context, owner string, v *memory.RecentInput)
 	return res, err
 }
 
-// ftsQuery turns free text into a safe FTS5 query: each word quoted, joined with OR so a long question still matches.
+// quotedSpan matches a double-quoted or backticked span.
+var quotedSpan = regexp.MustCompile("\"[^\"]+\"|`[^`]+`")
+
+// ftsWords splits text into the lower-case words FTS5's tokenizer would see (letters, digits, non-ASCII). One-letter
+// words are dropped unless keepShort is set: they add only noise to an OR of loose words, but a phrase must keep
+// them or it no longer matches the text ("open a file" is indexed with its "a").
+func ftsWords(q string, keepShort bool) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r > 127) }) {
+		if keepShort || len(w) > 1 {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// ftsQuery turns free text into a safe FTS5 query. Each word is quoted and the words are joined with OR so a long
+// question still matches. A quoted or backticked span becomes an FTS5 phrase alone (its words must be adjacent and
+// in order, so it is an exact string), and an identifier-like token (ERR_CODE_77, internal/cully/app.js) also adds its words as a phrase, so an
+// exact string ranks above records that only share some of its words.
 func ftsQuery(q string) string {
 	var terms []string
-	for _, w := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r > 127) }) {
-		if len(w) > 1 {
-			terms = append(terms, `"`+w+`"`)
+	seen := map[string]bool{}
+	add := func(t string) {
+		if !seen[t] {
+			seen[t] = true
+			terms = append(terms, t)
 		}
+	}
+	phrase := func(ws []string) {
+		if len(ws) > 1 {
+			add(`"` + strings.Join(ws, " ") + `"`)
+		}
+	}
+	rest := quotedSpan.ReplaceAllStringFunc(q, func(m string) string {
+		// Inside quotes only the exact phrase counts, not its words on their own.
+		ws := ftsWords(m[1:len(m)-1], true)
+		if len(ws) == 1 {
+			add(`"` + ws[0] + `"`)
+		} else {
+			phrase(ws)
+		}
+		return " "
+	})
+	for _, f := range strings.Fields(rest) {
+		if identifierToken(f) {
+			phrase(ftsWords(f, true))
+		}
+	}
+	for _, w := range ftsWords(rest, false) {
+		add(`"` + w + `"`)
 	}
 	return strings.Join(terms, " OR ")
 }
@@ -357,6 +453,33 @@ func (s *Store) recall(ctx context.Context, owner string, v *memory.SearchInput)
 }
 
 // vecModel is the model that made the vectors in the index, from the meta table; "" until a vector arrives.
+// queryer is a *sql.DB or a *sql.Tx.
+type queryer interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// querier returns tx, or the database when tx is nil.
+func (s *Store) querier(tx *sql.Tx) queryer {
+	if tx == nil {
+		return s.db
+	}
+	return tx
+}
+
+// dims reports the dimensions of the vector table, 0 when there is none. It is read from the database each
+// time, inside the caller's transaction, never cached: the table and this value are created and dropped
+// together, so a rollback undoes both, and another process sharing the file (the UI and an MCP stdio server)
+// that creates or resets the table is seen at once.
+func (s *Store) dims(ctx context.Context, q queryer) int {
+	var v string
+	if q.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='embedding_dims'`).Scan(&v) != nil {
+		return 0
+	}
+	var d int
+	fmt.Sscan(v, &d)
+	return d
+}
+
 func (s *Store) vecModel(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }) string {
@@ -372,20 +495,27 @@ func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid i
 	if model == "" {
 		model = "caller"
 	}
-	if have := s.vecModel(ctx, tx); s.dim > 0 && have != "" && have != "caller" && model != "caller" && have != model {
+	if err := checkVector(v); err != nil {
+		return err
+	}
+	dim := s.dims(ctx, tx)
+	if have := s.vecModel(ctx, tx); dim > 0 && have != "" && have != "caller" && model != "caller" && have != model {
 		return fmt.Errorf("%w: the vectors here were made by %s but this one is from %s; clear them with ResetVectors and embed again", memory.ErrConflict, have, model)
 	}
-	if s.dim == 0 {
+	if have := s.vecModel(ctx, tx); dim > 0 && have != "" && have != "caller" && model == "caller" {
+		return fmt.Errorf("%w: the vectors here were made by %s but this one names no model; send its embedding_model, or clear the vectors with ResetVectors and embed again", memory.ErrConflict, have)
+	}
+	if dim == 0 {
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`CREATE VIRTUAL TABLE IF NOT EXISTS entry_vec USING vec0(owner TEXT PARTITION KEY, embedding float[%d])`, len(v))); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key,value) VALUES('embedding_dims',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, fmt.Sprint(len(v))); err != nil {
 			return err
 		}
-		s.dim = len(v)
+		dim = len(v)
 	}
-	if len(v) != s.dim {
-		return fmt.Errorf("%w: the embedding has %d dimensions but this store uses %d", memory.ErrInvalid, len(v), s.dim)
+	if len(v) != dim {
+		return fmt.Errorf("%w: the embedding has %d dimensions but this store uses %d", memory.ErrInvalid, len(v), dim)
 	}
 	if model != "caller" {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key,value) VALUES('embedding_model',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, model); err != nil {
@@ -394,6 +524,11 @@ func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid i
 	}
 	blob, err := vec.SerializeFloat32(v)
 	if err != nil {
+		return err
+	}
+	// SQLite reuses the rowid of a deleted newest record. A vector left behind by a deletion that bypassed the
+	// store would otherwise clash with, or attach to, the new record, so clear the slot first.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO entry_vec(rowid, owner, embedding) VALUES(?,?,?)`, rowid, owner, blob)
@@ -478,7 +613,7 @@ ON CONFLICT(owner,agent_id) DO UPDATE SET name=excluded.name, scope=excluded.sco
 }
 
 func (s *Store) agentList(ctx context.Context, owner string, v memory.AgentQueryInput) (memory.Result, error) {
-	rs, err := s.db.QueryContext(ctx, `SELECT agent_id,name,scope,approved,definition,notes,updated_at FROM agents WHERE owner=? ORDER BY lower(name) LIMIT ?`, owner, v.Limit)
+	rs, err := s.db.QueryContext(ctx, `SELECT agent_id,name,scope,approved,definition,notes,updated_at FROM agents WHERE owner=? ORDER BY lower(name),agent_id LIMIT ? OFFSET ?`, owner, v.Limit, v.Offset)
 	if err != nil {
 		return memory.Result{}, err
 	}

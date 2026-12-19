@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -48,17 +49,27 @@ func run() error {
 		IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	ln, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
+	log.Printf("Cully website listening on %s", server.Addr)
+	return serve(ctx, server, ln)
+}
+
+// serve runs until ctx ends, then waits for in-flight requests to finish.
+func serve(ctx context.Context, server *http.Server, ln net.Listener) error {
+	done := make(chan error, 1)
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		server.Shutdown(shutdown)
+		done <- server.Shutdown(shutdown)
 	}()
-	log.Printf("Cully website listening on %s", server.Addr)
-	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+	if err := server.Serve(ln); err != nil && err != http.ErrServerClosed {
 		return err
 	}
-	return nil
+	return <-done
 }
 
 func main() {

@@ -40,7 +40,8 @@ type LocalService struct {
 }
 
 // OpenLocal opens the SQLite store at dbPath and builds the embedded service for owner.
-func OpenLocal(version, dbPath, owner string) (*LocalService, error) {
+// logs, when given, serves the cully_logs tool.
+func OpenLocal(version, dbPath, owner string, logs ...mcpt.LogSource) (*LocalService, error) {
 	owner = strings.TrimSpace(owner)
 	if owner == "" || len(owner) > 512 || strings.IndexFunc(owner, unicode.IsControl) >= 0 {
 		return nil, fmt.Errorf("owner must be 1–512 characters without control characters")
@@ -55,8 +56,12 @@ func OpenLocal(version, dbPath, owner string) (*LocalService, error) {
 		store.Close()
 		return nil, err
 	}
+	cfg := mcpt.AuthConfig{Mode: "none", Owner: owner}
+	if len(logs) > 0 {
+		cfg.Logs = logs[0]
+	}
 	return &LocalService{
-		Handler: mcpt.Handler(service, mcpt.AuthConfig{Mode: "none", Owner: owner}, "/mcp", version),
+		Handler: mcpt.Handler(service, cfg, "/mcp", version),
 		Call:    call, Service: service,
 		Close: func() { closeCall(); _ = store.Close() },
 	}, nil
@@ -82,13 +87,10 @@ func Local(version, dbPath, owner, addr string) error {
 	return serve(ctx, addr, mcpt.Handler(service, mcpt.AuthConfig{Mode: "none", Owner: owner}, "/mcp", version))
 }
 
-// OpenLocalRepository opens the SQLite memory file as a repository, for a one-off read or write of its records
-// (copying memory between modes). Call the returned function to close it. The file is the same one the embedded
-// service uses; SQLite lets both open it.
-func OpenLocalRepository(dbPath string) (memory.Repository, func(), error) {
-	store, err := sqlite.Open(dbPath)
-	if err != nil {
-		return nil, nil, err
-	}
-	return store, func() { _ = store.Close() }, nil
+// Proxy serves over stdio the tools of the Cully MCP server at url (the local UI's embedded service or a hosted
+// deployment), opening no database of its own.
+func Proxy(version, url, token string) error {
+	ctx, cancel := lifetime()
+	defer cancel()
+	return mcpt.ServeProxyStdio(ctx, url, token, version)
 }

@@ -81,12 +81,90 @@ func TestEndToEndMCPDatabase(t *testing.T) {
 	}
 	a := connect("owner-a", "tools:read tools:write")
 	b := connect("owner-b", "tools:read tools:write")
+	t.Run("private UI storage", func(t *testing.T) {
+		ui := func(cs *sdk.ClientSession, in memory.UIInput) memory.UIResult {
+			name := "cully_ui_read"
+			if in.Write() {
+				name = "cully_ui_write"
+			}
+			r, e := cs.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: in})
+			if e != nil || r.IsError {
+				t.Fatal("state tool failed", e, r)
+			}
+			data, _ := json.Marshal(r.StructuredContent)
+			var out memory.UIResult
+			if err := json.Unmarshal(data, &out); err != nil {
+				t.Fatal(err)
+			}
+			return out
+		}
+		for _, value := range []string{"first", "second"} {
+			ui(a, memory.UIInput{Action: "put", Bucket: "doc", Item: "one", Payload: value})
+		}
+		if len(ui(b, memory.UIInput{Action: "scan"}).Rows) != 0 {
+			t.Fatal("owner B read A")
+		}
+		ui(b, memory.UIInput{Action: "clear", Bucket: "doc"})
+		rows := ui(a, memory.UIInput{Action: "list", Bucket: "doc"}).Rows
+		if len(rows) != 1 || rows[0].Payload != "second" {
+			t.Fatal(rows)
+		}
+		for _, id := range []string{"a", "b"} {
+			ui(a, memory.UIInput{Action: "append", Bucket: "log", Item: id, Payload: id, Keep: 1})
+		}
+		if rows := ui(a, memory.UIInput{Action: "list", Bucket: "log"}).Rows; len(rows) != 1 || rows[0].Item != "b" {
+			t.Fatal(rows)
+		}
+		for _, name := range []string{"cully_verify", "cully_stats", "cully_browse"} {
+			res, err := a.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: map[string]any{}})
+			if err != nil || res.IsError || res.StructuredContent == nil {
+				t.Fatal(name, err, res)
+			}
+		}
+	})
 	agentID := uuid.NewString()
 	entry := call(a, "cully_log", memory.LogInput{Summary: "Port memory services to Go", Assistant: "codex", AgentSessionID: &agentID}).Entry
 	if entry == nil || entry.AgentSessionID == nil || *entry.AgentSessionID != agentID {
 		t.Fatal("resumable agent session ID missing from saved entry")
 	}
 	id := memory.IDInput{EntryID: entry.ID}
+	t.Run("hosted review", func(t *testing.T) {
+		review := func(client *sdk.ClientSession, name string, in, out any) {
+			r, e := client.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: in})
+			if e != nil || r.IsError {
+				t.Fatal(name, e, r)
+			}
+			data, _ := json.Marshal(r.StructuredContent)
+			if err := json.Unmarshal(data, out); err != nil {
+				t.Fatal(err)
+			}
+		}
+		locked := true
+		var pin memory.ReviewResult
+		review(b, "cully_ui_review", memory.ReviewInput{EntryID: entry.ID, Locked: &locked}, &pin)
+		if pin.Entry != nil {
+			t.Fatal("cross-owner lock")
+		}
+		review(a, "cully_ui_review", memory.ReviewInput{EntryID: entry.ID, Locked: &locked}, &pin)
+		if pin.Entry == nil || !pin.Entry.Locked {
+			t.Fatal("pin missing")
+		}
+		var page memory.BrowseResult
+		review(a, "cully_browse", memory.BrowseQuery{Pinned: &locked, Query: "memory"}, &page)
+		if page.Total != 1 || len(page.Entries) != 1 {
+			t.Fatal("browse", page)
+		}
+		var hist mcpt.RevisionsResult
+		review(a, "cully_revisions", id, &hist)
+		if len(hist.Revisions) != 1 {
+			t.Fatal("history", hist)
+		}
+		var forget memory.ReviewResult
+		review(b, "cully_ui_review", memory.ReviewInput{Forget: &memory.ForgetInput{AgentSessionID: agentID}}, &forget)
+		if forget.Deleted != 0 {
+			t.Fatal("cross-owner forget")
+		}
+	})
 	if call(b, "cully_get", id).Entry != nil {
 		t.Fatal("cross-owner MCP read")
 	}
@@ -105,6 +183,12 @@ func TestEndToEndMCPDatabase(t *testing.T) {
 		t.Fatal("MCP update failed")
 	}
 	reader := connect("owner-a", "tools:read")
+	if res, e := reader.CallTool(ctx, &sdk.CallToolParams{Name: "cully_ui_read", Arguments: memory.UIInput{Action: "clear", Bucket: "doc"}}); e != nil || !res.IsError {
+		t.Fatal("read tool accepted write")
+	}
+	if res, e := reader.CallTool(ctx, &sdk.CallToolParams{Name: "cully_ui_write", Arguments: memory.UIInput{Action: "clear", Bucket: "doc"}}); e != nil || !res.IsError {
+		t.Fatal("reader accepted write")
+	}
 	denied, err := reader.CallTool(ctx, &sdk.CallToolParams{Name: "cully_delete", Arguments: id})
 	if err != nil || !denied.IsError {
 		t.Fatal("read-only token deleted memory")
@@ -301,6 +385,14 @@ func TestDatabaseSessionsAndTasks(t *testing.T) {
 		return execute(t, s, owner, memory.Request{Operation: "session", Session: &in})
 	}
 	first := start("owner-a", &task)
+	health := execute(t, s, "owner-a", memory.Request{Operation: "verify", Diagnostics: &memory.Diagnostics{}}).Health
+	if health == nil || !health.OK || health.Entries != 1 {
+		t.Fatalf("task health: %+v", health)
+	}
+	stats := execute(t, s, "owner-a", memory.Request{Operation: "stats", Diagnostics: &memory.Diagnostics{}}).Stats
+	if stats == nil || stats.Sessions != 1 || stats.Entries != 1 || stats.Oldest == "" || stats.Newest == "" {
+		t.Fatalf("task stats: %+v", stats)
+	}
 	if first.Session == nil || first.Session.Task == nil || *first.Session.Task != task || first.Entry == nil || first.Entry.EntryType != "task" {
 		t.Fatalf("task not created and linked: %+v", first)
 	}

@@ -461,24 +461,24 @@ func (m *uiManager) harnessInfo(agent string) uiHarnessInfo {
 			info.Notes = append(info.Notes, "Server status shows once a task has started: Claude reports it then.")
 		}
 		info.StatusAt = m.lastMCPSeen()
-		info.Skills = uiSkillsIn(filepath.Join(ConfigDir(), "skills"), "yours")
+		info.Skills = uiUserSkills("claude")
 		info.Commands = uiMarkdownNames(filepath.Join(ConfigDir(), "commands"))
 		info.Subagents = uiMarkdownNames(filepath.Join(ConfigDir(), "agents"))
-		if exists(filepath.Join(ConfigDir(), "CLAUDE.md")) {
-			info.Instructions = append(info.Instructions, "CLAUDE.md")
+		if f := harnessPathsFor("claude", "").UserInstruction; exists(filepath.Join(ConfigDir(), f)) {
+			info.Instructions = append(info.Instructions, f)
 		}
 		info.Notes = append(info.Notes, "Skills and commands that come from plugins are not listed; the plugins are.")
 	case "codex":
 		model, approval, sandbox, servers := uiCodexConfig()
 		info.Model, info.MCP = model, servers
 		info.Mode = strings.Trim(approval+" / "+sandbox, " /")
-		info.Skills = uiSkillsIn(filepath.Join(uiCodexHome(), "skills"), "yours")
+		info.Skills = uiUserSkills("codex")
 		info.Commands = uiMarkdownNames(filepath.Join(uiCodexHome(), "prompts"))
 		if h := uiReadJSONMap(filepath.Join(uiCodexHome(), "hooks.json")); h != nil {
 			info.Hooks = uiHooksFrom(h)
 		}
-		if exists(filepath.Join(uiCodexHome(), "AGENTS.md")) {
-			info.Instructions = append(info.Instructions, "AGENTS.md")
+		if f := harnessPathsFor("codex", "").UserInstruction; exists(filepath.Join(uiCodexHome(), f)) {
+			info.Instructions = append(info.Instructions, f)
 		}
 		info.Notes = append(info.Notes, "Codex does not report whether a server is connected until a session uses it.")
 	case "cursor":
@@ -487,7 +487,7 @@ func (m *uiManager) harnessInfo(agent string) uiHarnessInfo {
 			return m
 		}())
 		info.Commands = uiMarkdownNames(filepath.Join(uiCursorHome(), "commands"))
-		info.Skills = uiSkillsIn(filepath.Join(uiCursorHome(), "skills"), "yours")
+		info.Skills = uiUserSkills("cursor")
 		if h := uiReadJSONMap(filepath.Join(uiCursorHome(), "hooks.json")); h != nil {
 			info.Hooks = uiHooksFrom(h)
 		}
@@ -573,4 +573,19 @@ func uiToolNameOf(name string) string {
 		}
 		return '_'
 	}, name)
+}
+
+// uiUserSkills lists the skills in every user-level folder the agent scans, once per name.
+func uiUserSkills(agent string) []uiInfoSkill {
+	var out []uiInfoSkill
+	seen := map[string]bool{}
+	for _, d := range harnessPathsFor(agent, "").userSkillDirs() {
+		for _, s := range uiSkillsIn(d, "yours") {
+			if !seen[s.Name] {
+				seen[s.Name] = true
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }

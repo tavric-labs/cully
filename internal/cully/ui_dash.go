@@ -136,7 +136,7 @@ func uiSetupFor(keep func(agent string) bool) uiSetupView {
 	agents := []uiSetupAgent{
 		{Agent: "claude", Items: []uiSetupItem{
 			item("Session tracking", hookConfigured(settings, "Stop", "analyze") && hookConfigured(settings, "SessionStart", "continuity claude start") &&
-				hookConfigured(settings, "Stop", "continuity claude stop") && hookConfigured(settings, "SessionEnd", "cleanup"), "Claude"),
+				hookConfigured(settings, "SessionEnd", "cleanup"), "Claude"),
 			item("Live status in the Cully terminal", hookConfigured(settings, "PostToolUse", "pane-signal claude"), "Claude"),
 		}},
 		{Agent: "codex", Items: []uiSetupItem{
@@ -219,7 +219,10 @@ func uiImpactIn(days int, loc *time.Location) uiImpactView {
 		days = 90
 	}
 	now := time.Now()
-	events := readImpactEvents(impactLedgerFile(), now.AddDate(0, 0, -days))
+	// Count from the start of the first day shown, so the totals and the daily bars cover the same days.
+	first := now.In(loc).AddDate(0, 0, -(days - 1))
+	first = time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, loc)
+	events := readImpactEvents(impactLedgerFile(), first)
 	im := SummarizeImpact(events, days, 0)
 	v := uiImpactView{
 		Days: days, Sessions: im.Sessions, Saved: im.TotalSaved, Cost: im.TotalCost, Net: im.Net,

@@ -1,5 +1,29 @@
 package cully
 
+import "time"
+
+// uiAdvisorDownFor is how long a harness that failed at account level (signed out, over its usage limit, offline)
+// is passed over for the next one, when no default harness was chosen.
+const uiAdvisorDownFor = 30 * time.Minute
+
+// markAdvisorDown records that a harness could not be used because of its account, so the next call tries another
+// installed one instead of failing the same way every time.
+func (m *uiManager) markAdvisorDown(h string) {
+	m.advDownMu.Lock()
+	defer m.advDownMu.Unlock()
+	if m.advDown == nil {
+		m.advDown = map[string]time.Time{}
+	}
+	m.advDown[h] = time.Now()
+}
+
+func (m *uiManager) advisorDown(h string) bool {
+	m.advDownMu.Lock()
+	defer m.advDownMu.Unlock()
+	t, ok := m.advDown[h]
+	return ok && time.Since(t) < uiAdvisorDownFor
+}
+
 // advisorHarness is the program Cully asks when it needs a model itself: drafting an agent or a job, analysing a
 // session, advice, the rules interview, the loop's judge and the background workers. It is not always Claude.
 //
@@ -22,6 +46,12 @@ func (m *uiManager) advisorHarness(research bool) string {
 		}
 		seen[h] = true
 		if !uiJudgeInstalled(h) {
+			continue
+		}
+		if m.advisorDown(h) {
+			if fallback == "" {
+				fallback = h
+			}
 			continue
 		}
 		if research && h == "cursor" {

@@ -38,8 +38,17 @@ The self-hosted service (`cully mcp serve`) offers the same tools over SQLite; s
 | `cully_session` | Link a session to a task or explicitly clear that link. |
 | `cully_tasks` | List accepted tasks, newest first. A task spans many sessions. |
 | `cully_session_get` | Read an owned session and its current task. |
+| `cully_sessions` | List private sessions by reference in pages of 50. |
 | `cully_capture` | Save or update one record by its stable key (`session/<id>`, `task/<id>`, `agent/<id>`). An unchanged fingerprint writes nothing; a locked or hand-edited record is never overwritten. Cully's own workers use it. |
 | `cully_schema` | List the allowed entry types, kinds, statuses and sources, and what this backend supports. |
+| `cully_verify` | Check local records, full-text rows, vectors and embedding provenance. PostgreSQL checks for missing current revisions of versioned records. |
+| `cully_stats` | Count records by kind and status, sessions and agents. SQLite also reports vector counts and the embedding model. |
+| `cully_logs` | Read recent local UI server log lines and worker runs, optionally for one boot id; read-only. Local mode only. |
+| `cully_browse` | Page through your records with the Memory page's filters (at most 50 whole records a page). Read-only. |
+| `cully_revisions` | List saved versions of one record. Read-only. |
+| `cully_ui_read` | Read encrypted UI rows for the authenticated owner through OAuth. |
+| `cully_ui_write` | Write or remove encrypted UI rows for the authenticated owner through OAuth. |
+| `cully_ui_review` | Pin or unpin one record, or forget a session or project on explicit request. Requires OAuth write access. |
 | `cully_optimization_save` | Save idempotent workflow evidence and an optional reviewable plan. |
 | `cully_optimizations` | Recall private patterns/plans with text, semantic or recent lookup. |
 | `cully_optimization_decide` | Record a versioned, explicit user decision about a plan. |
@@ -63,9 +72,9 @@ All of these are optional; callers that omit them behave as before.
 
 In Local mode (the SQLite store), `cully_search` and `cully_recall` rank by keywords and by meaning together when they can, and say which found each result.
 
-- **How.** The keyword ranking (FTS5 BM25) and the meaning ranking (nearest vectors) each give up to 50 candidates. They are merged by reciprocal rank fusion with k=60: a record scores the sum of `1/(60 + rank)` over the rankings it appears in, so one that both rankings like beats one that only one likes, and neither side's raw scores are compared. The usual filters (`kind`, `area`, `project`, `status`, `session_ref`, `entry_type`, `since`) are applied to the candidates of each side, then the best `limit` are returned, then `max_tokens` is applied.
+- **How.** The keyword ranking (FTS5 BM25) and the meaning ranking (nearest vectors) each give up to 50 candidates. They are merged by reciprocal rank fusion with k=60: a record scores the sum of `1/(60 + rank)` over the rankings it appears in, so one that both rankings like beats one that only one likes, and neither side's raw scores are compared. The usual filters (`kind`, `area`, `project`, `status`, `session_ref`, `entry_type`, `since`) are applied inside each side's search, so a narrow filter finds its matches however far they are from the query (when more than 5,000 records pass a filter, the meaning side examines the 4,096 nearest and filters those, which is safe because so many pass). Then the best `limit` are returned, then `max_tokens` is applied.
 - **When the meaning side is used.** Only when the query has a vector from the model that made the stored ones: either the caller sent an `embedding`, or the Cully UI is running with its local model set up (`cully embed setup`) and embeds the query itself within three seconds. With no model, no vectors yet, another model's vectors, a model error or a timeout, the search is the keyword search it always was.
-- **Exact strings.** A quoted or backticked query skips the meaning side. A query that looks like an identifier, error code, path, flag or number (`SQLITE_BUSY`, `internal/cully/app.js`, `E1234`) gives the meaning side a weight of 0.3 against 1 for keywords, so it can still rescue a query the keywords miss but never outvote an exact hit.
+- **Exact strings.** A quoted or backticked span is searched as an exact phrase (its words adjacent and in order) and the query skips the meaning side. A token that looks like an identifier, error code, path, flag or number (`SQLITE_BUSY`, `internal/cully/app.js`, `E1234`) also adds its words as a phrase, and a query containing one gives the meaning side a weight of 0.5 against 1 for keywords (a bare four-digit number such as a year does not count). The weights are untested guesses, not tuned values.
 - **`match` on each result.** `lexical`, `semantic` or `both`. Existing fields are unchanged and every parameter is optional. A `semantic` result found no keyword in common with the query, so it may be only loosely related: judge it by its text. Meaning-only candidates have no minimum similarity.
 - **Not covered.** Hosted (MCP mode) retrieval is unchanged: PostgreSQL text search and Mem0 recall. There is no reranker yet. A cross-encoder reranker gave the largest further gain in the research this follows, but it should be added only after the fused ranking has been measured on real records, so it is the next step, not part of this.
 - **Quality.** The built-in evaluation (`go test ./internal/store/sqlite -run HybridEvaluation -v`) uses 40 records, 20 labelled queries and a fake hashed bag-of-words embedder, and reports recall@5 and MRR for keywords only, meaning only and hybrid. The fake knows no synonyms, so the numbers check the plumbing; they say nothing about how a real model performs, which has not been measured.

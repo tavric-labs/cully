@@ -433,3 +433,30 @@ func TestShadowCheckpointsNeverUseTheRepositoryAroundTheFolder(t *testing.T) {
 		t.Fatalf("checkpoint refs were written into the surrounding repository: %v", err)
 	}
 }
+
+func TestFirstCheckpointOfANoGitFolderListsItsFilesAgainstTheEmptyTree(t *testing.T) {
+	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeEditingClaude), "tok-aaa1")
+	dir := filepath.Join(t.TempDir(), "a", "b", "proj")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a, err := m.start(uiStartRequest{Repo: dir, Title: "nogit", Prompt: "go", inPlaceDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, a, "waiting")
+	first := a.checkpointView().Checkpoints[0]
+	out, err := exec.Command("git", "hash-object", "-t", "tree", "/dev/null").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.TrimSpace(string(out)); first.Prev != want {
+		t.Fatalf("first checkpoint Prev = %s, want the empty tree %s", first.Prev, want)
+	}
+	if !strings.Contains(strings.Join(first.Files, "\n"), "A\tf.txt") || first.Total == 0 {
+		t.Fatalf("first checkpoint should list f.txt as added: %+v", first)
+	}
+}

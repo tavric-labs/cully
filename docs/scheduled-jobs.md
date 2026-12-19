@@ -38,6 +38,35 @@ cully jobs
 | `self_heal` | Let Cully repair the script and prompt files the command names when the job keeps failing (see Self-healing). | false |
 | `retry_minutes` | Wait after a failed attempt before the next one. | 60 |
 
+## Write a job script
+
+Cully runs a program and its arguments. It does not create, read or manage a scripts folder, so keep scripts anywhere under your home directory. The path in `command` is what matters, and it must be absolute, start with `~/`, or be a bare name on `PATH`.
+
+1. Create a private folder and the script. The folder name below is only a suggestion.
+
+   ```sh
+   mkdir -p -m 700 ~/.cully/job-scripts
+   $EDITOR ~/.cully/job-scripts/my-job.py
+   chmod 700 ~/.cully/job-scripts/my-job.py
+   ```
+
+2. Add the job to `~/.cully/jobs.json` and keep the file private. Name the interpreter in `command`, because the command is not run through a shell.
+
+   ```json
+   {"jobs": [{"name": "my-job", "command": ["python3", "~/.cully/job-scripts/my-job.py"], "schedule": "daily", "after": "22:30"}]}
+   ```
+
+   ```sh
+   chmod 600 ~/.cully/jobs.json
+   cully jobs list
+   ```
+
+3. Run it once with `cully jobs run my-job`. This really runs the script, so use a dry-run option of your own for anything that changes other systems.
+
+The script runs in your home directory with the daemon's environment, so use absolute paths and do not rely on shell startup files. Print progress to standard output; it goes to `~/.cully/jobs/my-job.log`. Print a [`CULLY_RESULT` line](#run-history-and-pausing) at the end if you want the outcome on the job card.
+
+Scripts under `~/.cully/` are not in Git and are not backed up by Cully. Keep your own copy, and keep credentials in a private file the script reads, never in the script or in `jobs.json`. The browser page only adds the fixed commands listed under [Safety](#safety); a script job is added by editing `jobs.json` yourself.
+
 ## Schedules
 
 `schedule` takes exactly these forms, the same ones an agent takes, plus a one-shot delay. Anything else is refused; cron expressions are not supported.
@@ -73,6 +102,8 @@ An interval is measured from the start of the last run, and the first run comes 
 ## Run history and pausing
 
 Each run is recorded in Cully's database (`cully.db`): when it started and ended, whether it finished, failed or timed out, and the last few lines of its output with secrets such as `password=...` and tokens redacted. The last 20 runs per job are kept, and the failure streak (failed runs in a row, newest first) is computed from them. The full output stays in `~/.cully/jobs/<name>.log`.
+
+A job can also report a structured result. Print one line that starts with `CULLY_RESULT ` followed by a single JSON object, for example `CULLY_RESULT {"merged": 2, "fixes_pushed": 1}`. Cully stores the object from the last such line of the run next to that run (compacted, secrets redacted, at most 2000 characters) and shows it on the job card. A line that is not one JSON object, or is too long, is ignored. Keep it to counts and short labels; it is kept in `cully.db`, not in Cully memory.
 
 Pause and resume are kept in `~/.cully/jobs/state.json`, not in `jobs.json`. A paused job never starts on its own; Run now still works.
 

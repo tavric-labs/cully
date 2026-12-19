@@ -1,0 +1,35 @@
+name: macOS app
+on:
+  push:
+    branches: [main]
+    paths: ['apps/macos/**', '.github/workflows/macos-app.yml']
+  pull_request:
+    paths: ['apps/macos/**', '.github/workflows/macos-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos-app:
+    # Full Xcode provides XCTest, which the Command Line Tools alone do not.
+    timeout-minutes: 30
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Unit tests
+        working-directory: apps/macos
+        run: swift test
+      - name: Build Cully.app
+        working-directory: apps/macos
+        run: |
+          plutil -lint Info.plist
+          scripts/build-app.sh "$RUNNER_TEMP/out"
+      - name: Check the bundle
+        run: |
+          app="$RUNNER_TEMP/out/Cully.app"
+          test -x "$app/Contents/MacOS/Cully"
+          test -f "$app/Contents/Resources/AppIcon.icns"
+          codesign --verify --deep --strict "$app"

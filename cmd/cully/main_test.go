@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -115,5 +118,65 @@ func TestParseRunFlags(t *testing.T) {
 				t.Fatalf("parseRunFlags(%v) = %v,%v,%v", c.args, sidebar, ui, rest)
 			}
 		}
+	}
+}
+
+func TestParseRunOptionsAccountFlags(t *testing.T) {
+	o, rest, err := parseRunOptions([]string{"--mode", "subscription", "--token-file=/x/tokens.env", "--account", "2", "--ui", "claude", "--account", "9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.account.Mode != "subscription" || o.account.TokenFile != "/x/tokens.env" || o.account.Account != 2 || !o.ui || o.sidebar {
+		t.Fatalf("options = %+v", o)
+	}
+	if len(rest) != 3 || rest[0] != "claude" || rest[1] != "--account" || rest[2] != "9" {
+		t.Fatalf("flags after the agent name must pass through: %v", rest)
+	}
+	for _, bad := range [][]string{{"--account"}, {"--account", "x", "claude"}, {"--account=0", "claude"}, {"--mode"}} {
+		if _, _, err := parseRunOptions(bad); err == nil {
+			t.Fatalf("accepted %v", bad)
+		}
+	}
+}
+
+func TestHelpFlagIsNotAnError(t *testing.T) {
+	for _, err := range []error{flag.ErrHelp, fmt.Errorf("setup: %w", flag.ErrHelp)} {
+		if code, show := exitStatus(err); code != 0 || show {
+			t.Fatalf("exitStatus(%v) = %d, %v; want 0, false", err, code, show)
+		}
+	}
+	if code, show := exitStatus(errors.New("boom")); code != 1 || !show {
+		t.Fatalf("plain error: %d %v", code, show)
+	}
+	_, _, _, _, err := parseApply([]string{"--help"})
+	if !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("apply --help = %v; want flag.ErrHelp", err)
+	}
+	_, _, _, _, err = parseApply([]string{"1", "-h"})
+	if !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("apply 1 -h = %v; want flag.ErrHelp", err)
+	}
+}
+
+func TestStatusRejectsFlagsAsDirectory(t *testing.T) {
+	if err := run([]string{"status", "--help"}); !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("status --help = %v; want flag.ErrHelp", err)
+	}
+	if err := run([]string{"status", "--bogus"}); err == nil || errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("status --bogus = %v; want an unknown-flag error", err)
+	}
+}
+
+func TestSetupWithABadAnswersFileFailsBeforeWritingIntegrations(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	t.Setenv("CULLY_STATE_DIR", filepath.Join(home, "state"))
+	err := runSetup([]string{"--local", "--agent", "claude", "--answers", filepath.Join(home, "missing.json")})
+	if err == nil {
+		t.Fatal("a missing answers file was accepted")
+	}
+	if _, statErr := os.Stat(filepath.Join(home, ".claude")); statErr == nil {
+		t.Fatal("integrations were written before the answers file was checked")
 	}
 }

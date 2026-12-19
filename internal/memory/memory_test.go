@@ -146,3 +146,22 @@ func TestSessionTaskClearValidation(t *testing.T) {
 		t.Fatalf("blank task with clear_task rejected: %v", err)
 	}
 }
+
+// A whitespace-only key trims to empty after the key check ran, so capture would store an unkeyed record on
+// every call instead of upserting.
+func TestCaptureRejectsWhitespaceOnlyKey(t *testing.T) {
+	r := Request{Operation: "capture", Capture: &CaptureInput{LogInput: LogInput{Summary: "s", Assistant: "claude", Key: "   "}}}
+	if err := r.Validate(); err == nil {
+		t.Fatalf("whitespace key accepted, key now %q", r.Capture.Key)
+	}
+}
+
+func TestTextRejectsNULAndInvalidUTF8(t *testing.T) {
+	for _, s := range []string{"a\x00b", "bad \xff\xfe bytes"} {
+		r := Request{Operation: "log", Log: &LogInput{Summary: s, EntryType: "work", Assistant: "claude"}}
+		err := r.Validate()
+		if err == nil || !errors.Is(err, ErrInvalid) {
+			t.Fatalf("summary %q accepted or wrong error: %v", s, err)
+		}
+	}
+}

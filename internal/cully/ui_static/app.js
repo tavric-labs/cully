@@ -399,6 +399,7 @@
     if (p[0] === 'tasks') return { name: 'tasks' }; // old address: routeNow sends it to #/ in List view
     if (p[0] === 'sessions') {
       if (p[1] === 'analysis' || p[1] === 'evals') return { name: 'sessions', kind: p[1] };
+      if (p[1] === 'live' && !p[2]) return { redirect: '#/sessions' }; // the live page needs a pid; a bare address has nothing to load
       if (p[1] === 'live' && p[2]) return { name: 'session-live', id: p[2] };
       if (p[1]) return { name: 'session', id: p[1] };
       return { name: 'sessions' };
@@ -512,6 +513,34 @@
   // Redraw a container only when what it would show changed: the 2-second poll then leaves a pressed or hovered button, a running pulse and a focus ring alone.
   function swapKids(box, kids) { const sig = kids.map(nodeSig).join(''); if (box.sigOfKids === sig && box.firstChild) return; box.sigOfKids = sig; box.replaceChildren(...kids.filter(Boolean)); }
   function dot(a) { const word = stateLabel(a); return h('span', { class: 'dot ' + (typeof a === 'string' ? a : phaseCls(a)), role: 'img', 'aria-label': word || null, title: word || null }); }
+  // Verification state per task, from the summary the server already keeps: edits, checks and edits since the last check.
+  // Fetched once per task and again only when its event count changes, a few at a time, so a long list costs little.
+  function verifyState(v) {
+    if (!v || !v.activity) return { s: 'unknown', label: 'Unknown', why: 'No record of edits or checks for this task, so Cully cannot say whether its work was tested.' };
+    const ch = v.checks || { passed: 0, failed: 0, last: 'none' };
+    if (!v.edits) return { s: 'unknown', label: 'Unknown', why: 'No edits recorded yet, so there is nothing to verify.' };
+    if (ch.last === 'failed') return { s: 'unverified', label: 'Unverified', why: 'The last check failed' + (v.editsSinceCheck ? ', and ' + v.editsSinceCheck + (v.editsSinceCheck === 1 ? ' edit' : ' edits') + ' came after the last check' : '') + '.' };
+    if (ch.last === 'none') return { s: 'unverified', label: 'Unverified', why: v.edits + (v.edits === 1 ? ' edit' : ' edits') + ' and no test or check has run.' };
+    if (v.editsSinceCheck > 0) return { s: 'unverified', label: 'Unverified', why: v.editsSinceCheck + (v.editsSinceCheck === 1 ? ' edit' : ' edits') + ' since the last check, which passed.' };
+    return { s: 'verified', label: 'Verified', why: 'The last check passed and no edit came after it.' };
+  }
+  const verifyChip = (a, cls) => {
+    const c = S.verify && S.verify.get(a.id); const st = c ? c.st : { s: 'unknown', label: 'Unknown', why: 'Checking what the task has verified.' };
+    return h('span', { class: (cls || 'chip') + ' vchip v-' + st.s, 'data-verify': st.s, title: 'Verification: ' + st.why }, icon(st.s === 'verified' ? 'check' : st.s === 'unverified' ? 'alert' : 'eye'), h('span', { class: 'vlbl' }, st.label), h('span', { class: 'visually-hidden' }, '. ' + st.why));
+  };
+  function syncVerify() {
+    S.verify = S.verify || new Map(); const q = S.verifyBusy = S.verifyBusy || new Set();
+    const cur = S.route && S.route.name === 'agent' ? S.route.id : '';
+    const want = [...S.agents].sort((x, y) => (y.id === cur) - (x.id === cur)).filter((a) => { const c = S.verify.get(a.id); return (!c || c.key !== a.state + ':' + (a.events || 0)) && !q.has(a.id); });
+    for (const a of want) {
+      if (q.size >= 3) break;
+      const key = a.state + ':' + (a.events || 0); q.add(a.id);
+      api('/api/agents/' + encodeURIComponent(a.id) + '/summary').then((v) => verifyState(v), () => verifyState(null)).then((st) => {
+        const prev = S.verify.get(a.id); S.verify.set(a.id, { key, st });
+        if (!prev || prev.st.s !== st.s || prev.st.why !== st.why) { renderRail(); const t = S.route && S.route.name === 'agent' && S.agents.find((x) => x.id === S.route.id); if (t && t.id === a.id) drawAgentChrome(t); }
+      }).finally(() => { q.delete(a.id); setTimeout(() => { if (S.agents.some((x) => { const c = S.verify.get(x.id); return !c || c.key !== x.state + ':' + (x.events || 0); })) syncVerify(); }, 300); });
+    }
+  }
   function renderRail() {
     const rail = $('rail');
     const kids = [];
@@ -549,7 +578,7 @@
         kids.push(h('a', { class: 'item' + (a.state === 'waiting' ? ' attn' : '') + ((a.permissions || []).length ? ' ask' : '') + (S.route.name === 'agent' && S.route.id === a.id ? ' sel' : ''), href: '#/task/' + a.id, title: a.title + (a.last ? ' \u00b7 ' + a.last : ''), ...(S.route.name === 'agent' && S.route.id === a.id ? { 'aria-current': 'page' } : {}) },
           h('div', { class: 'r1' }, dot(a), h('span', { class: 't' }, a.title)),
           railActivity(a),
-          h('div', { class: 'r3' }, window.CullyInbox && window.CullyInbox.ageChip(a) ? window.CullyInbox.ageChip(a) : h('span', { class: 'chip' }, a.state === 'preparing' ? 'Preparing' : ago(a.updated || a.created)))));
+          h('div', { class: 'r3' }, verifyChip(a, 'chip sm'), window.CullyInbox && window.CullyInbox.ageChip(a) ? window.CullyInbox.ageChip(a) : h('span', { class: 'chip' }, a.state === 'preparing' ? 'Preparing' : ago(a.updated || a.created)))));
       }
     }
     // Tasks a restart of the server interrupted: nothing runs them now, but each can be resumed where it stopped.
@@ -589,6 +618,7 @@
     const here = S.route && S.route.name === 'agent' ? S.agents.find((x) => x.id === S.route.id) : null;
     { const want = ((window.CullyInbox ? window.CullyInbox.titlePrefix() : waiting ? '(' + waiting + ') needs you: ' : '') || (here && (here.state === 'working' || here.state === 'preparing') ? '● ' : '')) + (window.cullyViewTitle || '') + 'Cully'; if (document.title !== want) document.title = want; }
     mountInbox(); drawInbox();
+    syncVerify();
   }
 
   // ---------- approvals from anywhere ----------
@@ -926,6 +956,7 @@
     const recipeBox = h('div', { class: 'recipebox', hidden: true });
     S.opts.fanout = [2, 3, 4].includes(Number(S.opts.fanout)) ? Number(S.opts.fanout) : 3;
     const syncRecipe = () => {
+      syncEffort();
       const r = recipeOf();
       const on = !!(r && r.needsDoneWhen);
       doneLabel.textContent = on ? (r.doneLabel || 'Done when') : 'Done when';
@@ -967,9 +998,23 @@
     // Everything optional lives in one menu, in plain sections. The prompt, the tool and the mode stay in view.
     const sect = (title, ...kids) => h('div', { class: 'optsect' }, h('div', { class: 'opt-label' }, title), ...kids);
     const optRow = (control, text) => h('div', { class: 'optrow' }, control, h('small', { class: 'faint optdesc' }, text)); // the explanation is on the page, not only in a hover
+    const modelInput = h('input', { type: 'text', class: 'optinput', id: 'opt-model', placeholder: 'Model (default)', 'aria-label': 'Model', maxlength: 64, autocomplete: 'off', spellcheck: 'false', list: 'opt-model-list', value: S.opts.model || '' });
+    const modelHints = h('datalist', { id: 'opt-model-list' }, ...['opus', 'sonnet', 'fable', 'haiku'].map((m) => h('option', { value: m })));
+    modelInput.addEventListener('input', () => { S.opts.model = modelInput.value.trim(); });
+    const effortSelect = h('select', { class: 'optinput', id: 'opt-effort', 'aria-label': 'Effort' }, ...[['', 'Effort: default'], ['low', 'Effort: low'], ['medium', 'Effort: medium'], ['high', 'Effort: high'], ['xhigh', 'Effort: extra high'], ['max', 'Effort: max']].map(([v, l]) => h('option', { value: v, selected: (S.opts.effort || '') === v }, l)));
+    effortSelect.addEventListener('change', () => { S.opts.effort = effortSelect.value; });
+    // Effort is a Claude Code flag. For any other tool the menu says so and sends nothing, instead of letting the start fail with a server error.
+    const effortDesc = h('small', { class: 'faint optdesc', id: 'opt-effort-desc' }, 'How hard Claude Code thinks. Claude Code tasks only.');
+    const syncEffort = () => {
+      const hid = S.opts.harness || defaultID; const ok = hid === 'claude';
+      if (!ok) { S.opts.effort = ''; effortSelect.value = ''; }
+      effortSelect.disabled = !ok; effortSelect.setAttribute('aria-describedby', effortDesc.id);
+      effortDesc.textContent = ok ? 'How hard Claude Code thinks. Claude Code tasks only.' : 'Effort is not available for ' + (AGENT_NAMES[hid] || hid) + ': it only works with Claude Code, so nothing is sent. Pick Claude Code to set it.';
+    };
     const optionsPill = h('details', { class: 'menu pillpop optionspill' }, h('summary', { class: 'pillbtn', title: 'Context, checks, limits and voice' }, icon('sliders'), 'Options', icon('down')),
       h('div', { class: 'menu-pop pop-card options-pop' },
         sect('Start with', optRow(toggle('context', 'Context', "This project's latest journal and git state"), "The project's latest journal and git state."), optRow(toggle('recall', 'Recall', 'What Cully memory knows is relevant (needs the Cully MCP signed in)'), 'What Cully memory holds about this work. Needs the Cully MCP signed in.'), optRow(toggle('scout', 'Scout', 'Current practice and pitfalls from the web'), 'Current practice and pitfalls, searched on the web first.')),
+        sect('Model', optRow(h('span', {}, modelInput, modelHints), 'Leave empty for the harness default. Claude takes an alias such as opus or sonnet, or a full name.'), h('div', { class: 'optrow' }, effortSelect, effortDesc)),
         sect('Checks', optRow(loopToggle, 'Cully checks the work, steers an agent that loops and judges it against your lines.')), sect('Limits', limits), sect('Voice', voiceEl.autoLabel)));
     // Send is the main action; Queue for later sits under its arrow so it does not compete with it.
     const qItem = h('button', { type: 'button', class: 'folderrow', title: 'Hold this task until a slot is free' }, icon('clock'), h('span', { class: 'fr-main' }, h('b', {}, 'Queue for later'), h('small', { class: 'faint' }, 'Starts when a slot is free')));
@@ -984,7 +1029,7 @@
     // Pasted images get an explanation and dropped files are read or refused with a reason (as in a task's follow-up box), instead of
     // the box ignoring them and the browser opening the dropped file in place of the page.
     composerFiles(ta);
-    if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'home', repo: () => S.opts.repo, sendBtn: start, queueBtn: later, queue: () => later.click(), setMode: (v) => { if (v !== 'edit' && v !== 'plan' && !recipes.some((r) => r.id === v)) return false; pickHow(v); drawHow(); return true; } });
+    if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'home', repo: () => S.opts.repo, harness: () => S.opts.harness || (S.info && S.info.defaultHarness) || 'claude', sendBtn: start, queueBtn: later, queue: () => later.click(), setMode: (v) => { if (v !== 'edit' && v !== 'plan' && !recipes.some((r) => r.id === v)) return false; pickHow(v); drawHow(); return true; } });
     later.addEventListener('click', async () => {
       if (later.disabled) return;
       err.hidden = true;
@@ -992,7 +1037,7 @@
       { const r = recipeOf(); if (r && !r.canQueue) { err.textContent = r.label + ' tasks start now; they cannot be queued yet.'; err.hidden = false; return; } }
       later.disabled = true; start.disabled = true;
       try {
-        const qres = await api('/api/queue', { method: 'POST', body: JSON.stringify({ prompt: ta.value, recipe: S.opts.recipe || undefined, repo: S.opts.repo || (repo ? repo.value : ''), mode: S.opts.mode, harness: S.opts.harness || '', context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needDone(), doneWhen: (S.opts.loop || needDone()) && (!S.opts.recipe || needDone()) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needDone()) && S.opts.holdout) }) });
+        const qres = await api('/api/queue', { method: 'POST', body: JSON.stringify({ prompt: ta.value, recipe: S.opts.recipe || undefined, repo: S.opts.repo || (repo ? repo.value : ''), mode: S.opts.mode, harness: S.opts.harness || '', model: S.opts.model || undefined, effort: S.opts.effort || undefined, context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needDone(), doneWhen: (S.opts.loop || needDone()) && (!S.opts.recipe || needDone()) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needDone()) && S.opts.holdout) }) });
         S.draft = ''; S.opts.harness = ''; ta.value = ''; try { localStorage.removeItem('cully-draft-new'); } catch (_) { /* optional */ } if (window.CullyComposer) window.CullyComposer.queued(qres); else toast('Queued. It starts when a slot is free.'); location.hash = '#/';
       } catch (x) { err.textContent = x.message; err.hidden = false; } finally { later.disabled = false; start.disabled = false; }
     });
@@ -1009,7 +1054,7 @@
       if (fan && !(Number.isInteger(S.opts.fanout) && S.opts.fanout >= 2 && S.opts.fanout <= 4)) { err.textContent = rc.label + ' needs 2 to 4 options to compare. Choose how many.'; err.hidden = false; start.disabled = false; return; }
       start.classList.add('spin'); start.setAttribute('aria-busy', 'true'); start.title = 'Starting the task…'; start.replaceChildren(icon('refresh'));
       try {
-        const body = { prompt: ta.value, recipe: rc ? rc.id : undefined, ...(factory ? { factory } : {}), repo: S.opts.repo || (repo ? repo.value : ''), mode: rc ? (rc.forcesMode || 'edit') : S.opts.mode, harness: S.opts.harness || '', context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needs, doneWhen: (S.opts.loop || needs) && (!rc || needs) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needs) && S.opts.holdout), helpers: S.opts.loop ? (S.opts.helpers || []) : [] };
+        const body = { prompt: ta.value, recipe: rc ? rc.id : undefined, ...(factory ? { factory } : {}), repo: S.opts.repo || (repo ? repo.value : ''), mode: rc ? (rc.forcesMode || 'edit') : S.opts.mode, harness: S.opts.harness || '', model: S.opts.model || undefined, effort: S.opts.effort || undefined, context: S.opts.context, recall: S.opts.recall, scout: S.opts.scout, maxCost: Number(S.opts.maxCost) || 0, maxTurns: Math.floor(Number(S.opts.maxTurns)) || 0, loop: !!S.opts.loop || needs, doneWhen: (S.opts.loop || needs) && (!rc || needs) ? (S.opts.doneWhen || '') : '', holdout: !!((S.opts.loop || needs) && S.opts.holdout), helpers: S.opts.loop ? (S.opts.helpers || []) : [] };
         if (fan) {
           const res = await api('/api/fanout', { method: 'POST', body: JSON.stringify({ ...body, count: S.opts.fanout }) });
           S.draft = ''; S.opts.harness = ''; try { localStorage.removeItem('cully-draft-new'); } catch (_) { /* optional */ } await refresh(); toast('Started ' + S.opts.fanout + ' options' + (res && res.queued ? ' (' + res.queued + ' waiting for a free slot)' : '') + '. Compare them on the board when they finish.'); location.hash = '#/';
@@ -1144,7 +1189,7 @@
       }, 500);
     });
     const composer = h('div', { id: 'composer' }, h('div', { class: 'composer' }, routeHint, h('div', { class: 'box' }, ta, cbar)));
-    if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'task', repo: () => (S.agents.find((x) => x.id === a.id) || {}).repo, sendBtn, busy: taskBusy });
+    if (window.CullyComposer) window.CullyComposer.attach(ta, { kind: 'task', repo: () => (S.agents.find((x) => x.id === a.id) || {}).repo, harness: () => (S.agents.find((x) => x.id === a.id) || a).agent || 'claude', sendBtn, busy: taskBusy });
     const statusline = h('div', { id: 'statusline', class: 'statusline', role: 'status' });
     const details = h('section', { class: 'col task-detail', id: 'task-detail', 'aria-label': 'Task details', hidden: true }, h('div', { class: 'sidehead', id: 'sidehead' }), h('div', { class: 'sidebody', id: 'sidebody' }));
     const activity = h('div', { id: 'activity', class: 'activity off', role: 'status', 'aria-live': 'polite' });
@@ -1383,7 +1428,14 @@
     const r = a.run;
     const item = (k, v) => h('div', { class: 'ri' }, h('span', { class: 'opt-label' }, k), v);
     const chips = (list, cls) => h('div', { class: 'row' }, ...(list.length ? list.map((x) => h('span', { class: 'chip ' + (cls || '') }, x)) : [h('span', { class: 'faint small' }, 'None')]));
-    const servers = (a.mcp || []).length ? h('div', { class: 'row' }, ...a.mcp.map((m) => h('span', { class: 'chip ' + (needsAuthStatus(m.status) || m.status === 'failed' ? 'warn' : '') }, m.name + ': ' + m.status))) : null;
+    const servers = (a.mcp || []).length ? h('div', { class: 'row' }, ...a.mcp.map((m) => h('span', { class: 'chip ' + ((needsAuthStatus(m.status) && !(m.name === 'cully' && memoryMode() === 'local')) || m.status === 'failed' ? 'warn' : '') }, m.name + ': ' + m.status))) : null;
+    // What each connected server offers, from the names Claude reported when a task last started.
+    const toolsByServer = h('div', { class: 'faint small' }, 'Loading…');
+    api('/api/harness/tools?agent=claude').then((t) => {
+      const withTools = (t.servers || []).filter((x) => (x.tools || []).length);
+      toolsByServer.replaceChildren(...(withTools.length ? withTools.map((x) => h('details', { class: 'ri-tools' }, h('summary', {}, x.name + ': ' + x.tools.length + (x.tools.length === 1 ? ' tool' : ' tools')), chips(x.tools.map((d) => d.name || String(d)))))
+        : [h('span', { class: 'faint small' }, t.known ? 'No connected server offered tools.' : 'Start a task once and the tool names appear here.')]));
+    }).catch(() => { toolsByServer.textContent = 'Could not load the tool names.'; });
     const modal = h('div', { class: 'modal wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'How this task runs' },
       h('header', {}, h('h2', {}, 'How this task runs'), h('button', { class: 'btn ghost small sp', onclick: closeMCP }, 'Close')),
       h('div', { class: 'mbody riwrap' },
@@ -1391,6 +1443,7 @@
         item('Model', h('p', {}, a.context && a.context.model ? a.context.model : r.model)),
         item('Permission mode', h('p', {}, r.permission === 'plan' ? 'Plan only: it can read and plan but not change files.' : 'It may edit files without asking; it cannot ask a person for anything else, so anything not allowed is refused.')),
         item('Tools it may use', chips(r.groups)),
+        a.agent === 'claude' || !a.agent ? item('Tools by server', toolsByServer) : null,
         (r.asks || []).length ? item('Asks you first', chips(r.asks, 'warn')) : null,
         item('Always blocked', chips(r.blocked, 'warn')),
         item('Connected servers', h('div', {}, h('p', {}, r.mcpMode === 'chosen' ? 'Limited to the servers you chose: ' + r.mcpChosen.join(', ') + '. Fewer servers means fewer tokens every turn.' : 'All of the servers connected to your harness. Limit them on the Harness permissions page to save tokens.'), servers)),
@@ -1530,6 +1583,7 @@
     const inChat = S.route.tab === 'chat';
     const taskLink = h('a', { class: 'btn ghost small', href: taskHref(a.id, inChat ? 'graph' : 'chat') }, icon(inChat ? 'branch' : 'send'), inChat ? 'Task details' : 'Back to chat');
     swapKids($('ahead'), [railBtn, h('h2', { title: a.title }, a.title), h('span', { class: 'pill ' + phaseCls(a) }, dot(a), stateLabel(a)),
+      verifyChip(a, 'chip'),
       h('span', { class: 'sp' }, finished ? null : stopNote, ...(window.CullyInbox ? window.CullyInbox.taskTools(a) : []), taskLink, more, finished && S.stopSlot !== a.id ? null : stop)]); // a task that finishes while you watch keeps Stop's place (hidden), so More and the rest do not jump
     keepBack($('ahead'), aheadKeep);
     drawContextNote(a);
@@ -1549,7 +1603,7 @@
       a.harness ? h('span', { class: 'chip ' + (a.harness.status === 'done' ? 'ok' : a.harness.status === 'stopped' ? 'warn' : ''), title: 'Cully is checking this task\'s work' }, icon('check'), 'Checking: round ' + a.harness.round + ' of ' + a.harness.max + ', ' + ({ working: 'working', verifying: 'asking it to verify', steering: 'steering it', judging: 'judging the work', done: 'checks done', stopped: 'stopped' }[a.harness.status] || a.harness.status)) : null,
       X(a.files && a.files.length ? h('span', { class: 'chip' }, a.files.length + (a.files.length === 1 ? ' file changed' : ' files changed')) : null),
       openAdviceFor(a.id) ? h('button', { class: 'chip warn', title: 'See and send the advisor\'s advice', onclick: () => { location.hash = '#/insights/advisor'; } }, icon('spark'), openAdviceFor(a.id) + (openAdviceFor(a.id) === 1 ? ' piece of advice' : ' pieces of advice')) : null,
-      (a.mcp || []).some((m) => m.name === 'cully' && needsAuthStatus(m.status)) ? h('button', { class: 'chip warn', title: 'This task started without Cully MCP access', onclick: () => openMCP('claude') }, icon('alert'), 'Cully MCP needs sign-in') : null];
+      memoryMode() === 'mcp' && (a.mcp || []).some((m) => m.name === 'cully' && needsAuthStatus(m.status)) ? h('button', { class: 'chip warn', title: 'This task started without Cully MCP access', onclick: () => openMCP('claude') }, icon('alert'), 'Cully MCP needs sign-in') : null];
     const subMain = subChips.filter((c) => c && !c.xtra); const subXtra = subChips.filter((c) => c && c.xtra);
     swapKids($('sub2'), [...subMain, subXtra.length ? h('details', Object.assign({ class: 'menu detailspop', ontoggle: (e) => { S.detailsOpen = e.currentTarget.open; } }, S.detailsOpen ? { open: true } : {}), h('summary', { class: 'chip', title: 'Token, timing, harness setup and usage for this task' }, 'Details', icon('down')), h('div', { class: 'menu-pop detail-card' }, ...subXtra)) : null]);
     keepBack($('sub2'), subKeep);
@@ -2182,17 +2236,17 @@
     const reopen = () => { const k = [...g.open.keys()]; g.last = k.length ? k[k.length - 1] : null; f.running = g.last ? g.open.get(g.last) : ''; };
     if (ev.kind === 'tool') {
       g.n += 1; g.names[ev.tool] = (g.names[ev.tool] || 0) + 1;
-      const row = h('div', { class: 'trow2 run' }, h('span', { class: 'tspin' }, icon(toolIcon(ev.tool))), h('b', {}, toolLabel(ev.tool)), h('span', { class: 'tsum' }, ev.text || ''));
+      const row = h('div', { class: 'trow2 run' }, h('span', { class: 'tspin' }, icon(toolIcon(ev.tool))), h('b', {}, toolLabel(ev.tool)), h('span', { class: 'tsum' }, ev.text || ''), h('span', { class: 'visually-hidden tstate' }, ' (running)'));
       g.rows.append(row); g.open.set(row, ev.tool + (ev.text ? ' ' + ev.text : '')); if (ev.id) g.byId.set(ev.id, row); reopen();
       f.callLast = { tool: ev.tool, input: ev.text || '', t0: new Date(ev.t).getTime() || Date.now(), status: 'run', id: ev.id || '' };
     } else {
       // The answer belongs to the call with its id; a harness that sends no id answers the newest open call.
       const byId = ev.id ? g.byId.get(ev.id) : null;
       const row = byId || g.last;
-      if (row) { g.open.delete(row); if (ev.id) g.byId.delete(ev.id); row.classList.remove('run'); row.classList.add(ev.failed ? 'bad' : 'ok'); }
+      if (row) { g.open.delete(row); if (ev.id) g.byId.delete(ev.id); row.classList.remove('run'); row.classList.add(ev.failed ? 'bad' : 'ok'); const st = row.querySelector('.tstate'); if (st) st.textContent = ev.failed ? ' (failed)' : ' (done)'; }
       reopen();
       if (ev.failed) { g.bad = true; g.el.classList.add('bad'); if (g.n <= 3) g.el.open = true; /* a long run stays folded: its summary already says it had a failure */ }
-      const res = h('div', { class: 'tres' + (ev.failed ? ' f' : '') }, (ev.text || 'ok').slice(0, 240));
+      const res = h('div', { class: 'tres' + (ev.failed ? ' f' : ''), 'data-origin': 'tool' }, h('span', { class: 'tlabel', 'aria-hidden': 'true' }, 'tool output'), h('span', { class: 'visually-hidden' }, ev.failed ? 'Tool output, failed: ' : 'Tool output: '), h('span', { class: 'ttext' }, (ev.text || 'ok').slice(0, 240)));
       if (byId && byId.isConnected) byId.after(res); else g.rows.append(res);
       const c = f.callLast;
       if (c && (!ev.id || !c.id || c.id === ev.id)) {
@@ -2604,9 +2658,10 @@
       const drawBar = () => {
         bar.hidden = !notes.length;
         bar.replaceChildren(h('span', {}, notes.length + (notes.length === 1 ? ' comment' : ' comments') + ' ready for the task'),
-          h('button', { class: 'btn small', onclick: async () => {
+          h('button', { class: 'btn small', onclick: async (e) => {
+            const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true; // a double click must not send the same comments twice
             const text = 'Please address these review comments on your change:\n' + notes.map((n, i) => (i + 1) + '. ' + n.file + ' — "' + n.line + '": ' + n.text).join('\n');
-            try { await api('/api/agents/' + a.id + '/message', { method: 'POST', body: JSON.stringify({ text }) }); notes.length = 0; drawBar(); toast('Comments sent to ' + a.title); if (S.route === current) setTab('chat'); } catch (x) { toast(x.message, true); }
+            try { await api('/api/agents/' + a.id + '/message', { method: 'POST', body: JSON.stringify({ text }) }); notes.length = 0; drawBar(); toast('Comments sent to ' + a.title); if (S.route === current) setTab('chat'); } catch (x) { toast(x.message, true); btn.disabled = false; }
           } }, icon('send'), 'Send to task'),
           h('button', { class: 'btn ghost small', onclick: () => { notes.length = 0; drawBar(); } }, 'Clear'));
       };
@@ -3365,9 +3420,10 @@
     const eta = p.etaMinutes ? (p.etaMinutes >= 120 ? 'about ' + Math.round(p.etaMinutes / 60) + ' hours left' : 'about ' + p.etaMinutes + ' minutes left') : 'time left unknown yet';
     const stat = (n, label) => h('div', { class: 'an-stat' }, h('b', {}, String(n)), h('span', { class: 'faint small' }, label));
     const stats = h('div', { class: 'an-stats' }, stat(st.analyzed, 'analysed'), stat(st.pending, 'waiting'), stat(p.lastHour, 'in the last hour'), stat(eta.replace(' left', ''), p.etaMinutes ? 'left' : 'to finish'),
+      p.historical ? stat(p.historical, 'with older results') : null,
       p.failed ? stat(p.failed, 'could not be read') : null);
     const dot = h('span', { class: 'an-dot ' + p.state, 'aria-hidden': 'true' });
-    const head = h('div', { class: 'an-head' }, dot, h('b', {}, { running: 'Running', waiting: 'Between checks', limited: 'Resting at its limit', paused: 'Paused', off: 'Off', following: 'Running in another Cully process', done: 'Finished' }[p.state] || p.state), h('span', { class: 'faint small' }, p.reason));
+    const head = h('div', { class: 'an-head' }, dot, h('b', {}, { running: 'Running', waiting: 'Between checks', limited: 'Resting at its limit', blocked: 'Cannot reach the agent', paused: 'Paused', off: 'Off', following: 'Running in another Cully process', done: 'Finished' }[p.state] || p.state), h('span', { class: 'faint small' }, p.reason));
     const nowList = p.now.length ? h('div', { class: 'an-now' }, ...p.now.map((n) => h('div', { class: 'an-row' }, h('span', { class: 'an-spin', 'aria-hidden': 'true' }), h('span', { class: 'an-title' }, n.title), h('span', { class: 'faint small' }, n.agent + ' in ' + n.folder))))
       : null;
     // 24 hourly bars: the number analysed in each hour, oldest on the left.
@@ -3412,11 +3468,11 @@
       } else if (!st.on) {
         kids.push(h('b', {}, 'Cully is not analysing your sessions yet'),
           h('p', { class: 'faint small' }, 'Recommendations for ' + what + 's come from your own sessions. Turn analysis on and Cully names them one by one, then suggests ' + what + 's here.'),
-          h('button', { class: 'btn small', onclick: async (e) => { e.currentTarget.disabled = true; try { await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ on: true, catchUp: true }) }); toast('Analysis is on and runs without its usual limits until every session is done.'); redraw(); } catch (err) { toast(err.message, true); e.currentTarget.disabled = false; } } }, icon('spark'), 'Turn on analysis'));
+          h('button', { class: 'btn small', onclick: async (e) => { e.currentTarget.disabled = true; try { const r = await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ on: true, catchUp: true }) }); toast(r && r.notice ? r.notice : 'Analysis is on and runs without its usual limits until every session is done.'); redraw(); } catch (err) { toast(err.message, true); e.currentTarget.disabled = false; } } }, icon('spark'), 'Turn on analysis'));
       } else if (st.analyzed < need) {
         const bar = h('div', { class: 'an-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(need), 'aria-valuenow': String(st.analyzed), 'aria-label': 'Sessions analysed' }, h('i', {}));
         const lift = st.catchUp ? h('p', { class: 'faint small' }, 'Finishing the first pass: the hourly limit and daily token budget are skipped until every session is analysed.')
-          : h('button', { class: 'btn ghost small', title: 'Analysis uses more of your Claude or Codex plan until it is done', onclick: async (e) => { e.currentTarget.disabled = true; try { await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ catchUp: true }) }); toast('Analysis now runs without its hourly limit or token budget until it finishes.'); redraw(); } catch (err) { toast(err.message, true); e.currentTarget.disabled = false; } } }, icon('spark'), 'Finish faster, skip the limits');
+          : h('button', { class: 'btn ghost small', title: 'Analysis uses more of your Claude or Codex plan until it is done', onclick: async (e) => { e.currentTarget.disabled = true; try { const r = await api('/api/sessions/analysis', { method: 'POST', body: JSON.stringify({ catchUp: true }) }); toast(r && r.notice ? r.notice : 'Analysis now runs without its hourly limit or token budget until it finishes.'); redraw(); } catch (err) { toast(err.message, true); e.currentTarget.disabled = false; } } }, icon('spark'), 'Finish faster, skip the limits');
         bar.firstChild.style.width = Math.round((Math.min(st.analyzed, need) / need) * 100) + '%';
         const live = anLive(st);
         const intro = h('p', { class: 'faint small' }, 'Your ' + what + ' recommendations will appear on this page once ' + need + ' are done; you can leave this page open or come back later.');
@@ -4363,8 +4419,9 @@
       x.action === 'handoff' ? h('button', { class: 'btn small', onclick: async () => {
         try { await writeClip(await api('/api/agents/' + g.agentId + '/handoff')); toast('Handoff copied. Paste it into the session you are continuing.'); } catch (e) { toast('Could not copy: ' + e.message, true); }
       } }, icon('copy'), 'Copy handoff from this session') : null,
-      h('button', { class: x.action === 'handoff' ? 'btn ghost small' : 'btn small', disabled: !live(g.agentState), title: live(g.agentState) ? '' : 'This task has finished', onclick: async () => {
-        try { await api('/api/agents/' + g.agentId + '/advice/' + x.id + '/apply', { method: 'POST' }); toast('Sent to ' + g.agentTitle); drawPanel('advisor', true); } catch (e) { toast(e.message, true); }
+      h('button', { class: x.action === 'handoff' ? 'btn ghost small' : 'btn small', disabled: !live(g.agentState), title: live(g.agentState) ? '' : 'This task has finished', onclick: async (ev) => {
+        const btn = ev.currentTarget; if (btn.disabled) return; btn.disabled = true; // a double click must not send the advice twice
+        try { await api('/api/agents/' + g.agentId + '/advice/' + x.id + '/apply', { method: 'POST' }); toast('Sent to ' + g.agentTitle); drawPanel('advisor', true); } catch (e) { toast(e.message, true); btn.disabled = false; }
       } }, icon('send'), 'Send to ' + g.agentTitle),
       h('button', { class: 'btn ghost small', onclick: async () => { try { await api('/api/agents/' + g.agentId + '/advice/' + x.id + '/dismiss', { method: 'POST' }); drawPanel('advisor', true); } catch (e) { toast(e.message, true); } } }, 'Dismiss')));
     return h('div', { class: 'advcard ' + x.level + ' ' + state }, ...kids);
@@ -4512,6 +4569,10 @@
     const initials = (name) => name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
     const when = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '');
     const secs = (n) => (!Number.isFinite(+n) ? '—' : n < 90 ? n + ' s' : Math.round(n / 60) + ' min');
+    // A job's reported result is a JSON object; show it as "key value" pairs, never as markup.
+    const jobResultText = (raw) => {
+      try { return Object.entries(JSON.parse(raw)).map(([k, v]) => k + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join(', '); } catch (_) { return ''; }
+    };
     const act = async (fn, msg) => { try { await fn(); if (msg) toast(msg); again(); } catch (e) { toast(e.message, true); } };
     const avatar = (name, st) => { const el = h('div', { class: 'avatar st-' + st, 'aria-hidden': 'true' }, h('span', {}, initials(name)), h('i', { class: 'pulse' })); el.style.setProperty('--hue', String(hue(name))); return el; };
     const bars = (j) => {
@@ -4547,6 +4608,7 @@
               h('span', { class: 'faint small' }, ago(last.start) + ', ' + secs(last.seconds)),
               j.streak > 1 ? h('span', { class: 'chip run-fail' }, j.streak + ' failures in a row') : null)
             : h('span', { class: 'faint small' }, 'Has not run yet.'))),
+        last && last.result ? h('div', { class: 'faint small jresult', title: 'The result the last run reported' }, jobResultText(last.result)) : null,
         last && last.tail ? h('div', { class: 'quote ac-quote jtail', title: 'The end of the last run output, secrets removed' }, last.tail) : null,
         h('div', { class: 'ac-foot' },
           h('button', { class: 'btn small', disabled: j.state === 'running', title: 'Start one run now, even when paused', onclick: () => act(() => api('/api/jobs/' + encodeURIComponent(j.name) + '/run', { method: 'POST' }), 'Started ' + j.name) }, icon('send'), j.state === 'running' ? 'Running' : 'Run now'),
@@ -4558,6 +4620,7 @@
         j.history.length > 1 ? h('details', { class: 'rl' }, h('summary', {}, h('span', { class: 'rq' }, 'Run history'), h('span', { class: 'faint small' }, 'the last ' + j.history.length)),
           h('ul', { class: 'hrows' }, ...j.history.map((r) => h('li', { class: 'hrow' }, h('div', { class: 'hmain' },
             h('div', { class: 'row' }, h('span', { class: 'chip run-' + (r.status === 'ok' ? 'pass' : 'fail') }, r.status === 'ok' ? 'finished' : r.status), h('span', { class: 'faint small' }, ago(r.start) + ', ' + secs(r.seconds) + (r.manual ? ', started by you' : ''))),
+            r.result ? h('p', { class: 'hdesc jresult' }, jobResultText(r.result)) : null,
             r.tail ? h('p', { class: 'hdesc jtail' }, r.tail) : null))))) : null);
     };
     // Describe a job: the advisor writes a draft, shown here for review. Nothing is saved yet.
@@ -4890,7 +4953,7 @@
   async function renderSetupPage() {
     if (!SU.state) setupFrame('setup').replaceChildren(h('p', { class: 'faint' }, 'Loading…'));
     try { SU.state = await api('/api/setup/state'); } catch (e) { if (!SU.state) { setupFrame('setup').replaceChildren(failCard(e, renderSetupPage)); return; } }
-    if (SU.state.mode && !SU.mcpUrl) SU.mcpUrl = SU.state.mcpUrl || '';
+    if (SU.state.mode && !SU.mcpUrl) SU.mcpUrl = (SU.state.storage && SU.state.storage.url) || SU.state.mcpUrl || '';
     drawSetupPage();
     if (!SU.interview) loadInterview();
   }
@@ -4909,7 +4972,7 @@
     const st = SU.state || {};
     if (SU.step) { // one step open: the checklist is a click away
       const body = { mode: suMode, rules: suRules, review: suReview, plan: suPlan, sync: () => window.CullySync.step() }[SU.step]();
-      box.replaceChildren(h('div', { class: 'su' }, h('button', { class: 'btn ghost small', onclick: () => goStep('') }, 'Back to checklist'), SU.err ? h('div', { class: 'err' }, SU.err) : null, body));
+      box.replaceChildren(h('div', { class: 'su' }, h('button', { class: 'btn ghost small', onclick: () => goStep('') }, 'Back to checklist'), SU.err ? h('div', { class: 'err', role: 'alert' }, SU.err) : null, body));
       return;
     }
     const rules = st.rules || {}; const hs = SETUP_HARNESS.map((id) => ({ id, name: AGENT_LABEL[id] || id, ...((st.harnesses || []).find((x) => x.id === id) || { installed: false }) }));
@@ -4974,14 +5037,14 @@
         h('p', {}, (st.modes || {})[mode] || ''),
         counts, facts),
       h('h3', {}, mode === 'local' ? 'Files on this computer' : 'Server and local cache'),
+      st.hostedState ? h('p', {}, 'Encrypted private UI state is enabled for this server. Changes take effect on restart.') : null,
       sg.url ? h('p', {}, 'MCP server: ', h('code', {}, sg.url)) : null,
       h('ul', { class: 'su-list' }, ...files),
       h('h3', {}, 'How your agents are connected'),
       h('ul', { class: 'su-list' }, ...agents),
       suCapture(),
       window.CullyBackfill ? window.CullyBackfill.panel() : null, // Memory page: attach this same panel() where its sections are listed
-      window.CullyBackfill ? window.CullyBackfill.copyPanel() : null,
-      SU.err ? h('div', { class: 'err' }, SU.err) : null);
+      window.CullyBackfill ? window.CullyBackfill.copyPanel() : null);
   }
   // Automatic memory capture: on or paused, and folders that never capture. It changes only what Cully records on its own.
   async function suCaptureSave(next) {
@@ -5011,12 +5074,24 @@
     if (st.mode && !SU.changing) return suModeDetail(st);
     const url = h('input', { type: 'text', 'aria-label': 'MCP URL', placeholder: 'https://your-cully-server/mcp', autocomplete: 'off', spellcheck: 'false' });
     url.value = SU.mcpUrl; url.addEventListener('input', () => { SU.mcpUrl = url.value; });
-    const send = (mode, replace) => suPost('/api/setup/mode', Object.assign({ mode, replace: !!replace }, mode === 'mcp' ? { mcpUrl: SU.mcpUrl.trim() } : {}));
-    const done = (mode) => { SU.changing = false; toast(mode === 'mcp' ? 'MCP mode saved' : 'Local mode saved'); };
+    const hosted = h('input', { type: 'checkbox' });
+    hosted.checked = !!(st.hostedState && st.storage && st.storage.url && st.storage.url === url.value);
+    const upload = h('input', { type: 'checkbox' });
+    const download = h('input', { type: 'checkbox' });
+    hosted.onchange = () => { upload.disabled = !hosted.checked; if (!hosted.checked) upload.checked = false; };
+    hosted.onchange();
+    url.addEventListener('input', () => { hosted.checked = false; hosted.onchange(); });
+    const send = (mode, replace) => suPost('/api/setup/mode', {
+      mode, replace: !!replace,
+      hostedState: mode === 'mcp' && hosted.checked,
+      copyState: mode === 'mcp' ? hosted.checked && upload.checked : download.checked,
+      ...(mode === 'mcp' ? { mcpUrl: SU.mcpUrl.trim() } : {})
+    });
+    const done = (mode) => { SU.changing = false; SU.mcpUrl = mode === 'mcp' ? SU.mcpUrl.trim() : ''; toast('Mode saved. Restart the UI server to apply the storage change.'); };
     const pick = async (mode, btn) => {
       if (SU.busy) return;
-      if (mode === 'mcp' && !SU.mcpUrl.trim()) { SU.err = 'Enter the MCP URL of your shared Cully server first, for example https://your-cully-server/mcp.'; drawSetupPage(); return; }
-      if (mode === 'mcp' && !/^https?:\/\/\S+$/i.test(SU.mcpUrl.trim())) { SU.err = 'The MCP URL must start with http:// or https:// and have no spaces.'; drawSetupPage(); return; }
+      if (mode === 'mcp' && !SU.mcpUrl.trim()) { SU.err = 'Enter the MCP URL of your shared Cully server first, for example https://your-cully-server/mcp.'; drawSetupPage(); $('setup').querySelector('input[aria-label="MCP URL"]')?.focus(); return; }
+      if (mode === 'mcp' && !/^https?:\/\/\S+$/i.test(SU.mcpUrl.trim())) { SU.err = 'The MCP URL must start with http:// or https:// and have no spaces.'; drawSetupPage(); $('setup').querySelector('input[aria-label="MCP URL"]')?.focus(); return; }
       if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
       SU.busy = mode; SU.err = '';
       try { SU.state = await send(mode, false); done(mode); }
@@ -5044,11 +5119,12 @@
     return h('div', {}, h('h2', {}, st.mode ? 'Change mode' : 'Choose a mode'),
       h('p', { class: 'su-lead' }, st.mode ? 'You are using ' + SU_MODE_NAME[st.mode] + '. Switching changes where your agents save and read memory.' : 'You can change this later.'),
       st.mode ? h('div', { class: 'row' }, h('button', { class: 'btn ghost small', onclick: () => { SU.changing = false; SU.err = ''; drawSetupPage(); } }, 'Cancel')) : null,
-      SU.err ? h('div', { class: 'err' }, SU.err) : null,
       h('div', { class: 'su-modes' },
-        card('local', 'One machine: Local mode', 'Recommended for one computer', null),
+        card('local', 'One machine: Local mode', 'Recommended for one computer', st.hostedState ? h('label', {}, download, ' Copy missing hosted UI data to this computer at restart') : null),
         card('mcp', 'Many machines, VMs or shared hosts: MCP mode', 'Preferred if you can deploy it', h('div', {},
           h('label', { class: 'field' }, h('span', { class: 'opt-label' }, 'MCP URL'), url),
+          h('label', { class: 'field check' }, hosted, ' Store private UI state on this server, including task prompts and transcript excerpts. Requires ui-mcp.json. Restart the UI server to apply.'),
+          h('label', { class: 'field check' }, upload, ' Copy missing local UI data to this server at restart. Existing destination records are kept. Memory records are copied separately.'),
           h('a', { class: 'linkbtn', href: SETUP_DOCS, target: '_blank', rel: 'noopener' }, icon('external'), 'How to deploy it')))));
   }
 
@@ -6663,7 +6739,7 @@
     const codexAuth = auth.codexMode === 'api-key' ? 'API key' : 'CLI login';
     const how = S.info.defaultHarness === 'codex' ? codexAuth : S.info.defaultHarness === 'cursor' ? 'CLI login' : claudeAuth;
     const harness = names[S.info.defaultHarness] || 'Claude Code';
-    const accounts = 'Claude Code: ' + claudeAuth + ' · Codex: ' + codexAuth;
+    const accounts = 'Claude Code: ' + claudeAuth + ', Codex: ' + codexAuth;
     chip.replaceChildren(h('b', {}, how), h('span', { class: 'sub' }, harness));
     chip.title = accounts + '. Default harness: ' + harness + '. Click to change it in Preferences.';
     $('meta').textContent = accounts;

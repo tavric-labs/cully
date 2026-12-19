@@ -165,7 +165,7 @@ func (m *uiManager) syncTasks() int {
 				args["branch"] = m.cleanOut(r.Branch, 120)
 			}
 			b, _ := json.Marshal(args)
-			if !m.outboundOK(string(b)) || uiCullyToolCall(cwd, "cully_session", string(b)) != nil {
+			if !m.outboundOK(string(b)) || uiCullyToolCall(m, cwd, "cully_session", string(b)) != nil {
 				ok = false
 				break
 			}
@@ -209,7 +209,7 @@ func (m *uiManager) logTaskNote(cwd string, r uiTaskRecord, summary, outcome, ne
 		args["session_ref"] = last
 	}
 	b, _ := json.Marshal(args)
-	return m.outboundOK(string(b)) && uiCullyToolCall(cwd, "cully_log", string(b)) == nil
+	return m.outboundOK(string(b)) && uiCullyToolCall(m, cwd, "cully_log", string(b)) == nil
 }
 
 var uiAgentSessionRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
@@ -292,5 +292,5 @@ func (m *uiManager) logSessionNote(cwd string, s uiIndexed) bool {
 		args["learning"] = m.cleanOut(s.Different, 300)
 	}
 	a, _ := json.Marshal(args)
-	return m.outboundOK(string(a)) && uiCullyToolCall(cwd, "cully_log", string(a)) == nil
+	return m.outboundOK(string(a)) && uiCullyToolCall(m, cwd, "cully_log", string(a)) == nil
 }

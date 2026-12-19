@@ -63,6 +63,27 @@ Run these on your own when the situation fits. They are read-only and local.
 
 Do not run status checks routinely or interrupt unrelated work. When the journal is empty, say so; do not infer a session. A missing signal means unknown, not healthy.
 
+## Create background jobs and scheduled agents
+
+When the user asks for something to run on its own ("every night", "check these PRs each morning", "run this when I'm back"), create it instead of explaining. First pick the kind. Details: https://docs.cully.net/scheduled-jobs and the Agents section of the UI guide.
+
+| The work needs | Use | How it is created |
+| --- | --- | --- |
+| One fixed command, no judgement (tests, `git fetch`, a build, a script) | A **background job** in `~/.cully/jobs.json`, run by the Cully daemon with no model | Add one entry yourself (below), or the user presses **Describe a job** on the Background work page |
+| Reading, reasoning, fixing or deciding (triage PRs, fix CI, review) | A **scheduled agent**: name, role, instructions, tools, folder and a schedule | The user creates it on the Agents page (**Describe an agent** or a template such as pull request watcher or dependency reviewer). Draft the name, role, instructions, tools and schedule for them to paste; do not invent an API call or credentials. |
+
+A shell job cannot analyse anything, so "look at PRs and decide" is always an agent. Schedules are `daily` (with `after` for a job), `weekdays`, `hourly`, `every 15m` to `every 168h`, and for jobs `in 30m`. Cron expressions are refused.
+
+**Missed runs.** If the laptop was asleep, off or no Cully was running at the scheduled time, nothing is lost: the next check after the daemon or page server starts runs the job once. Downtime never queues one run per missed time, only a single catch-up. A powered-off machine runs nothing until Cully is running again, so say that plainly rather than promising a background service. Do not add `launchd`, `cron` or `systemd` entries for this.
+
+**Adding a job.** Show the user the exact entry and wait for their approval. Then add only that job, keeping every other entry and unknown content as written, and keep the file private (`chmod 600 ~/.cully/jobs.json`). The command is an argument list, not a shell line, with an absolute program path or a bare name on `PATH`. Verify with `cully jobs` and report the next due time. Use `cully jobs run NAME` only if the user wants a trial run now. A scheduled run never creates jobs, and `cully apply` does not touch the file.
+
+**Scheduled agents that act.** Make an agent read-only unless the user said it may change things. Put every permission in its instructions in words the user approved: for example, it may push a fix to a Dependabot branch only for that PR, and it may merge only a PR whose required checks pass and whose update is a patch or minor version. Say that it must stop and report anything else. Never grant merge, push or deploy rights the user did not state. Name the repository explicitly and say how the agent authenticates (for instance the host's `gh` login); check that it works before relying on it.
+
+**Example.** "Every day, check the open PRs on `tavric-labs/mcp-runtime`, and for Dependabot PRs analyse them, fix CI and merge." This is an agent, `weekdays` or `daily`. Instructions: list open PRs with `gh pr list --repo tavric-labs/mcp-runtime --author app/dependabot`; for each, read the changelog and diff for breaking changes, inspect failing checks and fix them on the PR branch where the cause is clear; merge only when all required checks are green and the user's merge rule holds; skip and report non-Dependabot PRs; save a short summary of what was merged, fixed or left for the user. Tools: read, commands, edit, memory-save. Confirm the merge rule with the user before drafting, since merging is outward-facing.
+
+After creating either kind, tell the user what was created, its schedule, how a missed run is made up, and what you did not verify (for example, that the agent's GitHub login works unattended).
+
 ## Read the advisor honestly
 
 The advisor combines immediate local rules with an optional background worker that uses the originating agent's own CLI and Cully connection for bounded recall and optimization proposals. Explain only the suggestions that actually appear. An empty list can mean no issue was detected or that the agent supplied too few signals. A running daemon proves the background process is alive, not that a particular agent's signals arrive.

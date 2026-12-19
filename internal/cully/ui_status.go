@@ -37,10 +37,59 @@ func (a uiServerAddress) link() string {
 // Record the bound address so foreground servers and ephemeral ports can be
 // discovered independently of the managed background server's ui.json.
 func recordUIServer(a uiServerAddress) func() {
+	pruneDeadServerRecords(cullyDir())
 	path := filepath.Join(cullyDir(), fmt.Sprintf("ui-server-%d.json", os.Getpid()))
-	b, _ := json.Marshal(a)
+	// Extra fields tie the record to this run's log lines; readers decode only the address.
+	b, _ := json.Marshal(struct {
+		uiServerAddress
+		PID     int    `json:"pid"`
+		Boot    string `json:"boot"`
+		Started string `json:"started"`
+	}{a, os.Getpid(), uiBoot, time.Now().UTC().Format(time.RFC3339)})
 	_ = os.WriteFile(path, b, 0o600)
 	return func() { _ = os.Remove(path) }
+}
+
+// runningUIAddrs returns the http addresses of the Cully UIs that are alive on this computer: the managed
+// background UI in ui.json, and every foreground one (`cully ui --addr ...`) through its per-process record.
+// A UI started by hand never writes ui.json, so reading only that file left `cully mcp serve` opening
+// memory.db beside a running UI.
+func runningUIAddrs() []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(addr string) {
+		if addr != "" && !seen[addr] {
+			seen[addr] = true
+			out = append(out, addr)
+		}
+	}
+	if info, ok := readUIInfo(); ok && uiAlive(info) {
+		add(info.Addr)
+	}
+	paths, _ := filepath.Glob(filepath.Join(cullyDir(), "ui-server-*.json"))
+	sort.Strings(paths)
+	for _, path := range paths {
+		var rec struct {
+			uiServerAddress
+			PID int `json:"pid"`
+		}
+		b, err := os.ReadFile(path)
+		if err != nil || json.Unmarshal(b, &rec) != nil || (rec.Scheme != "" && rec.Scheme != "http") {
+			continue
+		}
+		if uiAlive(uiInfo{Addr: rec.Addr, PID: rec.PID}) && uiPIDIsMyCully(rec.PID) {
+			add(rec.Addr)
+		}
+	}
+	return out
+}
+
+// uiPIDIsMyCully reports whether pid is a running cully process of this user. The UI token is sent to the
+// recorded address, so a record left by a dead UI, whose port another program has taken, must not qualify.
+func uiPIDIsMyCully(pid int) bool {
+	out, err := exec.Command("ps", "-o", "uid=,comm=", "-p", strconv.Itoa(pid)).Output()
+	f := strings.Fields(string(out))
+	return err == nil && len(f) >= 2 && f[0] == strconv.Itoa(os.Getuid()) && strings.Contains(filepath.Base(strings.Join(f[1:], " ")), "cully")
 }
 
 func printUIStatus(w io.Writer) error {

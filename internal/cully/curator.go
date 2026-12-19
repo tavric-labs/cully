@@ -20,7 +20,7 @@ import (
 // overwrite each other. A lock file decides which. The process without the lock does not index: the UI then
 // re-reads what the curator wrote every few seconds.
 
-const curatorUsage = "usage: cully curator [--once] [--quiet] [--hide-sessions-in DIR]..."
+const curatorUsage = "usage: cully curator [--once] [--quiet] [--mode auto|subscription|api|login] [--token-file FILE] [--hide-sessions-in DIR]..."
 
 // uiFollowEvery is how often a UI that is not the indexer re-reads the library from the database. It is a
 // variable only so a test need not wait.
@@ -94,16 +94,28 @@ func RunCurator(w io.Writer, args []string) error {
 	release, ok := uiIndexerLock()
 	if !ok {
 		if !quiet {
+			a, pe, to := uiAnalysisCounts()
 			fmt.Fprintln(w, "Another Cully process (the UI or another curator) is already keeping the library up to date, so there is nothing to do here.")
+			fmt.Fprintln(w, uiAnalysisRunningLine(a, pe, to))
 		}
 		return nil
 	}
 	defer release()
-	m := newUIManager(uiConfig{ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
+	tokens, openAIKey, err := applyUIAuthMode(o.Mode, o.Tokens)
+	if err != nil {
+		return err
+	}
+	m := newUIManager(uiConfig{Tokens: tokens, OpenAIKey: openAIKey, HideSessionsIn: o.HideSessionsIn})
+	m.cfg.ScoutStream = m.streamScout
 	if once {
 		n := m.curatorPass()
 		if !quiet {
 			fmt.Fprintf(w, "Curator pass done: %d %s analysed.\n", n, map[bool]string{true: "session", false: "sessions"}[n == 1])
+			if a, pe, to := uiAnalysisCounts(); pe == 0 {
+				fmt.Fprintf(w, "All %d sessions are analysed and up to date.\n", to)
+			} else if n == 0 {
+				fmt.Fprintf(w, "%d of %d sessions analysed, %d waiting.\n", a, to, pe)
+			}
 		}
 		return nil
 	}

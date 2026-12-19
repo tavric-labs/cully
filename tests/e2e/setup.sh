@@ -105,7 +105,11 @@ test ! -e "$HOME/.cully/self-hosted"
 test ! -e "$CODEX_HOME/.cully-runtime/skills/cully/SKILL.md"
 test ! -e "$CODEX_HOME/AGENTS.md"
 if [[ -f "$CODEX_HOME/config.toml" ]]; then
-  ! grep -Fq '[mcp_servers.cully]' "$CODEX_HOME/config.toml"
+  # A bare `! cmd` is exempt from errexit, so test and exit explicitly.
+  if grep -Fq '[mcp_servers.cully]' "$CODEX_HOME/config.toml"; then
+    echo "uninstall left [mcp_servers.cully] in $CODEX_HOME/config.toml" >&2
+    exit 1
+  fi
 fi
 test -z "$(docker ps -q --filter label=com.docker.compose.project=self-hosted)"
 test -z "$(docker volume ls -q --filter label=com.docker.compose.project=self-hosted)"

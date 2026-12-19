@@ -22,10 +22,11 @@ import (
 // never written to the index.
 
 const (
-	uiIdleGap         = 10 * time.Minute // a longer break between records is not working time
-	uiAnalyzePerHour  = 30
-	uiAnalyzeMaxTries = 3
-	uiIndexTick       = 2 * time.Minute
+	uiIdleGap               = 10 * time.Minute // a longer break between records is not working time
+	uiAnalyzePerHour        = 30
+	uiAnalyzeMaxTries       = 3
+	uiIndexTick             = 2 * time.Minute
+	uiAnalysisMissingSource = "the session transcript is missing"
 )
 
 type uiSessionFacts struct {
@@ -42,20 +43,21 @@ type uiSessionFacts struct {
 	// MCPCalls counts calls per MCP server (all of them, not only the top eight tools).
 	MCPCalls map[string]int `json:"mcpCalls,omitempty"`
 	// Signs of a session going wrong.
-	MaxRepeat     int  `json:"maxRepeat,omitempty"`     // most identical tool calls in a row
-	MaxFailRepeat int  `json:"maxFailRepeat,omitempty"` // most times one identical call failed
-	Unverified    bool `json:"unverified,omitempty"`    // files changed and no test run after the last change
+	MaxRepeat     int    `json:"maxRepeat,omitempty"`     // biggest loop count: identical calls in a row, or A,B cycles
+	LoopKind      string `json:"loopKind,omitempty"`      // "repeat" or "alternate"; empty in older entries
+	LoopLabel     string `json:"loopLabel,omitempty"`     // fingerprint label of the loop behind MaxRepeat
+	MaxFailRepeat int    `json:"maxFailRepeat,omitempty"` // most times one identical call failed
+	Unverified    bool   `json:"unverified,omitempty"`    // files changed and no test run after the last change
 }
 
 // uiFactsVersion is raised when the counting changes, so older entries are counted again.
-const uiFactsVersion = 6
+const uiFactsVersion = 7
 
 // uiAnalysisVersion is raised when the analysis prompt changes, so older summaries are written again.
 const uiAnalysisVersion = 3
 
 type uiScanState struct {
-	last       string
-	run        int
+	loop       uiLoopWindow
 	ids        map[string]string
 	fails      map[string]int
 	sinceCheck bool
@@ -176,6 +178,7 @@ type uiFolderStat struct {
 }
 
 type uiLibrary struct {
+	Notice   string         `json:"notice,omitempty"` // set when a request changed nothing, and why
 	Sessions []uiIndexed    `json:"sessions"`
 	Folders  []uiFolderStat `json:"folders"`
 	Totals   struct {
@@ -185,7 +188,7 @@ type uiLibrary struct {
 		Pending   int `json:"pending"`
 		Open      int `json:"open"`    // pending only because they are still in use; analysed once idle
 		Failed    int `json:"failed"`  // tried and could not be analysed
-		Skipped   int `json:"skipped"` // nothing to analyse (no request was recorded)
+		Skipped   int `json:"skipped"` // no available transcript or recorded request
 	} `json:"totals"`
 	Analysis struct {
 		On      bool `json:"on"`
@@ -346,6 +349,7 @@ func uiScanRecord(rec uiTRec, facts *uiSessionFacts, dg *uiDigest, files map[str
 				hasResult = true
 				dg.noteResult(b.ToolUseID, b.IsError, true)
 				activity.result(b.ToolUseID, b.IsError)
+				st.loop.result(b.ToolUseID, b.IsError)
 				if b.IsError {
 					facts.Errors++
 					if h, ok := st.ids[b.ToolUseID]; ok {
@@ -383,14 +387,7 @@ func uiScanRecord(rec uiTRec, facts *uiSessionFacts, dg *uiDigest, files map[str
 				dg.noteCall(b.ID, uiCallKindClaude(b.Name, b.Input))
 				in, _ := json.Marshal(b.Input)
 				hash := b.Name + string(in)
-				if hash == st.last {
-					st.run++
-				} else {
-					st.last, st.run = hash, 1
-				}
-				if st.run > facts.MaxRepeat {
-					facts.MaxRepeat = st.run
-				}
+				st.loop.note(facts, b.ID, b.Name, string(in))
 				if b.ID != "" {
 					st.ids[b.ID] = hash
 				}
@@ -461,7 +458,7 @@ func (m *uiManager) indexSession(agent string, f uiHistFile) (uiIndexed, bool) {
 	m.idxMu.Lock()
 	m.loadIndexLocked()
 	cur := m.index.Sessions[id]
-	if cur != nil && cur.File == f.path && cur.Mod == f.mod.UnixNano() && cur.FactsV == uiFactsVersion {
+	if cur != nil && cur.File == f.path && cur.Mod == f.mod.UnixNano() && cur.FactsV == uiFactsVersion && cur.AnaErr != uiAnalysisMissingSource {
 		e := *cur
 		m.idxMu.Unlock()
 		return e, false
@@ -502,6 +499,9 @@ func (m *uiManager) indexSession(agent string, f uiHistFile) (uiIndexed, bool) {
 	e.Agent, e.File = agent, f.path
 	e.Cwd, e.Name, e.Branch, e.Started, e.Updated, e.Mod = s.Cwd, filepath.Base(s.Cwd), s.Branch, s.Started, s.Updated, f.mod.UnixNano()
 	e.Origin = s.Origin
+	if e.AnaErr == uiAnalysisMissingSource {
+		e.Tries, e.AnaState, e.AnaErr, e.NextTry = 0, "", "", time.Time{}
+	}
 	prevCounts, prevEnd := uiCountsKey(*e), e.EndKey
 	e.uiSessionFacts, e.FactsV = facts, uiFactsVersion
 	// The outcome is counted from the record at no cost; the model only refines it when the facts leave it open.
@@ -567,7 +567,7 @@ func (m *uiManager) sessionLibrary() uiLibrary {
 		switch {
 		case e.AnaState == "skipped":
 			lib.Totals.Skipped++
-		case e.Source == "ai" && e.Completed != "" && e.AnaKey == uiFactsKey(*e):
+		case uiAnalysisCurrent(e):
 			lib.Totals.Analyzed++
 		case e.AnaState == "dead":
 			lib.Totals.Failed++
@@ -722,6 +722,7 @@ func (m *uiManager) analyzeNext() int {
 		m.idxMu.Unlock()
 		return 0
 	}
+	m.uiReviveGenericFailuresLocked()
 	cut := time.Now().Add(-time.Hour)
 	recent := m.analyzedAt[:0]
 	for _, t := range m.analyzedAt {
@@ -736,14 +737,26 @@ func (m *uiManager) analyzeNext() int {
 	}
 	var pick *uiIndexed
 	pickPrio := false
+	skippedMissing := false
 	for _, e := range m.index.Sessions {
 		if !uiNeedsAnalysis(e) || e.AnaState == "dead" || time.Since(e.Updated) < uiOpenWindow || time.Now().Before(e.NextTry) || uiHidden(e.Cwd, m.cfg.HideSessionsIn) || uiIsCullyCall(e) {
 			continue
 		}
 		prio := m.anaPrio[e.ID]
 		if pick == nil || (prio && !pickPrio) || (prio == pickPrio && e.Updated.After(pick.Updated)) {
+			if e.File != "" {
+				if _, err := os.Stat(e.File); errors.Is(err, os.ErrNotExist) {
+					e.AnaState, e.AnaErr, e.NextTry = "skipped", uiAnalysisMissingSource, time.Time{}
+					delete(m.anaPrio, e.ID)
+					skippedMissing = true
+					continue
+				}
+			}
 			pick, pickPrio = e, prio
 		}
+	}
+	if skippedMissing {
+		m.saveIndexLocked()
 	}
 	if pick == nil {
 		if m.index.CatchUp { // nothing left to catch up on: the limits apply again
@@ -794,13 +807,24 @@ func (m *uiManager) runIndexer(ctx context.Context) {
 
 // summarizeOne names a single session on request, whether or not background
 // analysis is on. It is what the Resume dialog uses for a session not named yet.
-func (m *uiManager) summarizeOne(id string) (uiIndexed, error) {
+func (m *uiManager) summarizeOne(id string) (uiIndexed, error) { return m.summarizeOneWith(id, false) }
+
+// summarizeOneWith is summarizeOne with a choice: a session that was analysed and has not changed since is not
+// sent to the model again (it costs tokens and returns the same answer) unless force is set.
+func (m *uiManager) summarizeOneWith(id string, force bool) (uiIndexed, error) {
 	cp, err := m.sessionEntry(id)
 	if err != nil {
 		return uiIndexed{}, err
 	}
 	if cp.Turns == 0 {
 		return cp, errors.New("this session has nothing to summarize yet")
+	}
+	if !force && cp.Source == "ai" && cp.Title != "" && !uiNeedsAnalysis(&cp) {
+		when := "earlier"
+		if !cp.Analyzed.IsZero() {
+			when = "on " + cp.Analyzed.Local().Format("2 Jan at 15:04")
+		}
+		return cp, errors.New("this session was already analysed " + when + " and has not changed since, so it is not analysed again")
 	}
 	if n, why := m.analyzeSessionWhy(cp, true); n == 0 {
 		if why == "" {
@@ -838,12 +862,12 @@ func uiHealthOf(e uiIndexed) (int, []string) {
 		lose(20, "Drifted from the original task")
 	}
 	switch {
-	case e.MaxRepeat >= 8:
-		lose(25, "Repeated the same call "+uiItoa(e.MaxRepeat)+" times in a row")
-	case e.MaxRepeat >= 3:
-		lose(12, "Repeated the same call "+uiItoa(e.MaxRepeat)+" times in a row")
+	case e.MaxRepeat >= uiLoopStuck:
+		lose(25, uiLoopText(e.uiSessionFacts))
+	case e.MaxRepeat >= uiLoopWarn:
+		lose(12, uiLoopText(e.uiSessionFacts))
 	}
-	if e.MaxFailRepeat >= 3 {
+	if e.MaxFailRepeat >= uiLoopFailStuck {
 		lose(15, "The same call failed "+uiItoa(e.MaxFailRepeat)+" times")
 	}
 	if e.Unverified {

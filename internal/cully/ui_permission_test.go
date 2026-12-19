@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -215,5 +216,30 @@ func TestAWaitingQuestionSaysWhenItDeniesItself(t *testing.T) {
 	raw, _ := json.Marshal(p)
 	if !strings.Contains(string(raw), `"expires":"`) {
 		t.Fatalf("the view does not carry expires: %s", raw)
+	}
+}
+
+func TestManyPendingQuestionsAreAllStillAnswerable(t *testing.T) {
+	a, sock := uiPermAgent(t)
+	n := uiPermKeep + 5
+	var answers []chan map[string]any
+	for i := 0; i < n; i++ {
+		answers = append(answers, uiAskSocket(t, sock, "Bash", `{"command":"echo `+strconv.Itoa(i)+`"}`))
+		uiWaitPending(t, a, i+1)
+	}
+	if got := len(a.pendingPermissions()); got != n {
+		t.Fatalf("%d questions are waiting but only %d can be answered", n, got)
+	}
+	for _, p := range a.pendingPermissions() {
+		if err := a.decidePermission(p.ID, "deny", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range answers {
+		select {
+		case <-c:
+		case <-time.After(3 * time.Second):
+			t.Fatal("a task stayed blocked on a question that fell off the list")
+		}
 	}
 }

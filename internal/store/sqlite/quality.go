@@ -17,7 +17,7 @@ func (s *Store) Capabilities() memory.Capabilities {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := memory.Capabilities{Backend: "sqlite", Upsert: true, FullText: true, Semantic: "none", Embedder: "none"}
-	if s.dim > 0 {
+	if s.dims(context.Background(), s.db) > 0 {
 		c.Semantic, c.Embedder = "vector", "caller"
 		if m := s.vecModel(context.Background(), s.db); m != "" && m != "caller" {
 			c.Embedder = m
@@ -110,10 +110,16 @@ func (s *Store) storeVector(ctx context.Context, tx *sql.Tx, owner string, rowid
 	if model == "" {
 		model = "caller"
 	}
-	if s.dim > 0 {
+	if s.dims(ctx, tx) > 0 {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
 			return err
 		}
+	}
+	if have := s.vecModel(ctx, tx); model == "caller" && have != "" && have != "caller" && s.dims(ctx, tx) > 0 {
+		// The index was made by a named model and this vector names none, so it cannot be compared with the rest.
+		// Keep the record and leave it without a vector: it is listed as unembedded and the named model embeds it
+		// later. Refusing here would roll back the whole write and lose the record.
+		return nil
 	}
 	if err := s.putVector(ctx, tx, owner, rowid, model, v); err != nil {
 		return err
@@ -201,7 +207,15 @@ func (s *Store) rewrite(ctx context.Context, tx *sql.Tx, owner string, rowid int
 	if len(v.Embedding) > 0 {
 		return s.storeVector(ctx, tx, owner, rowid, id, v.EmbeddingModel, v.Embedding, hash)
 	}
-	return nil
+	// The text changed and no new vector came with it: the old vector describes words that are gone. Drop it and
+	// its provenance row so the record is listed as unembedded, as a hand edit does.
+	if s.dims(ctx, tx) > 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
+			return err
+		}
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE entry_id=?`, id)
+	return err
 }
 
 // near is an internal candidate with what the merge rule needs.
@@ -213,7 +227,10 @@ type near struct {
 // similar finds the owner's active records that this capture resembles by meaning. It reports candidates only
 // when the caller asked for a duplicate check (an embedding plus thresholds) and the index has vectors.
 func (s *Store) similar(ctx context.Context, tx *sql.Tx, owner string, c *memory.CaptureInput) ([]memory.Candidate, []near, error) {
-	if len(c.Embedding) == 0 || c.RelatedAt <= 0 || s.dim == 0 || len(c.Embedding) != s.dim {
+	if len(c.Embedding) == 0 || c.RelatedAt <= 0 {
+		return nil, nil, nil
+	}
+	if d := s.dims(ctx, s.querier(tx)); d == 0 || len(c.Embedding) != d {
 		return nil, nil, nil
 	}
 	ns, err := s.neighbors(ctx, tx, owner, c.Embedding, 8)
@@ -281,15 +298,28 @@ func (s *Store) mergeInto(ctx context.Context, tx *sql.Tx, owner, id string, v *
 func (s *Store) afterUpdate(ctx context.Context, tx *sql.Tx, owner, id string) error {
 	var summary string
 	var a, o, i, l, n *string
-	var rev int
-	if err := tx.QueryRowContext(ctx, `SELECT summary,approach,outcome,issue,learning,next_steps,rev FROM entries WHERE owner=? AND id=?`, owner, id).Scan(&summary, &a, &o, &i, &l, &n, &rev); err != nil {
+	var rev, rowid int64
+	var oldHash sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT summary,approach,outcome,issue,learning,next_steps,rev,rowid,text_hash FROM entries WHERE owner=? AND id=?`, owner, id).Scan(&summary, &a, &o, &i, &l, &n, &rev, &rowid, &oldHash); err != nil {
 		return err
 	}
 	hash := memory.TextHash(summary, a, o, i, l, n)
+	if oldHash.Valid && oldHash.String != hash {
+		// The text changed, so the old vector describes text that no longer exists. Drop it (it stops ranking by
+		// the old words) and its provenance row, which lists the record as unembedded for the next backfill.
+		if s.dims(ctx, tx) > 0 {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM entry_vec WHERE rowid=?`, rowid); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE entry_id=?`, id); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE entries SET text_hash=? WHERE id=?`, hash, id); err != nil {
 		return err
 	}
-	return s.writeRevision(ctx, tx, id, rev, summary, a, o, i, l, n, hash, "user")
+	return s.writeRevision(ctx, tx, id, int(rev), summary, a, o, i, l, n, hash, "user")
 }
 
 // dryRun reports what a log or capture would do, without writing. A capture follows the capture rules for an

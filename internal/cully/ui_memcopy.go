@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/mcp-runtime/cully/internal/app"
 	"github.com/mcp-runtime/cully/internal/memory"
 )
 
@@ -58,9 +58,7 @@ type uiCopySource func(until string, limit int) ([]memory.Entry, error)
 type uiCopySink func(in memory.CaptureInput) (outcome string, err error)
 
 // uiOpenLocalMemory opens this computer's memory file; a variable so tests use a fake.
-var uiOpenLocalMemory = func() (memory.Repository, func(), error) {
-	return app.OpenLocalRepository(MemoryDBPath())
-}
+var uiOpenLocalMemory = uiOpenEmbeddedOrLocalMemory
 
 func uiCopyLegacyKey(e memory.Entry) string {
 	return "legacy/" + memory.TextHash(e.Summary, e.Approach, e.Outcome, e.Issue, e.Learning, e.NextSteps)[:32]
@@ -72,10 +70,14 @@ func uiCopyInput(e memory.Entry) (in memory.CaptureInput, legacy bool) {
 	if key == "" {
 		key, legacy = uiCopyLegacyKey(e), true
 	}
+	status := "active"
+	if slices.Contains(memory.Statuses, e.Status) {
+		status = e.Status // a closed or superseded record must not come back as active
+	}
 	in = memory.CaptureInput{Project: e.Project, LogInput: memory.LogInput{
 		Summary: e.Summary, Assistant: e.Assistant, SessionRef: e.SessionRef, AgentSessionID: e.AgentSessionID, EntryType: e.EntryType,
 		Approach: e.Approach, Outcome: e.Outcome, Issue: e.Issue, Learning: e.Learning, NextSteps: e.NextSteps,
-		OccurredAt: e.OccurredAt.UTC().Format(time.RFC3339), Key: key, Kind: e.Kind, Area: e.Area, Status: "active", Refs: e.Refs}}
+		OccurredAt: e.OccurredAt.UTC().Format(time.RFC3339), Key: key, Kind: e.Kind, Area: e.Area, Status: status, Refs: e.Refs}}
 	if in.Assistant == "" || !assistantOK(strings.SplitN(strings.ToLower(in.Assistant), "-", 2)[0]) {
 		in.Assistant = "other"
 	}
@@ -107,7 +109,7 @@ func (m *uiManager) hostedSource() uiCopySource {
 			args["until"] = until
 		}
 		b, _ := json.Marshal(args)
-		out, err := uiCullyToolRead(m.copyCwd(), "cully_recent", string(b))
+		out, err := uiCullyToolRead(m, m.copyCwd(), "cully_recent", string(b))
 		if err != nil {
 			return nil, err
 		}
@@ -128,7 +130,7 @@ func (m *uiManager) hostedSource() uiCopySource {
 func (m *uiManager) hostedSink() uiCopySink {
 	return func(in memory.CaptureInput) (string, error) {
 		b, _ := json.Marshal(in)
-		return "", uiCullyToolCall(m.copyCwd(), "cully_capture", string(b))
+		return "", uiCullyToolCall(m, m.copyCwd(), "cully_capture", string(b))
 	}
 }
 
@@ -326,7 +328,18 @@ func (m *uiManager) copyRun(rt *uiCopyRT, direction string, dryRun bool, capToke
 	defer closeRepo()
 	var src uiCopySource
 	var sink uiCopySink
-	if direction == uiCopyToMCP {
+	if state := hostedState(); state != nil {
+		if err = state.check(); err != nil {
+			finish(uiBfFailed, err.Error(), uiCopyResult{})
+			return
+		}
+		remote := hostedMemory{state.call}
+		if direction == uiCopyToMCP {
+			src, sink = uiLocalSource(repo), uiLocalSink(remote)
+		} else {
+			src, sink = uiLocalSource(remote), uiLocalSink(repo)
+		}
+	} else if direction == uiCopyToMCP {
 		src, sink = uiLocalSource(repo), m.hostedSink()
 	} else {
 		src, sink = m.hostedSource(), uiLocalSink(repo)
@@ -346,6 +359,12 @@ func (m *uiManager) copyRun(rt *uiCopyRT, direction string, dryRun bool, capToke
 		}
 		finish(uiBfCapped, "Stopped at the limit ("+limit+"). Copy again to carry on.", res)
 	default:
+		if state := hostedState(); state != nil {
+			if e := state.check(); e != nil {
+				finish(uiBfFailed, e.Error(), res)
+				return
+			}
+		}
 		finish(uiBfDone, "Done.", res)
 	}
 }

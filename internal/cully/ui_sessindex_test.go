@@ -145,6 +145,41 @@ func TestAnalysisSkipsSessionsStillBeingWorkedOn(t *testing.T) {
 	}
 }
 
+func TestAnalysisSkipsMissingTranscriptsAndRequeuesThemWhenRestored(t *testing.T) {
+	m, repo, _ := uiIndexManager(t)
+	dir := filepath.Join(ConfigDir(), "projects", "enc")
+	for _, id := range []string{uiTestSessA, uiTestSessB} {
+		uiWriteRichTranscript(t, dir, id, repo)
+	}
+	m.indexSessions(100)
+	m.setAnalysis(true)
+	m.prioritize(uiTestSessA)
+	m.idxMu.Lock()
+	savedAt := time.Now().Add(-time.Hour)
+	m.index.Sessions[uiTestSessA].Analyzed = savedAt
+	m.idxMu.Unlock()
+	m.cfg.Advisor = (&uiPromptLog{}).advisor
+	path := filepath.Join(dir, uiTestSessA+".jsonl")
+	backup := path + ".backup"
+	if err := os.Rename(path, backup); err != nil {
+		t.Fatal(err)
+	}
+	if n := m.analyzeNext(); n != 1 {
+		t.Fatalf("missing transcript prevented analysis of an available session: %d", n)
+	}
+	skipped := uiEntry(m, uiTestSessA)
+	if skipped.AnaState != "skipped" || skipped.AnaErr != uiAnalysisMissingSource || !skipped.Analyzed.Equal(savedAt) {
+		t.Fatalf("the old result was not preserved: %+v", skipped)
+	}
+	if err := os.Rename(backup, path); err != nil {
+		t.Fatal(err)
+	}
+	m.indexSessions(100)
+	if restored := uiEntry(m, uiTestSessA); restored.AnaState != "" || !uiNeedsAnalysis(&restored) {
+		t.Fatalf("restored transcript was not requeued: %+v", restored)
+	}
+}
+
 func TestHistoryAndEndpointsUseTheIndex(t *testing.T) {
 	srv, m, repo := uiTestServer(t, true)
 	saved := uiListProcs

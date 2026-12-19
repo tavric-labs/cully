@@ -382,6 +382,9 @@ func replayAgentTranscripts(src transcriptSource, root, project string, days, ma
 		}
 	}
 	sort.Slice(paths, func(i, j int) bool { return paths[i].Mod.After(paths[j].Mod) })
+	if max < 0 {
+		max = 0
+	}
 	if len(paths) > max {
 		paths = paths[:max]
 	}

@@ -96,6 +96,42 @@ servers:
         description: Describe allowed record values and backend capabilities
         requiredTrust: low
         sideEffect: read
+      - name: cully_ui_review
+        description: Pin or forget the signed-in owner's memory from the UI (OAuth only)
+        requiredTrust: medium
+        sideEffect: write
+      - name: cully_sessions
+        description: List the authenticated owner's sessions
+        requiredTrust: low
+        sideEffect: read
+      - name: cully_ui_read
+        description: read encrypted private UI state (OAuth only)
+        requiredTrust: medium
+        sideEffect: read
+      - name: cully_ui_write
+        description: write encrypted private UI state (OAuth only)
+        requiredTrust: medium
+        sideEffect: write
+      - name: cully_verify
+        description: Check that the owner's records, vectors and provenance agree
+        requiredTrust: low
+        sideEffect: read
+      - name: cully_stats
+        description: Count the owner's records by kind and status
+        requiredTrust: low
+        sideEffect: read
+      - name: cully_browse
+        description: Page through the owner's records with filters
+        requiredTrust: low
+        sideEffect: read
+      - name: cully_revisions
+        description: List the saved versions of one record
+        requiredTrust: low
+        sideEffect: read
+      - name: cully_logs
+        description: Read recent local UI server log lines and worker runs
+        requiredTrust: low
+        sideEffect: read
       - name: cully_tasks
         description: List accepted tasks
         requiredTrust: low

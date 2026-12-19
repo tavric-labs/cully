@@ -64,6 +64,20 @@ func TestWorkerNothingDueDoesNotCountAsARun(t *testing.T) {
 	}
 }
 
+func TestWorkerCheckWithAFailureNoteIsNotReportedAsNothingDue(t *testing.T) {
+	r, clk, _ := testRegistry(workerSpec{ID: "w", Label: "W"})
+	r.Do("w", workerOpt{}, func(rc *workerRun) { rc.Detail("2 tries failed and will be retried: model call failed") })
+	clk.add(time.Minute)
+	w := r.Overview().Workers[0]
+	if w.LastResult != "retrying" || !strings.Contains(w.LastDetail, "model call failed") || w.Runs != 0 {
+		t.Fatalf("failure note was dropped: %+v", w)
+	}
+	r.Do("w", workerOpt{}, func(*workerRun) {}) // a later quiet check clears the note
+	if w := r.Overview().Workers[0]; w.LastResult != "" || w.LastDetail != "" {
+		t.Fatalf("the note stayed after a quiet check: %+v", w)
+	}
+}
+
 func TestWorkerBackoffThenDeadLetterThenResume(t *testing.T) {
 	r, clk, _ := testRegistry(workerSpec{ID: "w", Label: "W"})
 	fail := func(rc *workerRun) { rc.Fail(errors.New("advisor unreachable")) }
@@ -732,5 +746,51 @@ func TestWorkersAPIShapeAndControls(t *testing.T) {
 	var audit workerAudit
 	if get("/api/workers/audit", &audit) != 200 || audit.Overlaps == nil || audit.Rules == nil {
 		t.Fatalf("audit = %+v", audit)
+	}
+}
+
+// A clock that moved back more than an hour leaves every cached entry "in the future". The cache trim must still
+// make room instead of spinning forever with the registry lock held.
+func TestWorkerCachePutSurvivesEntriesFromTheFuture(t *testing.T) {
+	r, clk, _ := testRegistry(workerSpec{ID: "w"})
+	c := map[string]workerCacheEntry{}
+	for i := 0; i < workerCacheKeep; i++ {
+		c[fmt.Sprint("k", i)] = workerCacheEntry{At: clk.now().Add(48 * time.Hour), Out: "x", Toks: 1}
+	}
+	r.st.Put("cache", c)
+	done := make(chan struct{})
+	go func() {
+		r.cachePut(r.byID["w"], "new", "answer", 5)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("cachePut did not return: trim loop spins on future-dated entries")
+	}
+	var got map[string]workerCacheEntry
+	r.st.Get("cache", &got)
+	if len(got) > workerCacheKeep {
+		t.Fatalf("cache grew to %d", len(got))
+	}
+	if _, _, ok := r.cacheGet(r.byID["w"], "new"); !ok {
+		t.Fatal("the new answer was not cached")
+	}
+}
+
+// A manual run of a worker that is out of budget is refused with 409 even while background analysis is paused;
+// the pause reason must not hide the budget one.
+func TestWorkerRunRefusedOverBudgetEvenWhenBackgroundPaused(t *testing.T) {
+	srv, m, _ := uiTestServer(t, true)
+	reg := m.workers()
+	if err := reg.SetBudget("coach", 10); err != nil {
+		t.Fatal(err)
+	}
+	reg.Charge("coach", 50)
+	reg.SetBackgroundPaused(true)
+	res := uiDo(t, "POST", srv.URL+"/api/workers/coach/run", nil, uiAuthed)
+	m.bg.Wait()
+	if res.StatusCode != 409 {
+		t.Fatalf("run over budget while paused = %d, want 409", res.StatusCode)
 	}
 }

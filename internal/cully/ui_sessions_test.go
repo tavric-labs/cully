@@ -303,3 +303,21 @@ func TestAppHidesClosedTerminalsByDefault(t *testing.T) {
 		}
 	}
 }
+
+func TestUIExplicitSessionIDAcceptsSeparateAndJoinedForms(t *testing.T) {
+	id := "0A1B2C3D-0000-4000-8000-0123456789AB"
+	want := strings.ToLower(id)
+	for _, cmd := range [][]string{
+		{"claude", "--resume", id},
+		{"claude", "--resume=" + id},
+		{"claude", "--session-id=" + id},
+		{"codex", "resume", id},
+	} {
+		if got := uiExplicitSessionID(cmd); got != want {
+			t.Errorf("%v = %q, want %q", cmd, got, want)
+		}
+	}
+	if got := uiExplicitSessionID([]string{"claude", "--resume=not-an-id"}); got != "" {
+		t.Errorf("invalid id returned %q", got)
+	}
+}

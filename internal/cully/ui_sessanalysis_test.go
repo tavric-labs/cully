@@ -317,6 +317,159 @@ func TestSecondRunSendsZeroModelCallsAndChangeTriggersOne(t *testing.T) {
 	}
 }
 
+// An entry whose stored facts differ from a fresh scan (an older counting version, or an index that has not
+// caught up) must be analysed once, not once per round. A success has to leave the entry matching the key it
+// stored, or the same sessions are sent to the model again every run.
+func TestAnalysisLeavesTheEntryMatchingItsKeySoItIsNotRepeated(t *testing.T) {
+	m, cases := uiCorpusManager(t)
+	rec := &uiPromptLog{}
+	m.cfg.Advisor = rec.advisor
+	m.setAnalysis(true)
+	m.idxMu.Lock()
+	m.index.DailyTokens = 10_000_000
+	m.idxMu.Unlock()
+	drain := func() {
+		for round := 0; round < 4; round++ {
+			m.analyzedAt = nil
+			for i := 0; i < 200 && m.analyzeNext() > 0; i++ {
+			}
+		}
+	}
+	drain()
+	old := time.Now().Add(-90 * time.Minute)
+	for _, c := range cases {
+		touch(t, c.Path, old)
+	}
+	m.indexSessions(1000)
+	drain()
+	settled := rec.calls()
+
+	// Make one analysed entry disagree with its file, as an older counting version leaves it.
+	var id string
+	for _, c := range cases {
+		if e := uiEntry(m, c.ID); e.Source == "ai" && e.Completed != "" && e.DupOf == "" && e.AnaKey != "" {
+			id = c.ID
+			break
+		}
+	}
+	if id == "" {
+		t.Fatal("no analysed session in the corpus")
+	}
+	m.idxMu.Lock()
+	m.index.Sessions[id].Turns++
+	m.index.Sessions[id].EndKey = "stale"
+	m.idxMu.Unlock()
+
+	drain()
+	if got := rec.calls() - settled; got != 1 {
+		t.Fatalf("a session whose stored facts were stale sent %d prompts over four runs, want exactly 1", got)
+	}
+	if e := uiEntry(m, id); uiNeedsAnalysis(&e) {
+		t.Fatalf("after a successful analysis the entry still needs analysis: key %q, entry key %q", e.AnaKey, uiFactsKey(e))
+	}
+}
+
+// The analysis worker's run record and daily usage must show its model calls, not zero.
+func TestAnalysisCallsAreCountedInTheWorkerUsage(t *testing.T) {
+	m, _ := uiCorpusManager(t)
+	rec := &uiPromptLog{}
+	m.cfg.Advisor = rec.advisor
+	m.setAnalysis(true)
+	m.idxMu.Lock()
+	m.index.DailyTokens = 10_000_000
+	m.idxMu.Unlock()
+	for i := 0; i < 200 && m.analyzeNext() > 0; i++ {
+	}
+	if rec.calls() == 0 {
+		t.Fatal("no model call was made")
+	}
+	got := m.workers().usage()[workerDay(time.Now())]["session-analysis"]
+	if got.Calls != rec.calls() || got.Tokens <= 0 {
+		t.Fatalf("usage = %+v after %d model calls", got, rec.calls())
+	}
+}
+
+// A second request to analyse (the button, or the terminal) must say what is already done, not run it again.
+func TestRepeatedAnalyseRequestsAreAnsweredNotRerun(t *testing.T) {
+	m, _ := uiCorpusManager(t)
+	rec := &uiPromptLog{}
+	m.cfg.Advisor = rec.advisor
+	m.setAnalysis(true)
+	m.idxMu.Lock()
+	m.index.DailyTokens = 10_000_000
+	m.idxMu.Unlock()
+	for i := 0; i < 200 && m.analyzeNext() > 0; i++ {
+	}
+	var id string
+	for _, e := range m.sessionLibrary().Sessions {
+		if e.Source == "ai" && e.DupOf == "" && !uiNeedsAnalysis(&e) {
+			id = e.ID
+			break
+		}
+	}
+	if id == "" {
+		t.Fatal("no analysed session")
+	}
+	sent := rec.calls()
+	if _, err := m.summarizeOne(id); err == nil || !strings.Contains(err.Error(), "already analysed") {
+		t.Fatalf("a repeat request should be refused with the reason, got %v", err)
+	}
+	if rec.calls() != sent {
+		t.Fatalf("a repeat request sent %d more prompts", rec.calls()-sent)
+	}
+	if _, err := m.summarizeOneWith(id, true); err != nil && rec.calls() == sent {
+		t.Fatalf("force must analyse again: %v", err)
+	}
+	on := true
+	if got := uiAnalysisNotice(&on, nil, true, false, 5, 3, 8); !strings.Contains(got, "already running: 5 of 8") {
+		t.Fatalf("notice = %q", got)
+	}
+	if got := uiAnalysisNotice(&on, nil, false, false, 5, 3, 8); got != "" {
+		t.Fatalf("turning analysis on changes something, notice = %q", got)
+	}
+	if got := uiAnalysisRunningLine(8, 0, 8); !strings.Contains(got, "up to date") {
+		t.Fatalf("line = %q", got)
+	}
+}
+
+// A session that was analysed after its last activity is not sent to the model again because its stored key is
+// stale or missing: it is re-keyed for free.
+func TestAnalysedSessionWithAStaleKeyIsRekeyedWithoutAModelCall(t *testing.T) {
+	m, _ := uiCorpusManager(t)
+	rec := &uiPromptLog{}
+	m.cfg.Advisor = rec.advisor
+	m.setAnalysis(true)
+	m.idxMu.Lock()
+	m.index.DailyTokens = 10_000_000
+	m.idxMu.Unlock()
+	for i := 0; i < 200 && m.analyzeNext() > 0; i++ {
+	}
+	var id string
+	m.idxMu.Lock()
+	for _, e := range m.index.Sessions {
+		if e.Source == "ai" && e.DupOf == "" && !e.Provisional && !uiNeedsAnalysis(e) {
+			e.AnaKey, e.FactsV = "", 1 // what an entry analysed under an older version looks like
+			id = e.ID
+			break
+		}
+	}
+	m.idxMu.Unlock()
+	if id == "" {
+		t.Fatal("no analysed session")
+	}
+	sent := rec.calls()
+	for i := 0; i < 5; i++ {
+		m.analyzeNext()
+	}
+	if rec.calls() != sent {
+		t.Fatalf("a stale key cost %d model calls, want 0", rec.calls()-sent)
+	}
+	e, _ := m.sessionEntry(id)
+	if uiNeedsAnalysis(&e) {
+		t.Fatal("the entry still needs analysis after being re-keyed")
+	}
+}
+
 func TestFailuresBackOffThenGoToTheDeadLetterAndRefreshRevives(t *testing.T) {
 	m, cases := uiCorpusManager(t)
 	rec := &uiPromptLog{reply: func(string) (string, error) { return "", errors.New("overloaded token=abcdefgh12345678") }}
@@ -595,5 +748,60 @@ func TestAnalysisBudgetCountsTheWorkflowContextTheAdvisorAppends(t *testing.T) {
 	got := m.sessionLibrary().Sessions[0].TokensUsed
 	if want := uiEstimateTokens(sent, ctx, reply); got != want || got < uiEstimateTokens(sent, reply)+len(ctx)/4-2 {
 		t.Fatalf("tokens = %d, want %d (the appended workflow context is %d bytes)", got, want, len(ctx))
+	}
+}
+
+// A provisional analysis (made while the session was open) is redone once the session is idle. When that redo is
+// satisfied by an identical copy's analysis, the entry must stop being provisional, or the worker picks it again on
+// every tick and, being the newest, starves every older session.
+func TestSharedAnalysisClearsTheProvisionalFlag(t *testing.T) {
+	m, cases := uiCorpusManager(t)
+	rec := &uiPromptLog{}
+	m.cfg.Advisor = rec.advisor
+	m.setAnalysis(true)
+	dup := ""
+	for _, c := range cases {
+		if c.Name == "resumed-copy" {
+			dup = c.ID
+		}
+	}
+	if n, why := m.analyzeSessionWhy(uiEntry(m, cases[0].ID), true); n != 1 {
+		t.Fatalf("twin not analysed: %s", why)
+	}
+	m.idxMu.Lock()
+	e := m.index.Sessions[dup]
+	e.Provisional, e.Source, e.Completed, e.Title = true, "ai", "unclear", "Earlier provisional title"
+	e.AnalysisV = uiAnalysisVersion
+	m.saveIndexLocked()
+	m.idxMu.Unlock()
+	if n, why := m.analyzeSessionWhy(uiEntry(m, dup), false); n != 1 {
+		t.Fatalf("copy not analysed: %s", why)
+	}
+	got := uiEntry(m, dup)
+	if got.DupOf == "" {
+		t.Skip("copy was analysed on its own, not shared")
+	}
+	if got.Provisional {
+		t.Fatalf("entry shared from an identical copy is still provisional, so it is re-picked forever")
+	}
+}
+
+// The library's analysed count must agree with the worker: an entry analysed under an older analysis version is
+// still waiting for the worker, so it is pending, not analysed.
+func TestLibraryCountsAnEntryFromAnOlderAnalysisVersionAsPending(t *testing.T) {
+	m, cases := uiCorpusManager(t)
+	rec := &uiPromptLog{}
+	m.cfg.Advisor = rec.advisor
+	if n, why := m.analyzeSessionWhy(uiEntry(m, cases[0].ID), true); n != 1 {
+		t.Fatalf("not analysed: %s", why)
+	}
+	before := m.sessionLibrary().Totals
+	m.idxMu.Lock()
+	m.index.Sessions[cases[0].ID].AnalysisV = uiAnalysisVersion - 1
+	m.saveIndexLocked()
+	m.idxMu.Unlock()
+	after := m.sessionLibrary().Totals
+	if after.Analyzed != before.Analyzed-1 || after.Pending != before.Pending+1 {
+		t.Fatalf("analysed %d -> %d, pending %d -> %d; the stale entry should move from analysed to pending", before.Analyzed, after.Analyzed, before.Pending, after.Pending)
 	}
 }

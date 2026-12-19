@@ -421,7 +421,20 @@ func (m *uiManager) identityRunWith(id string, o uiRunOpts) (uiIdentityRun, *uiA
 		}
 	}
 	snap := cur.clone()
+	// Reserve the run now so a second request that arrives while the task starts is refused.
+	run := uiIdentityRun{ID: uiNewID(), Started: time.Now().UTC(), Status: "running"}
+	cur.Runs = append([]uiIdentityRun{run}, cur.Runs...)
 	uiIdentityMu.Unlock()
+	release := func() {
+		uiIdentityMu.Lock()
+		defer uiIdentityMu.Unlock()
+		for i := range cur.Runs {
+			if cur.Runs[i].ID == run.ID {
+				cur.Runs = append(cur.Runs[:i:i], cur.Runs[i+1:]...)
+				break
+			}
+		}
+	}
 
 	prompt := "Do your work now, following how you work. Report what you did and anything that needs a person."
 	if o.Prompt != "" {
@@ -448,11 +461,16 @@ func (m *uiManager) identityRunWith(id string, o uiRunOpts) (uiIdentityRun, *uiA
 	}
 	a, err := m.start(req)
 	if err != nil {
+		release()
 		return uiIdentityRun{}, nil, err
 	}
-	run := uiIdentityRun{ID: uiNewID(), Started: time.Now().UTC(), Status: "running", TaskID: a.id}
+	run.TaskID = a.id
 	uiIdentityMu.Lock()
-	cur.Runs = append([]uiIdentityRun{run}, cur.Runs...)
+	for i := range cur.Runs {
+		if cur.Runs[i].ID == run.ID {
+			cur.Runs[i].TaskID = a.id
+		}
+	}
 	if len(cur.Runs) > uiIdentityRunsKeep {
 		cur.Runs = cur.Runs[:uiIdentityRunsKeep]
 	}
@@ -550,6 +568,9 @@ func (m *uiManager) identityApprove(id string) (uiIdentity, error) {
 	defer uiIdentityMu.Unlock()
 	for _, x := range m.loadIdentitiesLocked() {
 		if x.ID == id {
+			if x.Approved {
+				return x.clone(), nil // a repeated click: nothing changes, so nothing is saved again
+			}
 			before := uiAgentSnapOf(x)
 			x.Approved = true
 			x.Synced = false

@@ -2,9 +2,7 @@ package cully
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
-	"time"
 )
 
 // The saved default belongs to this Cully installation, not to a browser or
@@ -89,14 +87,5 @@ func (s *uiServer) defaultHarnessSet(w http.ResponseWriter, r *http.Request) {
 }
 
 func saveDefaultHarness(c defaultHarnessConfig) error {
-	db := uiDB()
-	if !db.ok() {
-		return errors.New("Cully settings database is unavailable")
-	}
-	body, err := json.Marshal(c)
-	if err != nil {
-		return err
-	}
-	_, err = db.db.Exec(`INSERT INTO docs(ns,id,body,updated) VALUES('settings','harness',?,?) ON CONFLICT(ns,id) DO UPDATE SET body=excluded.body, updated=excluded.updated`, string(body), time.Now().UnixNano())
-	return err
+	return uiDB().putStrict("settings", "harness", c)
 }

@@ -21,6 +21,11 @@ func TestPaneHUDShowsOnlyMeasuredValues(t *testing.T) {
 			t.Fatalf("HUD missing %q: %s", want, got)
 		}
 	}
+	view.Loops.Loops[0].Label = "go test"
+	if got := ansi.Strip(paneHUD(120, toolStats{}, view, now)); !strings.Contains(got, "⚠ Loop 3x go test") {
+		t.Fatalf("HUD should name the repeated command: %s", got)
+	}
+	view.Loops.Loops[0].Label = ""
 	bare := ansi.Strip(paneHUD(120, toolStats{}, sessionView{Agent: "claude", Project: "/p/cully"}, now))
 	for _, banned := range []string{"Context", "Loop", "unchecked", "Task", "Progress"} {
 		if strings.Contains(bare, banned) {
@@ -115,5 +120,17 @@ func TestHUDRuleGripFitsWidthAndGrowsStronger(t *testing.T) {
 	}
 	if hudRuleGrip(80, hud, gripIdle) == hudRuleGrip(80, hud, gripHover) || hudRuleGrip(80, hud, gripHover) == hudRuleGrip(80, hud, gripDrag) {
 		t.Fatalf("grip states must look different: %v", weights)
+	}
+}
+
+func TestPaneHUDShowsVerification(t *testing.T) {
+	now := time.Now()
+	view := sessionView{Agent: "codex", Project: "/p/cully"}
+	if got := ansi.Strip(paneHUD(120, toolStats{Edits: 1}, view, now)); strings.Contains(got, "Tests") {
+		t.Fatalf("no verification claim before a tracked edit: %s", got)
+	}
+	got := ansi.Strip(paneHUD(120, toolStats{VerifyTracked: true, OpaqueRuns: 1}, view, now))
+	if !strings.Contains(got, "? Tests unknown") {
+		t.Fatalf("HUD should say tests are unknown: %s", got)
 	}
 }

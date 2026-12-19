@@ -9,9 +9,9 @@ import (
 
 // Browsing is what a person needs to review their own memory in the browser: filter and page through records,
 // see how a record changed, pin it, and forget one record or everything from one session or folder. It is not
-// part of the MCP tool surface, so an agent cannot lock or mass-delete; the browser UI reaches it through the
-// embedded service in Local mode. The hosted (PostgreSQL and Mem0) store does not implement it, and a caller
-// must say so plainly instead of faking an answer.
+// a team operation. Hosted UI changes require OAuth write access.
+// Local mode uses the same validation against the embedded service.
+// A store without this interface cannot be browsed.
 
 // Browser is implemented by stores that can be browsed. Every method is scoped to the owner.
 type Browser interface {

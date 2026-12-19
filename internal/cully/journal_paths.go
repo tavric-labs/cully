@@ -271,7 +271,7 @@ var noiseCommands = map[string]bool{
 }
 
 func commandLabel(prog string, args []string) string {
-	if !journalCmdPattern.MatchString(prog) || strings.Contains(prog, "..") {
+	if !journalCmdPattern.MatchString(prog) || strings.Contains(prog, "..") || strings.HasPrefix(prog, "-") {
 		return ""
 	}
 	label := prog

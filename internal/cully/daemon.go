@@ -108,11 +108,13 @@ func StopDaemon() error {
 	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
 	if pid > 0 {
 		_ = syscall.Kill(pid, syscall.SIGTERM)
-		for i := 0; i < 30; i++ {
-			if !processAlive(pid) {
-				break
-			}
+		for i := 0; i < 30 && processAlive(pid); i++ {
 			time.Sleep(100 * time.Millisecond)
+		}
+		if processAlive(pid) {
+			// It still holds the state lock. Dropping the pid file now would hide it
+			// and let a replacement start, then exit at once on the lock.
+			return fmt.Errorf("advisor daemon (pid %d) did not stop after SIGTERM", pid)
 		}
 	}
 	_ = os.Remove(daemonPIDFile())
@@ -203,17 +205,27 @@ func acquisitionLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			st, ok := readState()
-			if !ok {
-				continue
-			}
-			for _, session := range liveSessionSnapshots() {
-				snap := readSnapshot(session)
-				snap.Rate5hPct = st.FiveH
-				snap.Rate7dPct = st.SevenD
-				writeSnapshot(session, snap)
-			}
+			fanOutRates()
 		}
+	}
+}
+
+// fanOutRates copies the account-wide rate limits into every live snapshot.
+func fanOutRates() {
+	st, ok := readState()
+	if !ok {
+		return
+	}
+	for _, session := range liveSessionSnapshots() {
+		snap := readSnapshot(session)
+		if snap.Rate5hPct == st.FiveH && snap.Rate7dPct == st.SevenD {
+			// A rewrite would refresh the mtime, so an ended session would
+			// look live forever and be rewritten every tick.
+			continue
+		}
+		snap.Rate5hPct = st.FiveH
+		snap.Rate7dPct = st.SevenD
+		writeSnapshot(session, snap)
 	}
 }
 

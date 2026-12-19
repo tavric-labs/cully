@@ -23,10 +23,13 @@ type AuthConfig struct {
 	Verifier auth.TokenVerifier
 	Issuer   string
 	Resource string
+	// Logs serves cully_logs. Only the local UI server has a log to read, so it is nil elsewhere and the tool
+	// then reports that logs are unavailable.
+	Logs LogSource
 }
 
 func add[I any](server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error), name, description string, write bool, request func(I) memory.Request) {
-	sdk.AddTool(server, &sdk.Tool{Name: name, Description: description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: !write}}, func(ctx context.Context, _ *sdk.CallToolRequest, input I) (*sdk.CallToolResult, memory.Result, error) {
+	sdk.AddTool(server, &sdk.Tool{Name: name, Description: description, Annotations: toolAnnotations(name, write)}, func(ctx context.Context, _ *sdk.CallToolRequest, input I) (*sdk.CallToolResult, memory.Result, error) {
 		owner, err := identity(ctx, write)
 		if err != nil {
 			return nil, memory.Result{}, err
@@ -56,6 +59,27 @@ func acknowledgeWrite(out memory.Result) memory.Result {
 	return out
 }
 
+// toolAnnotations returns the client hints for a tool. Clients assume an unannotated write tool may destroy data
+// and reach an open world, so every tool states both. Hints never replace owner scoping, which the handlers enforce.
+func toolAnnotations(name string, write bool) *sdk.ToolAnnotations {
+	closed := false
+	a := &sdk.ToolAnnotations{ReadOnlyHint: !write, OpenWorldHint: &closed}
+	if !write {
+		return a
+	}
+	destructive := false
+	switch name {
+	case "cully_ui_review", "cully_ui_write", "cully_delete", "cully_agent_delete", "cully_update", "cully_capture", "cully_agent_save", "cully_workspace_write":
+		destructive = true // removes, clears or overwrites existing data
+	}
+	a.DestructiveHint = &destructive
+	switch name {
+	case "cully_delete", "cully_agent_delete", "cully_agent_save", "cully_capture", "cully_update", "cully_optimization_decide":
+		a.IdempotentHint = true
+	}
+	return a
+}
+
 // toolRegistration is one MCP tool Cully serves. Handler registers exactly
 // this table, so contract tests enumerate the same list clients discover.
 type toolRegistration struct {
@@ -65,7 +89,10 @@ type toolRegistration struct {
 	register    func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error))
 }
 
-func toolRegistrations() []toolRegistration {
+// toolRegistrations lists the tools with no deployment-specific sources, as contract tests and the catalog see them.
+func toolRegistrations() []toolRegistration { return toolRegistrationsFor(AuthConfig{}) }
+
+func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 	return []toolRegistration{
 		{name: "cully_optimization_save", description: "Save a concise, private observation of repeated work and an optional researched optimization plan. Reuse a stable pattern_key and session/window pair for retry-safe deduplication. Counts track distinct observations and sessions. Never save transcripts or credentials. A background advisor may save evidence and proposals, but cannot accept, dismiss or implement them. Existing user decisions are preserved.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.OptimizationSaveInput) memory.Request {
@@ -101,13 +128,41 @@ func toolRegistrations() []toolRegistration {
 		{name: "cully_workspace_write", description: "Explicit team changes: team_create, team_member, project_create, project_member, task_create, task_claim, task_checkpoint, task_release, task_state, task_submit, task_approve, learning_draft, learning_publish, learning_unshare, learning_edit, learning_delete, playbook_adopt. Requires OAuth and project roles. Supply the current version for task and learning changes. Use manual agent launch; evidence is reported, never an independent attestation. Publishing a lesson is an explicit sharing action.", write: true, register: registerWorkspace},
 		{name: "cully_schema", description: "Describe what a memory record may hold: the allowed entry_type, kind, status and source values, the optional fields cully_log accepts (key, kind, area, status, refs, supersedes, locked) and what this backend supports (backend, upsert, fulltext, semantic, embedder, index_lag). Call it before saving when unsure which values are valid.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			type none struct{}
-			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.SchemaInfo, error) {
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.SchemaInfo, error) {
 				if _, err := identity(ctx, false); err != nil {
 					return nil, memory.SchemaInfo{}, err
 				}
 				return nil, service.Schema(ctx), nil
 			})
 		}},
+		{name: "cully_ui_review", description: "Pin or unpin one memory record or forget a project or session for the signed-in owner. Only on explicit user request.", write: true, register: registerReview},
+		{name: "cully_ui_read", description: "Read private encrypted Cully UI rows for the signed-in owner. Used by the UI only.", register: registerUI},
+		{name: "cully_ui_write", description: "Save or remove private encrypted Cully UI rows for the signed-in owner. Used by the UI only.", write: true, register: registerUI},
+		{name: "cully_verify", description: "Check that the signed-in owner's records, full-text rows, vectors and embedding provenance agree. Returns ok, the database integrity result and one count per check (0 is healthy). Read-only; call it before relying on semantic search or after a crash.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+			type none struct{}
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.Health, error) {
+				owner, err := identity(ctx, false)
+				if err != nil {
+					return nil, memory.Health{}, err
+				}
+				h, err := service.Health(ctx, owner)
+				return nil, h, err
+			})
+		}},
+		{name: "cully_stats", description: "Count the signed-in owner's records by kind and status, with the number of sessions, agents and vectors, the embedding model and the oldest and newest record. Read-only.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+			type none struct{}
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, _ none) (*sdk.CallToolResult, memory.Stats, error) {
+				owner, err := identity(ctx, false)
+				if err != nil {
+					return nil, memory.Stats{}, err
+				}
+				st, err := service.Stats(ctx, owner)
+				return nil, st, err
+			})
+		}},
+		{name: "cully_logs", description: "Read the recent lines of the local Cully UI server log and its recent worker runs, optionally only those of one boot id (the boot= value on each log line and the boot field of a worker run). Local mode only; a hosted server reports that logs are unavailable. Read-only.", register: registerLogs(cfg.Logs)},
+		{name: "cully_browse", description: "Page through the signed-in owner's records with the Memory page's filters (kind, area, project, status, source, session_ref, q) and see the values present in all of them as facets. Returns whole records, at most 50 a page; use cully_search or cully_recent to find a few. Read-only.", register: registerBrowse},
+		{name: "cully_revisions", description: "List the saved versions of one of the owner's records, newest first, by entry_id. A record that is not the owner's has none. Read-only.", register: registerRevisions},
 		{name: "cully_log", description: "Save a private, authenticated-owner-scoped work record. Set dry_run to validate and report what would happen (created or duplicate-candidate) without writing.", write: true, register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.LogInput) memory.Request { return memory.Request{Operation: "log", Log: &v} })
 		}},
@@ -124,7 +179,7 @@ func toolRegistrations() []toolRegistration {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.RecentInput) memory.Request { return memory.Request{Operation: "recent", Recent: &v} })
 		}},
 		{name: "cully_context", description: "Get up to five concise, owner-scoped prior-work previews for a task. Filter by opaque session_ref when known. Use text or semantic mode with a query, or recent mode without one. Optional filters kind, area, project and status narrow results and max_tokens caps the returned text. Recent mode accepts optional since (inclusive) and until (exclusive) RFC3339 timestamps. Results include timestamp, session links and has_more; previews are not complete activity. Fetch full details with cully_get only when needed.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
-			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *sdk.CallToolRequest, input ContextInput) (*sdk.CallToolResult, ContextResult, error) {
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, input ContextInput) (*sdk.CallToolResult, ContextResult, error) {
 				owner, err := identity(ctx, false)
 				if err != nil {
 					return nil, ContextResult{}, err
@@ -140,6 +195,11 @@ func toolRegistrations() []toolRegistration {
 			add(server, service, identity, t.name, t.description, t.write, func(v TasksInput) memory.Request {
 				kind := "task"
 				return memory.Request{Operation: "recent", Recent: &memory.RecentInput{EntryType: &kind, SessionRef: v.SessionRef, Since: v.Since, Limit: v.Limit}}
+			})
+		}},
+		{name: "cully_sessions", description: "List up to 50 of the signed-in owner's sessions by session_ref. Use the last reference as after for the next page.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
+			add(server, service, identity, t.name, t.description, false, func(v memory.SessionPage) memory.Request {
+				return memory.Request{Operation: "sessions", SessionPage: &v}
 			})
 		}},
 		{name: "cully_session_get", description: "Get one session by its opaque session_ref, including its task.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
@@ -180,8 +240,11 @@ func NewServer(service memory.Service, cfg AuthConfig, version string) *sdk.Serv
 		}
 		return ti.UserID, nil
 	}
-	for _, t := range toolRegistrations() {
+	for _, t := range toolRegistrationsFor(cfg) {
 		toolIdentity := identity
+		if strings.HasPrefix(t.name, "cully_ui_") && cfg.Mode != "oauth" {
+			toolIdentity = func(context.Context, bool) (string, error) { return "", memory.ErrForbidden }
+		}
 		if strings.HasPrefix(t.name, "cully_workspace_") {
 			toolIdentity = func(ctx context.Context, write bool) (string, error) {
 				if cfg.Mode != "oauth" || cfg.Issuer == "" {
@@ -231,7 +294,7 @@ func Handler(service memory.Service, cfg AuthConfig, path, version string) http.
 }
 
 func registerWorkspace(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
-	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: !t.write}}, func(ctx context.Context, _ *sdk.CallToolRequest, v workspace.Input) (*sdk.CallToolResult, memory.Result, error) {
+	sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, t.write)}, func(ctx context.Context, _ *sdk.CallToolRequest, v workspace.Input) (*sdk.CallToolResult, memory.Result, error) {
 		if v.Write() != t.write {
 			return nil, memory.Result{}, memory.ErrInvalid
 		}
@@ -266,7 +329,14 @@ func LocalCaller(ctx context.Context, service memory.Service, owner, version str
 		ss.Close()
 		return nil, nil, err
 	}
-	call = func(ctx context.Context, tool, argsJSON string) error {
+	call = toolCaller(cs)
+	return call, func() { cs.Close(); ss.Close() }, nil
+}
+
+// toolCaller turns an MCP client session into the call function the UI uses: it sends one tool call and reports
+// a tool-level refusal as an error carrying the server's own message.
+func toolCaller(cs *sdk.ClientSession) func(ctx context.Context, tool, argsJSON string) error {
+	return func(ctx context.Context, tool, argsJSON string) error {
 		var args map[string]any
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return err
@@ -286,5 +356,4 @@ func LocalCaller(ctx context.Context, service memory.Service, owner, version str
 		}
 		return nil
 	}
-	return call, func() { cs.Close(); ss.Close() }, nil
 }

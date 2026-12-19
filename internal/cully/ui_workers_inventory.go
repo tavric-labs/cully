@@ -514,6 +514,10 @@ func (m *uiManager) backgroundTick(rounds int) (analysed int) {
 		if analysed > 0 {
 			rc.Did(itoaPlural(analysed, "session") + " analysed")
 		}
+		// A failed try is retried by the session's own backoff; say so rather than reporting "nothing due".
+		if n, why := m.takeAnalysisFailures(); n > 0 {
+			rc.Detail(itoaPlural(n, "try") + " failed and will be retried: " + why)
+		}
 	})
 	do("coach", func(rc *workerRun) { m.coachIfDue() })
 	do("scout", func(rc *workerRun) {

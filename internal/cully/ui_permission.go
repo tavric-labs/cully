@@ -295,8 +295,13 @@ func (a *uiAgent) askPermissionRated(tool string, input json.RawMessage, rated, 
 	}
 	p := &uiPermission{Risk: risk, RiskWhy: why, ID: uiNewID(), Tool: tool, Input: input, Summary: uiPermSummary(tool, input), At: time.Now().UTC(), Expires: time.Now().UTC().Add(uiPermWait), Status: "pending", Hash: hex.EncodeToString(sum[:]), decide: make(chan string, 1)}
 	a.perm.list = append(a.perm.list, p)
-	if len(a.perm.list) > uiPermKeep {
-		a.perm.list = a.perm.list[len(a.perm.list)-uiPermKeep:]
+	// Drop the oldest answered ones only: a question still waiting must stay in the list so it can be answered.
+	for i := 0; len(a.perm.list) > uiPermKeep && i < len(a.perm.list); {
+		if a.perm.list[i].Status == "pending" {
+			i++
+			continue
+		}
+		a.perm.list = append(a.perm.list[:i], a.perm.list[i+1:]...)
 	}
 	a.perm.mu.Unlock()
 	a.add(uiEvent{Kind: "note", Text: "Waiting for you to allow: " + p.Tool + " " + uiClip(p.Summary, 200)})

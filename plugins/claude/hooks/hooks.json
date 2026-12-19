@@ -52,14 +52,6 @@
             "type": "command"
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "command": "if [ \"${CULLY_RUN_ACTIVE:-}\" = \"1\" ]; then cully _internal continuity claude stop; fi",
-            "type": "command"
-          }
-        ]
       }
     ],
     "UserPromptSubmit": [
