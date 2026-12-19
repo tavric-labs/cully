@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document how to write a scheduled job script: where to keep it, how to add it to `jobs.json`, how to test it, and that Cully neither creates nor reads a scripts folder. See [scheduled jobs](docs/scheduled-jobs.md#write-a-job-script).
 - Teach the Cully skill to create background work: it now picks between a scheduled shell job and a scheduled agent, adds a job to `~/.cully/jobs.json` only after the user approves the exact entry, drafts agents with explicit merge and push limits, and explains that a missed run is made up once when Cully next runs. Includes a Dependabot PR triage example.
 - Use the selected Claude credentials for Cully's browser jobs, including session analysis, scouts and MCP checks. Subscription jobs try another available account when a token is rejected or reaches its limit.
 - Count current session analyses consistently in the progress total and per-agent breakdown, and show older saved results separately. Missing transcripts no longer hold up the queue, and Cully can analyse them again if they reappear.
