@@ -44,7 +44,7 @@ type Store struct {
 // Open opens (creating if needed) the store at path. ":memory:" gives a private in-memory store for tests.
 func Open(path string) (*Store, error) {
 	_ = vec.SerializeFloat32 // the import loads the SQLite build that carries sqlite-vec
-	dsn := "file:" + uriPath(path) + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)"
+	dsn := "file:" + uriPath(path) + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)&_pragma=secure_delete(1)"
 	if path != ":memory:" {
 		// WAL lets the UI and an `mcp serve` process share the file without readers and writers blocking each other.
 		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
@@ -259,7 +259,17 @@ func (s *Store) delete(ctx context.Context, owner, id string) (memory.Result, er
 	if err := s.deleteRow(ctx, tx, owner, id, rowid); err != nil {
 		return memory.Result{}, err
 	}
-	return memory.Result{Deleted: true}, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return memory.Result{}, err
+	}
+	s.shrinkWAL(ctx)
+	return memory.Result{Deleted: true}, nil
+}
+
+// shrinkWAL folds the write-ahead log into the main file and truncates it, so a deleted record's text does
+// not linger in the log. Best effort: a reader holding the log open just leaves it for the next checkpoint.
+func (s *Store) shrinkWAL(ctx context.Context) {
+	_, _ = s.db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
 }
 
 // deleteRow removes one record, its vector and any session link to it, inside tx.
