@@ -102,7 +102,7 @@ func TestWorkerBackoffThenDeadLetterThenResume(t *testing.T) {
 	if w.DeadLetter == "" || w.Status != workerStatusFailed || !strings.Contains(w.DeadLetter, "advisor unreachable") {
 		t.Fatalf("not dead-lettered: %+v", w)
 	}
-	clk.add(24 * time.Hour)
+	clk.add(workerReviveAfter - time.Hour) // a dead worker stays dead until its cool-off has passed
 	if got := r.Do("w", workerOpt{}, fail).Result; got != "dead" {
 		t.Fatalf("a dead worker ran by itself: %q", got)
 	}
@@ -792,5 +792,36 @@ func TestWorkerRunRefusedOverBudgetEvenWhenBackgroundPaused(t *testing.T) {
 	m.bg.Wait()
 	if res.StatusCode != 409 {
 		t.Fatalf("run over budget while paused = %d, want 409", res.StatusCode)
+	}
+}
+
+func TestDeadLetteredWorkerIsTriedAgainOnItsOwnAndWaitsLongerEachTime(t *testing.T) {
+	r, clk, _ := testRegistry(workerSpec{ID: "w", Label: "W"})
+	fail := func(rc *workerRun) { rc.errs++; rc.lastErr = "model down" }
+	for i := 0; i < workerFailLimit; i++ {
+		clk.add(workerBackoffMax + time.Minute) // past each backoff
+		r.Do("w", workerOpt{}, fail)
+	}
+	if rec := r.Do("w", workerOpt{}, func(rc *workerRun) { t.Error("ran while dead") }); rec.Result != "dead" {
+		t.Fatalf("not dead: %+v", rec)
+	}
+	clk.add(workerReviveAfter - time.Hour)
+	if rec := r.Do("w", workerOpt{}, func(*workerRun) { t.Error("ran before the cool-off") }); rec.Result != "dead" {
+		t.Fatalf("revived early: %+v", rec)
+	}
+	clk.add(2 * time.Hour)
+	if rec := r.Do("w", workerOpt{}, fail); rec.Result != "failed" { // the second try is made, and fails
+		t.Fatalf("no second try: %+v", rec)
+	}
+	clk.add(workerReviveAfter + time.Hour) // the wait has doubled, so a day is not enough
+	if rec := r.Do("w", workerOpt{}, func(*workerRun) { t.Error("ran before the doubled wait") }); rec.Result != "dead" {
+		t.Fatalf("%+v", rec)
+	}
+	clk.add(workerReviveAfter)
+	if rec := r.Do("w", workerOpt{}, func(rc *workerRun) { rc.Did("fine again") }); rec.Result != "ok" {
+		t.Fatalf("did not recover: %+v", rec)
+	}
+	if w := r.Overview().Workers[0]; w.DeadLetter != "" || w.Fails != 0 {
+		t.Fatalf("still dead after a good run: %+v", w)
 	}
 }

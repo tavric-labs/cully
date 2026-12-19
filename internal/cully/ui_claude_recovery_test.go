@@ -136,3 +136,40 @@ exit 3
 		t.Fatalf("attempts = %q, %v", attempts, err)
 	}
 }
+
+func TestClaudeTaskRetriesATemporaryServiceErrorThenGivesUp(t *testing.T) {
+	saved := uiTransientDelays
+	uiTransientDelays = []time.Duration{10 * time.Millisecond}
+	t.Cleanup(func() { uiTransientDelays = saved })
+	bin := uiWriteScript(t, `#!/bin/bash
+echo attempt >> "$FAKE_OUT/attempts"
+read -r line
+if [ "$(wc -l < "$FAKE_OUT/attempts")" -lt "$FAKE_FLAKY" ]; then
+  echo 'API Error: 529 overloaded_error' >&2
+  exit 1
+fi
+echo '{"type":"result","result":"ready"}'
+sleep 1
+`)
+	t.Setenv("FAKE_FLAKY", "3") // the third attempt works
+	m, repo, out := uiTestManager(t, bin, "fake-first1")
+	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, a, uiWaiting)
+	if b, _ := os.ReadFile(filepath.Join(out, "attempts")); strings.Count(string(b), "attempt") != 3 {
+		t.Fatalf("attempts = %q", b)
+	}
+
+	t.Setenv("FAKE_FLAKY", "99") // never works: it stops after the retry limit and fails visibly
+	m2, repo2, out2 := uiTestManager(t, bin, "fake-first1")
+	b2, err := m2.start(uiStartRequest{Repo: repo2, Prompt: "first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, b2, uiFailed)
+	if b, _ := os.ReadFile(filepath.Join(out2, "attempts")); strings.Count(string(b), "attempt") != uiTransientRetryMax+1 {
+		t.Fatalf("attempts = %q", b)
+	}
+}

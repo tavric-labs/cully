@@ -227,7 +227,8 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 	var rejected bool
 	var retryAt time.Time
 	var retire *time.Timer
-	var failedResult, authReported, authFailed bool
+	var failedResult, authReported, authFailed, transient bool
+	var finalText string
 	retireAttempt := func() {
 		a.mu.Lock()
 		a.stdin = nil
@@ -238,7 +239,7 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 		})
 	}
 	_ = uiScanLines(stdout, 4*1024*1024, func(line []byte) {
-		if !retryAt.IsZero() || authFailed {
+		if !retryAt.IsZero() || authFailed || transient {
 			return
 		}
 		p := parseStreamLine(secrets.redactLine(a.tokens.redactLine(line)))
@@ -253,6 +254,13 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 				return
 			}
 			authReported = false
+			finalText = p.Final
+			if failedResult && a.takeTransientRetry(p.Final) {
+				transient = true // an overloaded or unreachable service: run the turn again instead of failing the task
+				p.TurnDone = false
+				retireAttempt()
+				return
+			}
 		}
 		if len(p.Uses) > 0 || p.Cost > 0 {
 			hasHistory = true
@@ -325,6 +333,14 @@ func (a *uiAgent) runClaudeAttempt(m *uiManager, bin string, args []string, prom
 	if !retryAt.IsZero() {
 		return true, hasHistory
 	}
+	if transient || (waitErr != nil && !failedResult && a.takeTransientRetry(tail+"\n"+finalText)) {
+		a.setState(uiPreparing)
+		if !a.waitTransient() {
+			a.setState(uiStopped)
+			return false, false
+		}
+		return true, hasHistory
+	}
 	// A refused token or a spent quota can make Claude exit before it reads the task, so the send fails; that is
 	// already explained (and handled) above. Only an unexplained failure to send is shown.
 	if sendErr != nil && !a.isStopped() {
@@ -389,4 +405,46 @@ func (m *uiManager) claudeRetryTime(index int, fallback time.Time) time.Time {
 		return fallback
 	}
 	return now.Add(uiExhaustedDefault)
+}
+
+// uiTransientError matches a failure that is the service's or the network's, not the task's.
+var uiTransientError = regexp.MustCompile(`(?i)\b(overloaded_error|overloaded|api error:?\s*5\d\d|status:?\s*5\d\d|econnreset|etimedout|econnrefused|socket hang up|connection error|network error|fetch failed|temporarily unavailable|internal server error|service unavailable|bad gateway|gateway timeout)\b`)
+
+const uiTransientRetryMax = 3
+
+// uiTransientDelays is how long the task waits before each automatic retry; tests shorten it.
+var uiTransientDelays = []time.Duration{5 * time.Second, 20 * time.Second, time.Minute}
+
+// takeTransientRetry reports whether a failure with this text should be retried, and if so counts it and tells
+// the person what is happening. At most uiTransientRetryMax retries for a task, so a service that stays down
+// still ends in a visible failure.
+func (a *uiAgent) takeTransientRetry(text string) bool {
+	if !uiTransientError.MatchString(text) || a.isStopped() {
+		return false
+	}
+	a.mu.Lock()
+	n := a.transientTries
+	if n >= uiTransientRetryMax {
+		a.mu.Unlock()
+		return false
+	}
+	a.transientTries++
+	a.mu.Unlock()
+	d := uiTransientDelays[min(n, len(uiTransientDelays)-1)]
+	a.add(uiEvent{Kind: "note", Text: "Claude or the network had a temporary problem. Cully will continue this task in " + d.Round(time.Second).String() + " (retry " + uiItoa(n+1) + " of " + uiItoa(uiTransientRetryMax) + ")."})
+	return true
+}
+
+// waitTransient waits out the delay for the retry just taken; it is false if the task was stopped meanwhile.
+func (a *uiAgent) waitTransient() bool {
+	a.mu.Lock()
+	n := a.transientTries
+	a.mu.Unlock()
+	t := time.NewTimer(uiTransientDelays[min(max(n-1, 0), len(uiTransientDelays)-1)])
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-a.stopSignal:
+	}
+	return !a.isStopped()
 }
