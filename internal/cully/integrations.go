@@ -154,3 +154,62 @@ func tomlTableBounds(text, target string) (start, end int, ok bool) {
 	}
 	return 0, 0, false
 }
+
+const managedSkillMarker = "<!-- cully:skill:managed -->"
+
+// managedSkillSource is the single real copy of a Cully-managed skill, kept under
+// ~/.cully/skills so every harness links to one file.
+func managedSkillSource(name string) string {
+	dir := cullyUserDir()
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "skills", name, "SKILL.md")
+}
+
+// writeLinkedSkill writes a Cully-managed skill once under ~/.cully/skills/<name>
+// and makes path a symlink to it, so the harness's .cully-runtime folder holds only
+// links. It reports false when the user owns the source or the path (nothing is
+// changed then). When symlinks are unavailable it writes a plain copy at path.
+func writeLinkedSkill(path, name, content string) (bool, error) {
+	source := managedSkillSource(name)
+	if source == "" {
+		return writeOwnedFile(path, managedSkillMarker, content)
+	}
+	if wrote, err := writeOwnedFile(source, managedSkillMarker, content); err != nil || !wrote {
+		return false, err
+	}
+	if st, err := os.Lstat(path); err == nil {
+		if st.Mode()&os.ModeSymlink != 0 {
+			a, e1 := filepath.EvalSymlinks(path)
+			b, e2 := filepath.EvalSymlinks(source)
+			if e1 == nil && e2 == nil && a == b {
+				return true, nil
+			}
+		}
+		// Replace only what Cully wrote: an earlier plain copy or a link to one.
+		if b, err := os.ReadFile(path); err == nil && !strings.Contains(string(b), managedSkillMarker) {
+			return false, nil
+		}
+		if err := os.Remove(path); err != nil {
+			return false, err
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return false, err
+	}
+	if err := os.Symlink(source, path); err != nil {
+		return writeOwnedFile(path, managedSkillMarker, content)
+	}
+	return true, nil
+}
+
+// removeDanglingLink removes a symlink whose target no longer exists, so uninstall
+// leaves no broken link behind when the shared source was removed first.
+func removeDanglingLink(path string) {
+	if st, err := os.Lstat(path); err == nil && st.Mode()&os.ModeSymlink != 0 {
+		if _, err := os.Stat(path); err != nil {
+			_ = os.Remove(path)
+		}
+	}
+}

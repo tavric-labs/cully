@@ -65,6 +65,7 @@ func TestInstallCombinedMemorySkill(t *testing.T) {
 }
 
 func TestUninstallRemovesOnlyUnchangedManagedSkills(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the shared skill source lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CODEX_HOME", dir)
 	path := filepath.Join(dir, ".cully-runtime", "skills", "cully", "SKILL.md")
@@ -269,6 +270,7 @@ func TestMalformedStopHookReplaced(t *testing.T) {
 }
 
 func TestInstallCodexAndCursorUserFiles(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the shared skill source lives under HOME/.cully
 	home := t.TempDir()
 	t.Setenv("CODEX_HOME", filepath.Join(home, "codex-home"))
 	t.Setenv("CURSOR_CONFIG_DIR", filepath.Join(home, "cursor-home"))

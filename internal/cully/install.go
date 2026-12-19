@@ -117,7 +117,7 @@ func installMemorySkill(target string) error {
 		removeWorkflowLink(filepath.Join(dir, "skills", "dev-workflow-rules"))
 	}
 	path := runtimeSkillPath(target)
-	wrote, err := writeOwnedFile(path, "<!-- cully:skill:managed -->", cullyskill.Content)
+	wrote, err := writeLinkedSkill(path, "cully", cullyskill.Content)
 	if err != nil {
 		return err
 	}
@@ -127,14 +127,14 @@ func installMemorySkill(target string) error {
 	reportSkillLocation(os.Stdout, target, path)
 	// The setup skill: how an agent installs, checks or repairs Cully's memory stack.
 	setupPath := setupSkillPath(target)
-	if wroteSetup, err := writeOwnedFile(setupPath, "<!-- cully:skill:managed -->", cullysetupskill.Content); err != nil {
+	if wroteSetup, err := writeLinkedSkill(setupPath, "cully-setup", cullysetupskill.Content); err != nil {
 		return err
 	} else if !wroteSetup {
 		fmt.Printf("Preserved user-owned Cully setup skill -> %s\n", setupPath)
 	}
 	// The sessions skill: how an agent reads Claude, Codex and Cursor sessions and what to capture from them.
 	sessionsPath := sessionsSkillPath(target)
-	if wroteSessions, err := writeOwnedFile(sessionsPath, "<!-- cully:skill:managed -->", cullysessionsskill.Content); err != nil {
+	if wroteSessions, err := writeLinkedSkill(sessionsPath, "cully-sessions", cullysessionsskill.Content); err != nil {
 		return err
 	} else if !wroteSessions {
 		fmt.Printf("Preserved user-owned Cully sessions skill -> %s\n", sessionsPath)
@@ -143,7 +143,7 @@ func installMemorySkill(target string) error {
 	for _, name := range starterskills.Names {
 		body, _ := starterskills.Content(name)
 		p := starterSkillPath(target, name)
-		if wrote, err := writeOwnedFile(p, "<!-- cully:skill:managed -->", body); err != nil {
+		if wrote, err := writeLinkedSkill(p, name, body); err != nil {
 			return err
 		} else if !wrote {
 			fmt.Printf("Preserved user-owned skill -> %s\n", p)
@@ -371,6 +371,12 @@ func removeManagedMemorySkill(target string) error {
 		configDir = CursorConfigDir()
 	default:
 		return fmt.Errorf("unknown skill target %q", target)
+	}
+	for _, p := range []string{runtimeSkillPath(target), setupSkillPath(target), sessionsSkillPath(target)} {
+		removeDanglingLink(p)
+	}
+	for _, name := range starterskills.Names {
+		removeDanglingLink(starterSkillPath(target, name))
 	}
 	if err := removeCullySkillIfUnchanged(filepath.Join(configDir, "skills", "cully", "SKILL.md")); err != nil {
 		return err
