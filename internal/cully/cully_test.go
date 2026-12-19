@@ -1286,6 +1286,28 @@ func TestCullyDirMigratesLegacyState(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(legacy, "memory.db")); string(b) != "legacy" {
 		t.Errorf("unmoved legacy file must stay in place: %q", b)
 	}
+	note, _ := os.ReadFile(filepath.Join(dir, "MIGRATION-SKIPPED.txt"))
+	if !strings.Contains(string(note), "- memory.db") || strings.Contains(string(note), "old.log") {
+		t.Errorf("skip note should list memory.db only: %q", note)
+	}
+}
+
+func TestCullyDirMigrationWithoutCollisionLeavesNoNote(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	t.Setenv("CULLY_STATE_DIR", "")
+	legacy := filepath.Join(home, ".claude", "cully-logs")
+	if err := os.MkdirAll(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacy, "old.log"), []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := cullyDir()
+	if _, err := os.Stat(filepath.Join(dir, "MIGRATION-SKIPPED.txt")); err == nil {
+		t.Error("a clean migration must not leave a skip note")
+	}
 }
 
 func TestRemoveSuggestion(t *testing.T) {
