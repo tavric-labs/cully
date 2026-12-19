@@ -14,7 +14,7 @@ Cully keeps all of its own data in `~/.cully/`, apart from your agents' configur
 | Cully | `~/.cully/` | `CULLY_STATE_DIR` moves runtime state only | Everything Cully owns: state, logs, the UI database, memory, configuration, skills and backups |
 | Agent configuration | `~/.claude`, `~/.codex`, `~/.cursor` | `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `CURSOR_CONFIG_DIR` | Hooks, commands, MCP registration and skills that each agent loads |
 
-Earlier versions kept runtime state in `~/.claude/cully-logs/`. The first run of this version moves each entry into `~/.cully/` and never replaces a file already there; anything it cannot move stays in place. The directory is created with mode `0700`. A service such as the Docker or systemd UI sets `CULLY_STATE_DIR` (for example `~/.local/state/cully-ui`) so it does not share state with an agent profile. Use the same value for the service and for any command that reads its state.
+Earlier versions kept runtime state in `~/.claude/cully-logs/`. The first run of this version moves each entry into `~/.cully/` and never replaces a file already there; anything it cannot move stays in place. When a file was left in `~/.claude/cully-logs/` because `~/.cully/` already had one, the migration lists it in `~/.cully/MIGRATION-SKIPPED.txt`; Cully never merges two databases, so keep the copy you want in `~/.cully/` and move or delete the other. The directory is created with mode `0700`. A service such as the Docker or systemd UI sets `CULLY_STATE_DIR` (for example `~/.local/state/cully-ui`) so it does not share state with an agent profile. Use the same value for the service and for any command that reads its state.
 
 ## Runtime state in `~/.cully/`
 
