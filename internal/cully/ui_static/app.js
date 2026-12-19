@@ -6727,7 +6727,7 @@
     const codexAuth = auth.codexMode === 'api-key' ? 'API key' : 'CLI login';
     const how = S.info.defaultHarness === 'codex' ? codexAuth : S.info.defaultHarness === 'cursor' ? 'CLI login' : claudeAuth;
     const harness = names[S.info.defaultHarness] || 'Claude Code';
-    const accounts = 'Claude Code: ' + claudeAuth + '; Codex: ' + codexAuth;
+    const accounts = 'Claude Code: ' + claudeAuth + ', Codex: ' + codexAuth;
     chip.replaceChildren(h('b', {}, how), h('span', { class: 'sub' }, harness));
     chip.title = accounts + '. Default harness: ' + harness + '. Click to change it in Preferences.';
     $('meta').textContent = accounts;
