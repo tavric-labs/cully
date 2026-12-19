@@ -435,7 +435,7 @@ func TestWorkerStateSurvivesANewRegistryOnTheSameStore(t *testing.T) {
 // ---- the inventory ----
 
 var workerWantIDs = []string{"agent-proposals", "coach", "daemon-acquisition", "daemon-advisor", "daemon-jobs", "daemon-self-eval", "eval-schedule", "harness-probe",
-	"job-proposals", "mcp-sync", "memory-sync", "request-summaries", "rules-draft", "scheduled-agents", "scout", "scout-digest", "session-analysis", "session-index", "task-titles"}
+	"job-heal", "job-proposals", "mcp-sync", "memory-sync", "request-summaries", "rules-draft", "scheduled-agents", "scout", "scout-digest", "session-analysis", "session-index", "task-titles"}
 
 func TestInventoryRegistersEveryKnownBackgroundActivityWithItsDescription(t *testing.T) {
 	m, _, _ := uiIndexManager(t)
@@ -554,13 +554,15 @@ func TestIdenticalCoachInputCostsNothingTheSecondTime(t *testing.T) {
 		}
 		return inner(a, cwd, research, prompt)
 	}
+	m.cfg.AdvisorIsolated = func(a, cwd, prompt string) (string, error) { return m.cfg.Advisor(a, cwd, false, prompt) }
 	m.backgroundTick(2)
 	m.backgroundTick(2)
-	m.backgroundTick(2)
+	m.backgroundTick(2) // a run that found nothing is not retried on the next ticks
+	_, _ = m.coachRun() // the same input again, by hand: answered from the cache
 	if coachCalls != 1 {
 		t.Fatalf("the model was asked the same question %d times", coachCalls)
 	}
-	if m.workers().Overview().Budget.CacheHitsToday < 2 {
+	if m.workers().Overview().Budget.CacheHitsToday < 1 {
 		t.Fatal("the saving was not recorded")
 	}
 }

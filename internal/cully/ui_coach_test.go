@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,6 +32,7 @@ func TestCoachNeedsNamedSessionsThenSavesAndRunsOncePerHour(t *testing.T) {
 		}
 		return "TITLE: T\nSUMMARY: S\nDIFFERENTLY: D\nCOMPLETED: yes\nON_TASK: yes\nDRIFT: None.\nTASK: x\nCHECKS: y", nil
 	}
+	m.cfg.AdvisorIsolated = func(a, cwd, prompt string) (string, error) { return m.cfg.Advisor(a, cwd, false, prompt) }
 	m.indexSessions(10)
 	if _, err := m.coachRun(); err == nil {
 		t.Fatal("the coach ran with nothing named")
@@ -59,4 +61,53 @@ func TestCoachNeedsNamedSessionsThenSavesAndRunsOncePerHour(t *testing.T) {
 		t.Fatalf("database file: %v %v", st, err)
 	}
 	_ = time.Now
+}
+
+func TestCoachParserToleratesFormattingAndDropsUnactionableItems(t *testing.T) {
+	out := "- SUGGEST|job|Nightly tests|Skipped in 3 sessions|Run `a | b` nightly\n" +
+		"**SUGGEST**|habit|No reason||Do it\n" +
+		"SUGGEST|habit|nightly TESTS|Same title again|Do it\n" +
+		"SUGGEST|skill|Release notes|Written by hand in 2 sessions|Add a skill\nNONE"
+	items := uiParseCoach(out)
+	if len(items) != 2 || items[0].How != "Run `a | b` nightly" || items[1].Title != "Release notes" {
+		t.Fatalf("items = %+v", items)
+	}
+	if f := coachField("a|b\nSUGGEST|job|x|y|z", 40); strings.ContainsAny(f, "|\n") {
+		t.Fatalf("field can forge a line: %q", f)
+	}
+}
+
+func TestCoachRunsWithoutCullyToolsAndIsNotRetriedAfterAFailure(t *testing.T) {
+	m, repo, _ := uiIndexManager(t)
+	dir := filepath.Join(ConfigDir(), "projects", "enc")
+	for _, id := range []string{uiTestSessA, uiTestSessB, uiTestSessC} {
+		uiWriteRichTranscript(t, dir, id, repo)
+	}
+	m.cfg.Advisor = func(_ string, _ string, _ bool, prompt string) (string, error) {
+		return "TITLE: T\nSUMMARY: S\nDIFFERENTLY: D\nCOMPLETED: yes\nON_TASK: yes\nDRIFT: None.\nTASK: x\nCHECKS: y", nil
+	}
+	m.indexSessions(10)
+	m.setAnalysis(true)
+	for i := 0; i < 3; i++ {
+		m.analyzeNext()
+	}
+	isolated, plain := 0, 0
+	m.cfg.AdvisorIsolated = func(_, _, prompt string) (string, error) {
+		isolated++
+		return "", errors.New("down")
+	}
+	m.cfg.Advisor = func(_ string, _ string, _ bool, prompt string) (string, error) {
+		plain++
+		return "", errors.New("must not use the tool-enabled advisor")
+	}
+	m.coachIfDue()
+	m.coachIfDue()
+	if isolated != 1 || plain != 0 {
+		t.Fatalf("isolated=%d plain=%d", isolated, plain)
+	}
+	coachRunning.Store(true)
+	defer coachRunning.Store(false)
+	if _, err := m.coachRun(); err == nil || !strings.Contains(err.Error(), "already running") {
+		t.Fatalf("a second run started: %v", err)
+	}
 }

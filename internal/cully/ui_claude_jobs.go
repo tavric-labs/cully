@@ -10,8 +10,18 @@ import (
 )
 
 func (m *uiManager) runAdvisor(agent, cwd string, research bool, prompt string) (string, error) {
+	return m.runAdvisorWith(agent, cwd, advisorRunOptions{Research: research}, prompt)
+}
+
+// runAdvisorIsolated runs a prompt built from untrusted text with no Cully memory tools, through the same
+// credential selection as runAdvisor.
+func (m *uiManager) runAdvisorIsolated(agent, cwd, prompt string) (string, error) {
+	return m.runAdvisorWith(agent, cwd, advisorRunOptions{NoMemory: true}, prompt)
+}
+
+func (m *uiManager) runAdvisorWith(agent, cwd string, opts advisorRunOptions, prompt string) (string, error) {
 	ctx := context.Background()
-	opts := advisorRunOptions{Research: research, ChildEnv: uiAgentEnv("")}
+	opts.ChildEnv = uiAgentEnv("")
 	if agent != "claude" {
 		return runAdvisorAgentOptions(ctx, agent, cwd, opts, prompt)
 	}

@@ -85,6 +85,8 @@ type uiConfig struct {
 	HideSessionsIn []string
 	// Advisor runs headless model jobs, using the manager's credentials by default.
 	Advisor func(agent, cwd string, research bool, prompt string) (string, error)
+	// AdvisorIsolated runs a prompt built from untrusted text with no Cully tools. Unset, Advisor is used.
+	AdvisorIsolated func(agent, cwd, prompt string) (string, error)
 }
 
 type uiStartRequest struct {
@@ -263,6 +265,9 @@ func newUIManager(cfg uiConfig) *uiManager {
 	m := &uiManager{cfg: cfg, agents: map[string]*uiAgent{}, mcp: newUIMCP(), alerted: map[string]struct{}{}}
 	if m.cfg.Advisor == nil {
 		m.cfg.Advisor = m.runAdvisor
+		if m.cfg.AdvisorIsolated == nil {
+			m.cfg.AdvisorIsolated = m.runAdvisorIsolated
+		}
 	}
 	m.libCache.TTL, m.libCache.MinRefresh = uiLibraryTTL, time.Second
 	m.setupCache.TTL, m.setupCache.MinRefresh = uiSetupTTL, time.Second
