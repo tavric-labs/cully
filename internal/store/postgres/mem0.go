@@ -90,6 +90,13 @@ func (s *Store) RunMem0Worker(ctx context.Context) {
 		}
 	}
 }
+
+// mem0JobLease hides a claimed job from other workers while its HTTP call runs.
+const mem0JobLease = 60 * time.Second
+
+// processMem0Job claims one job under a short lease, calls Mem0 without holding
+// a pooled transaction or row lock, then records the outcome only if the job
+// was not re-queued (generation bumped) in the meantime.
 func (s *Store) processMem0Job(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -100,7 +107,8 @@ func (s *Store) processMem0Job(ctx context.Context) error {
 	defer tx.Rollback(ctx)
 	var owner, id string
 	var attempts int
-	err = tx.QueryRow(ctx, `SELECT owner_subject,entry_id::text,attempts FROM cully_mem0_jobs WHERE next_attempt<=now() ORDER BY next_attempt FOR UPDATE SKIP LOCKED LIMIT 1`).Scan(&owner, &id, &attempts)
+	var generation int64
+	err = tx.QueryRow(ctx, `SELECT owner_subject,entry_id::text,attempts,generation FROM cully_mem0_jobs WHERE next_attempt<=now() ORDER BY next_attempt FOR UPDATE SKIP LOCKED LIMIT 1`).Scan(&owner, &id, &attempts, &generation)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -111,16 +119,19 @@ func (s *Store) processMem0Job(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err = s.Mem0.Reconcile(ctx, owner, id, entry); err != nil {
-		delay := time.Second * time.Duration(1<<min(attempts+1, 12))
-		_, err = tx.Exec(ctx, `UPDATE cully_mem0_jobs SET attempts=attempts+1,next_attempt=now()+make_interval(secs => $3) WHERE owner_subject=$1 AND entry_id=$2::uuid`, owner, id, delay.Seconds())
-	} else {
-		_, err = tx.Exec(ctx, `DELETE FROM cully_mem0_jobs WHERE owner_subject=$1 AND entry_id=$2::uuid`, owner, id)
-	}
-	if err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE cully_mem0_jobs SET next_attempt=now()+make_interval(secs => $3) WHERE owner_subject=$1 AND entry_id=$2::uuid`, owner, id, mem0JobLease.Seconds()); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return err
+	}
+	if rerr := s.Mem0.Reconcile(ctx, owner, id, entry); rerr != nil {
+		delay := time.Second * time.Duration(1<<min(attempts+1, 12))
+		_, err = s.Pool.Exec(ctx, `UPDATE cully_mem0_jobs SET attempts=attempts+1,next_attempt=now()+make_interval(secs => $4) WHERE owner_subject=$1 AND entry_id=$2::uuid AND generation=$3`, owner, id, generation, delay.Seconds())
+		return err
+	}
+	_, err = s.Pool.Exec(ctx, `DELETE FROM cully_mem0_jobs WHERE owner_subject=$1 AND entry_id=$2::uuid AND generation=$3`, owner, id, generation)
+	return err
 }
 func (s *Store) BackfillMem0(ctx context.Context) error {
 	if s.Mem0 == nil {
