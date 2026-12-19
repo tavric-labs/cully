@@ -42,14 +42,16 @@ func runUninstall(args []string) error {
 	if len(fs.Args()) != 0 {
 		return fmt.Errorf("usage: cully uninstall [--purge-data] or cully uninstall [claude|codex|cursor|all]")
 	}
-	if err := stopSelfHostedStack(*purgeData); err != nil {
-		return err
-	}
+	// Clean agent configs and MCP entries first so a Docker failure cannot leave
+	// agents pointing at a removed install; report the Docker failure last.
 	if err := cully.Uninstall("all"); err != nil {
 		return err
 	}
 	if err := removeMatchingMCP([]string{"claude", "codex", "cursor"}); err != nil {
 		return err
+	}
+	if err := stopSelfHostedStack(*purgeData); err != nil {
+		return fmt.Errorf("agent configuration was removed, but %w; local data and the CLI were kept so you can retry", err)
 	}
 	if *purgeData {
 		if err := purgeSelfHostedData(); err != nil {
