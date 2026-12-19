@@ -105,3 +105,37 @@ func TestPaneSignalHookWritesJournal(t *testing.T) {
 		t.Fatalf("event = %+v", event)
 	}
 }
+
+func TestJournalRotationReplacesFileAtomically(t *testing.T) {
+	cwd := journalTestEnv(t)
+	path := journalPath(cwd, "rot")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	line := `{"time":"2026-01-01T00:00:00Z","agent":"claude","class":"check"}` + "\n"
+	if err := os.WriteFile(path, []byte(strings.Repeat(line, journalMaxBytes/len(line)+10)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.Stat(path)
+	reader, err := os.Open(path) // an unlocked reader holding the old file
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	appendJournal(cwd, "rot", journalEvent{Agent: "claude", Class: journalCheck})
+	after, _ := os.Stat(path)
+	if os.SameFile(before, after) || after.Size() >= journalMaxBytes {
+		t.Fatalf("journal was not rotated via rename: size %d", after.Size())
+	}
+	if old, _ := os.Stat(path); old.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v", old.Mode())
+	}
+	if oldInfo, _ := reader.Stat(); oldInfo.Size() < journalMaxBytes {
+		t.Fatal("old reader saw a rewritten file")
+	}
+	// Later appends land in the new file.
+	appendJournal(cwd, "rot", journalEvent{Agent: "claude", Class: journalCheck})
+	if evs := readJournal(path); len(evs) < 2 {
+		t.Fatalf("events = %d", len(evs))
+	}
+}

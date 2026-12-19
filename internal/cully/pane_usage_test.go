@@ -230,3 +230,19 @@ func TestUsageLaunchDropsRemovedCullyStatusLine(t *testing.T) {
 		t.Fatal("a removed Cully status line was still forwarded to", command)
 	}
 }
+
+func TestUsageFeedForwardsOnEarlyReturns(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv("CULLY_PANE_SESSION", "")
+	t.Setenv("CULLY_RUN_ACTIVE", "")
+	var out bytes.Buffer
+	RunUsageFeed(strings.NewReader("hello"), &out, "cat")
+	if out.String() != "hello" {
+		t.Fatalf("no pane session: forward output = %q", out.String())
+	}
+	out.Reset()
+	RunUsageFeed(strings.NewReader(strings.Repeat("x", (1<<20)+10)), &out, "echo ran")
+	if out.String() != "ran\n" {
+		t.Fatalf("oversize: forward output = %q", out.String())
+	}
+}
