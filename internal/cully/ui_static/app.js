@@ -1446,6 +1446,7 @@
         item('Permission mode', h('p', {}, r.permission === 'plan' ? 'Plan only: it can read and plan but not change files.' : 'It may edit files without asking; it cannot ask a person for anything else, so anything not allowed is refused.')),
         item('Tools it may use', chips(r.groups)),
         a.agent === 'claude' || !a.agent ? item('Tools by server', toolsByServer) : null,
+        r.sandbox ? item('OS sandbox', h('p', {}, r.sandbox === 'on' ? 'On: Bash commands run inside Claude Code\'s OS sandbox, confined to the task folder.' : r.sandbox === 'unsupported' ? 'Unsupported on this host, so every Bash command asks you first.' : 'Off: Cully could not set up the sandbox settings for this task.')) : null,
         (r.asks || []).length ? item('Asks you first', chips(r.asks, 'warn')) : null,
         item('Always blocked', chips(r.blocked, 'warn')),
         item('Connected servers', h('div', {}, h('p', {}, r.mcpMode === 'chosen' ? 'Limited to the servers you chose: ' + r.mcpChosen.join(', ') + '. Fewer servers means fewer tokens every turn.' : 'All of the servers connected to your harness. Limit them on the Harness permissions page to save tokens.'), servers)),
