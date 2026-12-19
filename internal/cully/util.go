@@ -108,19 +108,30 @@ func cullyDir() string {
 
 // migrateLegacyStateDir moves each entry of the old state directory into dst
 // unless dst already has it, then removes the old directory if it is empty.
-// Entries that cannot be moved stay where they are.
+// Entries that cannot be moved stay where they are. An entry skipped because dst
+// already has one is listed in dst/MIGRATION-SKIPPED.txt, so state that was left
+// behind is not silently ignored.
 func migrateLegacyStateDir(old, dst string) {
 	entries, err := os.ReadDir(old)
 	if err != nil || filepath.Clean(old) == filepath.Clean(dst) {
 		return
 	}
 	_ = os.MkdirAll(dst, 0o700)
+	var skipped []string
 	for _, e := range entries {
 		to := filepath.Join(dst, e.Name())
 		if _, err := os.Lstat(to); err == nil {
+			skipped = append(skipped, e.Name())
 			continue
 		}
 		_ = os.Rename(filepath.Join(old, e.Name()), to)
+	}
+	if len(skipped) > 0 {
+		note := "Cully moved its state here from " + old + ", but these entries already exist in " + dst + ",\n" +
+			"so the copies in " + old + " were left in place and are not used:\n\n- " +
+			strings.Join(skipped, "\n- ") + "\n\nKeep the copy you want in " + dst + " and move or delete the other. " +
+			"Cully never merges two databases.\n"
+		_ = os.WriteFile(filepath.Join(dst, "MIGRATION-SKIPPED.txt"), []byte(note), 0o600)
 	}
 	_ = os.Remove(old)
 }
