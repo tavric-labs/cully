@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Use the selected Claude credentials for Cully's browser jobs, including session analysis, scouts and MCP checks. Subscription jobs try another available account when a token is rejected or reaches its limit.
-- Count current session analyses consistently in the progress total and per-agent breakdown, and show older saved results separately.
+- Count current session analyses consistently in the progress total and per-agent breakdown, and show older saved results separately. Missing transcripts no longer hold up the queue, and Cully can analyse them again if they reappear.
 - Browser UI Inbox: the Snoozed filter now says "Nothing is snoozed" instead of showing a blank page, snoozed items have an Open link, and the snooze button reads "Until tomorrow" instead of the ambiguous "Tomorrow".
 - Browser UI Team page: keyboard focus now returns to the Pause/Resume, Edit or Add teammate button after an action or Cancel instead of being lost on redraw, and the roster counters say Active and Paused to match the card badges.
 - Browser UI Preferences: choosing a shortcut to rebind no longer swallows the next key you type after you click or Tab away (it now cancels), and the empty state says whether the search or "Changed only" caused it.

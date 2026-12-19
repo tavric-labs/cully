@@ -22,10 +22,11 @@ import (
 // never written to the index.
 
 const (
-	uiIdleGap         = 10 * time.Minute // a longer break between records is not working time
-	uiAnalyzePerHour  = 30
-	uiAnalyzeMaxTries = 3
-	uiIndexTick       = 2 * time.Minute
+	uiIdleGap               = 10 * time.Minute // a longer break between records is not working time
+	uiAnalyzePerHour        = 30
+	uiAnalyzeMaxTries       = 3
+	uiIndexTick             = 2 * time.Minute
+	uiAnalysisMissingSource = "the session transcript is missing"
 )
 
 type uiSessionFacts struct {
@@ -187,7 +188,7 @@ type uiLibrary struct {
 		Pending   int `json:"pending"`
 		Open      int `json:"open"`    // pending only because they are still in use; analysed once idle
 		Failed    int `json:"failed"`  // tried and could not be analysed
-		Skipped   int `json:"skipped"` // nothing to analyse (no request was recorded)
+		Skipped   int `json:"skipped"` // no available transcript or recorded request
 	} `json:"totals"`
 	Analysis struct {
 		On      bool `json:"on"`
@@ -457,7 +458,7 @@ func (m *uiManager) indexSession(agent string, f uiHistFile) (uiIndexed, bool) {
 	m.idxMu.Lock()
 	m.loadIndexLocked()
 	cur := m.index.Sessions[id]
-	if cur != nil && cur.File == f.path && cur.Mod == f.mod.UnixNano() && cur.FactsV == uiFactsVersion {
+	if cur != nil && cur.File == f.path && cur.Mod == f.mod.UnixNano() && cur.FactsV == uiFactsVersion && cur.AnaErr != uiAnalysisMissingSource {
 		e := *cur
 		m.idxMu.Unlock()
 		return e, false
@@ -498,6 +499,9 @@ func (m *uiManager) indexSession(agent string, f uiHistFile) (uiIndexed, bool) {
 	e.Agent, e.File = agent, f.path
 	e.Cwd, e.Name, e.Branch, e.Started, e.Updated, e.Mod = s.Cwd, filepath.Base(s.Cwd), s.Branch, s.Started, s.Updated, f.mod.UnixNano()
 	e.Origin = s.Origin
+	if e.AnaErr == uiAnalysisMissingSource {
+		e.Tries, e.AnaState, e.AnaErr, e.NextTry = 0, "", "", time.Time{}
+	}
 	prevCounts, prevEnd := uiCountsKey(*e), e.EndKey
 	e.uiSessionFacts, e.FactsV = facts, uiFactsVersion
 	// The outcome is counted from the record at no cost; the model only refines it when the facts leave it open.
@@ -733,14 +737,26 @@ func (m *uiManager) analyzeNext() int {
 	}
 	var pick *uiIndexed
 	pickPrio := false
+	skippedMissing := false
 	for _, e := range m.index.Sessions {
 		if !uiNeedsAnalysis(e) || e.AnaState == "dead" || time.Since(e.Updated) < uiOpenWindow || time.Now().Before(e.NextTry) || uiHidden(e.Cwd, m.cfg.HideSessionsIn) || uiIsCullyCall(e) {
 			continue
 		}
 		prio := m.anaPrio[e.ID]
 		if pick == nil || (prio && !pickPrio) || (prio == pickPrio && e.Updated.After(pick.Updated)) {
+			if e.File != "" {
+				if _, err := os.Stat(e.File); errors.Is(err, os.ErrNotExist) {
+					e.AnaState, e.AnaErr, e.NextTry = "skipped", uiAnalysisMissingSource, time.Time{}
+					delete(m.anaPrio, e.ID)
+					skippedMissing = true
+					continue
+				}
+			}
 			pick, pickPrio = e, prio
 		}
+	}
+	if skippedMissing {
+		m.saveIndexLocked()
 	}
 	if pick == nil {
 		if m.index.CatchUp { // nothing left to catch up on: the limits apply again
