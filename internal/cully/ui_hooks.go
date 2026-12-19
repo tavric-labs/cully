@@ -2,6 +2,7 @@ package cully
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -381,27 +382,22 @@ func RunHookCheck(stdin *os.File, stderr *os.File, verify string) int {
 	if in.StopHookActive || !uiHookSafeVerify.MatchString(verify) {
 		return 0
 	}
-	cmd := exec.Command("sh", "-c", verify)
-	if in.Cwd != "" {
-		cmd.Dir = in.Cwd
-	}
 	// Own process group: killing only the shell would leave the check's children running and holding the
 	// output pipe open, so waiting for the output would never end.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	dir := in.Cwd
 	var buf bytes.Buffer
+	ctx, cancel := context.WithTimeout(context.Background(), uiHookCheckLimit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "sh", "-c", verify)
+	cmd.Dir, cmd.SysProcAttr = dir, &syscall.SysProcAttr{Setpgid: true}
+	cmd.Env = uiHookCheckEnv(os.Environ())
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Stdout, cmd.Stderr = &buf, &buf
-	var err error
-	if err = cmd.Start(); err == nil {
-		done := make(chan error, 1)
-		go func() { done <- cmd.Wait() }()
-		select {
-		case err = <-done:
-		case <-time.After(uiHookCheckLimit):
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-			<-done
-			fmt.Fprintln(stderr, "The check `"+verify+"` took more than "+uiHookCheckLimit.String()+" and was stopped.")
-			return 0
-		}
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		fmt.Fprintln(stderr, "The check `"+verify+"` took more than "+uiHookCheckLimit.String()+" and was stopped.")
+		return 0
 	}
 	out := buf.Bytes()
 	if err == nil {
@@ -413,4 +409,22 @@ func RunHookCheck(stdin *os.File, stderr *os.File, verify string) int {
 	}
 	fmt.Fprintln(stderr, "The check `"+verify+"` failed. Fix what it reports, then finish.\n"+strings.Join(lines, "\n"))
 	return 2
+}
+
+// uiHookCheckEnv drops Cully's own credential-like variables so the project's check cannot read them.
+func uiHookCheckEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(name, "CULLY_") {
+			for _, w := range []string{"TOKEN", "SECRET", "PASSWORD", "KEY", "DATABASE_URL"} {
+				if strings.Contains(name, w) {
+					goto skip
+				}
+			}
+		}
+		out = append(out, kv)
+	skip:
+	}
+	return out
 }
