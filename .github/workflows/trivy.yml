@@ -5,6 +5,8 @@ on:
     paths-ignore: ['README.md']
   pull_request:
     paths-ignore: ['README.md']
+  schedule:
+    - cron: '17 5 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,7 +33,7 @@ jobs:
           - image: ui
             dockerfile: Dockerfile.ui
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build container
         run: docker build -f "${{ matrix.dockerfile }}" -t "cully-${{ matrix.image }}:scan" .
       - name: Scan container
@@ -42,10 +44,10 @@ jobs:
           output: trivy-results.sarif
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: '0'
+          exit-code: '1'
       - name: Publish findings
         if: always() && hashFiles('trivy-results.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: trivy-results.sarif
           category: container-${{ matrix.image }}
