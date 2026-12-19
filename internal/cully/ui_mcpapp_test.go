@@ -146,3 +146,33 @@ func TestUIAppStorePinsHash(t *testing.T) {
 		t.Fatal("a different hash is a change")
 	}
 }
+
+func TestUIDialHTTPRefusesRemotePlainHTTPAndRedirects(t *testing.T) {
+	if _, err := uiDialHTTP(map[string]any{"url": "http://example.com/mcp"}); err == nil {
+		t.Fatal("plain http to a remote host was allowed")
+	}
+	if _, err := uiDialHTTP(map[string]any{"url": "https://example.com/mcp"}); err != nil {
+		t.Fatal(err)
+	}
+	hit := false
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit = true }))
+	defer other.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+	}))
+	defer srv.Close()
+	c, err := uiDialHTTP(map[string]any{"url": srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := c.post(context.Background(), map[string]any{"jsonrpc": "2.0"})
+	if err == nil {
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusTemporaryRedirect {
+			t.Fatalf("status %d", resp.StatusCode)
+		}
+	}
+	if hit {
+		t.Fatal("redirect was followed")
+	}
+}
