@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Teach the Cully skill to create background work: it now picks between a scheduled shell job and a scheduled agent, adds a job to `~/.cully/jobs.json` only after the user approves the exact entry, drafts agents with explicit merge and push limits, and explains that a missed run is made up once when Cully next runs. Includes a Dependabot PR triage example.
 - Use the selected Claude credentials for Cully's browser jobs, including session analysis, scouts and MCP checks. Subscription jobs try another available account when a token is rejected or reaches its limit.
 - Count current session analyses consistently in the progress total and per-agent breakdown, and show older saved results separately. Missing transcripts no longer hold up the queue, and Cully can analyse them again if they reappear.
 - Browser UI Inbox: the Snoozed filter now says "Nothing is snoozed" instead of showing a blank page, snoozed items have an Open link, and the snooze button reads "Until tomorrow" instead of the ambiguous "Tomorrow".
