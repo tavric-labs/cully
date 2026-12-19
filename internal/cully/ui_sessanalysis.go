@@ -683,6 +683,10 @@ func uiNeedsAnalysis(e *uiIndexed) bool {
 	return true
 }
 
+func uiAnalysisCurrent(e *uiIndexed) bool {
+	return e.AnaState != "skipped" && e.Source == "ai" && e.Completed != "" && !uiNeedsAnalysis(e)
+}
+
 // ---- budget ----
 
 func uiDailyTokenLimit(idx *uiIndexFile) int {

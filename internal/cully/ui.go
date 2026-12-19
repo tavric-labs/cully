@@ -252,7 +252,8 @@ func RunUI(w io.Writer, args []string) error {
 		return err
 	}
 	defer closeState()
-	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, OpenAIKey: openAIKey, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, TrackGoals: true, ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
+	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, OpenAIKey: openAIKey, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, TrackGoals: true, HideSessionsIn: o.HideSessionsIn})
+	m.cfg.ScoutStream = m.streamScout
 	m.launchAgents = append([]string(nil), o.Agents...)
 	for _, a := range o.Agents {
 		_ = m.mcp.markInUse(a)

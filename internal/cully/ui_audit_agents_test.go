@@ -15,7 +15,7 @@ func TestEditDuringSaveLeavesAgentUnsynced(t *testing.T) {
 	in := uiIdentityInputFor(repo)
 	a, _ := m.identityCreate(in)
 	edited := false
-	uiCullyToolCall = func(string, string, string) error {
+	uiCullyToolCall = func(*uiManager, string, string, string) error {
 		if !edited {
 			edited = true
 			upd := in
@@ -37,7 +37,7 @@ func TestApprovingAnApprovedAgentChangesNothing(t *testing.T) {
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
 	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
-	uiCullyToolCall = func(string, string, string) error { return nil }
+	uiCullyToolCall = func(*uiManager, string, string, string) error { return nil }
 	uiCullyMCPConnected = func(*uiManager) bool { return true }
 	a, _ := m.identityCreate(uiIdentityInputFor(repo))
 	m.syncAgents()

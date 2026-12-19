@@ -92,7 +92,8 @@ func RunMemory(w io.Writer, in io.Reader, args []string) error {
 		setEmbeddedMemory(call)
 		defer setEmbeddedMemory(nil)
 	}
-	m := newUIManager(uiConfig{ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
+	m := newUIManager(uiConfig{HideSessionsIn: o.HideSessionsIn})
+	m.cfg.ScoutStream = m.streamScout
 	plan := m.backfillPlan(capTokens)
 	printBackfillPlan(w, plan, list)
 	if !run {

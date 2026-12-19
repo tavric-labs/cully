@@ -83,7 +83,7 @@ type uiConfig struct {
 	TrackGoals bool
 	// HideSessionsIn keeps sessions started in these folders (and below) out of the Sessions list.
 	HideSessionsIn []string
-	// Advisor runs the recall and scout stages; default runAdvisorAgent.
+	// Advisor runs headless model jobs, using the manager's credentials by default.
 	Advisor func(agent, cwd string, research bool, prompt string) (string, error)
 }
 
@@ -260,10 +260,10 @@ func newUIManager(cfg uiConfig) *uiManager {
 	if cfg.Tokens == nil {
 		cfg.Tokens = &uiTokenPool{}
 	}
-	if cfg.Advisor == nil {
-		cfg.Advisor = runAdvisorAgent
-	}
 	m := &uiManager{cfg: cfg, agents: map[string]*uiAgent{}, mcp: newUIMCP(), alerted: map[string]struct{}{}}
+	if m.cfg.Advisor == nil {
+		m.cfg.Advisor = m.runAdvisor
+	}
 	m.libCache.TTL, m.libCache.MinRefresh = uiLibraryTTL, time.Second
 	m.setupCache.TTL, m.setupCache.MinRefresh = uiSetupTTL, time.Second
 	for _, r := range cfg.Repos {

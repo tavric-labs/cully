@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"errors"
-	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -30,7 +29,13 @@ var uiScoutBinary = func() string { return claudeExecutable() }
 
 // uiStreamScout runs the advisor's research command in streaming mode, so the
 // searches it makes can be shown live, and returns the full findings.
-func uiStreamScout(ctx context.Context, cwd, prompt string, progress func(string)) (string, error) {
+func (m *uiManager) streamScout(ctx context.Context, cwd, prompt string, progress func(string)) (string, error) {
+	return m.runClaudeJob(ctx, func(ctx context.Context, token string) (string, error) {
+		return uiStreamScoutWithToken(ctx, cwd, prompt, progress, token)
+	})
+}
+
+func uiStreamScoutWithToken(ctx context.Context, cwd, prompt string, progress func(string), token string) (string, error) {
 	_, args, err := advisorCommand("claude", true)
 	if err != nil {
 		return "", err
@@ -46,15 +51,8 @@ func uiStreamScout(ctx context.Context, cwd, prompt string, progress func(string
 	cmd := exec.CommandContext(ctx, uiScoutBinary(), args...)
 	cmd.Dir = cwd
 	cmd.Stdin = strings.NewReader(prompt)
-	for _, kv := range os.Environ() {
-		k, _, _ := strings.Cut(kv, "=")
-		switch k {
-		case "CULLY_PANE_SESSION", "CULLY_SESSION", "CULLY_AGENT", "MODEL_HINT_GUARD":
-			continue
-		}
-		cmd.Env = append(cmd.Env, kv)
-	}
-	cmd.Env = append(cmd.Env, "MODEL_HINT_GUARD=1", "CULLY_AGENT=claude")
+	env, secrets := uiClaudeEnv(token)
+	cmd.Env = append(env, "MODEL_HINT_GUARD=1", "CULLY_AGENT=claude")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 2 * time.Second
@@ -62,14 +60,19 @@ func uiStreamScout(ctx context.Context, cwd, prompt string, progress func(string
 	if err != nil {
 		return "", err
 	}
+	stderr := &uiTail{}
+	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		return "", err
 	}
 	final := ""
+	auth, quota := false, false
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for sc.Scan() {
-		p := parseStreamLine(sc.Bytes())
+		p := parseStreamLine(secrets.redactLine(sc.Bytes()))
+		auth = auth || p.AuthError
+		quota = quota || p.QuotaError
 		for _, ev := range p.Events {
 			if ev.Kind != "tool" || strings.TrimSpace(ev.Text) == "" {
 				continue
@@ -86,6 +89,18 @@ func uiStreamScout(ctx context.Context, cwd, prompt string, progress func(string
 		}
 	}
 	err = cmd.Wait()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	if failure := claudeJobFailure(final+"\n"+stderr.String(), err); failure != nil {
+		return "", failure
+	}
+	if auth {
+		return "", &advisorProcessError{Agent: "claude", Reason: "agent authentication required", Cause: err}
+	}
+	if quota {
+		return "", &advisorProcessError{Agent: "claude", Reason: "agent usage limit reached", Cause: err}
+	}
 	if strings.TrimSpace(final) == "" {
 		if err != nil {
 			return "", err

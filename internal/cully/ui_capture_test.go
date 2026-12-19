@@ -190,7 +190,7 @@ func TestCaptureNeverOverwritesALockedRecord(t *testing.T) {
 func TestAFailedCaptureNeverFailsTheWorker(t *testing.T) {
 	m, repo, _ := uiIndexManager(t)
 	uiCaptureCullyCalls(t, true)
-	uiCullyToolCall = func(_, _, _ string) error { return errors.New("tool cully_capture not found") }
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error { return errors.New("tool cully_capture not found") }
 	uiDB().put("agent", "ag1", uiIdentity{ID: "ag1", Name: "Reviewer", Role: "Reviews diffs.", Scope: "project", Approved: true, Created: time.Now()})
 	task := uiSettledTask("t1", uiTaskSession{ID: uiTestCaptureSess, Agent: "claude", Role: "run"})
 	task.Repo = repo
@@ -222,7 +222,7 @@ func TestAFailedCaptureNeverFailsTheWorker(t *testing.T) {
 func TestAServerOlderThanTheSchemaKeepsTheEarlierNoteAndIsNotAskedAgainForAnHour(t *testing.T) {
 	m, repo, _ := uiIndexManager(t)
 	calls := uiCaptureCullyCalls(t, true)
-	uiCullyToolCall = func(_, tool, args string) error {
+	uiCullyToolCall = func(_ *uiManager, _, tool, args string) error {
 		*calls = append(*calls, uiToolCallLog{tool, args})
 		if tool == "cully_capture" {
 			return errors.New("unknown tool")

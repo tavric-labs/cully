@@ -530,7 +530,7 @@ func (m *uiManager) syncPush(maxCalls int) uiSyncResult {
 			return false
 		}
 		res.Calls++
-		if err := uiCullyToolCall(cwd, tool, string(b)); err != nil {
+		if err := uiCullyToolCall(m, cwd, tool, string(b)); err != nil {
 			res.Error = "The Cully MCP did not accept a save: " + err.Error()
 			return false
 		}

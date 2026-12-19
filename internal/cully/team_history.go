@@ -75,7 +75,7 @@ func (m *uiManager) teamSaveHistory(d TeamDiscussion) error {
 	if !m.outboundOK(string(b)) {
 		return errors.New("the summary failed the safety check and was not saved")
 	}
-	if err := uiCullyToolCall(m.syncCwd(), "cully_log", string(b)); err != nil {
+	if err := uiCullyToolCall(m, m.syncCwd(), "cully_log", string(b)); err != nil {
 		return errors.New("memory did not accept the save: " + err.Error())
 	}
 	return nil

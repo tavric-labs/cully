@@ -211,6 +211,8 @@ type advisorRunOptions struct {
 	// disabled. Cursor print mode has no per-run MCP switch, so for Cursor this
 	// is only a prompt-level guard.
 	NoMemory bool
+	// ChildEnv is set by the UI so only the selected harness receives its credentials.
+	ChildEnv []string
 }
 
 // advisorInvocation builds the command line for one run. cleanup must be called
@@ -280,7 +282,11 @@ func runAdvisorAgentOptions(parent context.Context, agent, cwd string, opts advi
 	}
 	// Do not inherit a foreground pane binding: worker tools must never count
 	// as the user's activity or start recursive analysis/continuity runs.
-	for _, value := range os.Environ() {
+	env := opts.ChildEnv
+	if env == nil {
+		env = os.Environ()
+	}
+	for _, value := range env {
 		key, _, _ := strings.Cut(value, "=")
 		switch key {
 		case "CULLY_PANE_SESSION", "CULLY_SESSION", "CULLY_AGENT", "MODEL_HINT_GUARD", "CULLY_MCP_PROBE_SESSION", "CULLY_MCP_METRICS_SESSION", "CULLY_MCP_ORIGIN":
@@ -299,6 +305,11 @@ func runAdvisorAgentOptions(parent context.Context, agent, cwd string, opts advi
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
+	if agent == "claude" && opts.ChildEnv != nil && ctx.Err() == nil {
+		if failure := claudeJobFailure(clipAdvisorOutput(out), err); failure != nil {
+			return "", failure
+		}
+	}
 	if err != nil {
 		// Claude's print mode reports "not logged in" and usage limits on stdout and exits 1, leaving stderr empty.
 		kind := advisorFailureReasonWith(err, clipAdvisorOutput(out))
@@ -313,6 +324,8 @@ func runAdvisorAgentOptions(parent context.Context, agent, cwd string, opts advi
 type advisorProcessError struct {
 	Agent, Reason string
 	Cause         error
+	RetryAt       time.Time
+	ToolStarted   bool
 }
 
 func (e *advisorProcessError) Error() string { return e.Agent + " advisor failed: " + e.Reason }
