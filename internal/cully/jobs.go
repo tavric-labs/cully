@@ -93,6 +93,9 @@ type scheduledJob struct {
 	RunAt time.Time `json:"run_at,omitempty"`
 	// SelfHeal lets the daemon repair the script and prompt files this job runs when it keeps failing.
 	SelfHeal bool `json:"self_heal,omitempty"`
+	// Agent makes the job a read-only agent task run on the selected harness instead of a fixed command. A job
+	// has exactly one of Command and Agent; see jobs_agent.go.
+	Agent *jobAgent `json:"agent,omitempty"`
 
 	timeoutOverride time.Duration // tests only
 }
@@ -109,20 +112,34 @@ func (j scheduledJob) normalized() (scheduledJob, error) {
 	if !jobNamePattern.MatchString(j.Name) {
 		return j, fmt.Errorf("name must be lowercase letters, digits and dashes (got %q)", j.Name)
 	}
-	if len(j.Command) == 0 || strings.TrimSpace(j.Command[0]) == "" {
+	if j.Agent != nil {
+		if len(j.Command) > 0 {
+			return j, errors.New("a job has either command or agent, not both")
+		}
+		if j.SelfHeal {
+			return j, errors.New("self_heal does not apply to agent jobs")
+		}
+		a, err := j.Agent.normalized()
+		if err != nil {
+			return j, err
+		}
+		j.Agent = &a
+	} else if len(j.Command) == 0 || strings.TrimSpace(j.Command[0]) == "" {
 		return j, errors.New("command must be a non-empty argument list, for example [\"python3\", \"~/script.py\"]")
 	}
 	home, _ := os.UserHomeDir()
-	cmd := make([]string, len(j.Command))
-	for i, a := range j.Command {
-		if strings.HasPrefix(a, "~/") {
-			a = filepath.Join(home, a[2:])
+	if j.Agent == nil {
+		cmd := make([]string, len(j.Command))
+		for i, a := range j.Command {
+			if strings.HasPrefix(a, "~/") {
+				a = filepath.Join(home, a[2:])
+			}
+			cmd[i] = a
 		}
-		cmd[i] = a
-	}
-	j.Command = cmd
-	if prog := cmd[0]; strings.Contains(prog, "/") && !filepath.IsAbs(prog) {
-		return j, fmt.Errorf("command[0] %q must be an absolute path, ~/path, or a bare program name found on PATH; a relative path would depend on where the daemon was started", prog)
+		j.Command = cmd
+		if prog := cmd[0]; strings.Contains(prog, "/") && !filepath.IsAbs(prog) {
+			return j, fmt.Errorf("command[0] %q must be an absolute path, ~/path, or a bare program name found on PATH; a relative path would depend on where the daemon was started", prog)
+		}
 	}
 	kind, _, err := jobSchedule(j.Schedule)
 	if err != nil {
@@ -584,7 +601,8 @@ func finishJob(name string, res jobResult, detail string) {
 // do not count against the slot's attempt limit. tee, when set, also receives
 // the job's output. The channel yields the result when the job ends.
 func startJob(j scheduledJob, now time.Time, manual bool, tee io.Writer) (<-chan jobResult, error) {
-	prog := j.Command[0]
+	argv := j.argv()
+	prog := argv[0]
 	if !filepath.IsAbs(prog) {
 		p, err := exec.LookPath(prog)
 		if err != nil {
@@ -648,8 +666,8 @@ func startJob(j scheduledJob, now time.Time, manual bool, tee io.Writer) (<-chan
 	if fi, err := logf.Stat(); err == nil {
 		logFrom = fi.Size()
 	}
-	fmt.Fprintf(logf, "--- %s start %s\n", now.Format(time.RFC3339), strings.Join(j.Command, " "))
-	cmd := exec.Command(prog, j.Command[1:]...)
+	fmt.Fprintf(logf, "--- %s start %s\n", now.Format(time.RFC3339), strings.Join(argv, " "))
+	cmd := exec.Command(prog, argv[1:]...)
 	cmd.Dir, _ = os.UserHomeDir() // a fixed directory, not whichever session started the daemon
 	cmd.Env = append(os.Environ(), "CULLY_JOB="+j.Name)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -948,6 +966,12 @@ func RunJobs(w io.Writer, args []string) error {
 	jobs, err := loadJobs(jobsConfigFile())
 	if err != nil {
 		return err
+	}
+	if len(args) > 0 && args[0] == "agent-run" {
+		if len(args) != 2 {
+			return errors.New("usage: cully jobs agent-run NAME")
+		}
+		return RunAgentJob(w, args[1])
 	}
 	if len(args) > 0 && args[0] == "run" {
 		if len(args) != 2 {

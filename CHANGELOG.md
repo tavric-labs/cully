@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add agent jobs: a scheduled job can have an `agent` block (a prompt, a folder, an optional harness and subscription token file) instead of a `command`, and the selected harness does the task read-only. Claude gets only Read, Glob and Grep, Codex keeps its read-only sandbox and Cursor its ask mode, with no Cully memory, web, edits or commands. Each run writes a sealed audit bundle (manifest written before the model starts, redacted output, result) under `~/.cully/jobs/runs/`, and the job card shows its `CULLY_RESULT`. Agent jobs are created by editing `jobs.json`; older binaries refuse a file that contains one. The full design, review findings and what is not built yet are in `docs/superpowers/specs/2026-12-19-agent-jobs-design.md`.
 - Move **Background** to the top navigation bar (`#/background`) and **Memory** under Insights (`#/insights/memory`). The old `#/insights/background...` and `#/memory...` addresses redirect, so saved links keep working.
 - Add a page for what a scheduled job did each time it ran. Each job card has a **Runs** button, and each row of its run history links to **What it did**: how the run was triggered, how it ended, the result it reported, and its redacted output. See [scheduled jobs](docs/scheduled-jobs.md#what-a-run-did).
 - Fix `TestMCPConfigWritePreservesSymlinkAndMode` failing under a restrictive umask such as `077`: the test's fixture file now has its mode set explicitly instead of depending on the umask. No change to Cully itself.

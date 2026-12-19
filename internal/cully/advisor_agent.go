@@ -213,6 +213,12 @@ type advisorRunOptions struct {
 	NoMemory bool
 	// ChildEnv is set by the UI so only the selected harness receives its credentials.
 	ChildEnv []string
+	// ReadRepo lets the run read the working folder and nothing else: Claude gets Read, Glob and Grep, Codex keeps its
+	// read-only sandbox and Cursor its ask mode. It never adds a tool that edits, runs commands or reaches the web.
+	ReadRepo bool
+	// Timeout replaces the default two minutes. MaxTurns (Claude only) bounds the agent's steps.
+	Timeout  time.Duration
+	MaxTurns int
 }
 
 // advisorInvocation builds the command line for one run. cleanup must be called
@@ -231,10 +237,22 @@ func advisorInvocation(agent, cwd string, opts advisorRunOptions) (string, []str
 	}
 	// A memory-less run uses the research scoping, which exposes no Cully tool.
 	noPrivate := opts.Research || opts.NoMemory
+	if agent == "claude" && opts.ReadRepo {
+		for i := range args {
+			if (args[i] == "--tools" || args[i] == "--allowedTools") && i+1 < len(args) {
+				args[i+1] = "Read,Glob,Grep"
+			}
+		}
+		turns := opts.MaxTurns
+		if turns <= 0 {
+			turns = 30
+		}
+		args = append(args, "--max-turns", fmt.Sprint(turns))
+	}
 	if agent == "claude" {
 		if opts.NoMemory && !opts.Research {
 			for i := range args {
-				if args[i] == "--allowedTools" && i+1 < len(args) {
+				if args[i] == "--allowedTools" && i+1 < len(args) && !opts.ReadRepo {
 					args[i+1] = "ToolSearch" // no mcp__cully__* tools
 				}
 			}
@@ -269,7 +287,11 @@ func runAdvisorAgentOptions(parent context.Context, agent, cwd string, opts advi
 	}
 	defer cleanup()
 	spec, _ := lookupAgentSpec(agent)
-	ctx, cancel := context.WithTimeout(parent, 2*time.Minute)
+	limit := 2 * time.Minute
+	if opts.Timeout > 0 {
+		limit = opts.Timeout
+	}
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = cwd

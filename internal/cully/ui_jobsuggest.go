@@ -561,6 +561,9 @@ func uiSaveJob(j scheduledJob, update bool) error {
 		if update {
 			for i, r := range raw {
 				if n, m := uiJobEntryName(r); m != nil && n == j.Name {
+					if _, isAgent := m["agent"]; isAgent {
+						return nil, errors.New("the job " + j.Name + " is an agent job; edit it in jobs.json")
+					}
 					m["command"], _ = json.Marshal(j.Command)
 					m["after"], _ = json.Marshal(j.After)
 					raw[i], _ = json.Marshal(m)

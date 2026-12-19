@@ -116,6 +116,9 @@ func uiJobs() []uiJobView {
 		v := uiJobView{Name: j.Name, After: j.After, Schedule: j.Schedule, When: uiJobWhen(j), MaxRuns: j.MaxRuns, History: []uiJobRunView{}}
 		if len(j.Command) > 0 {
 			v.Program = filepath.Base(j.Command[0])
+		} else if j.Agent != nil {
+			v.Program = "agent task, read-only"
+			v.Folder = filepath.Base(j.Agent.Folder)
 		}
 		if f := uiJobFolderArg(j.Command); f != "" && f != "." {
 			v.Folder = filepath.Base(f)

@@ -67,6 +67,44 @@ The script runs in your home directory with the daemon's environment, so use abs
 
 Scripts under `~/.cully/` are not in Git and are not backed up by Cully. Keep your own copy, and keep credentials in a private file the script reads, never in the script or in `jobs.json`. The browser page only adds the fixed commands listed under [Safety](#safety); a script job is added by editing `jobs.json` yourself.
 
+## Agent jobs
+
+An agent job states a task in plain language and lets the selected harness (Claude Code, Codex or Cursor) do it, read-only. Use it for reviews and summaries: "read the repo and list untested error paths", "summarise what changed in the docs this week". Use a script or a `command` job for anything that must change files or push.
+
+```json
+{"jobs": [{
+  "name": "weekly-review",
+  "agent": {
+    "prompt": "Read this repository and list the three riskiest untested code paths, each with a file and line.",
+    "folder": "~/src/project",
+    "harness": "",
+    "max_turns": 30,
+    "token_file": "~/.cully/tokens.env"
+  },
+  "schedule": "weekdays", "after": "07:30", "timeout_minutes": 30
+}]}
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `agent.prompt` | What to do, up to 8 KB. | required |
+| `agent.folder` | Where the agent starts. It must exist and may not be `/`, your home folder or `~/.cully`. | required |
+| `agent.harness` | `claude`, `codex` or `cursor`. Empty uses the global default harness. A named harness that is not installed fails the run; it never falls back. | global default |
+| `agent.max_turns` | Claude only: the most steps the agent may take (1 to 200). | 30 |
+| `agent.token_file` | A file readable only by you with Claude subscription tokens; Claude runs rotate through them. | the harness's own sign-in |
+
+A job has either `command` or `agent`, never both, and `self_heal` does not apply to an agent job. Add it by editing `~/.cully/jobs.json` (`chmod 600`); the browser page cannot create or change one. Check it with `cully jobs list`, and run it once with `cully jobs run weekly-review`.
+
+**What the agent can do.** Read and search files, and answer. Claude gets only Read, Glob and Grep; Codex keeps its read-only sandbox; Cursor keeps ask mode. It gets no Cully memory, no web access, and cannot edit files or run commands. The prompt Cully sends tells it the same and to treat everything it reads as data.
+
+**What it can read.** The harnesses' read tools are not limited to the folder, and what the agent reads is sent to the model provider. Do not point an agent job at anything you would not paste into that harness.
+
+**The result.** Tell the agent to end with one line `CULLY_RESULT {"summary": "...", "findings": 3}`; Cully's prompt already asks for this. The object is validated, redacted, shown on the job card and the run page, and printed as the job's last line. A run that reports none still succeeds, with a note.
+
+**The audit bundle.** Each run writes `~/.cully/jobs/runs/<job>/<run id>/` (mode 0700) holding `manifest.json`, written before the model starts (the job, the prompt and its SHA-256, the harness and whether the job or the default chose it, the folder, the access level and the limits), then `output.txt` (redacted) and `result.json` (status, timing, the reported result). The files are made read-only when the run ends, and the newest 50 runs per job are kept. Use them to see exactly what was asked and what came back; the Runs page shows the same run.
+
+Agent jobs need a Cully that knows the `agent` field. An older binary rejects the whole `jobs.json` when it holds one, which stops every job, so update every machine that reads the file first. The design, its review findings and what is not built yet are in [the agent jobs design](https://github.com/tavric-labs/cully/blob/main/docs/superpowers/specs/2026-12-19-agent-jobs-design.md).
+
 ## Schedules
 
 `schedule` takes exactly these forms, the same ones an agent takes, plus a one-shot delay. Anything else is refused; cron expressions are not supported.
@@ -113,7 +151,7 @@ Pause and resume are kept in `~/.cully/jobs/state.json`, not in `jobs.json`. A p
 
 ## Jobs and the global harness default
 
-A scheduled job runs its fixed program and arguments, without an AI harness. Changing **Default harness** in Preferences does not change those commands. The AI that drafts a job proposal, and named agents that run on a schedule, inherit the global default; a named-agent run remains separate from these shell jobs. See [background work](/background-work) for the worker inventory and budgets.
+A scheduled job with a `command` runs its fixed program and arguments, without an AI harness. A job with an `agent` block (see [Agent jobs](#agent-jobs)) is the exception: the selected harness does its task. Changing **Default harness** in Preferences does not change those commands. The AI that drafts a job proposal, and named agents that run on a schedule, inherit the global default; a named-agent run remains separate from these shell jobs. See [background work](/background-work) for the worker inventory and budgets.
 
 ## Commands
 
