@@ -4563,6 +4563,10 @@
     const initials = (name) => name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
     const when = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '');
     const secs = (n) => (!Number.isFinite(+n) ? '—' : n < 90 ? n + ' s' : Math.round(n / 60) + ' min');
+    // A job's reported result is a JSON object; show it as "key value" pairs, never as markup.
+    const jobResultText = (raw) => {
+      try { return Object.entries(JSON.parse(raw)).map(([k, v]) => k + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join(', '); } catch (_) { return ''; }
+    };
     const act = async (fn, msg) => { try { await fn(); if (msg) toast(msg); again(); } catch (e) { toast(e.message, true); } };
     const avatar = (name, st) => { const el = h('div', { class: 'avatar st-' + st, 'aria-hidden': 'true' }, h('span', {}, initials(name)), h('i', { class: 'pulse' })); el.style.setProperty('--hue', String(hue(name))); return el; };
     const bars = (j) => {
@@ -4598,6 +4602,7 @@
               h('span', { class: 'faint small' }, ago(last.start) + ', ' + secs(last.seconds)),
               j.streak > 1 ? h('span', { class: 'chip run-fail' }, j.streak + ' failures in a row') : null)
             : h('span', { class: 'faint small' }, 'Has not run yet.'))),
+        last && last.result ? h('div', { class: 'faint small jresult', title: 'The result the last run reported' }, jobResultText(last.result)) : null,
         last && last.tail ? h('div', { class: 'quote ac-quote jtail', title: 'The end of the last run output, secrets removed' }, last.tail) : null,
         h('div', { class: 'ac-foot' },
           h('button', { class: 'btn small', disabled: j.state === 'running', title: 'Start one run now, even when paused', onclick: () => act(() => api('/api/jobs/' + encodeURIComponent(j.name) + '/run', { method: 'POST' }), 'Started ' + j.name) }, icon('send'), j.state === 'running' ? 'Running' : 'Run now'),
@@ -4609,6 +4614,7 @@
         j.history.length > 1 ? h('details', { class: 'rl' }, h('summary', {}, h('span', { class: 'rq' }, 'Run history'), h('span', { class: 'faint small' }, 'the last ' + j.history.length)),
           h('ul', { class: 'hrows' }, ...j.history.map((r) => h('li', { class: 'hrow' }, h('div', { class: 'hmain' },
             h('div', { class: 'row' }, h('span', { class: 'chip run-' + (r.status === 'ok' ? 'pass' : 'fail') }, r.status === 'ok' ? 'finished' : r.status), h('span', { class: 'faint small' }, ago(r.start) + ', ' + secs(r.seconds) + (r.manual ? ', started by you' : ''))),
+            r.result ? h('p', { class: 'hdesc jresult' }, jobResultText(r.result)) : null,
             r.tail ? h('p', { class: 'hdesc jtail' }, r.tail) : null))))) : null);
     };
     // Describe a job: the advisor writes a draft, shown here for review. Nothing is saved yet.

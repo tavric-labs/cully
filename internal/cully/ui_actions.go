@@ -70,6 +70,7 @@ type uiJobRunView struct {
 	Seconds int       `json:"seconds"`
 	Status  string    `json:"status"` // ok, failed or timeout
 	Tail    string    `json:"tail,omitempty"`
+	Result  string    `json:"result,omitempty"` // the run's CULLY_RESULT object, as JSON text
 	Manual  bool      `json:"manual,omitempty"`
 }
 
@@ -129,7 +130,7 @@ func uiJobs() []uiJobView {
 		runs := jobHistory(j.Name)
 		v.Streak = jobFailureStreak(runs)
 		for _, r := range runs {
-			v.History = append(v.History, uiJobRunView{Start: r.Start, Seconds: int(r.End.Sub(r.Start).Seconds()), Status: r.Status, Tail: r.Tail, Manual: r.Manual})
+			v.History = append(v.History, uiJobRunView{Start: r.Start, Seconds: int(r.End.Sub(r.Start).Seconds()), Status: r.Status, Tail: r.Tail, Result: r.Result, Manual: r.Manual})
 		}
 		v.Next = jobNext(j, *st, now)
 		switch due, why := jobDue(j, *st, now); {
