@@ -186,6 +186,7 @@ func TestCursorProbeRequiresSuccessfulToolDiscovery(t *testing.T) {
 }
 
 func TestImpactExplainsUnsupportedAgentWithoutClaudeCost(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CULLY_AGENT", "cursor")
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	var out strings.Builder

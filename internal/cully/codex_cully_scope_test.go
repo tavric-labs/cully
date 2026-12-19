@@ -12,6 +12,7 @@ import (
 )
 
 func TestLiveCullyAdvisorCounter(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	if os.Getenv("CULLY_TEST_LIVE_ADVISOR") != "codex" {
 		t.Skip("requires a configured Codex MCP connection")
 	}
@@ -42,6 +43,7 @@ func TestLiveCullyAdvisorCounter(t *testing.T) {
 }
 
 func TestCullyCounterUpgradeSurvivesOlderWrapperWrites(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	cwd := t.TempDir()
 	registerPane("upgrade", cwd, "codex")
@@ -98,6 +100,7 @@ func TestCullyScopePanelKeepsBothCommentsAndCompleteDetails(t *testing.T) {
 }
 
 func TestCullyEveryToolAndOriginPersist(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "every")
 	t.Setenv("MODEL_HINT_GUARD", "")
@@ -132,6 +135,7 @@ func TestCullyEveryToolAndOriginPersist(t *testing.T) {
 }
 
 func TestCullyScopedConcurrentOriginsAndLegacyCounts(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	cwd := t.TempDir()
 	registerPane("origins", cwd, "codex")

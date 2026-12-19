@@ -15,6 +15,7 @@ import (
 )
 
 func TestPaneDividerResizesRealChildAndPreservesInput(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	for _, program := range []string{"Apple_Terminal", "gnome-terminal"} {
 		t.Run(program, func(t *testing.T) {
 			t.Setenv("TERM_PROGRAM", program)

@@ -741,7 +741,7 @@ func RunCleanup(r io.Reader) {
 	for _, p := range paths {
 		_ = os.Remove(p)
 	}
-	// Keep the .log itself as the durable record; the user can prune cully-logs.
+	// Keep the .log itself as the durable record; the user can prune ~/.cully.
 }
 
 func writeDebriefNote(session string) {

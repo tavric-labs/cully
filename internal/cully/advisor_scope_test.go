@@ -67,6 +67,7 @@ func TestAdvisorLocalAdviceNamesInvokedHarness(t *testing.T) {
 }
 
 func TestCodexBindingIgnoresOtherHarnessPanes(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	cwd := t.TempDir()
 	for _, agent := range []string{"claude", "cursor"} {
@@ -97,6 +98,7 @@ func TestCodexBindingIgnoresOtherHarnessPanes(t *testing.T) {
 }
 
 func TestHooksIgnoreOtherHarnessInsideWrappedSession(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "claude-pane")
 	t.Setenv("CULLY_AGENT", "claude")
@@ -116,6 +118,7 @@ func TestHooksIgnoreOtherHarnessInsideWrappedSession(t *testing.T) {
 }
 
 func TestAdvisorReportsRejectForeignAndLegacyAdvice(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	const session = "scope"
 	for _, reportAgent := range []string{"", "codex", "claude"} {
@@ -155,6 +158,7 @@ func TestAdvisorReportsRejectForeignAndLegacyAdvice(t *testing.T) {
 }
 
 func TestAdvisorPanelIgnoresForeignAnalysisStatus(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	writeSnapshot("panel", cullySnapshot{AdvisorAgent: "codex", AdvisorAt: time.Now().UTC().Format(time.RFC3339), AdvisorOK: true})
 	got := strings.Join(combinedAdvice("panel", toolStats{}, sessionView{Agent: "claude"}), "\n")
@@ -164,6 +168,7 @@ func TestAdvisorPanelIgnoresForeignAnalysisStatus(t *testing.T) {
 }
 
 func TestClaudeWorkerDiscardsCodexAdviceAndRetainedFixes(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	t.Setenv("PATH", root)
@@ -188,6 +193,7 @@ func TestClaudeWorkerDiscardsCodexAdviceAndRetainedFixes(t *testing.T) {
 }
 
 func TestAdvisorWorkerRejectsJobForAnotherHarness(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	t.Setenv("PATH", root) // No real agent may be launched by this fixture.
@@ -209,6 +215,7 @@ func TestAdvisorWorkerRejectsJobForAnotherHarness(t *testing.T) {
 }
 
 func TestReportRewriteKeepsOwnerFromUnwrappedTerminal(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_AGENT", "")
 	const session = "owner-kept"

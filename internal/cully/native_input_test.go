@@ -13,6 +13,7 @@ import (
 )
 
 func TestNativeAgentKeysAndArgumentsPassThrough(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	for _, test := range []struct{ name, binary string }{{"codex", "codex"}, {"claude", "claude"}, {"cursor", "cursor-agent"}} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv("CULLY_SHORTCUTS", "0")

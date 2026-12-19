@@ -8,6 +8,7 @@ import (
 )
 
 func TestResearchIsKeptOnDiskPrivatelyAndFilteredByFolder(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-secret-9z")
 	m.recordResearch(uiResearchRec{Kind: "scout", Source: "a", Repo: repo, Query: "q1", Text: "found https://x with tok-secret-9z"})
 	m.recordResearch(uiResearchRec{Kind: "advice", Source: "a", Repo: repo, Text: "add tests", Level: "advice"})
@@ -41,6 +42,7 @@ func TestResearchLogKeepsOnlyTheNewest(t *testing.T) {
 }
 
 func TestStandaloneScoutIsRecorded(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	m.cfg.ScoutStream = func(ctx context.Context, cwd, prompt string, progress func(string)) (string, error) {
 		return "finding https://example.com", nil
@@ -55,6 +57,7 @@ func TestStandaloneScoutIsRecorded(t *testing.T) {
 }
 
 func TestResearchEndpoint(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, repo := uiTestServer(t, true)
 	m.recordResearch(uiResearchRec{Kind: "scout", Repo: repo, Text: "t"})
 	if r := uiDo(t, "GET", srv.URL+"/api/research", nil, nil); r.StatusCode != 401 {

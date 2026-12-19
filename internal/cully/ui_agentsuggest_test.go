@@ -34,6 +34,7 @@ func TestOnlyWellFormedAgentProposalsAreKept(t *testing.T) {
 }
 
 func TestCullyProposesAgentsFromNamedSessionsAndTheUserApproves(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	lowEvidence(t)
 	dir := filepath.Join(ConfigDir(), "projects", "enc")
@@ -85,6 +86,7 @@ func TestCullyProposesAgentsFromNamedSessionsAndTheUserApproves(t *testing.T) {
 }
 
 func TestAgentSuggestionEndpoints(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, repo := uiTestServer(t, true)
 	if r := uiDo(t, "GET", srv.URL+"/api/agent-suggestions", nil, nil); r.StatusCode != 401 {
 		t.Fatalf("no token: %d", r.StatusCode)
@@ -306,6 +308,7 @@ func uiEv() []uiEvidence {
 }
 
 func TestAnAgentInAHiddenFolderIsStillSeenByTheDuplicateChecks(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	hidden := filepath.Join(repo, "secret")
 	if err := os.MkdirAll(hidden, 0o755); err != nil {
@@ -339,6 +342,7 @@ func TestAnAgentInAHiddenFolderIsStillSeenByTheDuplicateChecks(t *testing.T) {
 }
 
 func TestCreatingAnAgentWithATakenNameSaysWhatToDo(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	in := uiIdentityInput{Name: "Release Verifier", Role: "Checks releases.", Instructions: "Read only.", Scope: "project", Folder: repo, Groups: map[string]bool{"read": true}, Mode: "plan"}
 	if _, err := m.identityCreate(in); err != nil {

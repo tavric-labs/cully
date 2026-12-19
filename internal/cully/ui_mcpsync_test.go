@@ -77,6 +77,7 @@ func TestMachineIDIsStableAndNameEditable(t *testing.T) {
 }
 
 func TestPushIsIdempotentBatchedAndCapped(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, f := uiSyncSetup(t)
 	uiSyncAddSessions(m, repo, 30, "Fix the thing")
 	res := m.syncPush(1)
@@ -110,6 +111,7 @@ func TestPushIsIdempotentBatchedAndCapped(t *testing.T) {
 }
 
 func TestPushWithholdsSecretsAndPaths(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, f := uiSyncSetup(t)
 	uiSyncAddSessions(m, repo, 1, "Deploy with ghp_abcdefghijklmnopqrstuvwxyz0123 from /home/someone/secret-project/src/main.go")
 	m.syncPush(5)
@@ -161,6 +163,7 @@ func TestLocalModeAndPauseSendNothing(t *testing.T) {
 }
 
 func TestSchedulerNeedsConsent(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, f := uiSyncSetup(t)
 	uiSyncAddSessions(m, repo, 2, "x")
 	m.mcpSyncIfDue()
@@ -208,6 +211,7 @@ func TestPullKeepsRemoteRecordsDedupedAndSearchable(t *testing.T) {
 }
 
 func TestPullPagesAndResumes(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, f := uiSyncSetup(t)
 	full := func(machine string, i int) string {
 		var es []any
@@ -245,6 +249,7 @@ func TestPullPagesAndResumes(t *testing.T) {
 }
 
 func TestRestoreAgentCreatesADraftWithALedgerEntry(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, f := uiSyncSetup(t)
 	def, _ := json.Marshal(uiSyncAgentDef{Name: "Release watcher", Role: "Watches releases.", Instructions: "Report only.", Scope: "project", Mode: "edit", Schedule: "daily", Groups: map[string]bool{"read": true}, FolderName: "proj", Machine: "laptop-2"})
 	a, _ := json.Marshal(map[string]any{"agents": []any{map[string]any{"agent_id": "abcd1234", "name": "Release watcher", "scope": "project", "approved": true, "definition": string(def), "updated_at": time.Now().Format(time.RFC3339)}}})

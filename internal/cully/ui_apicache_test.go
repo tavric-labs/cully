@@ -327,6 +327,7 @@ func TestAPIJSONIsConditionalEndToEnd(t *testing.T) {
 }
 
 func TestLibraryIsServedFromTheKeptSnapshot(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, repo := uiTestServer(t, true)
 	saved := uiListProcs
 	uiListProcs = func() []uiProc { return nil }

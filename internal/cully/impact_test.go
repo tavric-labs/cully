@@ -23,6 +23,7 @@ func TestLookupHitDetectionOnlyCountsRetrievalWins(t *testing.T) {
 }
 
 func TestImpactLedgerRoundTripAndSummary(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	recordImpact("s1", impactMemoryHit, "cully_context", 120)
 	recordImpact("s1", impactMemoryEmpty, "cully_search", 10)
@@ -83,6 +84,7 @@ func TestImpactPanelLinesShowWinsNotToolCalls(t *testing.T) {
 }
 
 func TestImpactLedgerTrimsWhenLarge(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	path := impactLedgerFile()
 	line := `{"at":"2026-10-20T00:00:00Z","kind":"memory_hit","tokens":1}` + "\n"
@@ -103,6 +105,7 @@ func TestImpactLedgerTrimsWhenLarge(t *testing.T) {
 func writeFileForTest(path, content string) error { return os.WriteFile(path, []byte(content), 0o600) }
 
 func TestSignalHookRecordsMemoryLookupsInLedger(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "pane-impact")
 	RunSignalHook(strings.NewReader(`{"tool_name":"mcp__cully__cully_context","tool_response":{"content":[{"type":"text","text":"{\"notes\":[{\"summary\":\"prior work\"}]}"}]}}`))
@@ -115,6 +118,7 @@ func TestSignalHookRecordsMemoryLookupsInLedger(t *testing.T) {
 }
 
 func TestSkippedAnalysisIsCreditedWithTheTokensItAvoided(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_ANALYZE_CADENCE", "")
 	for i := 0; i < 3; i++ {
@@ -150,6 +154,7 @@ func TestPanelLeadsWithWinsInsteadOfLastToolCall(t *testing.T) {
 }
 
 func TestImpactSinceCachesUntilTheLedgerChanges(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	since := time.Now().Add(-time.Hour)
 	if im := ImpactSince(since); im.MemoryHits != 0 {

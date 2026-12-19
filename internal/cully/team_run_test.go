@@ -108,6 +108,7 @@ func TestTeamNewRunnerAdmission(t *testing.T) {
 }
 
 func TestTeamMemoryNoneStripsTools(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	t.Setenv("CODEX_HOME", root)

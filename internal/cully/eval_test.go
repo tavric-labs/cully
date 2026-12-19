@@ -248,6 +248,7 @@ func TestEvalImproveSuiteIsStableAcrossRuns(t *testing.T) {
 }
 
 func TestEvalTasksPassesAndCatchesBrokenScorers(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	o := evalOptions{days: 30}
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	if s := evalTasks(o); s.Failed() != 0 {
@@ -289,6 +290,7 @@ func TestEvalTasksPassesAndCatchesBrokenScorers(t *testing.T) {
 }
 
 func TestAppliedChangesAreRecordedAndComparedPerProject(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	recordAppliedChange("project", "abc", "Use a repo map")
 	changes := readAppliedChanges(time.Now().Add(-time.Hour))

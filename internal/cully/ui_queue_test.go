@@ -15,6 +15,7 @@ func uiReadJSON(t *testing.T, r *http.Response, v any) {
 }
 
 func TestQueuedTaskStartsWhenAnAgentFinishes(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	var first []*uiAgent
 	for i := 0; i < 2; i++ {
@@ -45,6 +46,7 @@ func TestQueuedTaskStartsWhenAnAgentFinishes(t *testing.T) {
 }
 
 func TestEnqueueValidatesAndStartsImmediatelyWhenThereIsRoom(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	if _, err := m.enqueue(uiStartRequest{Repo: repo, Prompt: " "}); err == nil {
 		t.Fatal("empty prompt accepted")
@@ -111,6 +113,7 @@ func TestFanOutStartsOptionsAndQueuesTheRest(t *testing.T) {
 }
 
 func TestQueueEndpoints(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, repo := uiTestServer(t, true)
 	for i := 0; i < 2; i++ {
 		if _, err := m.start(uiStartRequest{Repo: repo, Prompt: "go"}); err != nil {

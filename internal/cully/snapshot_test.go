@@ -3,6 +3,7 @@ package cully
 import "testing"
 
 func TestBuildSnapshotKeepsStatuslineMetrics(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	const session = "claude-test-snapshot"
 	want := cullySnapshot{

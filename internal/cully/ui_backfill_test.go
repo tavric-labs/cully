@@ -43,6 +43,7 @@ func uiBackfillWait(t *testing.T, m *uiManager) uiBackfillState {
 }
 
 func TestBackfillDryRunCountsAndWritesNothing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	svc, calls := uiEmbeddedFixture(t)
 	uiBackfillSeed(t, m, repo, 5, "Fix the parser")
@@ -62,6 +63,7 @@ func TestBackfillDryRunCountsAndWritesNothing(t *testing.T) {
 }
 
 func TestBackfillRunIsIdempotentAndASecondRunWritesNothing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	svc, calls := uiEmbeddedFixture(t)
 	uiBackfillSeed(t, m, repo, 4, "Fix the parser")
@@ -142,6 +144,7 @@ func keysOf(m map[string]memory.Entry) []string {
 }
 
 func TestBackfillHonoursThePauseAndFolderOptOut(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	svc, calls := uiEmbeddedFixture(t)
 	uiBackfillSeed(t, m, repo, 3, "Fix the parser")
@@ -170,6 +173,7 @@ func TestBackfillHonoursThePauseAndFolderOptOut(t *testing.T) {
 }
 
 func TestBackfillOnlyUsesStoredAnalysisAndNeverCallsAModel(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	uiBackfillSeed(t, m, repo, 2, "Fix the parser")
 	// A session with no analysis is not touched, and the advisor is never asked.
@@ -206,6 +210,7 @@ func TestBackfillOnlyUsesStoredAnalysisAndNeverCallsAModel(t *testing.T) {
 }
 
 func TestBackfillCanBeStoppedAndFailsCleanlyWhenMemoryIsUnreachable(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	uiBackfillSeed(t, m, repo, 4, "Fix the parser")
 	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
@@ -271,6 +276,7 @@ func TestBackfillCapIsClamped(t *testing.T) {
 }
 
 func TestBackfillAPIPreviewsFirstAndNeedsConfirmation(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	svc, _ := uiEmbeddedFixture(t)
 	uiBackfillSeed(t, m, repo, 2, "Fix the parser")
@@ -518,6 +524,7 @@ func TestCopyMemoryJobCopiesLocalMemoryToTheServerAndReportsProgress(t *testing.
 }
 
 func TestMemoryBackfillCommandIsADryRunUnlessAskedToRun(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	uiBackfillSeed(t, m, repo, 3, "Fix the parser")
 	var out strings.Builder
@@ -566,6 +573,7 @@ func TestBackfillSourceFollowsTheBrowserRules(t *testing.T) {
 // With no cap set, a hosted backfill keeps going until every Claude account is out of budget, then stops with a
 // message that says so and can be run again.
 func TestHostedBackfillRunsUncappedUntilEveryClaudeAccountIsOutOfBudget(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	uiBackfillSeed(t, m, repo, 6, "Fix the parser")
 	m.cfg.Tokens = &uiTokenPool{vals: []string{"test-1", "test-2", "test-3"}}
@@ -611,6 +619,7 @@ func TestHostedBackfillRunsUncappedUntilEveryClaudeAccountIsOutOfBudget(t *testi
 // Running out of budget in the middle of a hosted save looks like an unreachable server; it must not be reported
 // as a failure.
 func TestHostedBackfillReportsBudgetNotFailureWhenASaveFailsOnTheLastToken(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	uiBackfillSeed(t, m, repo, 3, "Fix the parser")
 	m.cfg.Tokens = &uiTokenPool{vals: []string{"test-1"}}

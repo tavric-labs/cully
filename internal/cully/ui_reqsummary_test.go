@@ -33,6 +33,7 @@ func TestToolNudgesAreNotListedAsRequests(t *testing.T) {
 }
 
 func TestRequestsShowSummariesNotThePrompt(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	long := "okay so i have an api key man we can create an agent using some lib and use the openai api key and also one more example using something else"
 	m.cfg.Advisor = func(harness, cwd string, research bool, prompt string) (string, error) {
@@ -63,6 +64,7 @@ func TestRequestsShowSummariesNotThePrompt(t *testing.T) {
 }
 
 func TestRequestFallsBackToATrimmedClauseWhenSummariesFail(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	calls := 0
 	m.cfg.Advisor = func(harness, cwd string, research bool, prompt string) (string, error) {

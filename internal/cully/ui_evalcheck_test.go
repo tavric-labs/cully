@@ -268,6 +268,7 @@ func TestSuggestMakesAWordedCheckExecutable(t *testing.T) {
 }
 
 func TestCommandApprovalEndpointsAndMakeExecutable(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, _ := uiTestServer(t, true)
 	repo := t.TempDir()
 	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module x\n"), 0o644); err != nil {
@@ -381,6 +382,7 @@ func uiWaitRun(t *testing.T, m *uiManager) uiEvalRun {
 }
 
 func TestRunRecordsWhoJudgedAndRunsExecutableChecksFirst(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, id, asked := uiEvalWithCriteria(t, []string{"file exists: .git", "The login works"}, map[string]bool{"claude": true, "codex": true})
 	if _, err := m.runEval(id); err != nil {
 		t.Fatal(err)
@@ -398,6 +400,7 @@ func TestRunRecordsWhoJudgedAndRunsExecutableChecksFirst(t *testing.T) {
 }
 
 func TestFailedExecutableCheckFailsWithoutAskingTheJudge(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, id, asked := uiEvalWithCriteria(t, []string{"file exists: nope.txt", "The login works"}, map[string]bool{"claude": true})
 	if _, err := m.runEval(id); err != nil {
 		t.Fatal(err)
@@ -409,6 +412,7 @@ func TestFailedExecutableCheckFailsWithoutAskingTheJudge(t *testing.T) {
 }
 
 func TestOnlyExecutablePassesWithoutAJudgeAndSameFamilyIsFlagged(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, id, asked := uiEvalWithCriteria(t, []string{"file exists: .git"}, map[string]bool{"claude": true})
 	if _, err := m.runEval(id); err != nil {
 		t.Fatal(err)
@@ -419,6 +423,7 @@ func TestOnlyExecutablePassesWithoutAJudgeAndSameFamilyIsFlagged(t *testing.T) {
 }
 
 func TestSameFamilyJudgeIsRecordedOnTheRun(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, id, _ := uiEvalWithCriteria(t, []string{"The login works"}, map[string]bool{"claude": true})
 	if _, err := m.runEval(id); err != nil {
 		t.Fatal(err)

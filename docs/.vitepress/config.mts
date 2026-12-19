@@ -98,6 +98,7 @@ export default withMermaid(defineConfig({
           { text: 'The Cully terminal (advanced)', link: '/terminal' },
           { text: 'Installer and PATH', link: '/installation' },
           { text: 'Configuration', link: '/configuration' },
+          { text: 'Directory layout', link: '/directory-layout' },
           { text: 'Mem0 recall', link: '/mem0' },
           { text: 'Architecture', link: '/architecture' },
           { text: 'Development', link: '/development' },

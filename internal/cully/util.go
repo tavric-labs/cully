@@ -86,18 +86,43 @@ func ConfigDir() string {
 	return filepath.Join(home, ".claude")
 }
 
-// cullyDir is where all cully state, logs, and job artifacts live, keeping
-// ~/.claude itself uncluttered. A separate service can set CULLY_STATE_DIR
-// while using the original host agent configuration.
+// cullyDir is where all cully state, logs, and job artifacts live: ~/.cully,
+// keeping the agents' own directories uncluttered. A separate service can set
+// CULLY_STATE_DIR while using the original host agent configuration. State
+// written by earlier versions under <claude config>/cully-logs moves here once.
 func cullyDir() string {
 	if d := os.Getenv("CULLY_STATE_DIR"); d != "" {
 		_ = os.MkdirAll(d, 0o700)
 		return d
 	}
-	d := filepath.Join(ConfigDir(), "cully-logs")
+	d := cullyUserDir()
+	if d == "" {
+		d = filepath.Join(ConfigDir(), "cully-logs")
+	} else {
+		migrateLegacyStateDir(filepath.Join(ConfigDir(), "cully-logs"), d)
+	}
 	_ = os.MkdirAll(d, 0o700)
 	_ = os.Chmod(d, 0o700) // session reports, snapshots and logs are private to the user
 	return d
+}
+
+// migrateLegacyStateDir moves each entry of the old state directory into dst
+// unless dst already has it, then removes the old directory if it is empty.
+// Entries that cannot be moved stay where they are.
+func migrateLegacyStateDir(old, dst string) {
+	entries, err := os.ReadDir(old)
+	if err != nil || filepath.Clean(old) == filepath.Clean(dst) {
+		return
+	}
+	_ = os.MkdirAll(dst, 0o700)
+	for _, e := range entries {
+		to := filepath.Join(dst, e.Name())
+		if _, err := os.Lstat(to); err == nil {
+			continue
+		}
+		_ = os.Rename(filepath.Join(old, e.Name()), to)
+	}
+	_ = os.Remove(old)
 }
 
 // uiWorktreesDir is where task worktrees live. It is returned symlink-resolved

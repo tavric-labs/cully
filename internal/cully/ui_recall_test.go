@@ -7,6 +7,7 @@ import (
 )
 
 func TestLocalRecallFindsNamedSessionsByKeyword(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	dir := filepath.Join(ConfigDir(), "projects", "enc")
 	for _, id := range []string{uiTestSessA, uiTestSessB, uiTestSessC} {

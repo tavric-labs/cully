@@ -11,6 +11,7 @@ import (
 )
 
 func TestCodexSignalHookStoresCountersWithoutPayloads(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "pane-a")
 	RunSignalHook(strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"go test ./... secret-value"},"tool_response":{"exit_code":1,"output":"private-output"}}`))
@@ -39,6 +40,7 @@ func TestCodexSignalHookStoresCountersWithoutPayloads(t *testing.T) {
 }
 
 func TestCodexSignalHookOnlyRunsInsidePane(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "")
 	RunSignalHook(strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"rg secret"}}`))
@@ -48,6 +50,7 @@ func TestCodexSignalHookOnlyRunsInsidePane(t *testing.T) {
 }
 
 func TestCodexSignalHookBindsOnlyOneLivePaneForCwd(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "")
 	t.Setenv("MODEL_HINT_GUARD", "")
@@ -137,6 +140,7 @@ func TestCodexSignalClassifiesShellToolsWithoutGuessingNestedCalls(t *testing.T)
 }
 
 func TestCodexFormattingDoesNotClearPendingVerification(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "pane-a")
 	for _, event := range []string{

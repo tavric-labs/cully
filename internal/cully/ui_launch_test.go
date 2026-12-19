@@ -220,6 +220,7 @@ func TestEnsureUIIsSharedAcrossFolders(t *testing.T) {
 }
 
 func TestEnsureUIWorksFromAnyFolder(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	var f uiFakeSpawn
 	f.install(t)
@@ -237,6 +238,7 @@ func TestEnsureUIWorksFromAnyFolder(t *testing.T) {
 }
 
 func TestAnnounceUIFailureNeverBlocksTheAgent(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	uiChdir(t, t.TempDir())
 	old := uiSpawn

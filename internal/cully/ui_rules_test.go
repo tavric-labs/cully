@@ -36,6 +36,7 @@ func uiRulesFixture(t *testing.T) (*uiManager, string) {
 }
 
 func TestRulesAreDraftedFromSessionsShownAsADiffAndOnlyWrittenAfterApproval(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _ := uiRulesFixture(t)
 	v := m.rulesView()
 	if v.Exists || v.Proposal != nil || v.Named != 5 {
@@ -124,6 +125,7 @@ func TestRulesDraftsWithSecretsOrABadHeaderAreRefusedAndDismissedOnesStayDismiss
 }
 
 func TestRulesAreCheckedOnceADayAndNeedNewSessions(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _ := uiRulesFixture(t)
 	asked := 0
 	inner := m.cfg.Advisor
@@ -144,6 +146,7 @@ func TestRulesAreCheckedOnceADayAndNeedNewSessions(t *testing.T) {
 }
 
 func TestRulesEndpoints(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, _, _ := uiTestServer(t, true)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	if r := uiDo(t, "GET", srv.URL+"/api/rules", nil, nil); r.StatusCode != 401 {
@@ -163,6 +166,7 @@ func TestRulesEndpoints(t *testing.T) {
 }
 
 func TestRulesNeedNamedSessions(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, _ := uiIndexManager(t)
 	if _, err := m.rulesPropose(); err == nil {
 		t.Fatal("proposed with nothing named")

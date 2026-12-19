@@ -573,6 +573,7 @@ func seedSession(m *uiManager, id, agent, cwd, task string, ago time.Duration, s
 }
 
 func TestWorkerEndToEndAcrossThreeHarnesses(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	lowEvidence(t)
 	harness := []string{"claude", "codex", "cursor"}
@@ -694,6 +695,7 @@ func setupGateStore(t *testing.T) {
 // ---- the API
 
 func TestAgentHealthEndpointShape(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, _ := uiTestServer(t, true)
 	if r := uiDo(t, "GET", srv.URL+"/api/agents/health", nil, nil); r.StatusCode != 401 {
 		t.Fatalf("no token: %d", r.StatusCode)

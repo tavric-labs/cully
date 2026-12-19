@@ -29,6 +29,7 @@ func TestOnlyGeneralTopicsMayGoToTheWeb(t *testing.T) {
 }
 
 func TestHourlyScoutPicksATopicFromTheSessionsAndRunsItOncePerHour(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	dir := filepath.Join(ConfigDir(), "projects", "enc")
 	for _, id := range []string{uiTestSessA, uiTestSessB, uiTestSessC} {
@@ -119,6 +120,7 @@ func TestSimilarSearchesCountAsRepeatsButDifferentOnesDoNot(t *testing.T) {
 }
 
 func TestDigestMergesScoutsIntoFewSuggestionsOncePerTwelveHours(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	for _, q := range []string{"sqlite wal busy timeout", "go context cancel workers", "http retry backoff jitter"} {
 		m.recordResearch(uiResearchRec{Kind: "scout", Source: "Advisor, every hour: x", Repo: repo, Query: q, Text: "found " + q})

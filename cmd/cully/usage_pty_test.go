@@ -44,7 +44,20 @@ func TestMain(m *testing.M) {
 			os.Exit(0)
 		}
 	}
-	os.Exit(m.Run())
+	// Keep every fixture away from the developer's real home: Cully state and
+	// configuration under ~/.cully must never be touched by a test run.
+	home, err := os.MkdirTemp("", "cully-test-home-")
+	if err == nil {
+		if real, e := filepath.EvalSymlinks(home); e == nil {
+			home = real
+		}
+		os.Setenv("HOME", home)
+	}
+	code := m.Run()
+	if err == nil {
+		os.RemoveAll(home)
+	}
+	os.Exit(code)
 }
 
 func fakeUsageAgent(agent string, args []string) {

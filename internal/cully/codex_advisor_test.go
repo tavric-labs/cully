@@ -44,6 +44,7 @@ func TestAdvisorSignalsPreserveHostAndEvidenceLimits(t *testing.T) {
 }
 
 func TestCodexCombinedAdviceKeepsWarningsAndDeepFindings(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	session := "combined"
 	if err := writeReportLines(session, "/project", []string{"ADV|🔌 Audit a relevant integration."}, "codex"); err != nil {

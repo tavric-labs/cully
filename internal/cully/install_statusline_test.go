@@ -7,6 +7,7 @@ import (
 )
 
 func TestInstallClaudeRemovesOnlyTheRemovedCullyStatusLine(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	path := filepath.Join(ConfigDir(), "settings.json")
 	write := func(body string) {

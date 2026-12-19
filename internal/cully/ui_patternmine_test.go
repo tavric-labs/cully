@@ -30,6 +30,7 @@ func TestParsePatternsKeepsOnlyWhatTheSessionsBearOut(t *testing.T) {
 }
 
 func TestAnswerFeedbackReachesTheAgentsNotesAndCounts(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	id, err := m.identityCreate(uiIdentityInput{Name: "Deploy Check", Role: "Deploys and verifies", Scope: "global", Mode: "plan"})
 	if err != nil {

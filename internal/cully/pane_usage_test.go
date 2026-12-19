@@ -70,6 +70,7 @@ func TestClaudeUsageCallbackReachesPanel(t *testing.T) {
 }
 
 func TestUsageIsBoundToLivePrimaryPane(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	s := usageTestPane(t, "claude")
 	acceptUsageSession("claude", "primary")
 	for _, test := range []struct {
@@ -133,6 +134,7 @@ func TestUsageSessionStartClearsPreviousNativeSession(t *testing.T) {
 }
 
 func TestCursorCompactionUsageIsHistoricalAndDoesNotCountAsTool(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	s := usageTestPane(t, "cursor")
 	RunPaneSignalHook("cursor", strings.NewReader(`{"hook_event_name":"preCompact","conversation_id":"cursor-primary","model_id":"model-current","context_usage_percent":85,"context_tokens":108800,"context_window_size":128000}`))
 	s.readFooter()
@@ -156,6 +158,7 @@ func TestCursorCompactionUsageIsHistoricalAndDoesNotCountAsTool(t *testing.T) {
 }
 
 func TestUsageLaunchPreservesUserChoices(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(root, ".claude"))
 	t.Setenv("CODEX_HOME", filepath.Join(root, ".codex"))
@@ -207,6 +210,7 @@ func TestUsageLaunchPreservesUserChoices(t *testing.T) {
 }
 
 func TestUsageLaunchDropsRemovedCullyStatusLine(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(root, ".claude"))
 	if err := os.MkdirAll(ConfigDir(), 0o700); err != nil {

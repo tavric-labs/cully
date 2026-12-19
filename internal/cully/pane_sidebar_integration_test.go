@@ -14,6 +14,7 @@ import (
 // Sessions in one window each keep their own process and input; the sidebar
 // creates, switches and renames them with the pointer.
 func TestPaneSidebarNewSwitchRename(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("TERM_PROGRAM", "Apple_Terminal")
 	t.Setenv("CULLY_ANALYZE_DISABLE", "1")
 	t.Setenv("CULLY_SHORTCUTS", "0")

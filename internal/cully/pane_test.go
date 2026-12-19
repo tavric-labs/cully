@@ -97,6 +97,7 @@ func TestCodexPaneStopsOnTerminalHangup(t *testing.T) {
 }
 
 func TestCodexPaneLaunchesChildInPTY(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CULLY_ANALYZE_DISABLE", "1")
 	dir := t.TempDir()
 	command := filepath.Join(dir, "codex")
@@ -107,11 +108,11 @@ func TestCodexPaneLaunchesChildInPTY(t *testing.T) {
 set -- $(stty size)
 initial_rows=$1
 printf '\033[2J\033[1;1Hcodex child\033[%s;1HGPT-6.1-Sol medium · Context 73%% left · 120 in · 24 out' "$(( $1 - 1 ))"
-printf 'O.\n' >> "$CLAUDE_CONFIG_DIR/cully-logs/$CULLY_PANE_SESSION.codex-events"
+printf 'O.\n' >> "$HOME/.cully/$CULLY_PANE_SESSION.codex-events"
 sleep 0.3
-printf 'O.\n' >> "$CLAUDE_CONFIG_DIR/cully-logs/$CULLY_PANE_SESSION.codex-events"
+printf 'O.\n' >> "$HOME/.cully/$CULLY_PANE_SESSION.codex-events"
 sleep 0.3
-printf 'O!\nO!\nO!\nE.\n' >> "$CLAUDE_CONFIG_DIR/cully-logs/$CULLY_PANE_SESSION.codex-events"
+printf 'O!\nO!\nO!\nE.\n' >> "$HOME/.cully/$CULLY_PANE_SESSION.codex-events"
 sleep 0.3
 set -- $(stty size)
 if [ "$1" -lt 33 ]; then exit 2; fi
@@ -369,6 +370,7 @@ done
 }
 
 func TestCodexPaneAdvisorControlsDoNotReachChild(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CULLY_ANALYZE_DISABLE", "1")
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
@@ -434,6 +436,7 @@ dd bs=1 count=2 of="$CULLY_TEST_INPUT_FILE" 2>/dev/null
 }
 
 func TestCodexPaneEnterAddsRequestToPromptAndPreservesDraft(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	t.Setenv("CULLY_ANALYZE_DISABLE", "1")
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
@@ -446,7 +449,7 @@ func TestCodexPaneEnterAddsRequestToPromptAndPreservesDraft(t *testing.T) {
 	script := `#!/bin/sh
 stty raw -echo
 initial_size=$(stty size)
-printf 'E.\n' >> "$CLAUDE_CONFIG_DIR/cully-logs/$CULLY_PANE_SESSION.codex-events"
+printf 'E.\n' >> "$HOME/.cully/$CULLY_PANE_SESSION.codex-events"
 printf 'handoff ready\n'
 dd bs=1 count="$CULLY_TEST_BYTES" of="$CULLY_TEST_RECEIVED" 2>/dev/null
 if [ "$(stty size)" != "$initial_size" ]; then exit 2; fi
@@ -504,6 +507,7 @@ if [ "$(stty size)" != "$initial_size" ]; then exit 2; fi
 }
 
 func TestCodexPaneExitsWhenDescendantHoldsPTY(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	dir := t.TempDir()
 	command := filepath.Join(dir, "codex")
 	// The background process retains stdout after the main process exits.

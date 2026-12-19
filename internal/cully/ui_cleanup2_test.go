@@ -62,6 +62,7 @@ func TestOldTaskRecordsLoadAndContinueAsBefore(t *testing.T) {
 }
 
 func TestRestartLeavesRunningTasksInterruptedAndResumable(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "tidy the notes folder, it is a mess", Context: true})
 	if err != nil {
@@ -117,6 +118,7 @@ func TestRestartLeavesRunningTasksInterruptedAndResumable(t *testing.T) {
 }
 
 func TestShuttingDownMarksRunningTasksAsInterruptedByARestart(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "write a long essay about notes"})
 	if err != nil {
@@ -136,6 +138,7 @@ func TestShuttingDownMarksRunningTasksAsInterruptedByARestart(t *testing.T) {
 }
 
 func TestClosedTasksAreNotListedAsInterrupted(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	now := time.Now().UTC()
 	uiDB().put("task", "a", uiTaskRecord{ID: "a", Title: "A", State: uiWorking, Updated: now, Created: now})
@@ -187,6 +190,7 @@ func TestQueueSurvivesARestartInOrder(t *testing.T) {
 }
 
 func TestRestoredInfoAndInterruptedAreServed(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, _ := uiTestServer(t, false)
 	now := time.Now().UTC()
 	uiDB().put("task", "z", uiTaskRecord{ID: "z", Title: "Z", State: uiWorking, Updated: now, Created: now})
@@ -344,6 +348,7 @@ func TestMessageValidationIs400AndStateConflictIs409(t *testing.T) {
 // ---- daily buckets in the user's own time zone ----
 
 func TestUsageAndImpactDaysFollowTheBrowserZone(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	la, err := time.LoadLocation("America/Los_Angeles")
 	if err != nil {
 		t.Fatal(err)

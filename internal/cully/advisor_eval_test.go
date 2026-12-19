@@ -58,6 +58,7 @@ func replayTranscript(t *testing.T) string {
 }
 
 func TestEvalSessionMissesLateWasteAndAdvisesOnceItShows(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	path := replayTranscript(t)
 	points := evalSession(path, t.TempDir(), t.TempDir())

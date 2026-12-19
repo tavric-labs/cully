@@ -60,6 +60,7 @@ func uiTestIndexed(id, cwd string) uiIndexed {
 const uiTestCaptureSess = "33333333-3333-4333-8333-333333333333"
 
 func TestCaptureIsIdempotentAndAnUnchangedSourceWritesNothing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	svc, calls := uiEmbeddedFixture(t)
 	s := uiTestIndexed(uiTestCaptureSess, repo)
@@ -96,6 +97,7 @@ func TestCaptureIsIdempotentAndAnUnchangedSourceWritesNothing(t *testing.T) {
 }
 
 func TestPausedOrOptedOutFoldersWriteNothingFromAnyWriter(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	svc, calls := uiEmbeddedFixture(t)
 	uiDB().put("agent", "ag1", uiIdentity{ID: "ag1", Name: "Reviewer", Role: "Reviews diffs.", Scope: "project", Folder: repo, Approved: true, Created: time.Now()})
@@ -142,6 +144,7 @@ func TestPausedOrOptedOutFoldersWriteNothingFromAnyWriter(t *testing.T) {
 }
 
 func TestCaptureIsOnByDefault(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	uiIndexManager(t)
 	if s := uiCaptureSettingsGet(); s.Mode != "on" || len(s.OptOut) != 0 || !uiCaptureAllowed("/any/folder") {
 		t.Fatalf("default = %+v", s)
@@ -188,6 +191,7 @@ func TestCaptureNeverOverwritesALockedRecord(t *testing.T) {
 }
 
 func TestAFailedCaptureNeverFailsTheWorker(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	uiCaptureCullyCalls(t, true)
 	uiCullyToolCall = func(_, _, _ string) error { return errors.New("tool cully_capture not found") }
@@ -220,6 +224,7 @@ func TestAFailedCaptureNeverFailsTheWorker(t *testing.T) {
 }
 
 func TestAServerOlderThanTheSchemaKeepsTheEarlierNoteAndIsNotAskedAgainForAnHour(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	calls := uiCaptureCullyCalls(t, true)
 	uiCullyToolCall = func(_, tool, args string) error {
@@ -253,6 +258,7 @@ func TestAServerOlderThanTheSchemaKeepsTheEarlierNoteAndIsNotAskedAgainForAnHour
 }
 
 func TestAgentCaptureFollowsCreateUpdateAndArchive(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	svc, calls := uiEmbeddedFixture(t)
 	id := uiIdentity{ID: "ag1", Name: "Reviewer", Role: "Reviews diffs.", Instructions: "SECRETINSTRUCTION do the thing", Scope: "project", Folder: repo, Approved: true, Created: time.Now()}
@@ -320,6 +326,7 @@ func TestCaptureSettingEndpoint(t *testing.T) {
 }
 
 func TestAgentCaptureIsBoundedPerPass(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	svc, _ := uiEmbeddedFixture(t)
 	total := uiCaptureLocalBatch + 5

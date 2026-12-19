@@ -108,6 +108,7 @@ func TestApprovingAJobProposalWritesJobsJSONPrivatelyAndKeepsOtherJobs(t *testin
 }
 
 func TestJobProposalsCanBeDismissedAndShowInTheSuggestionInbox(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	uiDB().put("jobsuggest", "j2", uiJobSuggestion{Evidence: uiEv(), ID: "j2", Name: "fetch-all", Command: []string{"git", "-C", repo, "fetch", "--all"}, After: "01:00", Folder: repo, Why: "You fetch every morning", State: "new"})
 	in := m.suggestions()

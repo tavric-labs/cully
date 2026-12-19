@@ -12,6 +12,7 @@ import (
 )
 
 func TestCodexResumeRestoresThreadMetrics(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "")
 	t.Setenv("MODEL_HINT_GUARD", "")
@@ -91,6 +92,7 @@ func TestCodexExplicitResumeID(t *testing.T) {
 }
 
 func TestCodexStartupHealthProbeCountsCullyWithoutForegroundActivity(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("MODEL_HINT_GUARD", "")
 	t.Setenv("CULLY_PANE_SESSION", "probe")
@@ -118,6 +120,7 @@ func TestCodexStartupHealthProbeCountsCullyWithoutForegroundActivity(t *testing.
 }
 
 func TestCodexHealthProbeCannotTrustWorkerClaims(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	root := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", root)
 	t.Setenv("CODEX_HOME", root)
@@ -139,6 +142,7 @@ printf 'SOURCE|MEMORY|checked\nhealthy authenticated\n'
 }
 
 func TestCodexDurableTotalsSurviveConcurrentHooksAndWindow(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "durable")
 	t.Setenv("MODEL_HINT_GUARD", "")
@@ -177,6 +181,7 @@ func TestCodexDurableTotalsSurviveConcurrentHooksAndWindow(t *testing.T) {
 }
 
 func TestCodexSessionStateRejectsMalformedBinding(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	registerPane("bad", t.TempDir(), "codex")
 	for _, value := range []string{"../../other", strings.Repeat("z", 32), ""} {
@@ -188,6 +193,7 @@ func TestCodexSessionStateRejectsMalformedBinding(t *testing.T) {
 }
 
 func TestCodexSessionStateMigratesActiveLegacyPane(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_PANE_SESSION", "legacy")
 	t.Setenv("MODEL_HINT_GUARD", "")

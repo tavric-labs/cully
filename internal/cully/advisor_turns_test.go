@@ -8,6 +8,7 @@ import (
 )
 
 func TestAdvisorWindowsCountPromptsDeduplicateStopsAndCarryProvenance(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CULLY_ANALYZE_CADENCE", "")
 	for _, agent := range []string{"claude", "codex", "cursor"} {
@@ -34,6 +35,7 @@ func TestAdvisorWindowsCountPromptsDeduplicateStopsAndCarryProvenance(t *testing
 }
 
 func TestAdvisorWindowCountersDoNotPersistHookText(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	in := continuityHookInput{SessionID: "native", TurnID: "opaque-turn", Text: "private prompt must not be saved", LastAssistantMessage: "private response must not be saved"}
 	noteAdvisorPrompt("codex", in)

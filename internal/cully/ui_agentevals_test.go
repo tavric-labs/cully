@@ -83,6 +83,7 @@ func TestAgentEvalsAreDraftedApprovedRunAndJudged(t *testing.T) {
 }
 
 func TestFeedListsWhatHappenedNewestFirstAndFilters(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	m.recordResearch(uiResearchRec{Kind: "scout", Source: "Advisor, every hour: x", Repo: repo, Query: "sqlite wal busy timeout", Text: "found"})
 	m.recordResearch(uiResearchRec{Kind: "digest", Source: "Digest", Repo: repo, Text: "- **Tune SQLite**: set it."})

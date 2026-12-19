@@ -405,6 +405,7 @@ func TestEvalPruneSuggestionsAreUniqueAndOnlySuggest(t *testing.T) {
 }
 
 func TestEvalRetireNeedsAClickAndRestoreUndoesIt(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	id := uiTestSessA
 	uiDB().put("eval", id, uiEvalCase{Schema: uiEvalSchema, ID: id, Created: time.Now().UTC(), Folder: "repo", Cwd: repo, Task: "Fix the login bug.", Criteria: []string{"login works"}})
@@ -446,6 +447,7 @@ func TestEvalRetireNeedsAClickAndRestoreUndoesIt(t *testing.T) {
 }
 
 func TestEvalQualityEndpointsShape(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	srv, m, _ := uiTestServer(t, true)
 	_ = m
 	if r := uiDo(t, "GET", srv.URL+"/api/evals/quality", nil, nil); r.StatusCode != 401 {

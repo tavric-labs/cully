@@ -46,6 +46,7 @@ func uiWriteCodexRollout(t *testing.T, id, cwd string) string {
 }
 
 func TestCodexSessionsAreCountedLikeClaudeOnes(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	p := uiWriteCodexRollout(t, uiTestSessA, repo)
@@ -74,6 +75,7 @@ func TestCodexSessionsAreCountedLikeClaudeOnes(t *testing.T) {
 }
 
 func TestLibraryCoversEveryHarnessAndNamesThem(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	uiWriteRichTranscript(t, filepath.Join(ConfigDir(), "projects", "enc"), uiTestSessB, repo)
@@ -98,6 +100,7 @@ func TestLibraryCoversEveryHarnessAndNamesThem(t *testing.T) {
 }
 
 func TestAnEarlierSessionCanBeContinuedInANewTaskWithItsHandoff(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, out := uiIndexManager(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	uiWriteCodexRollout(t, uiTestSessA, repo)
@@ -167,6 +170,7 @@ func uiWriteCursorChat(t *testing.T, id, cwd string) string {
 }
 
 func TestCursorChatsAreCountedAndTheirFolderIsFoundFromTheProjectName(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	t.Setenv("CURSOR_HOME", t.TempDir())
 	p := uiWriteCursorChat(t, uiTestSessC, repo)

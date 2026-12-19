@@ -231,7 +231,7 @@ esac
 			if err != nil || !strings.Contains(status, "cully advisor daemon running") || !strings.Contains(output, "Setup complete.") {
 				t.Fatalf("setup did not start advisor: %v: %s\n%s", err, status, output)
 			}
-			pidPath := filepath.Join(root, ".claude", "cully-logs", ".cully-daemon.pid")
+			pidPath := filepath.Join(root, ".cully", ".cully-daemon.pid")
 			pid, err := os.ReadFile(pidPath)
 			if err != nil {
 				t.Fatal(err)
