@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -245,11 +246,41 @@ func (a *uiAgent) snapshotTree() (string, error) {
 	defer os.RemoveAll(dir)
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dir, "index")}
 	_, _ = a.gitRun(env, "", "read-tree", "HEAD") // an unborn HEAD just means an empty start
-	if _, err := a.gitRun(env, "", "add", "-A"); err != nil {
+	addArgs := []string{"add", "-A", "--", "."}
+	for _, g := range uiSecretGlobs {
+		addArgs = append(addArgs, ":(exclude,glob)**/"+g)
+	}
+	if _, err := a.gitRun(env, "", addArgs...); err != nil {
 		return "", err
 	}
 	out, err := a.gitRun(env, "", "write-tree")
 	return strings.TrimSpace(out), err
+}
+
+// uiSecretGlobs name files that checkpoints never snapshot, restore or delete.
+var uiSecretGlobs = []string{".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*token*", ".netrc", ".npmrc", ".pypirc", "credentials.json"}
+
+func uiSecretPath(p string) bool {
+	base := strings.ToLower(filepath.Base(p))
+	for _, g := range uiSecretGlobs {
+		if ok, _ := filepath.Match(g, base); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// uiInsideWorktree reports whether full, with its parent folders' symlinks resolved, stays in root.
+func uiInsideWorktree(root, full string) bool {
+	r, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return false
+	}
+	d, err := filepath.EvalSymlinks(filepath.Dir(full))
+	if err != nil {
+		return errors.Is(err, fs.ErrNotExist) // a missing parent is created by git inside the tree
+	}
+	return d == r || strings.HasPrefix(d, r+string(filepath.Separator))
 }
 
 func uiParseNameStatus(out string) []string {
@@ -447,6 +478,9 @@ func (a *uiAgent) revertTo(n int) (uiRevertResult, int, error) {
 		path := parts[i+1]
 		clean := filepath.Clean(path)
 		if clean == "." || filepath.IsAbs(clean) || strings.HasPrefix(clean, ".."+string(filepath.Separator)) || clean == ".." {
+			continue
+		}
+		if uiSecretPath(clean) || !uiInsideWorktree(a.worktree, filepath.Join(a.worktree, clean)) {
 			continue
 		}
 		if strings.HasPrefix(parts[i], "D") { // present now, absent at the checkpoint
