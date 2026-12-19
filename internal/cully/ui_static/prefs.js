@@ -278,10 +278,13 @@
           onclick: (e) => {
             if (capturing) return;
             capturing = true; msg = ''; draw(); const b = el.querySelector('.pf-keybtn'); b.focus();
+            // moving focus or clicking elsewhere cancels the capture, so the next key you type is not swallowed and rebound by accident
+            const stop = () => { document.removeEventListener('keydown', onKey, true); document.removeEventListener('focusin', away, true); document.removeEventListener('mousedown', away, true); };
+            const away = (ev) => { if (capturing && !(ev.target.closest && ev.target.closest('.pf-keybtn.capturing'))) { capturing = false; stop(); draw(); } };
             const onKey = (ev) => {
               if (ev.key === 'Shift' || ev.key === 'Control' || ev.key === 'Alt' || ev.key === 'Meta' || ev.key === 'Tab') return;
               ev.preventDefault(); ev.stopImmediatePropagation();
-              capturing = false; document.removeEventListener('keydown', onKey, true);
+              capturing = false; stop();
               if (ev.key !== 'Escape') {
                 const k = ev.key.length === 1 && /[A-Za-z]/.test(ev.key) ? ev.key.toLowerCase() : ev.key;
                 const r = setKey(sc.id, k);
@@ -290,6 +293,8 @@
               draw(); const nb = el.querySelector('.pf-keybtn'); if (nb) nb.focus();
             };
             document.addEventListener('keydown', onKey, true);
+            document.addEventListener('focusin', away, true);
+            document.addEventListener('mousedown', away, true);
             void e;
           } },
         capturing ? 'Press a key' : (sc.kind === 'chord' ? 'g then ' + keyOf(sc.id) : keyOf(sc.id)));
@@ -323,6 +328,8 @@
       const nav = pageBox.querySelector('.pf-nav a[href$="/' + sec.dataset.sec + '"]'); if (nav) nav.classList.toggle('dim', sec.hidden);
     }
     const none = pageBox.querySelector('.pf-none'); if (none) none.hidden = n > 0 || !(words.length || ui.changed);
+    const nm = pageBox.querySelector('.pf-none-msg');
+    if (nm) nm.textContent = !words.length ? 'Nothing has been changed from its default yet. Untick Changed only to see every setting.' : ui.changed ? 'No changed setting matches. Untick Changed only, or try a shorter word.' : 'No setting matches. Try a shorter word, or clear the search.';
     const st = pageBox.querySelector('.pf-count'); if (st) st.textContent = words.length || ui.changed ? (n ? n + (n === 1 ? ' setting matches' : ' settings match') : 'No settings match') : '';
   }
 
@@ -461,7 +468,7 @@
       h('div', { class: 'pf-wrap' }, nav, h('div', { class: 'pf-main' },
         h('div', { class: 'pf-bar' }, h('label', { class: 'visually-hidden', for: 'pf-search' }, 'Search settings'), search, h('label', { class: 'pf-chk', for: 'pf-changed' }, changedCb, ' Changed only'), h('span', { class: 'visually-hidden pf-count', role: 'status', 'aria-live': 'polite' })),
         ...secs,
-        h('div', { class: 'pf-none', hidden: true }, window.CullyArt ? window.CullyArt.svg('search') : null, h('p', {}, 'No setting matches. Try a shorter word, or clear the search.')))));
+        h('div', { class: 'pf-none', hidden: true }, window.CullyArt ? window.CullyArt.svg('search') : null, h('p', { class: 'pf-none-msg' }, 'No setting matches. Try a shorter word, or clear the search.')))));
     loadDynamic().then(() => { if (pageBox === box) for (const r of rows) if (r.el.redraw) r.el.redraw(); });
     applyFilter();
     const target = (location.hash.split('/')[2] || '');

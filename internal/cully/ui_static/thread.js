@@ -141,8 +141,10 @@
   function codeTools(cb) {
     const head = cb.querySelector('.cb-head'); const pre = cb.querySelector('pre');
     if (!head || !pre || cb.closest('.diagram')) return;
-    const wrap = h('button', { type: 'button', class: 'cb-tool', 'aria-pressed': 'false', title: 'Wrap long lines', onclick: () => { const on = pre.classList.toggle('cb-wrapped'); wrap.setAttribute('aria-pressed', on ? 'true' : 'false'); wrap.textContent = on ? 'Unwrap' : 'Wrap'; } }, 'Wrap');
-    const fold = h('button', { type: 'button', class: 'cb-tool', 'aria-expanded': 'true', title: 'Collapse this code block', onclick: () => { const off = cb.classList.toggle('cb-folded'); fold.setAttribute('aria-expanded', off ? 'false' : 'true'); fold.textContent = off ? 'Expand' : 'Collapse'; } }, 'Collapse');
+    // The label says what the next click does, so it is the only state signal (aria-pressed on top of a changing label is read twice).
+    const lines = (pre.textContent || '').replace(/\n$/, '').split('\n').length;
+    const wrap = h('button', { type: 'button', class: 'cb-tool', title: 'Wrap long lines', onclick: () => { const on = pre.classList.toggle('cb-wrapped'); wrap.textContent = on ? 'Unwrap' : 'Wrap'; wrap.title = on ? 'Stop wrapping long lines' : 'Wrap long lines'; } }, 'Wrap');
+    const fold = h('button', { type: 'button', class: 'cb-tool', title: 'Collapse this code block', onclick: () => { const off = cb.classList.toggle('cb-folded'); fold.textContent = off ? 'Expand (' + plural(lines, 'line') + ')' : 'Collapse'; fold.title = off ? 'Show this code block again' : 'Collapse this code block'; wrap.disabled = off; } }, 'Collapse');
     const copy = head.querySelector('.cb-copy');
     head.insertBefore(h('span', { class: 'cb-tools' }, wrap, fold), copy);
     if (copy) { copy.setAttribute('aria-live', 'polite'); copy.title = 'Copy this code'; }
@@ -182,7 +184,7 @@
     }
     f.classList.toggle('tf-active', T.filter !== 'all'); f.classList.toggle('tf-hide', T.filter !== 'all' && T.hide);
     if (T.chips) for (const [k, b] of T.chips) { b.setAttribute('aria-pressed', T.filter === k ? 'true' : 'false'); b.lastChild.textContent = counts[k]; }
-    if (T.hideBtn) { T.hideBtn.hidden = T.filter === 'all'; T.hideBtn.setAttribute('aria-pressed', T.hide ? 'true' : 'false'); T.hideBtn.textContent = T.hide ? 'Show dimmed' : 'Hide others'; }
+    if (T.hideBtn) { T.hideBtn.hidden = T.filter === 'all'; T.hideBtn.textContent = T.hide ? 'Show dimmed' : 'Hide others'; }
     T.counts = counts;
     if (T.fBtn) {
       const bd = T.fBtn.querySelector('.tb-badge'); const on = T.filter !== 'all';
@@ -203,7 +205,7 @@
     T.live = h('span', { class: 'sr', role: 'status', 'aria-live': 'polite' });
     T.turnsBtn = h('button', { type: 'button', class: 'btn small ghost tk-turns', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'List every turn and jump to it', onclick: () => togglePop() }, h('span', {}, 'Turns'), icon('down'));
     T.chips = FILTERS.map(([k, label]) => [k, h('button', { type: 'button', class: 'tchip', 'aria-pressed': k === 'all' ? 'true' : 'false', title: k === 'all' ? 'Show every tool group at full strength' : 'Dim tool groups that are not ' + label.toLowerCase(), onclick: () => { T.filter = k; if (k === 'all') T.hide = false; applyFilter(); say(k === 'all' ? 'Showing all tool groups' : (T.counts[k] || 0) + ' ' + label.toLowerCase() + ' groups'); } }, label, h('i', {}, '0'))]);
-    T.hideBtn = h('button', { type: 'button', class: 'tchip plain', hidden: true, 'aria-pressed': 'false', onclick: () => { T.hide = !T.hide; applyFilter(); } }, 'Hide others');
+    T.hideBtn = h('button', { type: 'button', class: 'tchip plain', hidden: true, onclick: () => { T.hide = !T.hide; applyFilter(); } }, 'Hide others');
     const findBtn = h('button', { type: 'button', class: 'btn small ghost', title: 'Find in this conversation (Ctrl+F or Cmd+F)', onclick: () => openFind() }, icon('search'), h('span', { class: 'tb-lab' }, 'Find'));
     const item = (label, hint, fn, ic) => h('button', { type: 'button', class: 'tm-item', role: 'menuitem', title: hint, onclick: () => { closePanels(true); fn(); } }, ic ? icon(ic) : h('span', { class: 'tm-gap' }), label);
     T.fBtn = h('button', { type: 'button', class: 'btn small ghost tb-filter', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'Filter tool groups: edits, commands, reads, failed', onclick: () => togglePanel('f') }, icon('sliders'), h('span', { class: 'tb-lab' }, 'Filter'), h('b', { class: 'tb-badge', hidden: true }), icon('down'));
@@ -380,7 +382,7 @@
     for (let p = mk.parentElement; p && p !== T.feed; p = p.parentElement) {
       if (p.tagName === 'DETAILS' && !p.open) p.open = true;
       if (p.classList.contains('clamped')) { const b = p.querySelector('.showall'); if (b) b.click(); else p.classList.remove('clamped'); }
-      if (p.classList.contains('cb-folded')) p.classList.remove('cb-folded');
+      if (p.classList.contains('cb-folded')) { const fb = p.querySelector('.cb-tools .cb-tool:last-child'); if (fb) fb.click(); else p.classList.remove('cb-folded'); }
     }
     if (mk.closest('.tf-off') && T.hide) { T.hide = false; applyFilter(); }
   }

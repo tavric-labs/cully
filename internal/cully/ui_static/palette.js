@@ -131,7 +131,7 @@
     try { localStorage.setItem(RECENT_KEY, JSON.stringify([idOf(it)].concat(recentIds().filter((x) => x !== idOf(it))).slice(0, 5))); } catch (_) { /* storage blocked */ }
   }
   // a leading > means commands only, # tasks only, / pages only
-  const SCOPES = { '>': { name: 'Commands', groups: ['Actions', 'Theme', 'Density'] }, '#': { name: 'Tasks', groups: ['Tasks'] }, '/': { name: 'Pages', groups: ['Go to', 'Insights'] } };
+  const SCOPES = { '>': { name: 'Commands', groups: ['Actions', 'Theme', 'Density'] }, '#': { name: 'Tasks', groups: ['Tasks'] }, '/': { name: 'Pages', groups: ['Go to', 'Insights', 'Sessions'] } };
 
   function trapTab(bg) {
     return (e) => {
@@ -175,7 +175,7 @@
         shown.forEach((it, i) => { if (it.group !== g) { g = it.group; kids.push(h('li', { class: 'cmdk-grp', role: 'presentation' }, g)); } kids.push(row(it, i, false)); });
       }
       if (sel >= shown.length) sel = Math.max(0, shown.length - 1);
-      if (!shown.length) kids.push(h('li', { class: 'cmdk-none', role: 'presentation' }, h('b', {}, q ? 'Nothing matches \u201C' + q + '\u201D.' : scope ? 'No ' + scope.name.toLowerCase() + ' yet.' : 'Nothing to show.'), h('span', {}, scope ? ' Delete the ' + raw[0] + ' to search everything.' : ' Try a page name such as Board, ' + '# for tasks only, > for commands only, or clear the search.')));
+      if (!shown.length) kids.push(h('li', { class: 'cmdk-none', role: 'presentation' }, h('b', {}, q ? 'Nothing matches \u201C' + q + '\u201D.' : scope ? 'No ' + scope.name.toLowerCase() + ' yet.' : 'Nothing to show.'), h('span', {}, scope ? ' Delete the ' + raw[0] + ' to search everything.' : ' Try a page name such as Insights, ' + '# for tasks only, > for commands only, or clear the search.')));
       list.replaceChildren(...kids);
       input.setAttribute('aria-expanded', shown.length ? 'true' : 'false');
       count.textContent = (scope ? scope.name + ': ' : '') + (shown.length ? shown.length + (shown.length === 1 ? ' result' : ' results') : 'No results');

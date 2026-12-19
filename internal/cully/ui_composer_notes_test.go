@@ -31,3 +31,17 @@ func TestComposerExplainsUnsupportedOptions(t *testing.T) {
 		t.Error("effort for codex must be rejected by the server")
 	}
 }
+
+// Enter must not send a half-typed @mention while the file list loads, destructive panel actions offer Undo,
+// and the help lists the key that really sends in each box.
+func TestComposerLoadingEnterAndUndo(t *testing.T) {
+	comp, err := os.ReadFile("ui_static/composer.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"m.loading && !m.items.length", "Still looking for files", "Deleted template", "Cleared recent prompts.", "SEND_KEYS"} {
+		if !strings.Contains(string(comp), want) {
+			t.Errorf("composer.js lacks %q", want)
+		}
+	}
+}

@@ -43,8 +43,8 @@
     const list = mates(), on = list.filter((t) => !t.paused).length;
     heroEl.replaceChildren(
       h('span', { class: 'tm-read' }, h('b', {}, String(list.length).padStart(2, '0')), h('small', {}, 'Roster')),
-      h('span', { class: 'tm-read' }, h('b', {}, String(on).padStart(2, '0')), h('small', {}, 'Online')),
-      h('span', { class: 'tm-read' }, h('b', {}, String(list.length - on).padStart(2, '0')), h('small', {}, 'Standby')));
+      h('span', { class: 'tm-read' }, h('b', {}, String(on).padStart(2, '0')), h('small', {}, 'Active')),
+      h('span', { class: 'tm-read' }, h('b', {}, String(list.length - on).padStart(2, '0')), h('small', {}, 'Paused')));
   }
 
   // ---------- roster ----------
@@ -56,7 +56,7 @@
       h('dt', {}, 'Limits'), h('dd', { class: 'tm-lim' }, (t.hour_limit || 0) + ' requests an hour, then a ' + secs(t.cooldown_secs || 0) + ' pause between replies', meter(t)));
   }
   function card(t) {
-    const act = (label, fn, cls, ic) => h('button', { type: 'button', class: 'btn ghost small ' + (cls || ''), 'aria-label': label + ' @' + t.name, onclick: fn }, ic ? icon(ic) : null, label);
+    const act = (label, fn, cls, ic) => h('button', { type: 'button', 'data-act': label.toLowerCase(), class: 'btn ghost small ' + (cls || ''), 'aria-label': label + ' @' + t.name, onclick: fn }, ic ? icon(ic) : null, label);
     return h('li', { class: 'tm-card ' + hue(t.name) + (t.paused ? ' paused' : ''), 'data-name': t.name },
       avatar(t.name),
       h('div', { class: 'tm-body' },
@@ -83,7 +83,7 @@
     const kids = [
       h('div', { class: 'tm-bar' },
         h('h2', { class: 'tm-h' }, 'Your team', list.length ? h('span', { class: 'n' }, String(list.length)) : null),
-        h('button', { type: 'button', class: 'btn small', disabled: full || !S.team, title: full ? 'The team is full (8 teammates)' : '', onclick: () => { S.mode = { add: 'form' }; drawForm(); focusForm(); } }, icon('plus'), 'Add teammate'))];
+        h('button', { type: 'button', id: 'tm-add-btn', class: 'btn small', disabled: full || !S.team, title: full ? 'The team is full (8 teammates)' : '', onclick: () => { S.mode = { add: 'form' }; drawForm(); focusForm(); } }, icon('plus'), 'Add teammate'))];
     if (S.err) kids.push(h('div', { class: 'tm-err', role: 'alert' }, S.err, ' ', h('button', { type: 'button', class: 'btn ghost small', onclick: load }, 'Try again')));
     else if (S.loading && !S.team) kids.push(h('p', { class: 'faint', role: 'status' }, 'Loading the team…'));
     else if (!list.length) kids.push(h('p', { class: 'faint' }, 'No teammates yet. Add one with a name and what it should look after.'));
@@ -92,7 +92,7 @@
     rosterEl.replaceChildren(...kids);
   }
   async function pause(t) {
-    try { await send('/api/team/' + encodeURIComponent(t.name) + '/pause', 'POST', { paused: !t.paused }); toast('@' + t.name + (t.paused ? ' resumed' : ' paused')); await load(); } catch (e) { toast(e.message, true); }
+    try { await send('/api/team/' + encodeURIComponent(t.name) + '/pause', 'POST', { paused: !t.paused }); toast('@' + t.name + (t.paused ? ' resumed' : ' paused')); await load(); focusAct(t.name, t.paused ? 'pause' : 'resume'); } catch (e) { toast(e.message, true); }
   }
   function remove(t) {
     confirmDialog({ title: 'Remove @' + t.name + '?', body: ['@' + t.name + ' will stop watching and answering. Past discussions you saved to memory stay there.'], confirmLabel: 'Remove',
@@ -100,6 +100,8 @@
   }
 
   // ---------- add (draft, review, save) and edit ----------
+  // Redraws replace the buttons, so put keyboard focus back on the control that was just used.
+  function focusAct(name, act) { const b = rosterEl && rosterEl.querySelector('.tm-card[data-name="' + name + '"] [data-act="' + act + '"]'); if (b) b.focus(); }
   function focusForm() { const f = formEl && formEl.querySelector('input:not([disabled]), textarea'); if (f) { f.focus(); if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' }); } }
   function closeForm(ret) { S.mode = null; drawForm(); if (ret) ret.focus(); }
   function field(label, ctl, hint, id) {
@@ -136,7 +138,7 @@
       field('Name', name, 'Used as @name in the chat box.', 'tm-new-name'),
       field('Responsibility', resp, 'In your own words. Cully drafts the role, goal and limits for you to review.', 'tm-new-resp'),
       err,
-      h('div', { class: 'row' }, go, h('button', { type: 'button', class: 'btn ghost', onclick: () => closeForm($('tm-add-focus')) }, 'Cancel')));
+      h('div', { class: 'row' }, go, h('button', { type: 'button', class: 'btn ghost', onclick: () => closeForm($('tm-add-btn')) }, 'Cancel')));
     return form;
   }
   const $ = (id) => document.getElementById(id);
@@ -145,7 +147,7 @@
     const err = h('div', { class: 'tm-err', role: 'alert', hidden: true });
     const save = h('button', { type: 'button', class: 'btn', onclick: async () => {
       save.disabled = true; save.textContent = 'Saving…'; err.hidden = true;
-      try { await send('/api/team', 'POST', { teammate: d }); toast('Added @' + d.name); S.mode = null; await load(); drawForm(); } catch (x) { err.textContent = x.message; err.hidden = false; save.disabled = false; save.textContent = 'Save teammate'; }
+      try { await send('/api/team', 'POST', { teammate: d }); toast('Added @' + d.name); S.mode = null; await load(); drawForm(); const nb = $('tm-add-btn'); if (nb) nb.focus(); } catch (x) { err.textContent = x.message; err.hidden = false; save.disabled = false; save.textContent = 'Save teammate'; }
     } }, 'Save teammate');
     return h('section', { class: 'tm-form', 'aria-label': 'Review the draft' },
       h('h3', { class: 'tm-h' }, 'Review the draft for @' + (d.name || m.name)),
@@ -156,7 +158,7 @@
       err,
       h('div', { class: 'row' }, save,
         h('button', { type: 'button', class: 'btn ghost', onclick: () => { S.mode = { add: 'form', name: m.name, responsibility: m.responsibility }; drawForm(); focusForm(); } }, 'Back'),
-        h('button', { type: 'button', class: 'btn ghost', onclick: () => closeForm($('tm-add-focus')) }, 'Cancel')));
+        h('button', { type: 'button', class: 'btn ghost', onclick: () => closeForm($('tm-add-btn')) }, 'Cancel')));
   }
   function editForm(t) {
     if (!t) { S.mode = null; return h('span'); }
@@ -177,7 +179,7 @@
       e.preventDefault(); err.hidden = true; save.disabled = true;
       const body = { responsibility: resp.value.trim(), goal: goal.value.trim(), memory: mem.value, hour_limit: parseInt(lim.value, 10) || t.hour_limit, cooldown_secs: Math.max(0, parseInt(cool.value, 10) || 0), watches: checks.filter((c) => c.checked).map((c) => c.value) };
       if (voiceOn()) body.voice = vbox.checked ? (t.voice || 'default') : '';
-      try { await send('/api/team/' + encodeURIComponent(t.name), 'PATCH', body); toast('Saved @' + t.name); S.mode = null; await load(); drawForm(); } catch (x) { err.textContent = x.message; err.hidden = false; save.disabled = false; }
+      try { await send('/api/team/' + encodeURIComponent(t.name), 'PATCH', body); toast('Saved @' + t.name); S.mode = null; await load(); drawForm(); focusAct(t.name, 'edit'); } catch (x) { err.textContent = x.message; err.hidden = false; save.disabled = false; }
     } },
       h('h3', { class: 'tm-h' }, 'Edit @' + t.name),
       field('Responsibility', resp, '', 'tm-e-resp'), field('Goal', goal, '', 'tm-e-goal'),
@@ -185,7 +187,7 @@
       field('Memory', mem, '', 'tm-e-mem'),
       h('div', { class: 'tm-two' }, field('Requests per hour', lim, '', 'tm-e-lim'), field('Pause between replies (seconds)', cool, '', 'tm-e-cool')),
       voiceRow, err,
-      h('div', { class: 'row' }, save, h('button', { type: 'button', class: 'btn ghost', onclick: () => closeForm(null) }, 'Cancel')));
+      h('div', { class: 'row' }, save, h('button', { type: 'button', class: 'btn ghost', onclick: () => { closeForm(null); focusAct(t.name, 'edit'); } }, 'Cancel')));
   }
 
   // ---------- chat ----------

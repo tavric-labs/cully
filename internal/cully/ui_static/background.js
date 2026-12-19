@@ -51,6 +51,7 @@
     const memo = { open: new Set(), preview: {}, busy: {}, sig: '', at: 0, timer: 0 };
     let data = null;
     let audit = null;
+    let failed = false; // the last load failed and the error is on screen
 
     const call = async (fn, ok) => {
       try { await fn(); if (ok) toast(ok); } catch (e) { toast(e.message, true); }
@@ -206,9 +207,10 @@
         try { audit = await api('/api/workers/audit'); if (audit) { audit.overlaps = audit.overlaps || []; audit.rules = audit.rules || []; } } catch (_) { /* optional */ }
         next.runs = next.runs || []; next.workers = next.workers || []; // an empty list arrives as null
         const sig = JSON.stringify(next);
-        if (sig !== memo.sig || Date.now() - memo.at > 60000) { data = next; memo.sig = sig; memo.at = Date.now(); draw(); }
+        if (failed || sig !== memo.sig || Date.now() - memo.at > 60000) { failed = false; data = next; memo.sig = sig; memo.at = Date.now(); draw(); }
       } catch (e) {
-        root.replaceChildren(h('div', { class: 'err' }, 'Could not load the background work list. ' + e.message));
+        failed = true;
+        root.replaceChildren(h('div', { class: 'err', role: 'alert' }, 'Could not load the background work list. ' + e.message + ' ', h('button', { type: 'button', class: 'btn small', onclick: () => load(true) }, 'Try again')));
       }
     }
 
