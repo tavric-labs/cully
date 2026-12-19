@@ -619,6 +619,7 @@ type uiAgent struct {
 	updated          time.Time
 	mcp              []uiMCPServer
 	claudeSwitchNote string // why the next attempt moves to another account; guarded by mu
+	transientTries   int    // automatic retries after a network or overload error; guarded by mu
 }
 
 func (a *uiAgent) snapshot() uiAgentView {

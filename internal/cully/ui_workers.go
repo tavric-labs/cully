@@ -50,7 +50,11 @@ const (
 	workerBackoffBase = 10 * time.Minute // first retry delay; doubles each failure
 	workerBackoffMax  = 6 * time.Hour
 	workerRunLogKeep  = 300 // run log records kept
-	workerCacheKeep   = 80  // cached answers kept
+	// A dead-lettered worker is tried once more after this long (doubling each time it dies again, up to a week), so a
+	// problem that has since cleared (a model that was down, a changed setting) heals without anyone pressing Resume.
+	workerReviveAfter = 24 * time.Hour
+	workerReviveMax   = 7 * 24 * time.Hour
+	workerCacheKeep   = 80 // cached answers kept
 	workerCacheMaxOut = 24 << 10
 	workerUsageDays   = 14
 	workerOutputGuess = 600 // tokens a typical answer adds when reserving budget before a call
@@ -135,6 +139,8 @@ type workerState struct {
 	Fails       int       `json:"fails,omitempty"`
 	NextAttempt time.Time `json:"nextAttempt,omitempty"`
 	Dead        string    `json:"dead,omitempty"` // the dead-letter reason; empty while the worker is live
+	DeadAt      time.Time `json:"deadAt,omitempty"`
+	Revives     int       `json:"revives,omitempty"` // automatic second tries that ended in another dead letter
 	Runs        int64     `json:"runs,omitempty"`
 }
 
@@ -504,7 +510,7 @@ func (r *workerRegistry) SetPaused(id string, on bool) error {
 		delete(s.Paused, id)
 		// Resuming also clears a dead letter, so a worker that gave up gets a fresh start.
 		if st := r.stateLocked(id); st.Dead != "" || st.Fails > 0 {
-			st.Dead, st.Fails, st.NextAttempt, st.LastGate = "", 0, time.Time{}, ""
+			st.Dead, st.DeadAt, st.Revives, st.Fails, st.NextAttempt, st.LastGate = "", time.Time{}, 0, 0, time.Time{}, ""
 			r.persistStateLocked()
 		}
 	}
@@ -583,10 +589,11 @@ func (r *workerRegistry) Do(id string, opt workerOpt, fn func(*workerRun)) worke
 	r.reloadLocked()
 	st := r.stateLocked(id)
 	gate := ""
+	halfOpen := st.Dead != "" && workerReviveDue(st, now)
 	switch {
 	case !opt.Force && r.PauseReason(id) != "":
 		gate, rec.Detail = "paused", r.PauseReason(id)
-	case !opt.Force && st.Dead != "":
+	case !opt.Force && st.Dead != "" && !halfOpen:
 		gate, rec.Detail = "dead", st.Dead
 	case !opt.Force && !st.NextAttempt.IsZero() && now.Before(st.NextAttempt):
 		gate, rec.Detail = "backoff", "Retrying after "+st.NextAttempt.Local().Format("15:04")
@@ -641,11 +648,16 @@ func (r *workerRegistry) Do(id string, opt workerOpt, fn func(*workerRun)) worke
 		st.LastRun, st.LastResult, st.LastDetail, st.LastErr, st.LastGate = end, "failed", rec.Err, rec.Err, ""
 		st.NextAttempt = end.Add(r.backoff(st.Fails))
 		if st.Fails >= workerFailLimit {
-			st.Dead = fmt.Sprintf("%d failed runs in a row; the last said: %s. Resume it to try again.", st.Fails, rec.Err)
+			if st.Dead != "" {
+				st.Revives++ // the automatic second try failed too: wait longer before the next one
+			}
+			st.Dead = fmt.Sprintf("%d failed runs in a row; the last said: %s. It is tried again on its own after %s, or Resume it now.", st.Fails, rec.Err, workerReviveWait(st.Revives).Round(time.Hour))
+			st.DeadAt = end
 		}
 	case worked:
 		rec.Result, rec.Detail = "ok", clipWorkerText(rc.detail, 200)
 		st.Fails, st.NextAttempt, st.Dead, st.LastErr, st.LastGate = 0, time.Time{}, "", "", ""
+		st.DeadAt, st.Revives = time.Time{}, 0
 		st.LastRun, st.LastResult, st.LastDetail = end, "ok", rec.Detail
 		st.Runs++
 	default:
@@ -667,6 +679,22 @@ func (r *workerRegistry) Do(id string, opt workerOpt, fn func(*workerRun)) worke
 	r.persistStateLocked()
 	r.st.LogAdd(rec, workerRunLogKeep)
 	return rec
+}
+
+// workerReviveWait is how long a dead-lettered worker waits before its automatic second try.
+func workerReviveWait(revives int) time.Duration {
+	d := workerReviveAfter
+	for i := 0; i < revives && d < workerReviveMax; i++ {
+		d *= 2
+	}
+	if d > workerReviveMax {
+		d = workerReviveMax
+	}
+	return d
+}
+
+func workerReviveDue(st *workerState, now time.Time) bool {
+	return !st.DeadAt.IsZero() && now.Sub(st.DeadAt) >= workerReviveWait(st.Revives)
 }
 
 func clipWorkerText(s string, n int) string {
