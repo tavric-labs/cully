@@ -3,12 +3,15 @@ package cully
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -62,7 +65,7 @@ func TestAPIRequiresToken(t *testing.T) {
 	if res := uiDo(t, "GET", srv.URL+"/api/info", nil, uiAuthed); res.StatusCode != 200 {
 		t.Fatalf("bearer: %d", res.StatusCode)
 	}
-	cookie := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "cully_ui", Value: uiTestToken}) }
+	cookie := func(r *http.Request) { r.AddCookie(uiTestSessionCookie()) }
 	if res := uiDo(t, "GET", srv.URL+"/api/info", nil, cookie); res.StatusCode != 200 {
 		t.Fatalf("cookie: %d", res.StatusCode)
 	}
@@ -101,8 +104,15 @@ func TestTokenQueryLoginSetsCookie(t *testing.T) {
 			c = ck
 		}
 	}
-	if c == nil || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Value != uiTestToken {
+	if c == nil || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Value == uiTestToken || c.Value != uiSessionValue(uiTestToken, time.Unix(mustExp(t, c.Value), 0)) {
 		t.Fatalf("cookie = %+v", c)
+	}
+	if c.Secure {
+		t.Fatal("plain HTTP cookie marked Secure")
+	}
+	fwd := uiDo(t, "GET", srv.URL+"/?token="+uiTestToken, nil, func(r *http.Request) { r.Header.Set("X-Forwarded-Proto", "https") })
+	if len(fwd.Cookies()) != 1 || !fwd.Cookies()[0].Secure {
+		t.Fatalf("trusted X-Forwarded-Proto https did not mark the cookie Secure: %+v", fwd.Cookies())
 	}
 	bad := uiDo(t, "GET", srv.URL+"/?token=nope", nil, nil)
 	if len(bad.Cookies()) != 0 {
@@ -561,5 +571,58 @@ func TestAppShowsTheMachineAndTheFullPath(t *testing.T) {
 	html, _ := uiStaticFS.ReadFile("ui_static/index.html")
 	if !strings.Contains(string(js), "S.info.host") || !strings.Contains(string(js), "drawWhere") || !strings.Contains(string(html), `id="where"`) {
 		t.Fatal("the page does not show which machine and which full folder path it is working in")
+	}
+}
+
+func mustExp(t *testing.T, v string) int64 {
+	t.Helper()
+	parts := strings.Split(v, ".")
+	if len(parts) != 3 {
+		t.Fatalf("cookie value %q", v)
+	}
+	n, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func uiTestSessionCookie() *http.Cookie {
+	d := sha256.Sum256([]byte(uiTestToken))
+	return &http.Cookie{Name: uiCookieName + "_" + hex.EncodeToString(d[:8]), Value: uiSessionValue(uiTestToken, time.Now().Add(time.Hour))}
+}
+
+func TestSessionCookieRejectsRawTokenExpiredAndForged(t *testing.T) {
+	srv, _, _ := uiTestServer(t, false)
+	c := uiTestSessionCookie()
+	for name, v := range map[string]string{
+		"raw token": uiTestToken,
+		"expired":   uiSessionValue(uiTestToken, time.Now().Add(-time.Minute)),
+		"other key": uiSessionValue("another-token-0123456789abcdef0", time.Now().Add(time.Hour)),
+	} {
+		res := uiDo(t, "GET", srv.URL+"/api/info", nil, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: c.Name, Value: v}) })
+		if res.StatusCode != 401 {
+			t.Errorf("%s: %d, want 401", name, res.StatusCode)
+		}
+	}
+}
+
+func TestFailedSignInsAreThrottled(t *testing.T) {
+	srv, _, _ := uiTestServer(t, false)
+	bad := func(r *http.Request) { r.Header.Set("Authorization", "Bearer wrong") }
+	for i := 0; i < 5; i++ {
+		if res := uiDo(t, "GET", srv.URL+"/api/info", nil, bad); res.StatusCode != 401 {
+			t.Fatalf("attempt %d: %d", i, res.StatusCode)
+		}
+	}
+	for _, path := range []string{"/api/info", "/?token=nope"} {
+		res := uiDo(t, "GET", srv.URL+path, nil, bad)
+		if res.StatusCode != http.StatusTooManyRequests || res.Header.Get("Retry-After") == "" {
+			t.Fatalf("%s after 5 failures: %d retry-after %q", path, res.StatusCode, res.Header.Get("Retry-After"))
+		}
+	}
+	// even the right code is refused while locked out
+	if res := uiDo(t, "GET", srv.URL+"/api/info", nil, uiAuthed); res.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("correct token while locked out: %d", res.StatusCode)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/mcp-runtime/cully/internal/memory"
+	"github.com/mcp-runtime/cully/internal/transport/authlimit"
 )
 
 type Envelope struct {
@@ -20,6 +21,7 @@ type Envelope struct {
 
 func Handler(service memory.Service, token string, ready func(context.Context) error) http.Handler {
 	mux := http.NewServeMux()
+	limiter := authlimit.New()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]string{"status": "ok"}) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if ready != nil && ready(r.Context()) != nil {
@@ -29,12 +31,19 @@ func Handler(service memory.Service, token string, ready func(context.Context) e
 		write(w, 200, map[string]string{"status": "ready"})
 	})
 	mux.HandleFunc("POST /v1/memory", func(w http.ResponseWriter, r *http.Request) {
+		if !limiter.Check(w, r) {
+			return
+		}
 		fields := strings.Fields(r.Header.Get("Authorization"))
 		if token == "" || len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") || subtle.ConstantTimeCompare([]byte(fields[1]), []byte(token)) != 1 {
+			if len(fields) > 0 {
+				limiter.Reject(r)
+			}
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			write(w, 401, map[string]string{"error": "unauthorized"})
 			return
 		}
+		limiter.Accept(r)
 		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
 		defer r.Body.Close()
 		d := json.NewDecoder(r.Body)
