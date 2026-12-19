@@ -3,8 +3,10 @@ package mem0
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,7 +91,46 @@ func TestUpstreamFailureAndRedirect(t *testing.T) {
 	}))
 	defer server.Close()
 	c, _ := New(server.URL, "secret")
-	if _, err := c.Search(context.Background(), "owner", memory.SearchInput{Query: "test", Limit: 3}); err != memory.ErrUnavailable {
+	if _, err := c.Search(context.Background(), "owner", memory.SearchInput{Query: "test", Limit: 3}); !errors.Is(err, memory.ErrUnavailable) {
 		t.Fatalf("upstream error escaped: %v", err)
+	}
+}
+
+func TestNewRequiresHTTPSForRemoteHosts(t *testing.T) {
+	t.Setenv(memory.AllowInsecureHTTPEnv, "")
+	if _, err := New("http://mem0.example.com", "k"); err == nil {
+		t.Fatal("expected refusal")
+	}
+	if _, err := New("http://127.0.0.1:8000", "k"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(memory.AllowInsecureHTTPEnv, "1")
+	if _, err := New("http://mem0:8000", "k"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStatusAndSizeErrors(t *testing.T) {
+	code, big := 401, false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if big {
+			w.Write([]byte(`{"results":[],"x":"` + strings.Repeat("a", 3<<20) + `"}`))
+			return
+		}
+		w.WriteHeader(code)
+	}))
+	defer server.Close()
+	c, _ := New(server.URL, "k")
+	var out hits
+	if err := c.request(context.Background(), "GET", "/x", nil, &out); !errors.Is(err, memory.ErrCredentialsRejected) {
+		t.Fatalf("got %v", err)
+	}
+	code = 500
+	if err := c.request(context.Background(), "GET", "/x", nil, &out); !errors.Is(err, memory.ErrUnavailable) {
+		t.Fatalf("got %v", err)
+	}
+	big = true
+	if err := c.request(context.Background(), "GET", "/x", nil, &out); !errors.Is(err, memory.ErrPayloadTooLarge) {
+		t.Fatalf("got %v", err)
 	}
 }

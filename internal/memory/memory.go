@@ -18,6 +18,12 @@ var ErrInvalid = errors.New("invalid memory input")
 var ErrUnavailable = errors.New("memory service unavailable")
 var ErrForbidden = errors.New("insufficient permission")
 var ErrConflict = errors.New("record version conflict")
+
+// ErrCredentialsRejected means the remote service refused the bearer token.
+var ErrCredentialsRejected = errors.New("credentials rejected by the remote service")
+
+// ErrPayloadTooLarge means a remote response exceeded the client's size limit.
+var ErrPayloadTooLarge = errors.New("remote response too large")
 var IST = time.FixedZone("Asia/Kolkata", 19800)
 
 type Entry struct {
