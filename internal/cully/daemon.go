@@ -98,23 +98,46 @@ func StartDaemonDetached() error {
 	return fmt.Errorf("daemon started but pid file not ready")
 }
 
-// StopDaemon sends SIGTERM to the advisor daemon.
+// daemonHoldsLock reports whether a live process holds the daemon state lock.
+// The daemon keeps it for its whole lifetime, so it identifies the pid file's
+// owner and rules out a recycled pid.
+func daemonHoldsLock() bool {
+	f, err := os.OpenFile(daemonLockFile(), os.O_RDWR, 0)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return true
+	}
+	_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+	return false
+}
+
+func waitProcessExit(pid int, d time.Duration) bool {
+	for deadline := time.Now().Add(d); processAlive(pid) && time.Now().Before(deadline); {
+		time.Sleep(50 * time.Millisecond)
+	}
+	return !processAlive(pid)
+}
+
+// StopDaemon stops the advisor daemon: SIGTERM, then SIGKILL if it ignores it.
+// It only signals a pid that still owns the daemon state lock, so a stale pid
+// file whose pid was recycled never kills an unrelated process.
 func StopDaemon() error {
-	if !isDaemonRunning() {
+	b, _ := os.ReadFile(daemonPIDFile())
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	if pid <= 0 || !processAlive(pid) || !daemonHoldsLock() {
 		_ = os.Remove(daemonPIDFile())
 		return nil
 	}
-	b, _ := os.ReadFile(daemonPIDFile())
-	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
-	if pid > 0 {
-		_ = syscall.Kill(pid, syscall.SIGTERM)
-		for i := 0; i < 30 && processAlive(pid); i++ {
-			time.Sleep(100 * time.Millisecond)
-		}
-		if processAlive(pid) {
+	_ = syscall.Kill(pid, syscall.SIGTERM)
+	if !waitProcessExit(pid, 3*time.Second) {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+		if !waitProcessExit(pid, 2*time.Second) {
 			// It still holds the state lock. Dropping the pid file now would hide it
 			// and let a replacement start, then exit at once on the lock.
-			return fmt.Errorf("advisor daemon (pid %d) did not stop after SIGTERM", pid)
+			return fmt.Errorf("advisor daemon (pid %d) did not stop after SIGKILL", pid)
 		}
 	}
 	_ = os.Remove(daemonPIDFile())
