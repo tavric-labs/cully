@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix `TestMCPConfigWritePreservesSymlinkAndMode` failing under a restrictive umask such as `077`: the test's fixture file now has its mode set explicitly instead of depending on the umask. No change to Cully itself.
 - Keep one copy of each Cully-managed skill (`cully`, `cully-setup`, `cully-sessions` and the starter skills) in `~/.cully/skills/` and link it from `~/.claude`, `~/.codex` and `~/.cursor` under `.cully-runtime`, instead of writing a copy per agent. Links stay out of the agents' native `skills` folders, so plain sessions are unchanged; a skill you wrote or edited is never replaced, a plain copy from an earlier version becomes a link on the next `cully setup`, and uninstall removes only that agent's links.
 - Tell you when the move of old state into `~/.cully/` skips a file because one already exists there. The skipped names are written to `~/.cully/MIGRATION-SKIPPED.txt` instead of being left behind silently.
 - Make background workers and Claude tasks recover on their own: a dead-lettered worker is tried once more after a day (waiting longer each time it dies again, up to a week) instead of staying dead until you press Resume, and a Claude task that hits an overloaded service or a network error continues itself up to 3 times (after 5 seconds, 20 seconds and a minute) before it fails.

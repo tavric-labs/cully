@@ -24,6 +24,7 @@ func TestMCPConfigWritePreservesSymlinkAndMode(t *testing.T) {
 	real := filepath.Join(dir, "dotfiles", "config.toml")
 	os.MkdirAll(filepath.Dir(real), 0o755)
 	os.WriteFile(real, []byte("model = \"x\"\n"), 0o644)
+	os.Chmod(real, 0o644) // WriteFile applies the umask; the test needs this exact mode
 	link := filepath.Join(dir, "config.toml")
 	if err := os.Symlink(real, link); err != nil {
 		t.Skip(err)
