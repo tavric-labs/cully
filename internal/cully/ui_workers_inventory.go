@@ -56,6 +56,18 @@ func (m *uiManager) adviseWorker(id, cwd string, research bool, prompt string) (
 	})
 }
 
+// adviseWorkerIsolated is adviseWorker for a prompt made of untrusted text: the model gets no Cully tools,
+// so injected text cannot read private memory or write to it.
+func (m *uiManager) adviseWorkerIsolated(id, cwd, prompt string) (string, error) {
+	harness := m.advisorHarness(false)
+	return m.workers().Advise(id, "BACKGROUND EXECUTOR: "+harness+"\nNO CULLY TOOLS\n"+prompt, func() (string, error) {
+		if m.cfg.AdvisorIsolated != nil {
+			return m.cfg.AdvisorIsolated(harness, cwd, prompt)
+		}
+		return m.cfg.Advisor(harness, cwd, false, prompt)
+	})
+}
+
 const workerAllHarnesses = "Reads Claude, Codex and Cursor sessions alike. Cursor does not record token counts or tool errors in its history, so its sessions have fewer measured signals."
 
 func registerDaemonWorkers(r *workerRegistry) {
@@ -279,7 +291,7 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 	r.Register(workerSpec{ID: "coach", Label: "Coach", Process: "page", Class: workerCheap, Every: uiCoachEvery, Budget: 60000, Typical: 3000, Version: "1",
 		Does: "Looks across your analysed sessions for patterns (the same task again and again, tests skipped, drift) and suggests up to six changes.", Why: "One person's habits only show up across many sessions, never in one.",
 		Schedule: "At most once an hour, and only when new sessions have been named", Harnesses: workerAllHarnesses,
-		Inv: workerInv{Trigger: "The 2 minute tick, when the hour has passed and the named count changed", Reads: "Up to 25 one-line session summaries and the eval pass count", Sends: "Those lines, redacted, about 3,000 tokens", Writes: "The latest coach suggestions (one record, replaced)",
+		Inv: workerInv{Trigger: "The 2 minute tick, when the hour has passed and the named count changed", Reads: "Up to 40 one-line session summaries and the eval pass count", Sends: "Those lines, redacted, about 3,000 tokens, to a run with no Cully memory tools", Writes: "The latest coach suggestions (one record, replaced)",
 			Fails: "Tries again at the next tick, then backs off", Pause: "Pause new work or Pause background analysis"},
 		Preview: func() workerPreview {
 			n, on := named()
@@ -293,7 +305,7 @@ func (m *uiManager) registerPageWorkers(r *workerRegistry) {
 			if !c.At.IsZero() && (time.Since(c.At) < uiCoachEvery || n == c.Based) {
 				return noModel("Do nothing: it last ran " + workerAgo(c.At) + " and no new sessions have been named since.")
 			}
-			return workerPreview{Would: "Send up to 25 session lines to the model and keep up to 6 suggestions.", Items: n, InBytes: 7000, EstTokens: 3000}
+			return workerPreview{Would: "Send up to 40 session lines to the model and keep up to 6 suggestions.", Items: n, InBytes: 7000, EstTokens: 3000}
 		},
 		Run: func(rc *workerRun) {
 			c, err := m.coachRun()

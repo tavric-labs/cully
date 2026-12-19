@@ -84,6 +84,8 @@ type uiConfig struct {
 	HideSessionsIn []string
 	// Advisor runs the recall and scout stages; default runAdvisorAgent.
 	Advisor func(agent, cwd string, research bool, prompt string) (string, error)
+	// AdvisorIsolated runs a prompt built from untrusted text with no Cully tools. Unset, Advisor is used.
+	AdvisorIsolated func(agent, cwd, prompt string) (string, error)
 }
 
 type uiStartRequest struct {
@@ -255,6 +257,11 @@ func newUIManager(cfg uiConfig) *uiManager {
 	}
 	if cfg.Advisor == nil {
 		cfg.Advisor = runAdvisorAgent
+		if cfg.AdvisorIsolated == nil {
+			cfg.AdvisorIsolated = func(agent, cwd, prompt string) (string, error) {
+				return runAdvisorAgentOptions(context.Background(), agent, cwd, advisorRunOptions{NoMemory: true}, prompt)
+			}
+		}
 	}
 	m := &uiManager{cfg: cfg, agents: map[string]*uiAgent{}, mcp: newUIMCP(), alerted: map[string]struct{}{}}
 	m.libCache.TTL, m.libCache.MinRefresh = uiLibraryTTL, time.Second

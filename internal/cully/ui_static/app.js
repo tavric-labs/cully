@@ -2939,15 +2939,18 @@
   const COACH_KIND = { job: 'Background job', workflow: 'Workflow', skill: 'Skill', mcp: 'MCP server', habit: 'Habit', eval: 'Eval' };
   async function coachCard(again, actions) {
     let c = { items: [], at: '' };
-    try { c = await api('/api/coach'); } catch (_) { /* optional */ }
-    const run = async (btn) => { const back = busy(btn, 'Looking for patterns…'); try { await api('/api/coach/run', { method: 'POST' }); toast('The coach has new suggestions'); again(); } catch (e) { toast(e.message, true); back(); } };
+    let loadErr = '';
+    try { c = await api('/api/coach'); } catch (e) { loadErr = e.message || 'unknown error'; }
+    const run = async (btn) => { const back = busy(btn, 'Looking for patterns…'); try { const r = await api('/api/coach/run', { method: 'POST' }); toast(r && r.items && r.items.length ? 'The coach has ' + r.items.length + (r.items.length === 1 ? ' suggestion' : ' suggestions') : 'The coach found nothing new'); again(); } catch (e) { toast(e.message, true); back(); } };
     const btn = h('button', { class: 'btn small sp' }, icon('refresh'), c.items.length ? 'Ask again' : 'Ask the coach');
     btn.addEventListener('click', () => run(btn));
     return h('section', { class: 'lib-card coach' },
       h('div', { class: 'row' }, h('b', {}, 'Ways to work better'), ago(c.at) ? h('span', { class: 'faint small' }, 'from ' + c.based + (c.based === 1 ? ' session, ' : ' sessions, ') + ago(c.at)) : null, btn),
+      loadErr ? h('p', { class: 'err small', role: 'alert' }, 'Could not load the coach\'s suggestions: ' + loadErr + '. Use the button to try again.') : null,
+      h('p', { class: 'faint small' }, 'Reads one-line, redacted summaries of your named sessions and sends them to the background agent you chose. That run has no access to your Cully memory.'),
       c.items.length ? h('ul', { class: 'coach-list' }, ...c.items.map((it) => h('li', { class: 'coach-item k-' + it.kind },
         h('span', { class: 'kind' }, COACH_KIND[it.kind] || it.kind), h('div', {}, h('b', {}, it.title), h('p', { class: 'faint small' }, it.why), h('p', { class: 'how' }, it.how),
-          actions ? h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => pushSuggestion(it) }, icon('send'), 'Apply'), h('button', { class: 'btn ghost small', onclick: () => writeClip('Suggestion from Cully: ' + it.title + '. ' + it.how).then(() => toast('Copied. Paste it into a session in a terminal.')).catch(() => showCommand('Suggestion from Cully: ' + it.title + '. ' + it.how)) }, icon('copy'), 'Copy message')) : null))))
+          actions ? h('div', { class: 'row' }, h('button', { class: 'btn small', 'aria-label': 'Use suggestion: ' + it.title, onclick: () => pushSuggestion(it) }, icon('send'), 'Use suggestion…'), h('button', { class: 'btn ghost small', 'aria-label': 'Copy suggestion: ' + it.title, onclick: () => writeClip(suggestionText(it)).then(() => toast('Copied. Paste it into a session in a terminal.')).catch(() => showCommand(suggestionText(it))) }, icon('copy'), 'Copy message')) : null))))
         : h('p', { class: 'faint small' }, 'Once a few sessions are analysed, the coach looks for patterns across them and suggests a job, skill, MCP server, habit or eval to set up. It also looks again about once an hour while naming is on.'));
   }
 
@@ -2973,22 +2976,25 @@
 
   // Apply a suggestion: message an agent started from Cully, or start one for it. A session open
   // in a terminal or an app cannot be written to from here, so the text can be copied instead.
+  function suggestionText(it) { return 'Suggestion from Cully: ' + it.title + '. ' + it.why + ' ' + it.how; }
   function pushSuggestion(it) {
     const live = S.agents.filter((a) => ['preparing', 'working', 'waiting'].includes(a.state));
     const ta = h('textarea', { rows: '4', 'aria-label': 'Message' });
-    ta.value = 'Suggestion from Cully: ' + it.title + '. ' + it.why + ' ' + it.how + ' Apply it to what you are doing now if it fits, and say what you changed.';
+    ta.value = suggestionText(it) + ' Apply it if it fits, and say what you changed.';
     const err = h('div', { class: 'err', hidden: true });
-    const run = async (fn) => { err.hidden = true; try { await fn(); } catch (e) { err.textContent = e.message; err.hidden = false; } };
-    const modal = h('div', { class: 'modal wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Apply this suggestion' },
-      h('header', {}, h('h2', {}, 'Apply this suggestion'), h('button', { class: 'btn ghost small sp', onclick: closeMCP }, 'Close')),
+    let sending = false; // one click, one task or message
+    const run = async (fn) => { if (sending) return; sending = true; err.hidden = true; try { await fn(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { sending = false; } };
+    const modal = h('div', { class: 'modal wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Use this suggestion' },
+      h('header', {}, h('h2', {}, 'Use this suggestion'), h('button', { class: 'btn ghost small sp', onclick: closeMCP }, 'Close')),
       h('div', { class: 'mbody' }, h('p', {}, h('b', {}, it.title)), ta,
         live.length ? h('div', {}, h('span', { class: 'opt-label' }, 'Send it to a task that is running'),
           h('div', { class: 'row' }, ...live.map((a) => h('button', { class: 'btn small', onclick: () => run(async () => { await api('/api/agents/' + a.id + '/message', { method: 'POST', body: JSON.stringify({ text: ta.value }) }); closeMCP(); toast('Sent to ' + a.title); location.hash = '#/task/' + a.id; }) }, icon('send'), a.title))))
           : h('p', { class: 'faint small' }, 'No task started from Cully is running right now.'),
         h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: () => run(async () => { const v = await api('/api/agents', { method: 'POST', body: JSON.stringify({ prompt: ta.value, repo: S.opts.repo || '', mode: 'edit', context: true }) }); closeMCP(); await refresh(); location.hash = '#/task/' + v.id; }) }, icon('plus'), 'Start a task for this'),
+          h('span', { class: 'faint small' }, 'Starts a task that can edit files' + (S.opts.repo ? ' in ' + S.opts.repo : ', in the repo you last picked') + '.'),
           h('button', { class: 'btn ghost', onclick: () => writeClip(ta.value).then(() => toast('Copied')).catch(() => showCommand(ta.value)) }, icon('copy'), 'Copy for a session in a terminal')),
-        h('p', { class: 'faint small' }, 'Sessions open in a terminal, an editor or a desktop app cannot be written to from this page, so copy the text and paste it there.'), err));
+        h('p', { class: 'faint small' }, 'A model wrote this text from your session history, so read it before you send it. Sessions open in a terminal, an editor or a desktop app cannot be written to from this page, so copy the text and paste it there.'), err));
     const bg = h('div', { class: 'modal-bg', onclick: (e) => { if (e.target === bg) closeMCP(); } }, modal);
     $('modal-root').replaceChildren(bg);
     S.modal = { agent: 'suggest' };
@@ -4419,7 +4425,7 @@
         const no = h('button', { class: 'btn ghost small', onclick: async () => { no.disabled = true; try { await api('/api/hook-suggestions/' + x.id + '/dismiss', { method: 'POST' }); again(); } catch (e) { toast(e.message, true); no.disabled = false; } } }, 'Not now');
         acts.push(add, no);
       }
-      else if (it) acts.push(h('button', { class: 'btn small', onclick: () => pushSuggestion(it) }, icon('send'), 'Apply'));
+      else if (it) acts.push(h('button', { class: 'btn small', onclick: () => pushSuggestion(it) }, icon('send'), 'Use suggestion…'));
       else if (x.href && x.href !== '#/insights/advisor') acts.push(h('a', { class: 'btn small', href: x.href }, x.kind === 'rules' ? 'Review rules' : 'Open'));
       const extra = [];
       if (it) extra.push(h('button', { class: 'btn ghost small', onclick: () => writeClip('Suggestion from Cully: ' + it.title + '. ' + it.how).then(() => toast('Copied. Paste it into a session.')).catch(() => showCommand('Suggestion from Cully: ' + it.title + '. ' + it.how)) }, icon('copy'), 'Copy'));
