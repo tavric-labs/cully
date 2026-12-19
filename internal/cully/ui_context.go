@@ -23,7 +23,8 @@ func uiContextPack(repo string) string {
 		events = ev
 	}
 	in := handoffInput{Events: events}
-	in.Branch, in.DiffStat, in.Files, in.TotalFiles = gitLive(repo)
+	g := gitLiveState(repo)
+	in.Branch, in.DiffStat, in.Files, in.TotalFiles, in.GitFailed = g.Branch, g.DiffStat, g.Files, g.Total, g.Failed
 	return strings.TrimSpace(buildHandoff(in))
 }
 
