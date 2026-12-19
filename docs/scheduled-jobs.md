@@ -73,6 +73,8 @@ An interval is measured from the start of the last run, and the first run comes 
 
 Each run is recorded in Cully's database (`cully.db`): when it started and ended, whether it finished, failed or timed out, and the last few lines of its output with secrets such as `password=...` and tokens redacted. The last 20 runs per job are kept, and the failure streak (failed runs in a row, newest first) is computed from them. The full output stays in `~/.cully/jobs/<name>.log`.
 
+A job can also report a structured result. Print one line that starts with `CULLY_RESULT ` followed by a single JSON object, for example `CULLY_RESULT {"merged": 2, "fixes_pushed": 1}`. Cully stores the object from the last such line of the run next to that run (compacted, secrets redacted, at most 2000 characters) and shows it on the job card. A line that is not one JSON object, or is too long, is ignored. Keep it to counts and short labels; it is kept in `cully.db`, not in Cully memory.
+
 Pause and resume are kept in `~/.cully/jobs/state.json`, not in `jobs.json`. A paused job never starts on its own; Run now still works.
 
 ## Jobs and the global harness default
