@@ -198,11 +198,40 @@ func (s *uiStore) recallReplace(rows [][2]string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`DELETE FROM recall`); err != nil {
+	// Incremental: only rows whose text changed are rewritten, and rows no longer named are removed.
+	old := map[string]string{}
+	cur, err := tx.Query(`SELECT id, text FROM recall`)
+	if err != nil {
 		return err
 	}
+	for cur.Next() {
+		var id, text string
+		if err := cur.Scan(&id, &text); err != nil {
+			_ = cur.Close()
+			return err
+		}
+		old[id] = text
+	}
+	if err := cur.Close(); err != nil {
+		return err
+	}
+	want := make(map[string]string, len(rows))
 	for _, r := range rows {
-		if _, err := tx.Exec(`INSERT INTO recall(id, text) VALUES(?, ?)`, r[0], r[1]); err != nil {
+		want[r[0]] = r[1]
+	}
+	for id, text := range old {
+		if w, ok := want[id]; !ok || w != text {
+			if _, err := tx.Exec(`DELETE FROM recall WHERE id = ?`, id); err != nil {
+				return err
+			}
+			delete(old, id)
+		}
+	}
+	for id, text := range want {
+		if _, ok := old[id]; ok {
+			continue
+		}
+		if _, err := tx.Exec(`INSERT INTO recall(id, text) VALUES(?, ?)`, id, text); err != nil {
 			return err
 		}
 	}
