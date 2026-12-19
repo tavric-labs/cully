@@ -17,7 +17,8 @@
     { id: 'b-review', name: 'Review my changes', text: 'Review my uncommitted changes. Point out bugs, missing tests, risky edits and anything unclear, most important first. Do not change any files.' },
     { id: 'b-root', name: 'Find the root cause of this error', text: 'Find the root cause of this error, not just the symptom, and explain it before you change anything:\n\n{{error}}' },
   ];
-  const HELP_KEYS = [['@', 'mention a file or folder'], ['/', 'commands'], ['Up / Down', 'earlier prompts, in an empty box'], ['Ctrl+Enter', 'start the task'], ['Esc', 'close a menu']];
+  const HELP_KEYS = [['@', 'mention a file or folder'], ['/', 'commands'], ['Up / Down', 'earlier prompts, in an empty box'], ['Esc', 'close a menu']];
+  const SEND_KEYS = { home: ['Ctrl+Enter', 'start the task'], task: ['Enter', 'send the message (Shift+Enter for a new line)'] };
 
   // ---------- small helpers ----------
   const store = {
@@ -163,12 +164,15 @@
           ? h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, kit().agentBadge(it.name), h('span', { class: 'cx-cmd' }, '@' + it.name), h('span', { class: 'cx-opt-p' }, 'Ask this agent. ' + (it.role || '')))
           : m.type === 'file'
           ? h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, fileIcon(it.dir), h('span', { class: 'cx-opt-n' }, it.path.replace(/\/$/, '').split('/').pop() + (it.dir ? '/' : '')), h('span', { class: 'cx-opt-p' }, it.path.includes('/') ? it.path.replace(/[^/]*\/?$/, '') : ''))
-          : h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, h('span', { class: 'cx-cmd' }, '/' + it.id), h('span', { class: 'cx-opt-p' }, it.hint));
+          : h('div', { class: 'cx-opt' + (on ? ' on' : ''), role: 'option', id: 'cx-o-' + id + '-' + i, 'aria-selected': String(on) }, h('span', { class: 'cx-cmd' }, it.ext ? it.name : '/' + it.id), h('span', { class: 'cx-opt-p' }, it.hint));
         row.addEventListener('mousedown', (e) => { e.preventDefault(); m.i = i; accept(); });
         list.append(row);
       });
       const foot = h('div', { class: 'cx-foot' }, h('kbd', {}, 'Up'), h('kbd', {}, 'Down'), ' move ', h('kbd', {}, 'Enter'), ' or ', h('kbd', {}, 'Tab'), ' choose ', h('kbd', {}, 'Esc'), ' close');
-      pop.replaceChildren(m.items.length ? list : h('div', { class: 'cx-empty' }, m.msg || 'Nothing matches'), foot);
+      // what the agent cannot do with these commands (for example terminal-only built-ins), said in the menu instead of left to a silent no-op
+      const e = m.type === 'cmd' ? extCache.get(harnessId() + '|' + c.repoKey()) : null;
+      const note = e && e.note ? h('div', { class: 'cx-note' }, e.note) : null;
+      pop.replaceChildren(m.items.length ? list : h('div', { class: 'cx-empty' }, m.msg || 'Nothing matches'), ...(note ? [note] : []), foot);
       pop.hidden = false; place();
       ta.setAttribute('aria-expanded', String(!!m.items.length)); ta.setAttribute('aria-controls', list.id);
       if (m.items.length) { ta.setAttribute('aria-activedescendant', 'cx-o-' + id + '-' + m.i); const cur = list.children[m.i]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' }); } else ta.removeAttribute('aria-activedescendant');
@@ -177,6 +181,23 @@
     const agentItems = async (q) => {
       try { const list = await kit().api('/api/identities'); const lq = q.toLowerCase();
         return list.filter((x) => x.approved !== false && !x.archived && x.name.toLowerCase().includes(lq)).slice(0, 6).map((x) => ({ agent: true, name: x.name, role: x.role })); } catch (_) { return []; }
+    };
+    // The agent's own slash commands and skills (yours and the project's), fetched once per agent and folder.
+    const extCache = new Map();
+    const harnessId = () => { try { return opts.harness ? (opts.harness() || '') : ''; } catch (_) { return ''; } };
+    const extItems = () => {
+      const agent = harnessId(); if (!agent) return [];
+      const key = agent + '|' + c.repoKey(); let e = extCache.get(key);
+      if (!e) {
+        e = { items: [], note: '', done: false };
+        extCache.set(key, e);
+        kit().api('/api/harness/commands?agent=' + encodeURIComponent(agent) + '&repo=' + encodeURIComponent(c.repoKey())).then((r) => {
+          e.items = (r.items || []).map((x) => ({ ext: true, id: x.name.replace(/^\//, ''), name: x.name, insert: x.insert, kind: x.kind, scope: x.scope, hint: x.description || (x.kind === 'mcp' ? 'MCP prompt' : x.kind === 'skill' ? 'Skill' : 'Command') + (x.scope === 'project' ? ' in this project' : '') }));
+          e.note = r.note || ''; e.done = true;
+          if (c.menu && c.menu.type === 'cmd') detect(true);
+        }).catch(() => { extCache.delete(key); /* try again next time the menu opens */ });
+      }
+      return e.items;
     };
     let fetchTimer = 0; let fetchCtl = null;
     const loadFiles = (q, from, to) => {
@@ -187,19 +208,22 @@
         try {
           const r = await kit().api('/api/files?repo=' + encodeURIComponent(repo) + '&q=' + encodeURIComponent(q), { signal: fetchCtl.signal });
           if (!c.menu || c.menu.type !== 'file' || c.menu.q !== q) return;
-          c.menu.items = (from === 0 && c.kind === 'task' ? await agentItems(q) : []).concat(r.files || []); c.menu.i = 0; c.menu.msg = q ? 'No file or folder matches "' + q + '"' : 'This project has no files yet';
+          c.menu.items = (from === 0 && c.kind === 'task' ? await agentItems(q) : []).concat(r.files || []); c.menu.i = 0; c.menu.loading = false; c.menu.msg = q ? 'No file or folder matches "' + q + '"' : 'This project has no files yet';
           drawMenu(); say(c.menu.items.length ? c.menu.items.length + ' matches. Use the arrow keys.' : 'No matches');
-        } catch (e) { if (e && e.name === 'AbortError') return; if (c.menu) { c.menu.items = []; c.menu.msg = 'Could not list files: ' + (e.message || 'error'); drawMenu(); } }
+        } catch (e) { if (e && e.name === 'AbortError') return; if (c.menu) { c.menu.items = []; c.menu.loading = false; c.menu.msg = 'Could not list files: ' + (e.message || 'error'); drawMenu(); } }
       }, 70);
     };
-    const detect = () => {
+    const detect = (force) => { force = force === true;
       if (c.panelKind) return;
-      if (c.dismissed !== undefined && c.dismissed === ta.value) return;
+      if (!force && c.dismissed !== undefined && c.dismissed === ta.value) return;
       c.dismissed = undefined;
       const caret = ta.selectionStart; const before = ta.value.slice(0, caret);
       const sl = /^\/([\w-]*)$/.exec(before);
       if (sl) {
-        const q = sl[1]; const items = commandList(c).map((x) => ({ x, s: fuzzy(x.id, q) })).filter((e) => e.s).sort((a, b) => b.s - a.s).map((e) => e.x);
+        const q = sl[1]; const own = commandList(c); const mine = new Set(own.map((x) => x.id));
+        // a name both Cully and the agent offer is listed twice and each row says whose it is, so /debug is never ambiguous
+        const ext = extItems().map((x) => (mine.has(x.id) ? { ...x, hint: 'Agent command, inserted as text. ' + x.hint } : x));
+        const items = own.map((x) => (ext.some((y) => y.id === x.id) ? { ...x, hint: 'Cully: ' + x.hint } : x)).concat(ext).map((x) => ({ x, s: fuzzy(x.id, q) })).filter((e) => e.s).sort((a, b) => b.s - a.s).map((e) => e.x);
         if (!items.length) { closeMenu(true); return; }
         c.menu = { type: 'cmd', items, i: 0, q, from: 0, to: caret }; drawMenu(); return;
       }
@@ -207,7 +231,7 @@
       if (mm) {
         const q = mm[2]; const from = caret - q.length - 1;
         const same = c.menu && c.menu.type === 'file';
-        c.menu = { type: 'file', items: same ? c.menu.items : [], i: 0, q, from, to: caret, msg: 'Looking for files' };
+        c.menu = { type: 'file', items: same ? c.menu.items : [], i: 0, q, from, to: caret, msg: 'Looking for files', loading: true };
         drawMenu(); loadFiles(q, from, caret); return;
       }
       if (c.menu) closeMenu(true);
@@ -226,6 +250,10 @@
         const pos = m.from + tok.length; ta.setSelectionRange(pos, pos);
         if (!c.mentions.some((x) => x.path === path)) c.mentions.push({ path, dir: !!it.dir });
         c.menu = null; closeMenu(true); drawChips(); fire(ta); say('Mentioned ' + path);
+      } else if (it.ext) {
+        const tok = it.insert.endsWith(' ') ? it.insert : it.insert + ' ';
+        ta.value = tok + ta.value.slice(m.to).replace(/^[ \t]+/, ''); const pos = tok.length; ta.setSelectionRange(pos, pos);
+        c.menu = null; closeMenu(true); fire(ta); say('Inserted ' + it.name);
       } else {
         const rest = ta.value.slice(m.to).replace(/^[ \t]+/, '');
         c.menu = null; closeMenu(true);
@@ -270,7 +298,7 @@
         if (t.builtin) return h('li', { class: 'cx-li' }, use, h('span', { class: 'cx-tag' }, 'Built in'));
         return h('li', { class: 'cx-li' }, use,
           h('button', { type: 'button', class: 'cx-link', 'aria-label': 'Rename ' + t.name, onclick: () => rename(t) }, 'Rename'),
-          h('button', { type: 'button', class: 'cx-link danger', 'aria-label': 'Delete ' + t.name, onclick: () => { store.set(KEY_TPL, templates().filter((x) => x.id !== t.id)); drawTemplates(); say('Deleted ' + t.name); } }, 'Delete'));
+          h('button', { type: 'button', class: 'cx-link danger', 'aria-label': 'Delete ' + t.name, onclick: () => { const before = templates(); store.set(KEY_TPL, before.filter((x) => x.id !== t.id)); drawTemplates(); say('Deleted ' + t.name); kit().toastAction('Deleted template "' + t.name + '".', 'Undo', () => { store.set(KEY_TPL, before); if (c.panelKind === 'templates') drawTemplates(); }); } }, 'Delete'));
       });
       const canSave = !!ta.value.trim();
       pop.replaceChildren(panelHead('Templates'), h('ul', { class: 'cx-ul' }, ...items),
@@ -298,11 +326,11 @@
       const rows = l.map((t) => h('li', { class: 'cx-li' }, h('button', { type: 'button', class: 'cx-use', title: t, onclick: () => { closePanel(false); insertText(t); } }, h('span', { class: 'cx-recent' }, t.replace(/\s+/g, ' ').slice(0, 140)), h('span', { class: 'cx-opt-p' }, lineCount(t) > 1 ? lineCount(t) + ' lines' : ''))));
       pop.replaceChildren(panelHead('Recent prompts'), l.length ? h('ul', { class: 'cx-ul' }, ...rows) : h('p', { class: 'cx-empty' }, 'Nothing yet. Prompts you send for this project are kept here, in this browser.'),
         h('div', { class: 'cx-row' }, h('button', { type: 'button', class: 'btn ghost small', disabled: !l.length, onclick: () => saveAs(drawRecent, l[0]) }, 'Save the latest as a template'),
-          h('button', { type: 'button', class: 'btn ghost small', disabled: !l.length, onclick: () => { store.set(histKey(), []); drawRecent(); } }, 'Clear history')));
+          h('button', { type: 'button', class: 'btn ghost small', disabled: !l.length, onclick: () => { const before = history(); store.set(histKey(), []); drawRecent(); kit().toastAction('Cleared recent prompts.', 'Undo', () => { store.set(histKey(), before); if (c.panelKind === 'recent') drawRecent(); }); } }, 'Clear history')));
       place();
     };
     const drawHelp = () => {
-      pop.replaceChildren(panelHead('Composer help'), h('ul', { class: 'cx-ul' }, ...HELP_KEYS.map(([k, v]) => h('li', { class: 'cx-li' }, h('kbd', {}, k), h('span', {}, v)))),
+      pop.replaceChildren(panelHead('Composer help'), h('ul', { class: 'cx-ul' }, ...[...HELP_KEYS.slice(0, 3), SEND_KEYS[c.kind] || SEND_KEYS.home, HELP_KEYS[3]].map(([k, v]) => h('li', { class: 'cx-li' }, h('kbd', {}, k), h('span', {}, v)))),
         h('p', { class: 'cx-empty' }, 'Type / for commands: ' + commandList(c).map((x) => '/' + x.id).join(', ') + '.'), h('p', { class: 'cx-empty' }, 'Mentions are written into the prompt as plain @path text, so every agent reads them the same way.'));
       place();
     };
@@ -342,6 +370,8 @@
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); m.i = (m.i + (e.key === 'ArrowDown' ? 1 : m.items.length - 1)) % m.items.length; drawMenu(); return; }
         if (e.key === 'Enter' || e.key === 'Tab') { if (e.shiftKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopPropagation(); accept(); return; }
       }
+      // while the file list is still loading, Enter must not send a half-typed @mention
+      if (m && m.loading && !m.items.length && (e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); say('Still looking for files'); return; }
       if (m && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(false); return; }
       if (e.key === 'Escape' && c.panelKind) { closePanel(); return; }
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -357,7 +387,7 @@
       }
     }, true);
     ta.addEventListener('input', () => { if (!c.quiet) c.hist = -1; syncMentions(); paint(); detect(); });
-    ta.addEventListener('click', detect);
+    ta.addEventListener('click', () => detect());
     ta.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') detect(); });
     ta.addEventListener('blur', () => { setTimeout(() => { if (c.menu && document.activeElement !== ta) closeMenu(true); }, 120); });
 

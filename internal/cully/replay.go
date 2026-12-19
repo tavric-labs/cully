@@ -216,7 +216,7 @@ func buildSteps(events []journalEvent) []replayStep {
 				touched[s.To] = true
 			}
 		}
-		if s.Kind == "check" {
+		if s.Kind == "check" && s.Outcome != "unknown" {
 			if s.Failed {
 				foot.ChecksFailed++
 			} else {

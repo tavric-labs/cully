@@ -76,7 +76,8 @@ func scanCodex(path string, withDigest bool, capture ...*uiSessionActivity) (uiS
 	var dg uiDigest
 	files := map[string]struct{}{}
 	var prev time.Time
-	last, run, sinceCheck := "", 0, false
+	var loop uiLoopWindow
+	sinceCheck := false
 	hashes, fails := map[string]string{}, map[string]int{}
 	r := bufio.NewReaderSize(f, 256<<10)
 	for {
@@ -115,6 +116,7 @@ func scanCodex(path string, withDigest bool, capture ...*uiSessionActivity) (uiS
 						failed := m != nil && m[1] != "0"
 						dg.noteResult(p.CallID, failed, m != nil)
 						activity.result(p.CallID, failed)
+						loop.result(p.CallID, failed)
 						if failed {
 							facts.Errors++
 							if h, ok := hashes[p.CallID]; ok {
@@ -137,14 +139,7 @@ func scanCodex(path string, withDigest bool, capture ...*uiSessionActivity) (uiS
 						if p.CallID != "" {
 							hashes[p.CallID] = hash
 						}
-						if hash == last {
-							run++
-						} else {
-							last, run = hash, 1
-						}
-						if run > facts.MaxRepeat {
-							facts.MaxRepeat = run
-						}
+						loop.note(&facts, p.CallID, p.Name, body)
 						if strings.Contains(body, "apply_patch") || strings.Contains(body, "*** Begin Patch") {
 							facts.Edits++
 							activity.classify("edit")

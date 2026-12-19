@@ -30,7 +30,8 @@ type AgentInput struct {
 }
 
 type AgentQueryInput struct {
-	Limit int `json:"limit,omitempty"`
+	Offset int `json:"offset,omitempty"`
+	Limit  int `json:"limit,omitempty"`
 }
 
 type AgentRefInput struct {
@@ -79,6 +80,9 @@ func (v *AgentInput) Validate() error {
 }
 
 func (v *AgentQueryInput) Validate() error {
+	if v.Offset < 0 {
+		return ErrInvalid
+	}
 	if v.Limit == 0 {
 		v.Limit = agentListMax
 	}

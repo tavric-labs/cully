@@ -52,3 +52,41 @@ func TestOAuthRequiresExplicitSettings(t *testing.T) {
 		t.Fatal("accepted fixed owner in OAuth mode")
 	}
 }
+
+func TestIPv6HostGetsBracketedAddress(t *testing.T) {
+	clearMCPEnv(t)
+	t.Setenv("CULLY_MCP_OWNER", "me")
+	t.Setenv("CULLY_HOST", "::1")
+	s, err := LoadMCP(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Address != "[::1]:8080" {
+		t.Fatalf("address %q is not a valid listen address", s.Address)
+	}
+}
+
+func TestSecretAndURLSettingsAreTrimmed(t *testing.T) {
+	clearMCPEnv(t)
+	t.Setenv("CULLY_MCP_OWNER", "me")
+	t.Setenv("CULLY_MEM0_URL", " http://mem0:8000\n")
+	t.Setenv("CULLY_MEM0_API_KEY", "key\n")
+	t.Setenv("CULLY_DATABASE_URL", "postgres://db/x\n")
+	t.Setenv("CULLY_DATA_API_TOKEN", "tok\n")
+	s, err := LoadMCP(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Mem0URL != "http://mem0:8000" || s.Mem0APIKey != "key" || s.DatabaseURL != "postgres://db/x" || s.DataAPIToken != "tok" {
+		t.Fatalf("untrimmed settings: %+v", s)
+	}
+	t.Setenv("CULLY_MCP_AUTH_MODE", "oauth")
+	t.Setenv("CULLY_MCP_OWNER", "")
+	t.Setenv("MCP_AUTH_ISSUER", "https://a")
+	t.Setenv("MCP_AUTH_RESOURCE", "https://r")
+	t.Setenv("CULLY_JWKS_URL", " https://a/jwks\n")
+	s, err = LoadMCP(false)
+	if err != nil || s.JWKSURL != "https://a/jwks" {
+		t.Fatalf("jwks %q err %v", s.JWKSURL, err)
+	}
+}

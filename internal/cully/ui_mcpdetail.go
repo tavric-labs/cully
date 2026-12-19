@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -150,7 +149,7 @@ func (m *uiManager) serverDetail(agent, name string) (uiServerDetail, error) {
 }
 
 // uiToolDetailsCall asks a headless Claude, connected to only this server, to read its tool definitions.
-var uiToolDetailsCall = func(cwd, server string, def json.RawMessage, tools []string) ([]uiToolDetail, error) {
+var uiToolDetailsCall = func(m *uiManager, cwd, server string, def json.RawMessage, tools []string) ([]uiToolDetail, error) {
 	dir, err := os.MkdirTemp("", "cully-mcp-")
 	if err != nil {
 		return nil, err
@@ -163,15 +162,13 @@ var uiToolDetailsCall = func(cwd, server string, def json.RawMessage, tools []st
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, claudeExecutable(), "-p", "--model", "haiku", "--permission-mode", "dontAsk", "--no-session-persistence",
-		"--tools", "ToolSearch", "--allowedTools", "ToolSearch", "--strict-mcp-config", "--mcp-config", cfg)
-	cmd.Dir = cwd
 	var names []string
 	for _, t := range tools {
 		names = append(names, "mcp__"+server+"__"+t)
 	}
-	cmd.Stdin = strings.NewReader("Use ToolSearch with the query select:" + strings.Join(names, ",") + " to load these tool definitions. Do not call any of the tools. Then reply with ONLY a JSON array, one object per tool, copied from the definitions: [{\"name\":\"<tool name without the mcp__ prefix>\",\"description\":\"<its description>\",\"params\":[{\"name\":\"\",\"type\":\"\",\"required\":true,\"description\":\"\"}]}]. No other text.\n")
-	out, err := cmd.Output()
+	prompt := "Use ToolSearch with the query select:" + strings.Join(names, ",") + " to load these tool definitions. Do not call any of the tools. Then reply with ONLY a JSON array, one object per tool, copied from the definitions: [{\"name\":\"<tool name without the mcp__ prefix>\",\"description\":\"<its description>\",\"params\":[{\"name\":\"\",\"type\":\"\",\"required\":true,\"description\":\"\"}]}]. No other text.\n"
+	out, err := m.claudeJobOutput(ctx, cwd, prompt, "-p", "--model", "haiku", "--permission-mode", "dontAsk", "--no-session-persistence",
+		"--tools", "ToolSearch", "--allowedTools", "ToolSearch", "--strict-mcp-config", "--mcp-config", cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +211,7 @@ func (m *uiManager) loadServerDetails(agent, name string) (uiServerDetail, error
 	if repos := m.repoList(); len(repos) > 0 {
 		cwd = repos[0].Path
 	}
-	list, err := uiToolDetailsCall(cwd, name, def, names)
+	list, err := uiToolDetailsCall(m, cwd, name, def, names)
 	if err != nil {
 		return d, errors.New("could not read the tool details: " + err.Error())
 	}
@@ -234,18 +231,15 @@ func uiMCPDefsRaw() map[string]json.RawMessage { return uiMCPDefs() }
 
 // uiProbeCall starts the harness for one throwaway turn and returns its stream. The start line lists every
 // tool and prompt it loaded and the status of each connected server, which is what the Harness page shows.
-var uiProbeCall = func() ([]byte, error) {
+var uiProbeCall = func(m *uiManager) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, claudeExecutable(), "-p", "--output-format", "stream-json", "--verbose", "--max-turns", "1", "--model", "haiku", "--permission-mode", "plan", "--no-session-persistence")
-	cmd.Dir = ConfigDir()
-	cmd.Stdin = strings.NewReader("Reply with the single word ok.\n")
-	return cmd.Output()
+	return m.claudeJobOutput(ctx, ConfigDir(), "Reply with the single word ok.\n", "-p", "--output-format", "stream-json", "--verbose", "--max-turns", "1", "--model", "haiku", "--permission-mode", "plan", "--no-session-persistence")
 }
 
 // probeHarness records what the harness reports at start. It costs one very small turn.
 func (m *uiManager) probeHarness() (int, error) {
-	out, err := uiProbeCall()
+	out, err := uiProbeCall(m)
 	if err != nil && len(out) == 0 {
 		return 0, errors.New("could not start Claude to check the servers")
 	}

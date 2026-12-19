@@ -568,7 +568,7 @@ func seedSession(m *uiManager, id, agent, cwd, task string, ago time.Duration, s
 	t := time.Now().Add(-ago)
 	e := &uiIndexed{ID: id, Agent: agent, Cwd: cwd, Name: filepath.Base(cwd), Started: t.Add(-time.Hour), Updated: t, Source: "ai", Task: task, Title: task, Completed: "yes",
 		uiSessionFacts: uiSessionFacts{Turns: 4, Tools: 6, ActiveSec: sec}}
-	e.AnaKey = uiFactsKey(*e) // marks it analysed
+	e.AnaKey, e.AnalysisV, e.Analyzed = uiFactsKey(*e), uiAnalysisVersion, t // marks it analysed
 	m.index.Sessions[id] = e
 }
 

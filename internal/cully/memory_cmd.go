@@ -63,10 +63,26 @@ func RunMemory(w io.Writer, in io.Reader, args []string) error {
 	if err != nil {
 		return errors.New(memoryUsage + ": " + err.Error())
 	}
+	if plan := savedPlan(); plan.URL != "" && setupMode() == "mcp" && plan.URL == uiLocalDB().metaGet(metaSetupURL) && (o.MCPURL == "" || o.MCPURL == plan.URL) {
+		if plan.Copy != "" {
+			return errors.New("restart the UI to finish the pending state copy before backfill")
+		}
+		closeFn, err := activateState(&o.MCPURL)
+		if err != nil {
+			return err
+		}
+		defer closeFn()
+	}
 	if o.MCPURL != "" {
 		if err := setupMCPURLOK(o.MCPURL); err != nil {
 			return fmt.Errorf("--mcp-url: %w", err)
 		}
+	} else if call, closeMemory, ok := runningLocalMemory(); ok {
+		// A running UI owns memory.db: go through its MCP server rather than opening the file a second time.
+		fmt.Fprintln(w, "Using the running Cully UI's memory service.")
+		defer closeMemory()
+		setEmbeddedMemory(call)
+		defer setEmbeddedMemory(nil)
 	} else {
 		_, call, closeMemory, err := app.LocalHandler("backfill", MemoryDBPath(), uiMemoryOwner())
 		if err != nil {
@@ -76,7 +92,8 @@ func RunMemory(w io.Writer, in io.Reader, args []string) error {
 		setEmbeddedMemory(call)
 		defer setEmbeddedMemory(nil)
 	}
-	m := newUIManager(uiConfig{ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
+	m := newUIManager(uiConfig{HideSessionsIn: o.HideSessionsIn})
+	m.cfg.ScoutStream = m.streamScout
 	plan := m.backfillPlan(capTokens)
 	printBackfillPlan(w, plan, list)
 	if !run {

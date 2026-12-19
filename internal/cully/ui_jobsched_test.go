@@ -354,3 +354,45 @@ func TestSaveOneShotJobSetsRunAt(t *testing.T) {
 		t.Fatalf("a one-shot job saved an empty time: %s", raw)
 	}
 }
+
+func TestJobLogResultKeepsTheLastObjectAndDropsBadOnes(t *testing.T) {
+	dir := t.TempDir()
+	write := func(text string) (string, int64) {
+		path := filepath.Join(dir, "r.log")
+		os.WriteFile(path, []byte(text), 0o600)
+		return path, 0
+	}
+	path, from := write("--- start x\nCULLY_RESULT {\"merged\":1}\nnoise\nCULLY_RESULT {\"merged\":2,\"note\":\"password=hunter2hunter2\"}\n--- end exit=0\n")
+	got := jobLogResult(path, from)
+	if !strings.Contains(got, `"merged":2`) || strings.Contains(got, "hunter2") {
+		t.Fatalf("result = %q", got)
+	}
+	if tail := jobLogTail(path, from); strings.Contains(tail, "CULLY_RESULT") {
+		t.Fatalf("tail repeats the result line: %q", tail)
+	}
+	for name, text := range map[string]string{
+		"not json": "CULLY_RESULT nope\n", "array": "CULLY_RESULT [1]\n", "null": "CULLY_RESULT null\n",
+		"huge": "CULLY_RESULT {\"a\":\"" + strings.Repeat("x", jobResultMax) + "\"}\n", "none": "plain\n",
+	} {
+		path, from := write(text)
+		if r := jobLogResult(path, from); r != "" {
+			t.Fatalf("%s: result = %q, want none", name, r)
+		}
+	}
+	path, _ = write("old\nCULLY_RESULT {\"old\":1}\n")
+	if r := jobLogResult(path, int64(len("old\nCULLY_RESULT {\"old\":1}\n"))); r != "" {
+		t.Fatalf("an earlier run's result leaked: %q", r)
+	}
+}
+
+func TestJobRunStoresReportedResult(t *testing.T) {
+	home := jobsHome(t)
+	writeJobsFile(t, home, `{"jobs":[{"name":"rep","command":["/bin/sh","-c","echo hi; echo 'CULLY_RESULT {\"merged\":2}'"],"schedule":"every 15m"}]}`, 0o600)
+	now := time.Now()
+	checkScheduledJobs(now)
+	checkScheduledJobs(now.Add(16 * time.Minute))
+	waitFor(t, func() bool { return len(jobHistory("rep")) == 1 })
+	if h := jobHistory("rep"); h[0].Result != `{"merged":2}` || strings.Contains(h[0].Tail, "CULLY_RESULT") {
+		t.Fatalf("history = %+v", h)
+	}
+}

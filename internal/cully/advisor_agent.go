@@ -211,6 +211,8 @@ type advisorRunOptions struct {
 	// disabled. Cursor print mode has no per-run MCP switch, so for Cursor this
 	// is only a prompt-level guard.
 	NoMemory bool
+	// ChildEnv is set by the UI so only the selected harness receives its credentials.
+	ChildEnv []string
 }
 
 // advisorInvocation builds the command line for one run. cleanup must be called
@@ -280,7 +282,11 @@ func runAdvisorAgentOptions(parent context.Context, agent, cwd string, opts advi
 	}
 	// Do not inherit a foreground pane binding: worker tools must never count
 	// as the user's activity or start recursive analysis/continuity runs.
-	for _, value := range os.Environ() {
+	env := opts.ChildEnv
+	if env == nil {
+		env = os.Environ()
+	}
+	for _, value := range env {
 		key, _, _ := strings.Cut(value, "=")
 		switch key {
 		case "CULLY_PANE_SESSION", "CULLY_SESSION", "CULLY_AGENT", "MODEL_HINT_GUARD", "CULLY_MCP_PROBE_SESSION", "CULLY_MCP_METRICS_SESSION", "CULLY_MCP_ORIGIN":
@@ -299,8 +305,14 @@ func runAdvisorAgentOptions(parent context.Context, agent, cwd string, opts advi
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
+	if agent == "claude" && opts.ChildEnv != nil && ctx.Err() == nil {
+		if failure := claudeJobFailure(clipAdvisorOutput(out), err); failure != nil {
+			return "", failure
+		}
+	}
 	if err != nil {
-		kind := advisorFailureReason(err)
+		// Claude's print mode reports "not logged in" and usage limits on stdout and exits 1, leaving stderr empty.
+		kind := advisorFailureReasonWith(err, clipAdvisorOutput(out))
 		if ctx.Err() != nil {
 			kind = "timed out"
 		}
@@ -312,6 +324,8 @@ func runAdvisorAgentOptions(parent context.Context, agent, cwd string, opts advi
 type advisorProcessError struct {
 	Agent, Reason string
 	Cause         error
+	RetryAt       time.Time
+	ToolStarted   bool
 }
 
 func (e *advisorProcessError) Error() string { return e.Agent + " advisor failed: " + e.Reason }
@@ -319,7 +333,19 @@ func (e *advisorProcessError) Unwrap() error { return e.Cause }
 
 // Return known categories only. CLI stderr can contain credentials, URLs and
 // tool results; never expose it verbatim in logs, status panels or tests.
-func advisorFailureReason(err error) string {
+func advisorFailureReason(err error) string { return advisorFailureReasonWith(err, "") }
+
+// clipAdvisorOutput keeps the start of what the agent printed, enough to recognise a known message.
+func clipAdvisorOutput(out []byte) string {
+	if len(out) > 4096 {
+		out = out[:4096]
+	}
+	return string(out)
+}
+
+// advisorFailureReasonWith is advisorFailureReason that also reads what the agent printed on stdout. The text is
+// only matched against known phrases, never returned.
+func advisorFailureReasonWith(err error, stdout string) string {
 	var known *advisorProcessError
 	if errors.As(err, &known) {
 		return known.Reason
@@ -331,7 +357,7 @@ func advisorFailureReason(err error) string {
 	if !errors.As(err, &failure) {
 		return "could not start agent"
 	}
-	stderr := strings.ToLower(string(failure.Stderr))
+	stderr := strings.ToLower(string(failure.Stderr) + " " + stdout)
 	switch {
 	case strings.Contains(stderr, "mcp") && (strings.Contains(stderr, "missing field") || strings.Contains(stderr, "invalid") || strings.Contains(stderr, "error loading")):
 		return "invalid MCP configuration"
@@ -341,7 +367,7 @@ func advisorFailureReason(err error) string {
 		return "Cursor workspace not trusted (run cursor-agent once in this folder and trust it)"
 	case strings.Contains(stderr, "unauthorized") || strings.Contains(stderr, "not logged") || strings.Contains(stderr, "authentication") || strings.Contains(stderr, "login required"):
 		return "agent authentication required"
-	case strings.Contains(stderr, "rate limit") || strings.Contains(stderr, "quota"):
+	case strings.Contains(stderr, "rate limit") || strings.Contains(stderr, "quota") || strings.Contains(stderr, "usage limit"):
 		return "agent usage limit reached"
 	case strings.Contains(stderr, "connection") || strings.Contains(stderr, "network"):
 		return "agent connection failed"

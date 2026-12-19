@@ -83,3 +83,40 @@ func TestTranscriptEndpointsAndHTMLReportKeepSecretsOut(t *testing.T) {
 		t.Fatalf("report: %s", body)
 	}
 }
+
+// Both redactors must catch the same corpus: the transcript redactor and the call-parameter text pass share one rule set.
+func TestRedactorsShareCorpus(t *testing.T) {
+	cases := []struct{ in, secret string }{
+		{"key sk-proj-abcdefghijklmnopqrstuvwx1234", "abcdefghijklmnopqrstuvwx1234"},
+		{"aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI"},
+		{"api_token=abcdef1234567890", "abcdef1234567890"},
+		{`password: "correct horse battery staple"`, "staple"},
+		{`password: "correct horse battery staple"`, "horse"},
+		{`{"client_secret": "s3cr3tvalue99"}`, "s3cr3tvalue99"},
+		{`curl -u admin:hunter2hunter2 https://x`, "hunter2hunter2"},
+		{"postgres://user:p4ssw0rd@db.example.com/app", "p4ssw0rd"},
+		{"password=abc", "abc"},
+		{"db_password=hunter2hunter2", "hunter2hunter2"},
+		{"client_secret: s3cr3tvalue99", "s3cr3tvalue99"},
+		{"Cookie: session=abcdef1234567890abcdef", "abcdef1234567890abcdef"},
+		{"Set-Cookie: sid=abcdef1234567890abcdef; HttpOnly", "abcdef1234567890abcdef"},
+		{"x-api-key: abcdef123456", "abcdef123456"},
+		{"//registry.npmjs.org/:_authToken=npm_abcdefghijklmnopqrstuvwxyz0123456789", "abcdefghijklmnopqrstuvwxyz0123456789"},
+		{"sk_" + "live_abcdefghijklmnopqrstuvwx", "abcdefghijklmnopqrstuvwx"},
+		{"https://hooks.slack.com/services/T000/B000/XXXXXXXXXXXXXXXXXXXX", "XXXXXXXXXXXXXXXXXXXX"},
+		{"id GOCSPX-abcdefghijklmn", "abcdefghijklmn"},
+		{"Bearer abcdefgh", "abcdefgh"},
+		{"credential=hunter2hunter2", "hunter2hunter2"},
+	}
+	for _, c := range cases {
+		if out := newUIRedactor(nil).clean(c.in); strings.Contains(out, c.secret) {
+			t.Errorf("transcript redactor leaked %q: %s", c.secret, out)
+		}
+		if out := uiRedactParamsText(c.in); strings.Contains(out, c.secret) {
+			t.Errorf("params redactor leaked %q: %s", c.secret, out)
+		}
+	}
+	if got := uiRedactParamsText("the token budget is large; use -u flag"); got != "the token budget is large; use -u flag" {
+		t.Errorf("prose changed: %q", got)
+	}
+}

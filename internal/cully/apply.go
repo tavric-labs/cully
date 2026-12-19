@@ -2,6 +2,8 @@ package cully
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // applyPlan is the structured fix the apply worker returns.
@@ -363,12 +366,21 @@ func executeSelfPlan(home, suggestion string, plan applyPlan) error {
 	return nil
 }
 
+// suggestionMarker names a suggestion's section in an instruction file so a
+// repeated apply is a no-op. A long suggestion keeps a readable prefix cut at a
+// rune boundary plus a hash of the whole text: two suggestions that only differ
+// after the prefix must not look like the same rule.
 func suggestionMarker(suggestion string) string {
-	s := strings.TrimSpace(suggestion)
-	if len(s) > 48 {
-		s = s[:48]
+	s := strings.Join(strings.Fields(strings.ReplaceAll(suggestion, "-->", "")), " ")
+	if len(s) <= 48 {
+		return "cully:" + s
 	}
-	return "cully:" + strings.ReplaceAll(s, "\n", " ")
+	sum := sha256.Sum256([]byte(s))
+	cut := 48
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return "cully:" + s[:cut] + "#" + hex.EncodeToString(sum[:4])
 }
 
 // appendProjectRules appends a marked section to the project's skill in Cully's

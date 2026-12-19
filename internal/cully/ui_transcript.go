@@ -27,11 +27,14 @@ type uiRedactRule struct {
 var uiRedactRules = []uiRedactRule{
 	{"private-key", "Private key blocks", regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`), "[redacted private key]"},
 	{"auth-header", "Authorization headers", regexp.MustCompile(`(?i)\b(authorization|proxy-authorization|x-api-key|x-auth-token)(\s*[:=]\s*)(?:(?:bearer|basic|token)\s+)?[^\s"',;]+`), "${1}${2}[redacted]"},
-	{"bearer", "Bearer tokens", regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{12,}`), "Bearer [redacted]"},
-	{"token-shape", "Tokens and keys by shape", regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})`), "[redacted token]"},
+	{"bearer", "Bearer tokens", regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}`), "Bearer [redacted]"},
+	{"token-shape", "Tokens and keys by shape", regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|GOCSPX-[A-Za-z0-9_-]{10,}|[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|npm_[A-Za-z0-9]{30,}|AIza[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})`), "[redacted token]"},
 	{"url-credentials", "Passwords inside web addresses", regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@`), "${1}[redacted]@"},
 	{"env-line", "Secret-looking .env lines", regexp.MustCompile(`(?mi)^(\s*(?:export\s+)?[A-Z][A-Z0-9_]*(?:TOKEN|SECRET|KEY|PASSWORD|PASSWD|CREDENTIAL|PRIVATE)[A-Z0-9_]*\s*=\s*)\S.*$`), "${1}[redacted]"},
-	{"assignment", "password, secret, token or api_key assignments", regexp.MustCompile(`(?i)\b((?:password|passwd|secret|token|api[_-]?key|access[_-]?key)["']?\s*[:=]\s*["']?)[^\s"',;]{6,}`), "${1}[redacted]"},
+	{"cookie", "Cookie headers", regexp.MustCompile(`(?i)\b((?:set-)?cookie\s*:\s*)[^\r\n]+`), "${1}[redacted]"},
+	{"webhook", "Webhook URLs", regexp.MustCompile(`https://hooks\.slack\.com/services/[A-Za-z0-9/_-]+`), "[redacted webhook]"},
+	{"basic-auth-flag", "Command-line user:password", regexp.MustCompile(`((?:^|\s)(?:-u|--user)(?:\s+|=)["']?)[^\s:"']+:[^\s"']+`), "${1}[redacted]"},
+	{"assignment", "password, secret, token or api_key assignments", regexp.MustCompile(`(?i)\b([a-z0-9_.-]*(?:password|passwd|passphrase|secret|token|api[_-]?key|access[_-]?key|credential)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s"',;&\[][^\s"',;&]*)`), "${1}[redacted]"},
 }
 
 type uiRedaction struct {
@@ -61,6 +64,14 @@ func newUIRedactor(a *uiAgent) *uiRedactor {
 		sort.Slice(r.paths, func(i, j int) bool { return len(r.paths[i]) > len(r.paths[j]) })
 	}
 	return r
+}
+
+// uiApplyRedactRules runs the shared rules without counting.
+func uiApplyRedactRules(s string) string {
+	for _, rule := range uiRedactRules {
+		s = rule.re.ReplaceAllString(s, rule.repl)
+	}
+	return s
 }
 
 func (r *uiRedactor) clean(s string) string {

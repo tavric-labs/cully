@@ -26,6 +26,19 @@ cully run my-agent   # any other agent on your PATH
 | Codex | `cully run codex` | Run `codex mcp login cully`. |
 | Cursor | `cully run cursor` (the `cursor-agent` CLI) | Use Cursor's MCP settings. |
 
+### Choose the Claude account in the terminal
+
+`cully run claude` takes the same account settings as the browser UI. Put these flags before the agent name; everything after it goes to the agent:
+
+```sh
+cully run --mode subscription --account 2 claude   # the second token in the file
+cully run --mode subscription claude               # the next token in turn, each run
+cully run --mode api claude                        # ANTHROPIC_API_KEY from the file or environment
+cully run --mode login claude                      # Claude's own login
+```
+
+Tokens come from `~/.cully/tokens.env` (or `CULLY_UI_TOKENS_FILE`, or `--token-file FILE`), one `CLAUDE_CODE_OAUTH_TOKEN_<N>=...` line each; make one with `claude setup-token`. Cully names the account by number and never prints a token. Without these flags the agent keeps its own login. A terminal run does not switch account when one reaches its limit; exit and start the next. The flags apply to `claude` only.
+
 The Cursor editor itself is not a terminal program, so the Cully terminal wraps the `cursor-agent` CLI. The editor can use its configured MCP tools and user command. Automatic terminal hooks activate only when the CLI runs through Cully; setup does not add runtime guidance to every native editor session.
 
 Prefer the agent's plugin marketplace? See [install as a plugin](/plugins). Use one route per agent.
@@ -47,6 +60,20 @@ All integrations live in the selected agent’s user configuration and work acro
 The tool-event hooks send one small event per tool call to the local [session journal](/privacy), and only while the agent runs inside the Cully terminal. They store no prompts, commands or tool output. See [privacy](/privacy).
 
 If the server uses OAuth, add `--oauth` to setup and sign in as shown in the table.
+
+## What differs by agent
+
+Signals depend on what each agent exposes. Hooks run only inside `cully run`. See [current capabilities](/capabilities) for the full status list.
+
+| Signal | Claude Code | Codex | Cursor CLI |
+| --- | --- | --- | --- |
+| Tool events | Hooks | Hooks | Shell, file-edit and MCP hooks |
+| Command success or failure | Reported | Reported | Not reported, so a failed command is not marked failed and loop detection is weaker |
+| Model, context, tokens, quota | Session-only status callback | Native footer | Model, and a labeled context sample at `preCompact`; no token totals or quota |
+| Billable cost | Shown when reported | Not provided | Not provided |
+| Historical transcript measurements (`cully harness`, `cully savings`) | Read | Read | Not read yet |
+
+Loop, verification and risk values are rules over the local journal. They report what was observed, never a cause, and they cannot prove that a session is healthy: a missing signal means unknown.
 
 ## Claude Code
 

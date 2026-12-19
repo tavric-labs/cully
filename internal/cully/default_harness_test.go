@@ -88,7 +88,7 @@ func TestDefaultHarnessAPIValidatesAndPersists(t *testing.T) {
 		t.Fatal("unauthenticated default change accepted")
 	}
 	// The endpoint must not claim success when persistence fails.
-	if _, err := uiDB().db.Exec(`CREATE TRIGGER refuse_harness BEFORE UPDATE ON docs WHEN NEW.ns='settings' AND NEW.id='harness' BEGIN SELECT RAISE(FAIL, 'readonly'); END`); err != nil {
+	if _, err := uiLocalDB().db.Exec(`CREATE TRIGGER refuse_harness BEFORE UPDATE ON docs WHEN NEW.ns='settings' AND NEW.id='harness' BEGIN SELECT RAISE(FAIL, 'readonly'); END`); err != nil {
 		t.Fatal(err)
 	}
 	res = uiDo(t, "POST", srv.URL+"/api/harness/default", defaultHarnessConfig{Harness: "codex"}, auth)

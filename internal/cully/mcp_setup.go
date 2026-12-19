@@ -208,20 +208,52 @@ func removeTOMLMCP(path string, endpoints []string, force bool) error {
 	if !ok || (!force && (!mcpEntryMatches(entry, endpoints) || !onlyKeys(entry, "url", "command", "args"))) {
 		return nil
 	}
-	text := string(data)
-	start, end, ok := tomlTableBounds(text, "mcp_servers.cully")
+	updated, ok := dropTOMLCullyTables(string(data))
 	if !ok {
 		return nil
 	}
-	header := strings.LastIndex(text[:start], "[mcp_servers.cully]")
-	if header < 0 {
-		return nil
-	}
-	updated := strings.TrimRight(text[:header], "\n") + "\n" + text[end:]
-	if err := toml.Unmarshal([]byte(updated), &config); err != nil {
+	var check map[string]any
+	if err := toml.Unmarshal([]byte(updated), &check); err != nil {
 		return fmt.Errorf("cannot safely remove Cully MCP table: %w", err)
 	}
 	return writeMCPConfig(path, []byte(updated))
+}
+
+// tomlHeaderName returns the normalized dotted name of a plain [table] header line (no quotes, spaces or
+// trailing comment) and whether the line is such a header.
+func tomlHeaderName(line string) (string, bool) {
+	t := strings.TrimSpace(line)
+	if !strings.HasPrefix(t, "[") || strings.HasPrefix(t, "[[") {
+		return "", false
+	}
+	end := strings.Index(t, "]")
+	if end < 0 {
+		return "", false
+	}
+	if rest := strings.TrimSpace(t[end+1:]); rest != "" && !strings.HasPrefix(rest, "#") {
+		return "", false
+	}
+	return strings.NewReplacer(" ", "", "\t", "", "\"", "", "'", "").Replace(t[1:end]), true
+}
+
+// dropTOMLCullyTables removes [mcp_servers.cully] and its sub-tables, keeping everything else byte for byte.
+func dropTOMLCullyTables(text string) (string, bool) {
+	const target = "mcp_servers.cully"
+	var out strings.Builder
+	skipping, found := false, false
+	for _, line := range strings.SplitAfter(text, "\n") {
+		if name, isHeader := tomlHeaderName(line); isHeader {
+			skipping = name == target || strings.HasPrefix(name, target+".")
+			found = found || skipping
+		}
+		if !skipping {
+			out.WriteString(line)
+		}
+	}
+	if !found {
+		return text, false
+	}
+	return strings.TrimRight(out.String(), "\n") + "\n", true
 }
 
 func validateMCPURL(endpoint string) error {
@@ -310,6 +342,14 @@ func addTOMLMCP(path, endpoint string) error {
 }
 
 func writeMCPConfig(path string, b []byte) error {
+	// Write through a symlink (dotfile managers) and keep the file's permissions.
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+	mode := os.FileMode(0o600)
+	if fi, err := os.Stat(path); err == nil {
+		mode = fi.Mode().Perm()
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -319,6 +359,10 @@ func writeMCPConfig(path string, b []byte) error {
 	}
 	defer os.Remove(f.Name())
 	if _, err := f.Write(b); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Chmod(mode); err != nil {
 		f.Close()
 		return err
 	}

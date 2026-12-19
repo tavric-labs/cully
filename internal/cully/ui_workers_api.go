@@ -71,7 +71,7 @@ func (s *uiServer) workerRunH(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// A real run can take minutes, so it starts here and the page follows it from /api/workers.
-	if why := reg.Blocked(id); why == errWorkerBudget.Error() {
+	if why := reg.BudgetBlocked(id); why != "" {
 		uiError(w, http.StatusConflict, why)
 		return
 	}

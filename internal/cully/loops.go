@@ -37,6 +37,8 @@ type loopFinding struct {
 	First, Last time.Time
 	// EditBetween reports whether an edit happened between the first and last attempt.
 	EditBetween bool
+	// Label names the repeated command or tool when the journal recorded one.
+	Label string
 }
 
 type loopReport struct {
@@ -112,7 +114,7 @@ func detectRepeatFailures(events []journalEvent) ([]loopFinding, bool) {
 			if len(list) < loopMinAttempts {
 				continue
 			}
-			finding := loopFinding{Kind: loopRepeatFailure, Attempts: len(list), First: events[list[0]].Time, Last: ev.Time}
+			finding := loopFinding{Kind: loopRepeatFailure, Attempts: len(list), First: events[list[0]].Time, Last: ev.Time, Label: fallback(ev.Cmd, ev.Tool)}
 			for _, between := range events[list[0]:i] {
 				if between.Class == journalEdit {
 					finding.EditBetween = true

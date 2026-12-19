@@ -18,9 +18,9 @@ import (
 // memory service with the person's owner (uiMemoryOwner), the same owner scoping the MCP tools use, so the page
 // can only ever see and change that owner's records.
 //
-// Local mode reads and writes the embedded service (SQLite). In MCP mode the data lives on a hosted server whose
-// tools do not list, pin or bulk-delete, and the UI holds no sign-in to it, so those handlers answer plainly that
-// they are not available. Nothing is invented: the page shows what the endpoint returns.
+// Local mode uses the embedded service. A configured hosted UI calls MCP directly.
+// Without a UI credential, the hosted Memory page cannot act as the owner.
+// In that case, show a configuration notice.
 
 const uiMemoryPage = 50
 
@@ -29,11 +29,14 @@ var uiHostedMCPURL atomic.Pointer[string]
 
 // uiMemoryNotice is what the page says when it cannot read the data.
 const uiMemoryHostedNotice = "This computer is set to MCP mode: your memory is on the shared Cully server, not in a file here. " +
-	"The server's tools can search, read, update and delete one record, but they cannot list everything, show a record's history, pin it, forget a whole session or export, " +
-	"so this page does not offer them. Ask your agent (cully_recent, cully_search, cully_get, cully_update, cully_delete) or use the server's own tools. The capture settings below still apply."
+	"To review hosted records here, configure ui-mcp.json and enable private hosted UI state in Setup. " +
+	"The capture settings below still apply."
 
 // memoryService returns the browsable embedded service, or writes the plain answer and returns false.
 func memoryService(w http.ResponseWriter) (memory.Service, bool) {
+	if state := hostedState(); state != nil {
+		return memory.Service{Store: hostedMemory{state.call}}, true
+	}
 	svc := embeddedService()
 	if svc == nil {
 		uiError(w, http.StatusNotImplemented, uiMemoryHostedNotice)
@@ -87,7 +90,12 @@ func (s *uiServer) memoryInfoGet(w http.ResponseWriter, r *http.Request) {
 		}
 		info["server"] = uiPublicURL(server)
 		info["configFile"] = uiStorePath()
-		info["notice"] = uiMemoryHostedNotice
+		if hostedState() != nil {
+			info["browsable"] = true
+			info["schema"] = map[string]any{"kinds": memory.Kinds, "statuses": memory.Statuses, "sources": memory.Sources}
+		} else {
+			info["notice"] = uiMemoryHostedNotice
+		}
 	}
 	uiJSON(w, http.StatusOK, info)
 }
@@ -250,6 +258,9 @@ func (s *uiServer) memoryExport(w http.ResponseWriter, r *http.Request) {
 		File       string    `json:"file"`
 		Records    []item    `json:"records"`
 	}{ExportedAt: time.Now().UTC(), File: MemoryDBPath(), Records: []item{}}
+	if hostedState() != nil {
+		out.File = "hosted"
+	}
 	owner := uiMemoryOwner()
 	for off := 0; ; off += 200 {
 		page, err := svc.Browse(r.Context(), owner, memory.BrowseQuery{Limit: 200, Offset: off})

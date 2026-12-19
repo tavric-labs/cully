@@ -142,7 +142,11 @@ func (e *setupEngine) redraftInBackground() string {
 	if lib.Totals.Analyzed < uiRulesMinNamed {
 		return "Name at least five sessions to let Cully redraft your rules from them."
 	}
-	go func() { _, _ = e.m.rulesPropose() }()
+	e.m.bg.Add(1)
+	go func() {
+		defer e.m.bg.Done()
+		_, _ = e.m.rulesPropose()
+	}()
 	return "Cully is redrafting your dev-workflow-rules in the background; you will be asked to approve it."
 }
 

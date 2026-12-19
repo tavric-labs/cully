@@ -57,7 +57,7 @@ func TestMigrationFromV1BackfillsAndIsIdempotent(t *testing.T) {
 			t.Fatalf("pass %d: %v", pass, err)
 		}
 		var v string
-		if err := s.db.QueryRow(`SELECT value FROM meta WHERE key='schema_version'`).Scan(&v); err != nil || v != "2" {
+		if err := s.db.QueryRow(`SELECT value FROM meta WHERE key='schema_version'`).Scan(&v); err != nil || v != "3" {
 			t.Fatalf("pass %d: schema_version = %q %v", pass, v, err)
 		}
 		want := map[string]string{"decision": "decision", "issue": "gap", "learning": "reference", "work": "note", "task": "note"}
@@ -91,7 +91,7 @@ func TestFreshFileStartsAtLatest(t *testing.T) {
 	}
 	defer s.Close()
 	var v string
-	if err := s.db.QueryRow(`SELECT value FROM meta WHERE key='schema_version'`).Scan(&v); err != nil || v != "2" || SchemaVersion() != 2 {
+	if err := s.db.QueryRow(`SELECT value FROM meta WHERE key='schema_version'`).Scan(&v); err != nil || v != "3" || SchemaVersion() != 3 {
 		t.Fatalf("schema_version = %q (build knows %d) %v", v, SchemaVersion(), err)
 	}
 }

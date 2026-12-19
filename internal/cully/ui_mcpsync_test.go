@@ -22,14 +22,14 @@ func uiSyncSetup(t *testing.T) (*uiManager, string, *uiSyncFake) {
 	m, repo, _ := uiIndexManager(t)
 	f := &uiSyncFake{agents: `{"agents":[]}`}
 	savedCall, savedRead, savedConn := uiCullyToolCall, uiCullyToolRead, uiCullyMCPConnected
-	uiCullyToolCall = func(_, tool, args string) error {
+	uiCullyToolCall = func(_ *uiManager, _, tool, args string) error {
 		if f.fail {
 			return errors.New("refused")
 		}
 		f.calls = append(f.calls, uiToolCallLog{tool, args})
 		return nil
 	}
-	uiCullyToolRead = func(_, tool, args string) (string, error) {
+	uiCullyToolRead = func(_ *uiManager, _, tool, args string) (string, error) {
 		f.reads = append(f.reads, uiToolCallLog{tool, args})
 		if tool == "cully_agents" {
 			return f.agents, nil
@@ -363,5 +363,23 @@ func TestPolicyFromAnotherMachineOnlyTightens(t *testing.T) {
 	}
 	if len(got2.Deny) != 1 || got2.Deny[0] != "Bash(ssh:*)" {
 		t.Fatalf("default blocks must be kept: %v", got2.Deny)
+	}
+}
+
+// Content already saved to memory is not saved again: the record is keyed by reference and a fingerprint of
+// what it says, so the same text under the same reference is skipped and a changed text is sent.
+func TestSyncFingerprintSkipsContentAlreadySaved(t *testing.T) {
+	uiNewTestRepo(t)
+	ref := uiSyncRef("claude", "s1")
+	fp := uiSyncHash("title", "description", "task", "yes", int64(100), 4)
+	if uiSyncHave(ref, fp) {
+		t.Fatal("nothing was saved yet")
+	}
+	uiSyncMark(ref, fp)
+	if !uiSyncHave(ref, fp) {
+		t.Fatal("the saved record must be recognised and skipped")
+	}
+	if uiSyncHave(ref, uiSyncHash("title", "description", "task", "yes", int64(100), 5)) {
+		t.Fatal("changed content must be sent again")
 	}
 }

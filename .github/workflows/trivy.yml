@@ -12,6 +12,7 @@ permissions:
 jobs:
   container-scan:
     name: container-scan (${{ matrix.image }})
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -27,12 +28,14 @@ jobs:
             dockerfile: Dockerfile.website
           - image: docs
             dockerfile: Dockerfile.docs
+          - image: ui
+            dockerfile: Dockerfile.ui
     steps:
       - uses: actions/checkout@v4
       - name: Build container
         run: docker build -f "${{ matrix.dockerfile }}" -t "cully-${{ matrix.image }}:scan" .
       - name: Scan container
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: cully-${{ matrix.image }}:scan
           format: sarif

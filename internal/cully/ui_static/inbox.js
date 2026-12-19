@@ -221,7 +221,7 @@
         h('a', { class: 'btn ghost small', href: '#/task/' + a.id, onclick: () => closePop() }, 'Open'));
       if (!NEEDS(it.kind) || it.kind === 'question') {
         if (it.kind !== 'finished' || fresh) acts.push(h('button', { type: 'button', class: 'btn ghost small', title: 'Hide this until later today', onclick: () => snooze(it, Date.now() + 3600000) }, 'Snooze 1 h'));
-        acts.push(h('button', { type: 'button', class: 'btn ghost small', onclick: () => snooze(it, tomorrow()) }, 'Tomorrow'));
+        acts.push(h('button', { type: 'button', class: 'btn ghost small', onclick: () => snooze(it, tomorrow()) }, 'Until tomorrow'));
       }
       if (it.kind === 'finished') acts.push(h('button', { type: 'button', class: 'btn ghost small', onclick: () => markRead(it) }, fresh ? 'Mark read' : 'Mark unread'));
       acts.push(h('button', { type: 'button', class: 'btn ghost small', 'data-act': 'dismiss', onclick: () => dismiss(it) }, 'Dismiss', kbd('e')));
@@ -272,8 +272,9 @@
     const count = (k) => (k === 'snoozed' ? snz.length : v.filter((it) => inFilter(it, k)).length);
     const chips = h('div', { class: 'ib-filters', role: 'group', 'aria-label': 'Show' }, ...FILTERS.map(([k, label]) => h('button', { type: 'button', class: 'ib-chip' + (f === k ? ' on' : ''), 'aria-pressed': String(f === k), onclick: () => { ui.filter = k; redraw(true); } }, label, h('span', { class: 'n' }, String(count(k))))));
     const sections = [];
-    if (f === 'snoozed') {
+    if (f === 'snoozed' && shown.length) {
       sections.push(h('ul', { class: 'ib-list' }, ...shown.map((it) => h('li', { class: 'ib-item snoozed', 'data-key': it.key, tabindex: '-1' }, h('div', { class: 'ib-head' }, h('span', { class: 'ib-kind' }, icon(KIND_ICON[it.kind]), KIND_WORD[it.kind]), h('b', { class: 'ib-title' }, it.a.title), h('span', { class: 'sp' }), h('span', { class: 'faint small' }, 'back at ' + clockOf(st.snooze[it.key])),
+        h('a', { class: 'btn ghost small', href: '#/task/' + it.a.id }, 'Open'),
         h('button', { type: 'button', class: 'btn ghost small', onclick: () => { delete st.snooze[it.key]; delete st.seen[it.key]; changed(); } }, 'Bring back'))))));
     } else {
       for (const [head, kinds, why] of [['Needs you', ['approval', 'question'], 'Oldest first: the one that has waited longest is on top.'], ['Failed or stuck', ['failed', 'stuck'], ''], ['Limit reached', ['limit'], ''], ['Finished', ['finished'], '']]) {
@@ -282,7 +283,7 @@
       }
     }
     return h('div', { class: 'ib-main' }, K.toolbar('Inbox', 'What your agents need from you, and what they did while you were away.', h('button', { type: 'button', class: 'btn ghost small', onclick: markAllRead }, icon('check'), 'Mark all read')),
-      chips, legend(), sections.length ? sections : h('div', { class: 'emptycard ib-empty' }, h('h3', {}, f === 'all' ? 'Nothing needs you right now' : 'Nothing here'), h('p', {}, f === 'all' ? 'Agents are working, or none are running. Anything that needs you, finishes, fails or hits a limit shows up here, and in the tab title.' : 'Pick another filter above.')),
+      chips, legend(), sections.length ? sections : h('div', { class: 'emptycard ib-empty' }, h('h3', {}, f === 'all' ? 'Nothing needs you right now' : f === 'snoozed' ? 'Nothing is snoozed' : 'Nothing here'), h('p', {}, f === 'snoozed' ? 'Items you snooze are hidden here until they come back, and show up again as new.' : f === 'all' ? 'Agents are working, or none are running. Anything that needs you, finishes, fails or hits a limit shows up here, and in the tab title.' : 'Pick another filter above.')),
       cursorNote());
   }
   const cursorNote = () => (agents().some((a) => a.agent === 'cursor') ? h('p', { class: 'ib-cursor faint small' }, 'Cursor tasks never ask for approval: Cursor runs its edits without permission cards, so there is nothing to allow or deny for them. Claude Code and Codex tasks do ask, and those requests appear here.') : null);

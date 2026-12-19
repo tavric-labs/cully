@@ -246,7 +246,7 @@ In Local mode the page reads and writes the embedded service's `memory.db` for t
 - **Export.** **Export JSON** downloads every record with its history.
 - **Capture.** Pause or resume automatic capture and list folders that are never captured. This is the same setting as **Setup, Your mode**; it is kept in `cully.db` and applies in both modes.
 
-In MCP mode the memory is on the shared server, and its tools cannot list everything, show history, pin, forget a session or export. The page says so and offers none of them; it shows no records and invents none. Use your agent's `cully_recent`, `cully_search`, `cully_get`, `cully_update` and `cully_delete` instead. The capture settings still work.
+In MCP mode, enable [private hosted UI state](/memory-store#private-hosted-ui-state) to give the UI its own authenticated connection. The Memory page then supports listing, history, editing, pinning, forgetting and export for your account. Without a UI credential, use the connected agent to access hosted records.
 
 ## Memory mode and sign-in
 

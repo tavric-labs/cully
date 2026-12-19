@@ -80,14 +80,15 @@ type setupSessions struct {
 }
 
 type setupState struct {
-	Done      bool              `json:"done"`
-	Mode      string            `json:"mode"`
-	Modes     map[string]string `json:"modes"`
-	Steps     []setupStep       `json:"steps"`
-	Harnesses []setupHarness    `json:"harnesses"`
-	Rules     setupRulesInfo    `json:"rules"`
-	Sessions  setupSessions     `json:"sessions"`
-	Storage   setupStorage      `json:"storage"`
+	HostedState bool              `json:"hostedState"`
+	Done        bool              `json:"done"`
+	Mode        string            `json:"mode"`
+	Modes       map[string]string `json:"modes"`
+	Steps       []setupStep       `json:"steps"`
+	Harnesses   []setupHarness    `json:"harnesses"`
+	Rules       setupRulesInfo    `json:"rules"`
+	Sessions    setupSessions     `json:"sessions"`
+	Storage     setupStorage      `json:"storage"`
 }
 
 func setupModesText() map[string]string {
@@ -121,6 +122,8 @@ func (e *setupEngine) State() setupState {
 	rules := setupRules()
 	sess := e.sessionsUsage()
 	st := setupState{Mode: mode, Modes: setupModesText(), Harnesses: harnesses, Rules: rules, Sessions: sess, Storage: setupStorageFor(mode)}
+	plan := savedPlan()
+	st.HostedState = mode == "mcp" && plan.URL != "" && plan.URL == st.Storage.URL
 	st.Done = setupIsDone(mode, rules.Exists)
 	installed, linked, withSkill := 0, 0, 0
 	for _, h := range harnesses {
@@ -651,8 +654,7 @@ func setupCounts() []setupCount {
 	}
 	out := []setupCount{}
 	for _, c := range []struct{ ns, label string }{{"session", "Sessions"}, {"task", "Tasks"}, {"agent", "Agents"}, {"agentsuggest", "Agent proposals"}} {
-		var n int
-		if err := db.db.QueryRow(`SELECT COUNT(*) FROM docs WHERE ns = ?`, c.ns).Scan(&n); err == nil {
+		if n, err := db.count(c.ns); err == nil {
 			out = append(out, setupCount{Label: c.label, N: n})
 		}
 	}
@@ -686,6 +688,11 @@ func setupStorageFor(mode string) setupStorage {
 			{"How recall works", "The server searches by meaning with its embedding model, so agents are given less context."},
 			{"What leaves this computer", "Summaries of finished sessions and tasks, and approved agents, are saved to the server. Transcripts are not."},
 			{"Other computers", "Every computer pointed at the same server shares this memory."},
+		}
+		if plan := savedPlan(); plan.URL != "" && plan.URL == st.URL && plan.Copy != uiCopyToLocal {
+			st.Files[0].Holds = "Machine settings, consent and the original local data remain on this computer."
+			st.Facts[2] = setupFact{"What leaves this computer", "Private UI data, including prompts and transcript excerpts, is encrypted and stored under your signed-in account after restart."}
+			st.Facts[3] = setupFact{"Other computers", "Reading encrypted UI state requires the same account and encryption key."}
 		}
 	}
 	for _, h := range setupHarnessHomes() {

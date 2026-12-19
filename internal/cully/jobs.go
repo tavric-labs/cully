@@ -46,6 +46,8 @@ const (
 	jobsMaxRuns            = 1000
 	jobHistoryKeep         = 20
 	jobTailMax             = 600
+	jobResultMax           = 2000
+	jobResultPrefix        = "CULLY_RESULT "
 )
 
 var (
@@ -703,7 +705,7 @@ func startJob(j scheduledJob, now time.Time, manual bool, tee io.Writer) (<-chan
 		if tail == "" {
 			tail = detail
 		}
-		recordJobRun(j.Name, jobRunRec{Start: now, End: jobsNow(), Status: status, Exit: res.Exit, Tail: tail, Manual: manual})
+		recordJobRun(j.Name, jobRunRec{Start: now, End: jobsNow(), Status: status, Exit: res.Exit, Tail: tail, Result: jobLogResult(logPath, logFrom), Manual: manual})
 		done <- res
 	}()
 	return done, nil
@@ -717,7 +719,8 @@ type jobRunRec struct {
 	End    time.Time `json:"end"`
 	Status string    `json:"status"` // ok, failed or timeout
 	Exit   int       `json:"exit"`
-	Tail   string    `json:"tail,omitempty"` // the end of the output, with secrets redacted
+	Tail   string    `json:"tail,omitempty"`   // the end of the output, with secrets redacted
+	Result string    `json:"result,omitempty"` // the JSON object after the run's last CULLY_RESULT line, redacted
 	Manual bool      `json:"manual,omitempty"`
 }
 
@@ -771,7 +774,7 @@ func jobLogTail(path string, from int64) string {
 	n, _ := f.ReadAt(buf, from)
 	var keep []string
 	for _, ln := range strings.Split(string(buf[:n]), "\n") {
-		if ln = strings.TrimSpace(ln); ln != "" && !strings.HasPrefix(ln, "--- ") {
+		if ln = strings.TrimSpace(ln); ln != "" && !strings.HasPrefix(ln, "--- ") && !strings.HasPrefix(ln, jobResultPrefix) {
 			keep = append(keep, ln)
 		}
 	}
@@ -780,6 +783,47 @@ func jobLogTail(path string, from int64) string {
 		out = "…" + string(r[len(r)-jobTailMax:])
 	}
 	return out
+}
+
+// jobLogResult is the structured result a run reported: the JSON object on the last line of this run's output
+// that starts with CULLY_RESULT. It is stored compacted and redacted, and dropped when it is not one JSON
+// object or is longer than jobResultMax, so a job cannot fill the database.
+func jobLogResult(path string, from int64) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || fi.Size() <= from {
+		return ""
+	}
+	if fi.Size()-from > 256<<10 {
+		from = fi.Size() - 256<<10
+	}
+	buf := make([]byte, fi.Size()-from)
+	n, _ := f.ReadAt(buf, from)
+	lines := strings.Split(string(buf[:n]), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		ln := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(ln, jobResultPrefix) {
+			continue
+		}
+		var obj map[string]any
+		if json.Unmarshal([]byte(strings.TrimPrefix(ln, jobResultPrefix)), &obj) != nil || obj == nil {
+			return ""
+		}
+		b, err := json.Marshal(obj)
+		if err != nil {
+			return ""
+		}
+		out := redactSecrets(string(b))
+		if len(out) > jobResultMax || !json.Valid([]byte(out)) {
+			return ""
+		}
+		return out
+	}
+	return ""
 }
 
 // setJobPaused pauses or resumes a job without deleting it.
@@ -976,7 +1020,11 @@ func RunJobs(w io.Writer, args []string) error {
 		case strings.HasPrefix(why, "waiting to retry"):
 			next = st.LastEnd.Add(time.Duration(j.RetryMinutes)*time.Minute).Format("2006-01-02 15:04") + " (retry)"
 		case strings.HasPrefix(why, "attempt limit"):
-			next = latestSlot(now, j.After).AddDate(0, 0, 1).Format("2006-01-02 15:04") + " (attempt limit reached)"
+			if k, _ := jobScheduleKind(j); k == jobOnce {
+				next = "attempt limit reached" // a one-shot job never runs again
+			} else {
+				next = jobNext(j, *st, now).Format("2006-01-02 15:04") + " (attempt limit reached)"
+			}
 		case func() bool { k, _ := jobScheduleKind(j); return k == jobInterval || k == jobOnce }():
 			next = jobNext(j, *st, now).Format("2006-01-02 15:04") + " (" + why + ")"
 		default:
@@ -988,6 +1036,9 @@ func RunJobs(w io.Writer, args []string) error {
 						slot = slot.AddDate(0, 0, 1)
 					}
 				}
+			}
+			for j.Schedule == jobWeekdays && (slot.Weekday() == time.Saturday || slot.Weekday() == time.Sunday) {
+				slot = slot.AddDate(0, 0, 1)
 			}
 			next = slot.Format("2006-01-02 15:04") + " (" + why + ")"
 		}

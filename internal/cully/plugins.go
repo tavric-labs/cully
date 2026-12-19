@@ -32,7 +32,6 @@ func pluginClaudeHooks() []pluginHook {
 		{event: "Stop", command: "cully _internal analyze"},
 		{event: "SessionStart", command: "cully _internal continuity claude start"},
 		{event: "UserPromptSubmit", command: "cully _internal continuity claude prompt"},
-		{event: "Stop", command: "cully _internal continuity claude stop"},
 		{event: "SessionEnd", command: "cully _internal cleanup"},
 		{event: "PostToolUse", command: "cully _internal pane-signal claude", async: true},
 		{event: "PreToolUse", command: "cully _internal guard claude", matcher: claudeGuardMatcher, timeout: 5},

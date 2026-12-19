@@ -19,9 +19,6 @@ var replayT0 = time.Date(2026, 10, 8, 10, 31, 0, 0, time.UTC)
 
 func at(d time.Duration) time.Time { return replayT0.Add(d) }
 
-// testHome is the throwaway HOME for the whole run, removed when it ends.
-var testHome string
-
 func TestMain(m *testing.M) {
 	// Set the fixture timezone before tests start background panel workers.
 	// Per-test writes race with time.Now in those workers.
@@ -29,15 +26,6 @@ func TestMain(m *testing.M) {
 	// A service-managed state directory in the developer's environment would
 	// send fixtures to live state instead of each test's temporary HOME.
 	os.Unsetenv("CULLY_STATE_DIR")
-	// Keep every fixture away from the developer's real home: Cully state and
-	// configuration under ~/.cully must never be touched by a test run.
-	if home, err := os.MkdirTemp("", "cully-test-home-"); err == nil {
-		if real, err := filepath.EvalSymlinks(home); err == nil {
-			home = real
-		}
-		os.Setenv("HOME", home)
-		testHome = home
-	}
 	// On macOS the default temp directory is reached through a symlink
 	// (/var -> /private/var). Cully resolves paths, so fixtures must start from
 	// the resolved location or every path comparison sees two spellings.
@@ -61,10 +49,19 @@ func TestMain(m *testing.M) {
 	for _, name := range []string{"CULLY_PANE_SESSION", "CULLY_SESSION", "CULLY_AGENT", "MODEL_HINT_GUARD", "CULLY_MCP_PROBE_SESSION", "CULLY_MCP_METRICS_SESSION", "CULLY_MCP_ORIGIN"} {
 		os.Unsetenv(name)
 	}
-	code := m.Run()
-	if testHome != "" {
-		os.RemoveAll(testHome)
+	// A test that isolates nothing must not reach the developer's real ~/.claude/cully-logs: with HOME and the
+	// config variables left alone, such a test wrote its fixture sessions into the live database. Give the
+	// whole run a throwaway home; tests that need their own still set one.
+	for _, name := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "CURSOR_HOME", "CURSOR_CONFIG_DIR"} {
+		os.Unsetenv(name)
 	}
+	home, err := os.MkdirTemp("", "cully-test-home-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("HOME", home)
+	code := m.Run()
+	os.RemoveAll(home)
 	os.Exit(code)
 }
 

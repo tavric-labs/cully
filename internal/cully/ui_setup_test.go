@@ -16,6 +16,9 @@ func TestSetupPageIsWired(t *testing.T) {
 			t.Errorf("app.js lacks %q", want)
 		}
 	}
+	if n := strings.Count(string(app), "SU.err ? h('div', { class: 'err'"); n != 2 {
+		t.Errorf("the setup step frame and checklist should each show SU.err once, found %d error slots", n)
+	}
 	html, _ := uiStaticFS.ReadFile("ui_static/index.html")
 	for _, want := range []string{`src="/setup.js"`, `href="#/setup"`, `id="view-setup"`} {
 		if !strings.Contains(string(html), want) {

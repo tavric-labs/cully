@@ -61,6 +61,12 @@
     {"kind": "keyword", "q": "worktree isolated task checkout", "want": ["r20"]},
     {"kind": "keyword", "q": "chime once per second sound", "want": ["r18"]},
     {"kind": "keyword", "q": "revision history memory page filters", "want": ["r29"]},
-    {"kind": "keyword", "q": "npm site build deploy", "want": ["r31"]}
+    {"kind": "keyword", "q": "npm site build deploy", "want": ["r31"]},
+    {"kind": "question", "q": "What did we do about the database being busy?", "want": ["r01"]},
+    {"kind": "question", "q": "Which port serves the browser UI?", "want": ["r05"]},
+    {"kind": "question", "q": "How long do the race tests take?", "want": ["r11"]},
+    {"kind": "question", "q": "Why does the advisor need approval before adding agents?", "want": ["r40"]},
+    {"kind": "question", "q": "When does the cursor sandbox policy get loaded?", "want": ["r32"]},
+    {"kind": "question", "q": "What happens when the embedding is too slow for search?", "want": ["r38"]}
   ]
 }

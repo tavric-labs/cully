@@ -33,12 +33,10 @@ func TestContinuityHookStartAndStop(t *testing.T) {
 			t.Fatalf("%s start: %#v", agent, start)
 		}
 		stop := hookOutput(t, agent, "stop", `{"session_id":"native-session-a","last_assistant_message":"I fixed the project configuration, tested the setup and documented the remaining issue for the next session."}`)
-		if agent == "claude" {
-			if stop["decision"] != "block" || !strings.Contains(stop["reason"].(string), "cully_log") || !strings.Contains(stop["reason"].(string), ref) || !strings.Contains(stop["reason"].(string), "native-session-a") {
-				t.Fatalf("%s stop: %#v", agent, stop)
-			}
-		} else if stop != nil {
-			t.Fatalf("Codex stop must not block: %#v", stop)
+		// A block forces an extra reply and prints the hook text into the chat after every answer, so
+		// no agent's stop hook may block. The start prompt already asks for one record before finishing.
+		if stop != nil {
+			t.Fatalf("%s stop must not block: %#v", agent, stop)
 		}
 		if got := hookOutput(t, agent, "stop", `{"stop_hook_active":true,"last_assistant_message":"I fixed the project configuration, tested the setup and documented the remaining issue for the next session."}`); got != nil {
 			t.Fatalf("%s stop looped: %#v", agent, got)

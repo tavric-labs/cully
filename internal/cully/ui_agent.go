@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -82,15 +83,17 @@ type uiConfig struct {
 	TrackGoals bool
 	// HideSessionsIn keeps sessions started in these folders (and below) out of the Sessions list.
 	HideSessionsIn []string
-	// Advisor runs the recall and scout stages; default runAdvisorAgent.
+	// Advisor runs headless model jobs, using the manager's credentials by default.
 	Advisor func(agent, cwd string, research bool, prompt string) (string, error)
 }
 
 type uiStartRequest struct {
-	Repo    string `json:"repo"`
-	Title   string `json:"title"`
-	Prompt  string `json:"prompt"`
-	Model   string `json:"model"`
+	Repo   string `json:"repo"`
+	Title  string `json:"title"`
+	Prompt string `json:"prompt"`
+	Model  string `json:"model"`
+	// Effort is how hard Claude Code thinks: low, medium, high, xhigh or max. Claude Code tasks only.
+	Effort  string `json:"effort"`
 	Context bool   `json:"context"`
 	Recall  bool   `json:"recall"`
 	Scout   bool   `json:"scout"`
@@ -224,8 +227,12 @@ type uiManager struct {
 	idxMu          sync.Mutex
 	index          *uiIndexFile
 	analyzedAt     []time.Time
-	anaPrio        map[string]bool // sessions the owner opened; analysed first (guarded by idxMu)
-	indexerRole    string          // "indexer" when this process runs the background analysis, "follower" when another one does
+	anaFailures    int // failed analysis tries since the worker last reported
+	advDownMu      sync.Mutex
+	advDown        map[string]time.Time // harness -> when it last failed at account level (signed out, over limit, offline)
+	anaLastFailure string               // the latest reason
+	anaPrio        map[string]bool      // sessions the owner opened; analysed first (guarded by idxMu)
+	indexerRole    string               // "indexer" when this process runs the background analysis, "follower" when another one does
 
 	anaBusy map[string]bool // sessions being analysed now (guarded by idxMu)
 
@@ -253,10 +260,10 @@ func newUIManager(cfg uiConfig) *uiManager {
 	if cfg.Tokens == nil {
 		cfg.Tokens = &uiTokenPool{}
 	}
-	if cfg.Advisor == nil {
-		cfg.Advisor = runAdvisorAgent
-	}
 	m := &uiManager{cfg: cfg, agents: map[string]*uiAgent{}, mcp: newUIMCP(), alerted: map[string]struct{}{}}
+	if m.cfg.Advisor == nil {
+		m.cfg.Advisor = m.runAdvisor
+	}
 	m.libCache.TTL, m.libCache.MinRefresh = uiLibraryTTL, time.Second
 	m.setupCache.TTL, m.setupCache.MinRefresh = uiSetupTTL, time.Second
 	for _, r := range cfg.Repos {
@@ -413,6 +420,9 @@ func (m *uiManager) start(req uiStartRequest) (*uiAgent, error) {
 		return nil, errors.New("invalid model name")
 	}
 	if err := m.prepareHarness(&req); err != nil {
+		return nil, err
+	}
+	if err := uiCheckEffort(&req); err != nil {
 		return nil, err
 	}
 	var repo string
@@ -924,6 +934,9 @@ func (a *uiAgent) run(m *uiManager) {
 	}
 	if a.req.Model != "" {
 		args = append(args, "--model", a.req.Model)
+	}
+	if a.req.Effort != "" {
+		args = append(args, "--effort", a.req.Effort)
 	}
 	for _, dir := range a.req.addDirs {
 		args = append(args, "--add-dir", dir)
@@ -1511,4 +1524,23 @@ func (a *uiAgent) enforceLimits() {
 	}
 	a.add(uiEvent{Kind: "note", Text: text})
 	a.stop()
+}
+
+// uiEfforts are the values `claude --effort` accepts.
+var uiEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+
+// uiCheckEffort rejects an effort Claude Code would ignore and one the chosen harness has no flag for, instead
+// of starting a task that quietly runs at the default.
+func uiCheckEffort(req *uiStartRequest) error {
+	req.Effort = strings.ToLower(strings.TrimSpace(req.Effort))
+	if req.Effort == "" {
+		return nil
+	}
+	if !slices.Contains(uiEfforts, req.Effort) {
+		return errors.New("effort must be " + strings.Join(uiEfforts, ", "))
+	}
+	if h := req.Harness; h != "" && h != "claude" {
+		return errors.New("effort applies to Claude Code tasks only")
+	}
+	return nil
 }

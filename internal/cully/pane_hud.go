@@ -44,10 +44,18 @@ func paneHUD(cols int, stats toolStats, view sessionView, now time.Time) string 
 		parts = append(parts, color+"Context "+strconv.Itoa(used)+"%"+rst)
 	}
 	if view.Loops.Active() {
-		parts = append(parts, yellow+"⚠ Loop "+strconv.Itoa(view.Loops.Loops[0].Attempts)+"x"+rst)
+		top := view.Loops.Loops[0]
+		text := "⚠ Loop " + strconv.Itoa(top.Attempts) + "x"
+		if label := terminalSafeText(top.Label); label != "" {
+			text += " " + label
+		}
+		parts = append(parts, yellow+text+rst)
 	}
 	if stats.EditsSinceCheck > 0 {
 		parts = append(parts, yellow+"● "+strconv.Itoa(stats.EditsSinceCheck)+" unchecked"+rst)
+	}
+	if text, color := verifyText(stats); text != "" {
+		parts = append(parts, color+text+rst)
 	}
 	if len(parts) == 0 {
 		return ""

@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--mode auto|subscription|api|login] [--token-file FILE] [--memory auto|local|mcp] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code"
+const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--mode auto|subscription|api|login] [--token-file FILE] [--memory auto|local|mcp] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code\n       cully ui sync"
 
 type uiOptions struct {
 	Addr      string
@@ -105,6 +105,11 @@ func parseUIFlags(args []string) (uiOptions, error) {
 		}
 		o.HideSessionsIn = append(o.HideSessionsIn, filepath.Clean(h))
 	}
+	for _, r := range repos {
+		if info, err := os.Stat(r); err != nil || !info.IsDir() {
+			return o, fmt.Errorf("--repo %q is not an existing folder", r)
+		}
+	}
 	o.Repos = repos
 	if len(o.Repos) == 0 {
 		o.Repos = []string{currentDir()}
@@ -160,19 +165,37 @@ func loadOrCreateUIToken() (string, error) {
 		return "", err
 	}
 	tok := hex.EncodeToString(raw)
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	// Write a private temp file and link it into place: link fails if another process got there first, so
+	// every process ends up with the one code in the file and no reader sees a half-written file.
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".ui-token-*")
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
-	if _, err := f.WriteString(tok + "\n"); err != nil {
+	defer os.Remove(tmp.Name())
+	_, err = tmp.WriteString(tok + "\n")
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return "", err
+	}
+	if err := os.Link(tmp.Name(), path); err != nil {
+		if b, rerr := os.ReadFile(path); rerr == nil && len(strings.TrimSpace(string(b))) >= 32 {
+			return strings.TrimSpace(string(b)), nil
+		}
+		// A short or unreadable old file: replace it atomically.
+		if rerr := os.Rename(tmp.Name(), path); rerr != nil {
+			return "", rerr
+		}
 	}
 	return tok, nil
 }
 
 // RunUI implements `cully ui`: the browser UI for spawning and talking to agents.
 func RunUI(w io.Writer, args []string) error {
+	if len(args) > 0 && args[0] == "sync" {
+		return runLocalSyncCLI(w, args[1:])
+	}
 	if len(args) > 0 && args[0] == "frontend" {
 		return runUIFrontend(w, args[1:])
 	}
@@ -224,10 +247,20 @@ func RunUI(w io.Writer, args []string) error {
 	if err != nil {
 		return fmt.Errorf("create UI token: %w", err)
 	}
-	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, OpenAIKey: openAIKey, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, TrackGoals: true, ScoutStream: uiStreamScout, HideSessionsIn: o.HideSessionsIn})
+	closeState, err := activateState(&o.MCPURL)
+	if err != nil {
+		return err
+	}
+	defer closeState()
+	m := newUIManager(uiConfig{Repos: o.Repos, Tokens: tokens, OpenAIKey: openAIKey, MaxAgents: o.MaxAgents, NoConflictAlerts: o.NoConflictAlerts, TrackGoals: true, HideSessionsIn: o.HideSessionsIn})
+	m.cfg.ScoutStream = m.streamScout
 	m.launchAgents = append([]string(nil), o.Agents...)
 	for _, a := range o.Agents {
 		_ = m.mcp.markInUse(a)
+	}
+	if o.Quiet { // the log-file server: stamp each line so runs can be told apart
+		w = newStampWriter(w)
+		useStampedLog(w)
 	}
 	if hung, queued := m.recoverAfterRestart(); hung > 0 || queued > 0 {
 		fmt.Fprintf(w, "restart: %d interrupted tasks can be resumed, %d queued tasks restored\n", hung, queued)
@@ -270,7 +303,7 @@ func RunUI(w io.Writer, args []string) error {
 		uiHostedMCPURL.Store(&o.MCPURL)
 		fmt.Fprintf(w, "memory: hosted service at %s (the UI embeds no data service)\n", o.MCPURL)
 	} else {
-		local, err := app.OpenLocal("embedded", MemoryDBPath(), uiMemoryOwner())
+		local, err := app.OpenLocal("embedded", MemoryDBPath(), uiMemoryOwner(), uiLogSource)
 		if err != nil {
 			return fmt.Errorf("start the embedded memory service: %w", err)
 		}

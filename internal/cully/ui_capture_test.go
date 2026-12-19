@@ -194,7 +194,7 @@ func TestAFailedCaptureNeverFailsTheWorker(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	uiCaptureCullyCalls(t, true)
-	uiCullyToolCall = func(_, _, _ string) error { return errors.New("tool cully_capture not found") }
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error { return errors.New("tool cully_capture not found") }
 	uiDB().put("agent", "ag1", uiIdentity{ID: "ag1", Name: "Reviewer", Role: "Reviews diffs.", Scope: "project", Approved: true, Created: time.Now()})
 	task := uiSettledTask("t1", uiTaskSession{ID: uiTestCaptureSess, Agent: "claude", Role: "run"})
 	task.Repo = repo
@@ -227,7 +227,7 @@ func TestAServerOlderThanTheSchemaKeepsTheEarlierNoteAndIsNotAskedAgainForAnHour
 	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
 	m, repo, _ := uiIndexManager(t)
 	calls := uiCaptureCullyCalls(t, true)
-	uiCullyToolCall = func(_, tool, args string) error {
+	uiCullyToolCall = func(_ *uiManager, _, tool, args string) error {
 		*calls = append(*calls, uiToolCallLog{tool, args})
 		if tool == "cully_capture" {
 			return errors.New("unknown tool")

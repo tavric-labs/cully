@@ -744,6 +744,8 @@ func BenchmarkLibraryWarm(b *testing.B) {
 		req := httptest.NewRequest("GET", "/api/sessions/library", nil)
 		req.Header.Set("Authorization", "Bearer "+uiTestToken)
 		req.Header.Set("Accept-Encoding", "gzip")
+		req.Header.Set("X-Cully-UI", "1")
+		req.Host = "localhost:7777"
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code != 200 {

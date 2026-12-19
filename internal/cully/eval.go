@@ -93,6 +93,9 @@ func parseEval(args []string) (evalOptions, error) {
 	if o.repeat < 1 || o.repeat > 10 {
 		return o, fmt.Errorf("--repeat must be between 1 and 10")
 	}
+	if o.days < 1 || o.max < 1 || o.live < 0 {
+		return o, fmt.Errorf("--days and --max must be at least 1 and --live at least 0")
+	}
 	o.explicit = len(o.suites) > 0
 	if !o.explicit {
 		o.suites = evalSuites

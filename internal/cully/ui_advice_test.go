@@ -191,7 +191,7 @@ func TestStreamScoutReportsProgressAndTheFullFindings(t *testing.T) {
 	uiScoutBinary = func() string { return bin }
 	t.Cleanup(func() { uiScoutBinary = old })
 	var progress []string
-	text, err := uiStreamScout(context.Background(), t.TempDir(), "find advice", func(s string) { progress = append(progress, s) })
+	text, err := (&uiManager{}).streamScout(context.Background(), t.TempDir(), "find advice", func(s string) { progress = append(progress, s) })
 	if err != nil {
 		t.Fatal(err)
 	}

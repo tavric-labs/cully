@@ -74,8 +74,8 @@
   const titleEl = document.querySelector('title');
   if (titleEl) new MutationObserver(() => { const s = sbtn && sbtn.dataset.tone === 'bad'; setFavicon(s ? 'off' : null); }).observe(titleEl, { childList: true, characterData: true, subtree: true });
 
-  // ---------- header fit: when the row would overflow, search shows its icon only, then the inbox its count only ----------
-  const STEPS = ['c-search', 'c-inbox'];
+  // ---------- header fit: when the row would overflow, search shows its icon only, then the inbox its count only, then the section links and gaps tighten ----------
+  const STEPS = ['c-search', 'c-inbox', 'c-tight'];
   let fitting = false, again = false;
   function fit() {
     if (fitting) { again = true; return; }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math/rand"
 	"sort"
 	"strings"
@@ -164,6 +165,7 @@ type workerRunRec struct {
 	Tokens    int64     `json:"tokens"`
 	Forced    bool      `json:"forced,omitempty"`
 	Err       string    `json:"err,omitempty"`
+	Boot      string    `json:"boot,omitempty"` // the server run that made this record; matches the server log
 }
 
 type workerCacheEntry struct {
@@ -567,7 +569,7 @@ func (r *workerRegistry) Do(id string, opt workerOpt, fn func(*workerRun)) worke
 	r.mu.Lock()
 	sp, ok := r.byID[id]
 	now := r.now()
-	rec := workerRunRec{Worker: id, Start: now, Forced: opt.Force}
+	rec := workerRunRec{Worker: id, Start: now, Forced: opt.Force, Boot: uiBoot}
 	if !ok {
 		r.mu.Unlock()
 		rec.Result, rec.Detail = "unknown", "no such worker"
@@ -650,6 +652,15 @@ func (r *workerRegistry) Do(id string, opt workerOpt, fn func(*workerRun)) worke
 		rec.Result, rec.Detail = "nothing-due", clipWorkerText(rc.detail, 200)
 		st.LastCheck = end
 		st.LastGate = ""
+		// A note on a check that did no work (a failed try that will be retried) must not read as "nothing due".
+		if rec.Detail != "" {
+			if st.LastResult != "retrying" || st.LastDetail != rec.Detail {
+				log.Printf("worker %s: %s", id, rec.Detail)
+			}
+			st.LastResult, st.LastDetail = "retrying", rec.Detail
+		} else if st.LastResult == "retrying" {
+			st.LastResult, st.LastDetail = "", ""
+		}
 		r.persistStateLocked()
 		return rec
 	}
@@ -720,6 +731,27 @@ func (r *workerRegistry) Charge(id string, tokens int64) {
 	}
 }
 
+// Note records a model call that a worker made outside Advise: the call, what was sent and received, and
+// whether it failed. It reserves nothing and applies no limit, so a worker with its own budget rules keeps
+// them; the run record and the daily usage show the call instead of zero.
+func (r *workerRegistry) Note(id string, tokens, inBytes, outBytes int64, cerr error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.chargeLocked(id, tokens, 1, 0, 0)
+	if rc := r.inflight[id]; rc != nil {
+		rc.calls++
+		rc.inBytes += inBytes
+		rc.outBytes += outBytes
+		rc.tokens += tokens
+		if cerr != nil {
+			rc.errs++
+			rc.lastErr = cerr.Error()
+		} else {
+			rc.okCalls++
+		}
+	}
+}
+
 // ---- the result cache ----
 
 func workerCacheKey(worker, version, input string) string {
@@ -749,15 +781,17 @@ func (r *workerRegistry) cachePut(sp *workerSpec, input, out string, toks int64)
 	}
 	now := r.now()
 	for k, e := range c {
-		if now.Sub(e.At) > 24*time.Hour {
+		// An entry from the future (the clock moved back) can never be served, so it goes too.
+		if now.Sub(e.At) > 24*time.Hour || e.At.After(now) {
 			delete(c, k)
 		}
 	}
 	for len(c) >= workerCacheKeep {
-		oldest, at := "", now.Add(time.Hour)
+		oldest, found := "", false
+		var at time.Time
 		for k, e := range c {
-			if e.At.Before(at) {
-				oldest, at = k, e.At
+			if !found || e.At.Before(at) {
+				oldest, at, found = k, e.At, true
 			}
 		}
 		delete(c, oldest)
@@ -1084,6 +1118,18 @@ func (r *workerRegistry) Blocked(id string) string {
 	}
 	if why := r.PauseReason(id); why != "" {
 		return why
+	}
+	return r.budgetBlockedLocked(sp, 0)
+}
+
+// BudgetBlocked says whether only the budget stops id now, whatever its pause state. A run the user asks for
+// ignores a pause but never the budget.
+func (r *workerRegistry) BudgetBlocked(id string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	sp, ok := r.byID[id]
+	if !ok {
+		return ""
 	}
 	return r.budgetBlockedLocked(sp, 0)
 }

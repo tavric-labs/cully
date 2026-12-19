@@ -181,6 +181,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.Handle("GET /api/harness", s.api(s.harnessGet))
 	mux.Handle("POST /api/harness/probe", s.api(s.harnessProbe))
 	mux.Handle("GET /api/harness/server", s.api(s.harnessServerGet))
+	mux.Handle("GET /api/harness/commands", s.api(s.slashGet))
 	mux.Handle("POST /api/harness/server/details", s.api(s.harnessServerLoad))
 	mux.Handle("GET /api/usage", s.api(s.usageGet))
 	mux.Handle("GET /api/agents/health", s.api(s.agentHealthH))
@@ -340,13 +341,13 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 
 func uiPageHeaders(h http.Header, path string) {
 	h.Set("Content-Security-Policy", uiCSP)
+	h.Set("Cache-Control", "no-store")
 	if strings.HasPrefix(path, "/diagram/") {
 		h.Set("Content-Security-Policy", uiDiagramCSP)
 		h.Set("Cache-Control", "public, max-age=3600")
 	}
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Cache-Control", "no-store")
 	h.Set("X-Frame-Options", "DENY")
 	if strings.HasPrefix(path, "/diagram/") {
 		h.Set("X-Frame-Options", "SAMEORIGIN")
@@ -422,8 +423,8 @@ func (s *uiServer) signIn(w http.ResponseWriter, r *http.Request) {
 func (s *uiServer) api(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got := ""
-		if auth, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-			got = auth
+		if auth := r.Header.Get("Authorization"); len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
+			got = auth[7:]
 		} else if c, err := r.Cookie(s.cookie); err == nil {
 			got = c.Value
 		} else if c, err := r.Cookie(uiCookieName); err == nil {
@@ -1255,6 +1256,8 @@ func (s *uiServer) analysisSet(w http.ResponseWriter, r *http.Request) {
 	if !uiDecode(w, r, &body) {
 		return
 	}
+	before := s.m.sessionLibrary()
+	wasOn, wasCatch := before.Analysis.On, s.m.catchingUp()
 	if body.DailyTokens != nil {
 		s.m.setAnalysisBudget(*body.DailyTokens)
 	}
@@ -1264,7 +1267,11 @@ func (s *uiServer) analysisSet(w http.ResponseWriter, r *http.Request) {
 	if body.CatchUp != nil {
 		s.m.setCatchUp(*body.CatchUp)
 	}
-	uiJSON(w, http.StatusOK, s.m.sessionLibrary())
+	lib := s.m.sessionLibrary()
+	if body.DailyTokens == nil {
+		lib.Notice = uiAnalysisNotice(body.On, body.CatchUp, wasOn, wasCatch, lib.Totals.Analyzed, lib.Totals.Pending, lib.Totals.Analyzed+lib.Totals.Pending)
+	}
+	uiJSON(w, http.StatusOK, lib)
 }
 
 func (s *uiServer) evalList(w http.ResponseWriter, r *http.Request) {
@@ -1290,7 +1297,7 @@ func (s *uiServer) evalGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *uiServer) summarize(w http.ResponseWriter, r *http.Request) {
-	e, err := s.m.summarizeOne(r.PathValue("id"))
+	e, err := s.m.summarizeOneWith(r.PathValue("id"), r.URL.Query().Get("force") == "1")
 	if err != nil {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return

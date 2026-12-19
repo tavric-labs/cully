@@ -11,7 +11,7 @@ func TestApprovedAgentsAreSavedToCullyMemoryOnlyWhenTheMCPIsConnected(t *testing
 	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
 	var calls []string
 	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
-	uiCullyToolCall = func(cwd, tool, args string) error { calls = append(calls, tool+" "+args); return nil }
+	uiCullyToolCall = func(_ *uiManager, cwd, tool, args string) error { calls = append(calls, tool+" "+args); return nil }
 	connected := false
 	uiCullyMCPConnected = func(*uiManager) bool { return connected }
 	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
@@ -68,7 +68,7 @@ func TestAFailedSaveKeepsTheAgentToBeRetriedAndNeverLosesIt(t *testing.T) {
 	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
 	fail := true
 	tries := 0
-	uiCullyToolCall = func(string, string, string) error {
+	uiCullyToolCall = func(*uiManager, string, string, string) error {
 		tries++
 		if fail {
 			return errTest("the Cully MCP did not accept it")

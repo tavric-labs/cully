@@ -50,7 +50,7 @@ The only installed binary is `~/.local/bin/cully`. Agent paths are symlinks:
 
 The installer creates links for selected agents and existing agent directories, honoring `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `CURSOR_CONFIG_DIR`. Recognized older Cully copies become links; old Cully links are repointed without modifying their previous targets. Custom wrappers and system installations are preserved and reported. Later upgrades replace only the canonical binary, so all linked agents use the same version.
 
-Install logs show the previous PATH selection, downloaded version, each link created or migrated, preserved paths, and the next setup command. Download or checksum mismatches leave existing installations in place.
+Install logs show the previous PATH selection, downloaded version, each link created or migrated, preserved paths, and the next setup command. The installer verifies the download against the release `checksums.txt` and fails closed: a checksum mismatch, a `checksums.txt` that cannot be fetched, or one with no entry for the asset aborts the install and leaves existing installations in place. To install without verification (not recommended), set `CULLY_INSTALL_SKIP_CHECKSUM=1`; the installer then prints a warning and continues.
 
 The installer adds `~/.local/bin` to the zsh startup file (`${ZDOTDIR:-$HOME}/.zshrc`), preserving existing settings. A piped installer cannot change its parent terminal's PATH or command cache. It explicitly prints the refresh and verification commands:
 

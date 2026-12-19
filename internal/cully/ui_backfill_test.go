@@ -217,7 +217,7 @@ func TestBackfillCanBeStoppedAndFailsCleanlyWhenMemoryIsUnreachable(t *testing.T
 	uiCullyMCPConnected = func(*uiManager) bool { return true }
 	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
 	n := 0
-	uiCullyToolCall = func(_, _, _ string) error {
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error {
 		n++
 		if n == 2 {
 			m.backfillStop() // the person presses Stop while the second record is going in
@@ -242,7 +242,7 @@ func TestBackfillCanBeStoppedAndFailsCleanlyWhenMemoryIsUnreachable(t *testing.T
 	// A server that fails stops the run at the first failure instead of trying every session.
 	uiDB().del("capture", uiCaptureLedgerID("session/seed-0"))
 	tries := 0
-	uiCullyToolCall = func(_, _, _ string) error { tries++; return errors.New("server down") }
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error { tries++; return errors.New("server down") }
 	if err := m.backfillStart(0); err != nil {
 		t.Fatal(err)
 	}
@@ -585,7 +585,7 @@ func TestHostedBackfillRunsUncappedUntilEveryClaudeAccountIsOutOfBudget(t *testi
 	saved := *calls
 	_ = saved
 	n := 0
-	uiCullyToolCall = func(_, _, _ string) error {
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error {
 		n++
 		if n == 3 { // all three accounts run out while the third record is being saved
 			for i := 1; i <= 3; i++ {
@@ -627,7 +627,7 @@ func TestHostedBackfillReportsBudgetNotFailureWhenASaveFailsOnTheLastToken(t *te
 	uiCullyMCPConnected = func(*uiManager) bool { return true }
 	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
 	uiCaptureCullyCalls(t, true)
-	uiCullyToolCall = func(_, _, _ string) error {
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error {
 		m.markClaudeQuotaRejected(1, time.Now().Add(time.Hour))
 		return errors.New("claude exited: usage limit reached")
 	}
@@ -637,5 +637,63 @@ func TestHostedBackfillReportsBudgetNotFailureWhenASaveFailsOnTheLastToken(t *te
 	st := uiBackfillWait(t, m)
 	if st.Status != uiBfCapped || st.Failed != 0 || !strings.Contains(st.Message, "out of budget") {
 		t.Fatalf("state = %+v", st)
+	}
+}
+
+func TestBackfillLeftCountsOnlyWhatIsStillToWrite(t *testing.T) {
+	m, repo, _ := uiIndexManager(t)
+	uiBackfillSeed(t, m, repo, 6, "Fix the parser")
+	m.cfg.Tokens = &uiTokenPool{vals: []string{"test-1", "test-2", "test-3"}}
+	savedCall, savedConn := uiCullyToolCall, uiCullyMCPConnected
+	uiCullyMCPConnected = func(*uiManager) bool { return true }
+	t.Cleanup(func() { uiCullyToolCall, uiCullyMCPConnected = savedCall, savedConn })
+	uiCaptureCullyCalls(t, true)
+	n := 0
+	limit := 3
+	uiCullyToolCall = func(_ *uiManager, _, _, _ string) error {
+		n++
+		if n == limit { // every account runs out while this record is saved
+			for i := 1; i <= 3; i++ {
+				m.markClaudeQuotaRejected(i, time.Now().Add(time.Hour))
+			}
+		}
+		return nil
+	}
+	if err := m.backfillStart(0); err != nil {
+		t.Fatal(err)
+	}
+	if st := uiBackfillWait(t, m); st.Done != 3 || st.Left != 3 {
+		t.Fatalf("first run = %+v", st)
+	}
+	m.limitMu.Lock()
+	m.claudeRetryAt = nil
+	m.limitMu.Unlock()
+	// Second run: three sessions are already unchanged, three are to write, two get written, one is left.
+	n, limit = 0, 2
+	if err := m.backfillStart(0); err != nil {
+		t.Fatal(err)
+	}
+	st := uiBackfillWait(t, m)
+	if st.Status != uiBfCapped || st.Total != 3 || st.Done != 2 || st.Left != 1 {
+		t.Fatalf("second run left = %d, want 1: %+v", st.Left, st)
+	}
+}
+
+func TestCopyMemoryKeepsTheStatusOfAClosedRecord(t *testing.T) {
+	m, _, _ := uiIndexManager(t)
+	srcRepo, srcSvc := uiCopyStore(t)
+	dstRepo, dstSvc := uiCopyStore(t)
+	in := memory.LogInput{Summary: "Old finished thread", Assistant: "claude", EntryType: "work", Key: "thread/old", Status: "closed"}
+	if _, err := srcSvc.Execute(context.Background(), uiMemoryOwner(), memory.Request{Operation: "log", Log: &in}); err != nil {
+		t.Fatal(err)
+	}
+	if got := uiCopyEntries(t, srcSvc)["thread/old"].Status; got != "closed" {
+		t.Skipf("source status = %q", got)
+	}
+	if _, err := m.uiCopyMemory(uiLocalSource(srcRepo), uiLocalSink(dstRepo), false, false, 0, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := uiCopyEntries(t, dstSvc)["thread/old"].Status; got != "closed" {
+		t.Fatalf("copied status = %q, want closed", got)
 	}
 }

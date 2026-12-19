@@ -95,6 +95,7 @@ var uiSpawn = func(repo string) (string, int, error) {
 	addr := ln.Addr().String()
 	ln.Close()
 	logPath := filepath.Join(cullyDir(), "ui.log")
+	rotateUILog(logPath, uiLogMaxBytes)
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return "", 0, err

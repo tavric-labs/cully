@@ -113,3 +113,114 @@ func TestBackupKeepsTheEarlierCopyWhenRunTwiceInOneSecond(t *testing.T) {
 	}
 	t.Fatal("the original content was lost from the backups")
 }
+
+func TestBackupKeepsTheSourceFilePermissions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"env":{"K":"v"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := backup(path); err != nil {
+		t.Fatal(err)
+	}
+	baks, _ := filepath.Glob(path + ".bak.*")
+	if len(baks) != 1 {
+		t.Fatalf("backups = %v", baks)
+	}
+	fi, err := os.Stat(baks[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode().Perm()&0o077 != 0 {
+		t.Fatalf("backup mode = %o, want no group/other access like the 0600 source", fi.Mode().Perm())
+	}
+}
+
+func isolateAgentHome(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	t.Setenv("CURSOR_CONFIG_DIR", filepath.Join(home, ".cursor"))
+	t.Setenv("CULLY_STATE_DIR", filepath.Join(home, "state"))
+	return home
+}
+
+func TestInstallChecksTheMCPEntryBeforeWritingAnyHooks(t *testing.T) {
+	home := isolateAgentHome(t)
+	if err := os.MkdirAll(filepath.Join(home, ".claude"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".claude", ".claude.json"), []byte(`{"mcpServers":{"cully":{"command":"/other/cully","args":["mcp","serve"],"type":"stdio"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := installAgents("stdio:/new/cully", false, "claude")
+	if err == nil || !strings.Contains(err.Error(), "different cully server") {
+		t.Fatalf("err = %v", err)
+	}
+	for _, p := range []string{filepath.Join(home, ".claude", "settings.json"), filepath.Join(home, ".claude", "skills")} {
+		if _, err := os.Stat(p); err == nil {
+			t.Fatalf("%s was written although the MCP entry check fails", p)
+		}
+	}
+}
+
+func TestInstallRejectsAnInvalidCodexConfigBeforeWritingAnything(t *testing.T) {
+	home := isolateAgentHome(t)
+	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".codex", "config.toml"), []byte("[mcp_servers\nbroken ="), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, endpoint := range []string{"stdio:/new/cully", ""} {
+		if err := installAgents(endpoint, false, "codex"); err == nil {
+			t.Fatalf("endpoint %q: invalid config.toml was accepted", endpoint)
+		}
+	}
+	for _, p := range []string{filepath.Join(home, ".codex", "hooks.json"), filepath.Join(home, ".codex", "skills")} {
+		if _, err := os.Stat(p); err == nil {
+			t.Fatalf("%s was written next to an invalid config.toml", p)
+		}
+	}
+}
+
+func TestInstallBacksUpSettingsOnlyWhenTheyChange(t *testing.T) {
+	home := isolateAgentHome(t)
+	settings := filepath.Join(home, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte(`{"theme":"dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := installClaude(); err != nil {
+		t.Fatal(err)
+	}
+	baks, _ := filepath.Glob(settings + ".bak.*")
+	if len(baks) != 1 {
+		t.Fatalf("a changing install must back up: %v", baks)
+	}
+	for _, b := range baks {
+		os.Remove(b)
+	}
+	if err := installClaude(); err != nil {
+		t.Fatal(err)
+	}
+	if baks, _ := filepath.Glob(settings + ".bak.*"); len(baks) != 0 {
+		t.Fatalf("an unchanged rerun left backups: %v", baks)
+	}
+}
+
+func TestInstallWithNoDetectedAgentCreatesNothing(t *testing.T) {
+	home := isolateAgentHome(t)
+	t.Setenv("PATH", t.TempDir())
+	if err := installAgents("stdio:/new/cully", false); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{".claude", ".claude.json", ".codex", ".cursor"} {
+		if _, err := os.Stat(filepath.Join(home, p)); err == nil {
+			t.Fatalf("%s was created with no agent installed", p)
+		}
+	}
+}
