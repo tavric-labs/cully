@@ -126,6 +126,11 @@ func routeTeam(ctx context.Context, roster []Teammate, question, signals string,
 		}
 		topic, pos, body := splitStance(r.Text)
 		r.Text = body
+		if body == "" {
+			// A STANCE-only reply carries no content.
+			r.Error = "empty reply"
+			continue
+		}
 		if topic != "" {
 			stances = append(stances, stance{r.Teammate, topic, pos})
 		}
