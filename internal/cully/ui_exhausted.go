@@ -30,17 +30,26 @@ type uiExhaustedDoc struct {
 var uiLimitPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)usage[ _-]?limit`),
 	regexp.MustCompile(`(?i)rate[ _-]?limit`),
-	regexp.MustCompile(`(?i)\bquota\b`),
 	regexp.MustCompile(`(?i)out of (credits|tokens|usage)`),
 	regexp.MustCompile(`(?i)(insufficient|no) (credits|quota)`),
 	regexp.MustCompile(`(?i)credits? (have been |are |is )?(used up|exhausted|depleted)`),
-	regexp.MustCompile(`(?i)limit (has been )?reached`),
-	regexp.MustCompile(`(?i)reached (your|the|its) [a-z0-9 -]{0,20}limit`),
 	regexp.MustCompile(`(?i)too many requests`),
 	regexp.MustCompile(`(?i)(http|status|error|code)\W{0,3}429\b|\b429\W{1,3}(too many|rate|quota)`),
-	regexp.MustCompile(`(?i)\bhit (your|its|the) [a-z0-9 -]{0,20}limit`),
 	regexp.MustCompile(`(?i)resource[_ ]exhausted`),
 }
+
+// uiWeakLimitPatterns match wording that ordinary failures share (disk quota, context limit), so they
+// count only with billing or usage context and never when uiNotUsageLimit also matches.
+var uiWeakLimitPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\b(exceeded|exhausted|insufficient|no|out of|over|hit|reached|used)\W+(\w+\W+){0,3}quota\b`),
+	regexp.MustCompile(`(?i)\bquota\W+(exceeded|exhausted|reached|used up|limit)`),
+	regexp.MustCompile(`(?i)\b(usage|plan|weekly|daily|monthly|hourly|session|message|request|credit|token|billing|5-hour|five-hour)s?\W+limits?\W+(has been |is |was )?(reached|hit|exceeded)`),
+	regexp.MustCompile(`(?i)\blimit (has been )?reached\b.*\b(resets?|try again|retry|wait|upgrade|plan|billing)\b`),
+	regexp.MustCompile(`(?i)\b(reached|hit) (your|the|its) [a-z0-9 -]{0,20}limit`),
+}
+
+// uiNotUsageLimit marks limits that have nothing to do with a harness's token allowance.
+var uiNotUsageLimit = regexp.MustCompile(`(?i)\b(disk|filesystem|file system|storage|inode|file size|open files?|memory|cpu|stack|line|character|context|prompt|input|output|max[_ ]?tokens?)\b[^.\n]{0,30}\b(quota|limit)|\b(quota|limit)\b[^.\n]{0,20}\b(disk|filesystem|inode)|context (length|window)|maximum context|too many (open files|arguments)`)
 
 var (
 	uiResetDate  = regexp.MustCompile(`(?i)resets?\s+(?:on\s+)?(\d{1,2})/(\d{1,2})/(\d{4})`)
@@ -56,6 +65,14 @@ func uiClassifyLimit(msg string, now time.Time) (bool, time.Time) {
 		if re.MatchString(msg) {
 			hit = true
 			break
+		}
+	}
+	if !hit && !uiNotUsageLimit.MatchString(msg) {
+		for _, re := range uiWeakLimitPatterns {
+			if re.MatchString(msg) {
+				hit = true
+				break
+			}
 		}
 	}
 	if !hit {
