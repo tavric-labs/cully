@@ -911,6 +911,19 @@ func (a *uiAgent) run(m *uiManager) {
 	}
 	relay := permCfg != ""
 	allowed, denied, asks := m.toolPolicyAsk(a.req.Mode == "plan", a.req.groups, relay)
+	// Bash runs in Claude Code's OS sandbox when the host has one. Where it does not, every Bash call
+	// becomes a question instead, so no command runs unconfined without your say-so.
+	sandbox := "off"
+	sandboxOn := false
+	if relay && uiSandboxAvailable() {
+		sandbox, sandboxOn = "on", true
+	} else if relay {
+		sandbox = "unsupported"
+		asks = append(asks, "Bash")
+		a.add(uiEvent{Kind: "note", Text: "This host cannot run Claude Code's OS sandbox (it needs Seatbelt on macOS, or bubblewrap and socat on Linux), so Cully asks before every Bash command."})
+	} else {
+		a.add(uiEvent{Kind: "note", Text: "Bash runs without an OS sandbox in this task: Cully could not set up its settings file."})
+	}
 	args := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--permission-mode", permission, "--allowedTools", allowed,
 		"--disallowedTools", denied}
@@ -918,7 +931,7 @@ func (a *uiAgent) run(m *uiManager) {
 	args = append(args, mcpArgs...)
 	if relay { // ask you instead of refusing
 		args = append(args, "--permission-prompt-tool", "mcp__"+uiPermServer+"__"+uiPermTool, "--mcp-config", permCfg)
-		if sp := uiWriteAskSettings(filepath.Dir(permCfg), asks); sp != "" {
+		if sp := uiWriteAskSettings(filepath.Dir(permCfg), asks, sandboxOn); sp != "" {
 			args = append(args, "--settings", sp)
 		}
 		defer a.stopPermServer()
@@ -930,6 +943,7 @@ func (a *uiAgent) run(m *uiManager) {
 	}
 	a.mu.Lock()
 	a.runInfo = m.describeRun(a, permission, allowed, denied, mcpArgs, asks)
+	a.runInfo.Sandbox = sandbox
 	a.mu.Unlock()
 	// The built-in hints are single lines joined by a space, so the argument stays one line in process listings
 	// and in the test harness's attempt log; only the caller's own text may span lines.
