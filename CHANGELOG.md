@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fix advisor harness being dropped from session snapshots, make snapshot and journal rotation writes atomic, and always run the forwarded statusLine command in the usage feed.
+- Fixed: the task diff view now shows git's error instead of "No changes yet." when reading the change fails, no longer cuts a long diff in the middle of a character, and a data race in the cached API answers is fixed.
+- Fix: a Stop-hook check that times out is now always stopped, even when a child process escaped its process group, and it no longer inherits Cully credential variables.
+- Fix: disk quota, context-limit and similar ordinary errors no longer mark a Codex or Cursor harness as out of usage.
+- Fixed queued messages being lost when delivering them to the agent fails; they now stay in the queue in their original position.
+- Fixed: a failed local UI database open is now logged once and reported with its cause instead of silently dropping writes.
+- Fixed: stopping the advisor daemon now verifies the pid belongs to it and force-kills it if it ignores SIGTERM.
+- Fixed: a team reply containing only a STANCE line is now reported as an empty reply instead of showing as a live empty one.
 - Add agent jobs: a scheduled job can have an `agent` block (a prompt, a folder, an optional harness and subscription token file) instead of a `command`, and the selected harness does the task read-only. Claude gets only Read, Glob and Grep, Codex keeps its read-only sandbox and Cursor its ask mode, with no Cully memory, web, edits or commands. Each run writes a sealed audit bundle (manifest written before the model starts, redacted output, result) under `~/.cully/jobs/runs/`, and the job card shows its `CULLY_RESULT`. Agent jobs are created by editing `jobs.json`; older binaries refuse a file that contains one. The full design, review findings and what is not built yet are in `docs/superpowers/specs/2026-12-19-agent-jobs-design.md`.
 - Move **Background** to the top navigation bar (`#/background`) and **Memory** under Insights (`#/insights/memory`). The old `#/insights/background...` and `#/memory...` addresses redirect, so saved links keep working.
 - Add a page for what a scheduled job did each time it ran. Each job card has a **Runs** button, and each row of its run history links to **What it did**: how the run was triggered, how it ended, the result it reported, and its redacted output. See [scheduled jobs](docs/scheduled-jobs.md#what-a-run-did).
