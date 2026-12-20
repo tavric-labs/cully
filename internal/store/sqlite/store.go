@@ -267,9 +267,19 @@ func (s *Store) delete(ctx context.Context, owner, id string) (memory.Result, er
 }
 
 // shrinkWAL folds the write-ahead log into the main file and truncates it, so a deleted record's text does
-// not linger in the log. Best effort: a reader holding the log open just leaves it for the next checkpoint.
+// not linger in the log. Best effort: TRUNCATE waits on readers through the busy handler, so it runs on a
+// dedicated connection with a short busy timeout and gives up quickly, leaving the log for the next checkpoint.
 func (s *Store) shrinkWAL(ctx context.Context) {
-	_, _ = s.db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `PRAGMA busy_timeout=250`); err != nil {
+		return
+	}
+	_, _ = conn.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
+	_, _ = conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA busy_timeout=20000`)
 }
 
 // deleteRow removes one record, its vector and any session link to it, inside tx.

@@ -125,12 +125,17 @@ func (s *Store) processMem0Job(ctx context.Context) error {
 	if err = tx.Commit(ctx); err != nil {
 		return err
 	}
-	if rerr := s.Mem0.Reconcile(ctx, owner, id, entry); rerr != nil {
+	rerr := s.Mem0.Reconcile(ctx, owner, id, entry)
+	// The call may have used up ctx; record the outcome on a fresh bounded context so
+	// attempts and backoff still advance when Mem0 hangs.
+	octx, ocancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer ocancel()
+	if rerr != nil {
 		delay := time.Second * time.Duration(1<<min(attempts+1, 12))
-		_, err = s.Pool.Exec(ctx, `UPDATE cully_mem0_jobs SET attempts=attempts+1,next_attempt=now()+make_interval(secs => $4) WHERE owner_subject=$1 AND entry_id=$2::uuid AND generation=$3`, owner, id, generation, delay.Seconds())
+		_, err = s.Pool.Exec(octx, `UPDATE cully_mem0_jobs SET attempts=attempts+1,next_attempt=now()+make_interval(secs => $4) WHERE owner_subject=$1 AND entry_id=$2::uuid AND generation=$3`, owner, id, generation, delay.Seconds())
 		return err
 	}
-	_, err = s.Pool.Exec(ctx, `DELETE FROM cully_mem0_jobs WHERE owner_subject=$1 AND entry_id=$2::uuid AND generation=$3`, owner, id, generation)
+	_, err = s.Pool.Exec(octx, `DELETE FROM cully_mem0_jobs WHERE owner_subject=$1 AND entry_id=$2::uuid AND generation=$3`, owner, id, generation)
 	return err
 }
 func (s *Store) BackfillMem0(ctx context.Context) error {

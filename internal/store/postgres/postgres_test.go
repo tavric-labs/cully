@@ -374,6 +374,25 @@ func TestDurableMem0Projection(t *testing.T) {
 	}
 }
 
+// A Mem0 call that outlives its context must still advance attempts and backoff.
+func TestMem0TimeoutStillRecordsFailure(t *testing.T) {
+	s := testStore(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	s.Mem0, _ = mem0.New(server.URL, "test-key")
+	s.Mem0Enabled = true
+	execute(t, s, "owner-a", memory.Request{Operation: "log", Log: &memory.LogInput{Summary: "Hang", Assistant: "codex"}})
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	_ = s.processMem0Job(ctx)
+	var attempts int
+	if err := s.Pool.QueryRow(context.Background(), "SELECT attempts FROM cully_mem0_jobs").Scan(&attempts); err != nil || attempts != 1 {
+		t.Fatalf("attempts = %d %v", attempts, err)
+	}
+}
+
 func TestDatabaseSessionsAndTasks(t *testing.T) {
 	s := testStore(t)
 	branch := "feat/oauth-validation"
