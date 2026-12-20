@@ -179,3 +179,32 @@ func TestQueueChangesAreQuietEvents(t *testing.T) {
 		t.Fatalf("saw=%v last=%q", saw, a.snapshot().Last)
 	}
 }
+
+func TestFailedSendKeepsQueuedMessageInPlace(t *testing.T) {
+	a, out := uiHeldTask(t)
+	r1, _ := a.submit("first", uiModeFollowup)
+	r2, _ := a.submit("second", uiModeFollowup)
+	a.mu.Lock()
+	stdin := a.stdin
+	a.stdin = nil
+	a.mu.Unlock()
+	if err := a.promoteQueued(r2.Item.ID); err == nil {
+		t.Fatal("promote should fail when the send fails")
+	}
+	q := a.snapshot().Queue
+	if len(q) != 2 || q[0].ID != r1.Item.ID || q[1].ID != r2.Item.ID || q[1].Sent {
+		t.Fatalf("queue after failed promote = %+v", q)
+	}
+	a.mu.Lock()
+	a.state = uiWaiting
+	a.mu.Unlock()
+	a.flushFollowups()
+	q = a.snapshot().Queue
+	if len(q) != 2 || q[0].ID != r1.Item.ID || q[1].ID != r2.Item.ID {
+		t.Fatalf("queue after failed drain = %+v", q)
+	}
+	a.mu.Lock()
+	a.stdin = stdin
+	a.mu.Unlock()
+	uiRelease(t, out)
+}
