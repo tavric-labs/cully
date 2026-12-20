@@ -44,7 +44,7 @@ type Store struct {
 // Open opens (creating if needed) the store at path. ":memory:" gives a private in-memory store for tests.
 func Open(path string) (*Store, error) {
 	_ = vec.SerializeFloat32 // the import loads the SQLite build that carries sqlite-vec
-	dsn := "file:" + uriPath(path) + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)"
+	dsn := "file:" + uriPath(path) + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)&_pragma=secure_delete(1)"
 	if path != ":memory:" {
 		// WAL lets the UI and an `mcp serve` process share the file without readers and writers blocking each other.
 		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
@@ -55,7 +55,7 @@ func Open(path string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1) // a single connection keeps the vector table, the triggers and ":memory:" coherent
 	s := &Store{db: db}
-	if err := migrate(context.Background(), db); err != nil {
+	if err := migrateWhenUnlocked(context.Background(), db); err != nil {
 		db.Close()
 		if msg := err.Error(); strings.Contains(msg, "not a database") || strings.Contains(msg, "malformed") || strings.Contains(msg, "SQLITE_CORRUPT") {
 			return nil, fmt.Errorf("sqlite store: the database file %s is corrupt or not a SQLite database; restore it from a backup or move it aside to start a new one", path)
@@ -67,6 +67,21 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// migrateWhenUnlocked runs migrate, retrying while the file is locked. Switching a file made before WAL
+// mode to WAL needs a moment with no other connection reading it, and SQLite reports that as "database is
+// locked" without waiting for the busy timeout, so two processes opening the same old file at once could
+// fail. Anything but a lock error is returned at once, and the wait is bounded.
+func migrateWhenUnlocked(ctx context.Context, db *sql.DB) error {
+	deadline := time.Now().Add(20 * time.Second)
+	for wait := 5 * time.Millisecond; ; wait = min(wait*2, 250*time.Millisecond) {
+		err := migrate(ctx, db)
+		if err == nil || !strings.Contains(err.Error(), "database is locked") || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(wait)
+	}
 }
 
 // uriPath escapes the characters that a SQLite file: URI would read as a query, a fragment or a percent
@@ -259,7 +274,27 @@ func (s *Store) delete(ctx context.Context, owner, id string) (memory.Result, er
 	if err := s.deleteRow(ctx, tx, owner, id, rowid); err != nil {
 		return memory.Result{}, err
 	}
-	return memory.Result{Deleted: true}, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return memory.Result{}, err
+	}
+	s.shrinkWAL(ctx)
+	return memory.Result{Deleted: true}, nil
+}
+
+// shrinkWAL folds the write-ahead log into the main file and truncates it, so a deleted record's text does
+// not linger in the log. Best effort: TRUNCATE waits on readers through the busy handler, so it runs on a
+// dedicated connection with a short busy timeout and gives up quickly, leaving the log for the next checkpoint.
+func (s *Store) shrinkWAL(ctx context.Context) {
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `PRAGMA busy_timeout=250`); err != nil {
+		return
+	}
+	_, _ = conn.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
+	_, _ = conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA busy_timeout=20000`)
 }
 
 // deleteRow removes one record, its vector and any session link to it, inside tx.

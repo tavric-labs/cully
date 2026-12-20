@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +33,8 @@ func TestVerification(t *testing.T) {
 		{"missing expiration", func(c jwt.MapClaims) { delete(c, "exp") }, false},
 		{"missing subject", func(c jwt.MapClaims) { delete(c, "sub") }, false},
 		{"empty subject", func(c jwt.MapClaims) { c["sub"] = " " }, false},
+		{"padded subject", func(c jwt.MapClaims) { c["sub"] = " owner-a" }, false},
+		{"control subject", func(c jwt.MapClaims) { c["sub"] = "owner\n-a" }, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -90,5 +93,13 @@ func TestMCPAuthSDKVerifier(t *testing.T) {
 	}
 	if _, err := verify(context.Background(), sign("https://mcp.example/cully/mcp", time.Now().Add(-2*time.Minute)), &http.Request{}); err == nil {
 		t.Fatal("accepted expired token")
+	}
+}
+
+func TestValidOwner(t *testing.T) {
+	for s, want := range map[string]bool{"owner-a": true, "": false, " ": false, " a": false, "a ": false, "a\x00b": false, "a\tb": false, strings.Repeat("x", 512): true, strings.Repeat("x", 513): false} {
+		if got := ValidOwner(s); got != want {
+			t.Errorf("ValidOwner(%q)=%v want %v", s, got, want)
+		}
 	}
 }

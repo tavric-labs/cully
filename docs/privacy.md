@@ -51,7 +51,7 @@ With this set, the journal still records the kind of tool and whether it passed.
 
 ## Self-hosted memory
 
-In self mode, project memory is one SQLite file on your machine, `~/.cully/memory.db` (mode 0600). Nothing leaves it. Cully runs no embedding model: if your coding agent supplies an embedding with a note or a query, the vector is stored beside the note and used only for recall in that file. `cully uninstall --purge-data` deletes the file. The UI's saves to it (agents, task and session links) follow the same limits as hosted sync: settings and one-line summaries, never a transcript, a file's contents, an absolute path or a secret.
+In self mode, project memory is one SQLite file on your machine, `~/.cully/memory.db` (mode 0600). Nothing leaves it. Cully runs no embedding model: if your coding agent supplies an embedding with a note or a query, the vector is stored beside the note and used only for recall in that file. Deleting a record overwrites its freed pages (SQLite `secure_delete`) and truncates the write-ahead log. Cully keeps the newest 20 saved versions of each record, so older edited text is dropped as new edits arrive. Free space is not returned to the file system until you run `VACUUM`. `cully uninstall --purge-data` deletes the file. The UI's saves to it (agents, task and session links) follow the same limits as hosted sync: settings and one-line summaries, never a transcript, a file's contents, an absolute path or a secret.
 
 ## Project memory is separate
 

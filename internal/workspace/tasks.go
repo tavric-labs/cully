@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -169,8 +170,13 @@ func updateOwnedTask(t *Team, actor string, p *Project, task *Task, v Input, now
 		}
 		task.Checkpoint = v.Checkpoint
 		task.NextStep = v.NextStep
-		task.Branch = v.Branch
-		task.Attempts[len(task.Attempts)-1].SessionRef = v.SessionRef
+		// Keep earlier values when a checkpoint omits them.
+		if strings.TrimSpace(v.Branch) != "" {
+			task.Branch = v.Branch
+		}
+		if strings.TrimSpace(v.SessionRef) != "" {
+			task.Attempts[len(task.Attempts)-1].SessionRef = v.SessionRef
+		}
 		task.Attempts[len(task.Attempts)-1].LeaseUntil = now.Add(LeaseDuration)
 		if task.State == "review" {
 			task.State = "active"

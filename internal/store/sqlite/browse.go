@@ -171,5 +171,11 @@ func (s *Store) Forget(ctx context.Context, owner string, f memory.ForgetInput) 
 			return 0, err
 		}
 	}
-	return len(rows), tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	if len(rows) > 0 {
+		s.shrinkWAL(ctx)
+	}
+	return len(rows), nil
 }

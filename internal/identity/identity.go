@@ -7,17 +7,24 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Agent-Hellboy/mcp-auth/auth-client/go/mcpauth"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 )
 
+// ValidOwner reports whether s is an acceptable owner subject: 1-512 bytes,
+// no leading or trailing space and no control characters.
+func ValidOwner(s string) bool {
+	return s != "" && len(s) <= 512 && strings.TrimSpace(s) == s && strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
 func NewVerifier(_ context.Context, issuer, resource, jwksURL string) (auth.TokenVerifier, error) {
 	verifier := &mcpauth.JWTVerifier{Issuer: issuer, Audience: resource, JWKSURL: jwksURL}
 	return func(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
 		claims, err := verifier.VerifyContext(ctx, token)
-		if err != nil || strings.TrimSpace(claims.Subject) == "" || strings.TrimSpace(claims.Subject) != claims.Subject || len(claims.Subject) > 512 {
+		if err != nil || !ValidOwner(claims.Subject) {
 			return nil, auth.ErrInvalidToken
 		}
 		exp, ok := claims.Raw["exp"].(float64)
@@ -40,7 +47,7 @@ func Verifier(key jwt.Keyfunc, issuer, resource string) auth.TokenVerifier {
 			return nil, auth.ErrInvalidToken
 		}
 		subject, err := claims.GetSubject()
-		if err != nil || strings.TrimSpace(subject) == "" || len(subject) > 512 {
+		if err != nil || !ValidOwner(subject) {
 			return nil, auth.ErrInvalidToken
 		}
 		expiration, err := claims.GetExpirationTime()
