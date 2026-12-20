@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -225,5 +226,32 @@ func TestUIDoesNotRewriteAnAgentJob(t *testing.T) {
 	}
 	if v := uiJobs(); len(v) != 1 || v[0].Program != "agent task, read-only" {
 		t.Fatalf("view = %+v", v)
+	}
+}
+
+func TestJobsValidateAndShow(t *testing.T) {
+	home := jobsHome(t)
+	dir := t.TempDir()
+	jobAgentInstalled = func(h string) bool { return h == "claude" }
+	t.Cleanup(func() { jobAgentInstalled = uiJudgeInstalled })
+	writeJobsFile(t, home, `{"jobs":[{"name":"scan","after":"22:30","agent":{"prompt":"list TODOs","folder":"`+dir+`","harness":"codex"}},{"name":"cmd","command":["/bin/true"],"after":"22:30"}]}`, 0o600)
+	var out bytes.Buffer
+	if err := RunJobs(&out, []string{"validate"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `warning  scan: harness "codex" is not installed`) || !strings.Contains(out.String(), "ok       cmd") {
+		t.Fatalf("validate = %q", out.String())
+	}
+	out.Reset()
+	if err := RunJobs(&out, []string{"show", "scan"}); err != nil || !strings.Contains(out.String(), "agent task, read-only") || !strings.Contains(out.String(), "harness:   codex (job)") {
+		t.Fatalf("show = %q %v", out.String(), err)
+	}
+	if err := RunJobs(&out, []string{"show", "nope"}); err == nil {
+		t.Fatal("unknown job should fail")
+	}
+	writeJobsFile(t, home, `{"jobs":[{"name":"bad","after":"22:30"}]}`, 0o600)
+	out.Reset()
+	if err := RunJobs(&out, []string{"validate"}); err == nil || !strings.Contains(out.String(), "invalid:") {
+		t.Fatalf("an invalid file must fail validate: %q %v", out.String(), err)
 	}
 }
