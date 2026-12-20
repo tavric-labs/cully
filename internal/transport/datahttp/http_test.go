@@ -51,3 +51,25 @@ func TestBearerSchemeHandling(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatedBadTokensAreThrottled(t *testing.T) {
+	h := Handler(memory.Service{}, "tok", nil)
+	do := func(auth string) int {
+		r := httptest.NewRequest("POST", "/v1/memory", strings.NewReader("{}"))
+		r.Header.Set("Authorization", auth)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for i := 0; i < 5; i++ {
+		if c := do("Bearer bad"); c != 401 {
+			t.Fatalf("attempt %d: %d", i, c)
+		}
+	}
+	if c := do("Bearer bad"); c != 429 {
+		t.Fatalf("after 5 failures: %d, want 429", c)
+	}
+	if c := do("Bearer tok"); c != 429 {
+		t.Fatalf("correct token while locked out: %d, want 429", c)
+	}
+}
