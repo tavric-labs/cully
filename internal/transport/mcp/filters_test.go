@@ -50,8 +50,10 @@ func TestContextMaxTokens(t *testing.T) {
 		t.Fatalf("capped = %d truncated=%v more=%v %v", len(out.Notes), out.Truncated, out.HasMore, err)
 	}
 	out, _ = compactContext(context.Background(), svc, "o", ContextInput{Query: "q", MaxTokens: 5})
-	if len(out.Notes) != 1 || out.Notes[0].tokens() > 8 {
-		t.Fatalf("first note must shrink to the cap: %d tokens", out.Notes[0].tokens())
+	n := out.Notes[0]
+	text := memory.EstimateTokens(n.Summary) + memory.EstimateTokens(n.Approach)
+	if len(out.Notes) != 1 || text > 8 {
+		t.Fatalf("first note must shrink to the cap: %d text tokens", text)
 	}
 }
 
@@ -75,4 +77,18 @@ type dryStore struct{ out memory.Result }
 
 func (d dryStore) Execute(context.Context, string, memory.Request) (memory.Result, error) {
 	return d.out, nil
+}
+
+// TestContextMaxTokensCountsMetadata checks that a note's serialized metadata counts against max_tokens: many
+// notes with short text but long keys and refs must not all fit a small cap.
+func TestContextMaxTokensCountsMetadata(t *testing.T) {
+	store := &contextStore{}
+	for i := 0; i < 3; i++ {
+		store.entries = append(store.entries, memory.Entry{ID: "id", Summary: "s", Key: strings.Repeat("k", 400)})
+	}
+	svc := memory.Service{Store: store}
+	out, err := compactContext(context.Background(), svc, "o", ContextInput{Query: "q", MaxTokens: 150})
+	if err != nil || len(out.Notes) != 1 || !out.Truncated {
+		t.Fatalf("metadata ignored: %d notes truncated=%v %v", len(out.Notes), out.Truncated, err)
+	}
 }

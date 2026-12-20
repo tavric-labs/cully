@@ -34,6 +34,9 @@ type hits struct {
 
 func New(base, key string) (*Client, error) {
 	u, e := url.Parse(base)
+	if e == nil && u.Host != "" && memory.RequireSecureURL(u) != nil {
+		return nil, memory.RequireSecureURL(u)
+	}
 	if e != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || key == "" {
 		return nil, fmt.Errorf("Mem0 requires a valid server URL and API key")
 	}
@@ -60,17 +63,31 @@ func (c *Client) request(ctx context.Context, method, path string, body any, out
 	req.Header.Set("X-API-Key", c.APIKey)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return memory.ErrUnavailable
+		if ce := ctx.Err(); ce != nil {
+			return ce
+		}
+		return fmt.Errorf("%w: %w", memory.ErrUnavailable, memory.SanitizeTransportError(err))
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized {
+		return fmt.Errorf("%w: %w: Mem0 returned 401", memory.ErrCredentialsRejected, memory.ErrUnavailable)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return memory.ErrUnavailable
+		return fmt.Errorf("%w: Mem0 returned status %d", memory.ErrUnavailable, resp.StatusCode)
 	}
 	if out == nil {
 		_, err = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
 		return err
 	}
-	return json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(out)
+	const limit = 2 << 20
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return fmt.Errorf("%w: read response: %w", memory.ErrUnavailable, memory.SanitizeTransportError(err))
+	}
+	if len(raw) > limit {
+		return memory.ErrPayloadTooLarge
+	}
+	return json.Unmarshal(raw, out)
 }
 
 // projectionPage is the page size requested when listing a source's projections.

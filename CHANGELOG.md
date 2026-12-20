@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Data API and remote store errors are now logged and distinguished (credentials rejected, payload too large), and bearer-token clients require https for non-loopback hosts unless `CULLY_ALLOW_INSECURE_HTTP=true` is set.
+- Fix: listener startup errors now name the address and cause; OAuth issuer and JWKS URLs must use https (loopback http only with `CULLY_AUTH_ALLOW_INSECURE_LOOPBACK=1`); the UI's `/mcp` endpoint refuses cross-origin requests.
+- MCP tool parameters now carry descriptions and bounds, list limits clamp consistently, `max_tokens` counts record metadata, and workspace read/write mix-ups name the right tool.
 - Fix two Cully processes opening the same older memory file at once sometimes failing with "database is locked": the open now waits and retries (up to 20 seconds) while the file is locked.
 - Local memory now overwrites deleted records, keeps only the newest 20 saved versions per record, and no longer treats an unreadable schema version as a fresh database.
 - Mem0 projection worker no longer holds a database connection during HTTP calls, and projection updates now write the new copy before removing the old one.

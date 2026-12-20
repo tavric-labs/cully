@@ -21,21 +21,21 @@ const (
 )
 
 type AgentInput struct {
-	AgentID    string `json:"agent_id"`
-	Name       string `json:"name"`
-	Scope      string `json:"scope"` // project or global
-	Approved   bool   `json:"approved"`
-	Definition string `json:"definition"` // the agent's definition, as a JSON object
-	Notes      string `json:"notes,omitempty"`
+	AgentID    string `json:"agent_id" jsonschema:"stable agent ID"`
+	Name       string `json:"name" jsonschema:"display name, 1 to 40 characters"`
+	Scope      string `json:"scope" jsonschema:"project or global"` // project or global
+	Approved   bool   `json:"approved" jsonschema:"the user approved this agent"`
+	Definition string `json:"definition" jsonschema:"the agent's definition as a JSON object"` // the agent's definition, as a JSON object
+	Notes      string `json:"notes,omitempty" jsonschema:"short notes"`
 }
 
 type AgentQueryInput struct {
-	Offset int `json:"offset,omitempty"`
-	Limit  int `json:"limit,omitempty"`
+	Offset int `json:"offset,omitempty" jsonschema:"agents to skip"`
+	Limit  int `json:"limit,omitempty" jsonschema:"agents to return, 1 to 20; default 20; larger values are clamped to 20"`
 }
 
 type AgentRefInput struct {
-	AgentID string `json:"agent_id"`
+	AgentID string `json:"agent_id" jsonschema:"ID of the agent"`
 }
 
 type AgentRecord struct {
@@ -83,11 +83,9 @@ func (v *AgentQueryInput) Validate() error {
 	if v.Offset < 0 {
 		return ErrInvalid
 	}
-	if v.Limit == 0 {
-		v.Limit = agentListMax
-	}
+	// Limits clamp to the tool's maximum, like every other list tool, rather than refusing the call.
 	if v.Limit < 1 || v.Limit > agentListMax {
-		return fmt.Errorf("%w: limit is 1-%d", ErrInvalid, agentListMax)
+		v.Limit = agentListMax
 	}
 	return nil
 }
