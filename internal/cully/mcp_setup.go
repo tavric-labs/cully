@@ -35,18 +35,16 @@ func AddMCP(w io.Writer, agent, endpoint string, oauth bool) error {
 	if !ok {
 		return fmt.Errorf("unknown MCP agent %q; choose one of claude, codex or cursor", agent)
 	}
-	for _, target := range []string{agent} {
-		path, err := spec.MCPPath()
-		if err == nil {
-			err = spec.SetupMCP(path, endpoint)
-		}
-		if err != nil {
-			return fmt.Errorf("configure %s MCP: %w", target, err)
-		}
-		fmt.Fprintf(w, "Cully MCP configured for %s in %s\n", target, path)
-		if _, stdio := stdioCommand(endpoint); stdio {
-			// a program the agent starts itself: there is no server to sign in to
-		} else if oauth {
+	path, err := spec.MCPPath()
+	if err == nil {
+		err = spec.SetupMCP(path, endpoint)
+	}
+	if err != nil {
+		return fmt.Errorf("configure %s MCP: %w", agent, err)
+	}
+	fmt.Fprintf(w, "Cully MCP configured for %s in %s\n", agent, path)
+	if _, stdio := stdioCommand(endpoint); !stdio {
+		if oauth {
 			fmt.Fprintln(w, spec.SignInHint)
 		} else {
 			fmt.Fprintln(w, "Your agent discovers whether this server requires sign-in; use its MCP settings to authenticate when prompted.")
@@ -126,19 +124,6 @@ func onlyKeys(entry map[string]any, keys ...string) bool {
 		}
 	}
 	return true
-}
-
-func matchingMCPEndpoint(value any, endpoints []string) bool {
-	url, ok := value.(string)
-	if !ok {
-		return false
-	}
-	for _, endpoint := range endpoints {
-		if url == endpoint {
-			return true
-		}
-	}
-	return false
 }
 
 func removeJSONMCPIfMatching(path string, endpoints []string) error {

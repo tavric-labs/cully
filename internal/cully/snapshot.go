@@ -2,7 +2,9 @@ package cully
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -59,7 +61,28 @@ func writeSnapshot(session string, s cullySnapshot) {
 	if err != nil {
 		return
 	}
-	_ = os.WriteFile(sessionSnapshotFile(session), b, 0o600)
+	path := sessionSnapshotFile(session)
+	// Write to a temp file and rename so concurrent readers never see a
+	// truncated snapshot (which would reset advisor state).
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".snapshot-*")
+	if err != nil {
+		logf(session, "snapshot: write failed: %v", err)
+		return
+	}
+	defer os.Remove(tmp.Name()) //nolint:errcheck
+	_, writeErr := tmp.Write(b)
+	closeErr := tmp.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
+		logf(session, "snapshot: write failed: %v", err)
+		return
+	}
+	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
+		logf(session, "snapshot: chmod failed: %v", err)
+		return
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		logf(session, "snapshot: rename failed: %v", err)
+	}
 }
 
 func readSnapshot(session string) cullySnapshot {
@@ -68,10 +91,14 @@ func readSnapshot(session string) cullySnapshot {
 	}
 	b, err := os.ReadFile(sessionSnapshotFile(session))
 	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			logf(session, "snapshot: read failed, advisor state reset: %v", err)
+		}
 		return cullySnapshot{CostIndex: costIndex()}
 	}
 	var s cullySnapshot
-	if json.Unmarshal(b, &s) != nil {
+	if err := json.Unmarshal(b, &s); err != nil {
+		logf(session, "snapshot: corrupt, advisor state reset: %v", err)
 		return cullySnapshot{CostIndex: costIndex()}
 	}
 	if s.CostIndex == "" {
@@ -109,6 +136,7 @@ func buildSnapshot(s Signals, prReview, session, cwd string) cullySnapshot {
 		PendingSuggestions: len(readSuggestions(session)),
 		AdvisorOK:          previous.AdvisorOK,
 		AdvisorAgent:       previous.AdvisorAgent,
+		AdvisorHarness:     previous.AdvisorHarness,
 		AdvisorAt:          previous.AdvisorAt,
 		AdvisorMemory:      previous.AdvisorMemory,
 		AdvisorResearch:    previous.AdvisorResearch,

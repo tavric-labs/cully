@@ -374,6 +374,25 @@ func TestDurableMem0Projection(t *testing.T) {
 	}
 }
 
+// A Mem0 call that outlives its context must still advance attempts and backoff.
+func TestMem0TimeoutStillRecordsFailure(t *testing.T) {
+	s := testStore(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	s.Mem0, _ = mem0.New(server.URL, "test-key")
+	s.Mem0Enabled = true
+	execute(t, s, "owner-a", memory.Request{Operation: "log", Log: &memory.LogInput{Summary: "Hang", Assistant: "codex"}})
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	_ = s.processMem0Job(ctx)
+	var attempts int
+	if err := s.Pool.QueryRow(context.Background(), "SELECT attempts FROM cully_mem0_jobs").Scan(&attempts); err != nil || attempts != 1 {
+		t.Fatalf("attempts = %d %v", attempts, err)
+	}
+}
+
 func TestDatabaseSessionsAndTasks(t *testing.T) {
 	s := testStore(t)
 	branch := "feat/oauth-validation"
@@ -510,5 +529,41 @@ func TestDatabaseRecentTimeWindowAndOwner(t *testing.T) {
 	result := execute(t, s, "window-owner-a", memory.Request{Operation: "recent", Recent: &memory.RecentInput{Since: "2026-10-18T03:30:00Z", Until: "2026-10-19T03:30:00Z", Limit: 3}})
 	if result.Since != "2026-10-18T03:30:00Z" || result.Until != "2026-10-19T03:30:00Z" || len(result.Entries) != 1 || result.Entries[0].OccurredAt.Format(time.RFC3339) != "2026-10-18T09:00:00+05:30" {
 		t.Fatalf("half-open time window or owner/section scoping failed: %+v", result.Entries)
+	}
+}
+
+func TestMem0WorkerReleasesConnectionDuringHTTP(t *testing.T) {
+	s := testStore(t)
+	entered, release := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			close(entered)
+			<-release
+			_, _ = w.Write([]byte(`{"results":[]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	s.Mem0, _ = mem0.New(server.URL, "test-key")
+	s.Mem0Enabled = true
+	execute(t, s, "owner-a", memory.Request{Operation: "log", Log: &memory.LogInput{Summary: "lease", Assistant: "codex"}})
+	done := make(chan error, 1)
+	go func() { done <- s.processMem0Job(context.Background()) }()
+	<-entered
+	var held int
+	if err := s.Pool.QueryRow(context.Background(), "SELECT count(*) FROM cully_mem0_jobs WHERE next_attempt>now()").Scan(&held); err != nil || held != 1 {
+		t.Fatalf("job not leased during HTTP call: %d %v", held, err)
+	}
+	if _, err := s.Pool.Exec(context.Background(), "UPDATE cully_mem0_jobs SET attempts=attempts"); err != nil {
+		t.Fatalf("row locked during HTTP call: %v", err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := s.Pool.QueryRow(context.Background(), "SELECT count(*) FROM cully_mem0_jobs").Scan(&count); err != nil || count != 0 {
+		t.Fatal("completed job not removed")
 	}
 }

@@ -18,15 +18,20 @@ const uiRecallHits = 5
 
 var uiRecallWord = regexp.MustCompile(`[A-Za-z0-9_]{3,}`)
 
-// refreshRecall rewrites the search index from the named sessions.
+// refreshRecall brings the search index up to date with the named sessions.
 func (m *uiManager) refreshRecall() {
 	st := uiDB()
 	if !st.hasRecall() {
 		return
 	}
+	m.refreshRecallFrom(st, m.sessionLibrary())
+}
+
+// refreshRecallFrom updates the index incrementally from one library snapshot.
+func (m *uiManager) refreshRecallFrom(st uiState, lib uiLibrary) {
 	remote := remoteRecallRows(m) // read before the store's write: it has one connection
 	var rows [][2]string
-	for _, s := range m.sessionLibrary().Sessions {
+	for _, s := range lib.Sessions {
 		if s.Source != "ai" || uiHidden(s.Cwd, m.cfg.HideSessionsIn) {
 			continue
 		}
@@ -56,11 +61,12 @@ func (m *uiManager) localRecall(task string) string {
 	if len(terms) == 0 {
 		return ""
 	}
-	m.refreshRecall()
+	lib := m.sessionLibrary()
+	m.refreshRecallFrom(st, lib)
 	ids := st.recallSearch(strings.Join(terms, " OR "), uiRecallHits)
 	var lines []string
 	byID := map[string]uiIndexed{}
-	for _, s := range m.sessionLibrary().Sessions {
+	for _, s := range lib.Sessions {
 		byID[s.ID] = s
 	}
 	for _, id := range ids {

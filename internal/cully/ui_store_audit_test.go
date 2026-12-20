@@ -1,8 +1,10 @@
 package cully
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +69,29 @@ func TestUIRecallReplaceUnavailableStore(t *testing.T) {
 	s := &uiStore{}
 	if err := s.recallReplace([][2]string{{"a", "b"}}); err == nil {
 		t.Fatal("want error")
+	}
+}
+
+func TestUILocalDBCachesFailedOpen(t *testing.T) {
+	uiCloseStores()
+	dir := t.TempDir()
+	t.Setenv("CULLY_STATE_DIR", dir)
+	t.Cleanup(uiCloseStores)
+	path := uiStorePath()
+	uiStoresMu.Lock()
+	s := uiOpenFailed(path, errors.New("boom"))
+	uiStoresMu.Unlock()
+	if got := uiLocalDB(); got != s {
+		t.Fatal("failed open was not cached")
+	}
+	if err := s.health(); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("health = %v, want the open error", err)
+	}
+	if err := s.putStrict("a", "b", 1); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("putStrict = %v, want the open error", err)
+	}
+	var nilStore *uiStore
+	if nilStore.health() == nil {
+		t.Fatal("nil store reported healthy")
 	}
 }

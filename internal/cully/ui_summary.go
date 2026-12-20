@@ -58,7 +58,7 @@ func (v *uiHandoffView) setFiles(all []string) {
 // uiWorktreeChanges lists what a worktree changed against its starting commit:
 // committed and uncommitted edits plus untracked files.
 func uiWorktreeChanges(worktree, base string) (files []string, added, removed int) {
-	git := func(args ...string) string { return uiReadGit(worktree, args...) }
+	git := func(args ...string) string { out, _ := uiReadGit(worktree, args...); return out }
 	seen := map[string]bool{}
 	for _, line := range strings.Split(git("diff", "--no-ext-diff", "--no-textconv", "--numstat", "--no-renames", base), "\n") {
 		parts := strings.SplitN(line, "\t", 3)

@@ -143,6 +143,10 @@ Each run is recorded in Cully's database (`cully.db`): when it started and ended
 
 A job can also report a structured result. Print one line that starts with `CULLY_RESULT ` followed by a single JSON object, for example `CULLY_RESULT {"merged": 2, "fixes_pushed": 1}`. Cully stores the object from the last such line of the run next to that run (compacted, secrets redacted, at most 2000 characters) and shows it on the job card. A line that is not one JSON object, or is too long, is ignored. Keep it to counts and short labels; it is kept in `cully.db`, not in Cully memory.
 
+### Run ids and the deadline
+
+Every run gets an id such as `20261219T183242Z-82666`. It appears in the log's start line, in the run's history record and in the job's environment as `CULLY_JOB_RUN`; an agent job's audit bundle directory uses the same id. Cully also writes the run's deadline (start plus the job's timeout) and the process start time to `state.json`. If the daemon restarts and finds a run that is still alive after its deadline, it ends that process group (SIGTERM, then SIGKILL) and records the run as a timeout, but only when the process start time still matches the one recorded at launch, so a recycled process id is never killed.
+
 ### What a run did
 
 Each job card has a **Runs** button, and each row of its run history has **What it did**. They open a page under Background work (`#/background/runs/<job>`) that lists the job's last 20 runs and, for one run, shows how it was triggered (the schedule or you), how it ended, the structured result it reported, and what it printed. The output is that run's part of `~/.cully/jobs/<name>.log`, with secrets redacted, the marker lines and the `CULLY_RESULT` line removed, and at most the last 64 KiB. When the log has been rotated away, the page shows the short tail kept in the database. The page only reads; it never starts, changes or removes a job.
@@ -158,6 +162,8 @@ A scheduled job with a `command` runs its fixed program and arguments, without a
 | Command | What it does |
 |---|---|
 | `cully jobs` or `cully jobs list` | Shows each job, its last result and when it is next due. |
+| `cully jobs show NAME` | Prints one job as the daemon resolves it (command or agent task, harness and where it came from, folder, schedule, last run id) and warns about what would make a run fail. |
+| `cully jobs validate` | Loads `jobs.json` the way the daemon does and reports an invalid file, or per job warnings such as an agent job whose harness is not installed. Exits non-zero when the file is invalid. |
 | `cully jobs run NAME` | Runs a job now, in the foreground, and prints its output; Ctrl-C stops the job too. It counts as a success for spacing but not against the attempt limit. |
 
 ## The Scheduled jobs section (Background work page)

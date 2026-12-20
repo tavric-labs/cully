@@ -21,3 +21,17 @@ func TestBuildSnapshotKeepsStatuslineMetrics(t *testing.T) {
 		t.Fatalf("advisor refresh lost statusline metrics: %+v", got)
 	}
 }
+
+func TestBuildSnapshotKeepsAdvisorHarness(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	const session = "claude-test-harness"
+	writeSnapshot(session, cullySnapshot{AdvisorAgent: "a", AdvisorHarness: "codex"})
+	got := buildSnapshot(Signals{}, "", session, "/project")
+	if got.AdvisorHarness != "codex" || got.AdvisorAgent != "a" {
+		t.Fatalf("harness lost: %+v", got)
+	}
+	if rt := readSnapshot(session); rt.AdvisorHarness != "codex" {
+		t.Fatalf("round trip lost harness: %+v", rt)
+	}
+}

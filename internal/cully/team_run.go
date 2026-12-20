@@ -121,7 +121,7 @@ func runTeammate(ctx context.Context, t Teammate, cwd, question, signals string)
 	}
 	reply := parseTeamReply(out)
 	reply.Teammate = t.Name
-	if reply.Text == "" && !reply.Declined {
+	if _, _, body := splitStance(reply.Text); body == "" && !reply.Declined {
 		reply.Error = "empty reply"
 	}
 	return reply

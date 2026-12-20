@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -241,15 +242,45 @@ func TestStopDaemonKeepsPidFileWhileDaemonStillRuns(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	go func() { _ = cmd.Wait() }() // reap, so a killed child does not linger as a zombie
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
 	time.Sleep(200 * time.Millisecond) // let the shell install its trap
+	lock, err := os.OpenFile(daemonLockFile(), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(daemonPIDFile(), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := StopDaemon(); err == nil {
-		t.Fatal("StopDaemon reported success while the daemon is still running")
+	if err := StopDaemon(); err != nil {
+		t.Fatalf("StopDaemon should escalate to SIGKILL: %v", err)
 	}
-	if !isDaemonRunning() {
-		t.Fatal("pid file was removed while the daemon still runs, so it looks stopped and a second one cannot start")
+	if _, err := os.Stat(daemonPIDFile()); !os.IsNotExist(err) {
+		t.Fatal("pid file should be removed once the daemon is dead")
+	}
+}
+
+func TestStopDaemonIgnoresPidWithoutDaemonLock(t *testing.T) {
+	t.Setenv("CULLY_STATE_DIR", t.TempDir())
+	cmd := exec.Command("sleep", "30")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	if err := os.WriteFile(daemonPIDFile(), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := StopDaemon(); err != nil {
+		t.Fatal(err)
+	}
+	if !processAlive(cmd.Process.Pid) {
+		t.Fatal("StopDaemon signalled a pid that does not own the daemon lock")
+	}
+	if _, err := os.Stat(daemonPIDFile()); !os.IsNotExist(err) {
+		t.Fatal("stale pid file should be removed")
 	}
 }

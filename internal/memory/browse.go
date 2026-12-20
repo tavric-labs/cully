@@ -67,9 +67,9 @@ type Revision struct {
 
 // ForgetInput names what to delete: every record of one project (folder) label, or of one session. Exactly one.
 type ForgetInput struct {
-	Project        string `json:"project,omitempty"`
-	SessionRef     string `json:"session_ref,omitempty"`
-	AgentSessionID string `json:"agent_session_id,omitempty"`
+	Project        string `json:"project,omitempty" jsonschema:"forget every record of this project label"`
+	SessionRef     string `json:"session_ref,omitempty" jsonschema:"forget every record of this opaque session"`
+	AgentSessionID string `json:"agent_session_id,omitempty" jsonschema:"forget every record of this native agent session"`
 }
 
 // ErrNotBrowsable says the connected store cannot be browsed.
@@ -104,8 +104,11 @@ func (s Service) Browse(ctx context.Context, owner string, q BrowseQuery) (Brows
 	if len(q.Query) > 500 {
 		return BrowseResult{}, fmt.Errorf("%w: the search text holds at most 500 characters", ErrInvalid)
 	}
-	if q.Limit <= 0 || q.Limit > 200 {
+	if q.Limit <= 0 {
 		q.Limit = 50
+	}
+	if q.Limit > 200 {
+		q.Limit = 200
 	}
 	if q.Offset < 0 {
 		q.Offset = 0

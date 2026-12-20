@@ -85,3 +85,14 @@ func TestTextHashTreatsNilAndEmptyAlike(t *testing.T) {
 		t.Fatal("different fields hash the same")
 	}
 }
+
+func TestLimitTokensCountsMetadata(t *testing.T) {
+	r := Result{}
+	for i := 0; i < 3; i++ {
+		r.Entries = append(r.Entries, Entry{ID: "id", Summary: "s", Key: strings.Repeat("k", 400)})
+	}
+	r.LimitTokens(150)
+	if len(r.Entries) != 1 || !r.Truncated {
+		t.Fatalf("metadata ignored: %d entries truncated=%v", len(r.Entries), r.Truncated)
+	}
+}

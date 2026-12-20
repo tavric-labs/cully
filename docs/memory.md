@@ -110,7 +110,7 @@ Switching between Local and MCP mode does not move your records. **Setup, Your m
 
 ## Upgrade the private schema
 
-The hosted service requires schema version 11 (`cully-data migrate` applies every step in order; version 11 adds named agents). Back up the database before migrating; normal startup refuses an older schema. The steps below describe what the earlier versions changed.
+The hosted service requires schema version 14 (`cully-data migrate` applies every step in order). Version 11 adds named agents. Version 12 adds entry quality fields (stable capture key, kind, area, project, status, provenance, revision counter and lock) with constraints added as not validated, and version 13 validates those constraints once version 12 releases its table lock. Version 14 adds opaque, client-encrypted browser UI state rows, private to each owner. Back up the database before migrating; normal startup refuses an older schema. The steps below describe what the earlier versions changed.
 
 Schema version 8 removes the obsolete classification columns and `cully_projects` tool, while preserving note IDs, authenticated owners, content, timestamps and session/task links. It adds a native agent session ID to session records. Back up the database, stop old data-service writers, run the new `cully-data migrate`, then start matching data/MCP versions and refresh agent integrations with `cully setup` using your existing options. Old clients that send removed fields must be refreshed. Migration is explicit; normal startup refuses an outdated database.
 

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestDiffShowsCommittedAndUncommittedChanges(t *testing.T) {
@@ -135,5 +136,27 @@ func TestFilesIncludeChangesMadeByCommands(t *testing.T) {
 	got := strings.Join(a.snapshot().Files, ",")
 	if !strings.Contains(got, "made-by-command.txt") {
 		t.Fatalf("files = %q", got)
+	}
+}
+
+func TestUITruncateUTF8KeepsRunes(t *testing.T) {
+	s := strings.Repeat("é", 10) // 2 bytes each
+	for n := 0; n <= len(s); n++ {
+		if got := uiTruncateUTF8(s, n); !utf8.ValidString(got) || len(got) > n {
+			t.Fatalf("n=%d: %q", n, got)
+		}
+	}
+}
+
+func TestDiffReportsGitFailure(t *testing.T) {
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	a, _ := m.start(uiStartRequest{Repo: repo, Prompt: "go"})
+	uiWaitState(t, a, "waiting")
+	a.mu.Lock()
+	a.base = "0000000000000000000000000000000000000bad"
+	a.mu.Unlock()
+	got := a.diff()
+	if !strings.HasPrefix(got, "Could not read the change") {
+		t.Fatalf("diff = %q", got)
 	}
 }

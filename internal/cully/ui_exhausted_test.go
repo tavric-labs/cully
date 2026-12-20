@@ -29,6 +29,14 @@ func TestClassifyLimit(t *testing.T) {
 		{"could not parse the file at line 429 of main.go", false, 0},
 		{"permission denied", false, 0},
 		{"the build failed with 3 errors", false, 0},
+		{"write failed: Disk quota exceeded", false, 0},
+		{"maximum context length reached", false, 0},
+		{"context limit reached, summarize and continue", false, 0},
+		{"file size limit reached", false, 0},
+		{"you have reached the memory limit", false, 0},
+		{"quota file is missing", false, 0},
+		{"the line limit reached while parsing", false, 0},
+		{"Weekly limit reached, resets in 3 hours", true, 3 * time.Hour},
 	}
 	for _, c := range cases {
 		hit, until := uiClassifyLimit(c.msg, now)

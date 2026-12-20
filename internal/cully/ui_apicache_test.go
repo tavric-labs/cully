@@ -770,3 +770,27 @@ func BenchmarkLibraryRebuild(b *testing.B) {
 		}
 	}
 }
+
+// Invalidate runs while Get reads the error path; under -race this caught an unlocked read of c.hard.
+func TestSWRGetRacesInvalidateWithFailingBuild(t *testing.T) {
+	c := &uiSWR{TTL: time.Second}
+	build := func() ([]byte, error) { return nil, fmt.Errorf("boom") }
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 200; j++ {
+				_, _ = c.Get(build)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 200; j++ {
+				c.Invalidate()
+			}
+		}()
+	}
+	wg.Wait()
+	c.Wait()
+}

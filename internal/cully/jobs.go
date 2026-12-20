@@ -321,6 +321,9 @@ type jobState struct {
 	Slot        string    `json:"slot,omitempty"`
 	Attempts    int       `json:"attempts,omitempty"`
 	Detail      string    `json:"detail,omitempty"`
+	RunID       string    `json:"run_id,omitempty"`    // the running run's id, also in CULLY_JOB_RUN
+	Deadline    time.Time `json:"deadline,omitempty"`  // when the running run must be over, persisted so a restart can enforce it
+	PIDStart    string    `json:"pid_start,omitempty"` // the process start time, to tell the job from a recycled pid
 }
 
 // jobDue decides whether to start a job now, and says why not. A job that is paused, still
@@ -570,6 +573,30 @@ func pidAlive(pid int) bool {
 	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
+// newJobRunID names one run. It is shared by the log header, the history record, the
+// CULLY_JOB_RUN variable and an agent job's bundle directory.
+func newJobRunID(t time.Time) string {
+	return t.UTC().Format("20060102T150405Z") + "-" + strconv.Itoa(os.Getpid())
+}
+
+// procStart returns a process's start time as ps prints it, or "" when it cannot be read.
+func procStart(pid int) string {
+	out, err := exec.Command("ps", "-o", "lstart=", "-p", strconv.Itoa(pid)).Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// killJobGroup ends a job's process group: SIGTERM, a grace period, then SIGKILL.
+func killJobGroup(pgid int) {
+	_ = syscall.Kill(-pgid, syscall.SIGTERM)
+	for deadline := time.Now().Add(jobKillGrace); time.Now().Before(deadline) && groupAlive(pgid); {
+		time.Sleep(50 * time.Millisecond)
+	}
+	_ = syscall.Kill(-pgid, syscall.SIGKILL)
+}
+
 // groupAlive reports whether any process is left in the job's process group.
 func groupAlive(pgid int) bool {
 	err := syscall.Kill(-pgid, 0)
@@ -613,6 +640,7 @@ func startJob(j scheduledJob, now time.Time, manual bool, tee io.Writer) (<-chan
 		prog = p
 	}
 	kind, _ := jobScheduleKind(j)
+	runID := newJobRunID(now)
 	var claimErr error
 	if err := updateJobState(j.Name, func(s *jobState) {
 		if s.Running && ((s.PID == 0 && now.Sub(s.LastStart) < jobClaimGrace) || pidAlive(s.PID)) {
@@ -620,6 +648,7 @@ func startJob(j scheduledJob, now time.Time, manual bool, tee io.Writer) (<-chan
 			return
 		}
 		s.Running, s.PID, s.LastStart, s.Detail = true, 0, now, ""
+		s.RunID, s.Deadline, s.PIDStart = runID, now.Add(j.timeout()), ""
 		if !manual {
 			var slot string
 			switch kind {
@@ -648,7 +677,7 @@ func startJob(j scheduledJob, now time.Time, manual bool, tee io.Writer) (<-chan
 	}
 	fail := func(err error) (<-chan jobResult, error) {
 		finishJob(j.Name, jobResult{Exit: -1}, err.Error())
-		recordJobRun(j.Name, jobRunRec{Start: now, End: jobsNow(), Status: "failed", Exit: -1, Tail: err.Error(), Manual: manual})
+		recordJobRun(j.Name, jobRunRec{Start: now, End: jobsNow(), Status: "failed", Exit: -1, Tail: err.Error(), Manual: manual, RunID: runID})
 		return nil, err
 	}
 	if err := os.MkdirAll(jobsRunDir(), 0o700); err != nil {
@@ -666,10 +695,10 @@ func startJob(j scheduledJob, now time.Time, manual bool, tee io.Writer) (<-chan
 	if fi, err := logf.Stat(); err == nil {
 		logFrom = fi.Size()
 	}
-	fmt.Fprintf(logf, "--- %s start %s\n", now.Format(time.RFC3339), strings.Join(argv, " "))
+	fmt.Fprintf(logf, "--- %s start %s (run %s)\n", now.Format(time.RFC3339), strings.Join(argv, " "), runID)
 	cmd := exec.Command(prog, argv[1:]...)
 	cmd.Dir, _ = os.UserHomeDir() // a fixed directory, not whichever session started the daemon
-	cmd.Env = append(os.Environ(), "CULLY_JOB="+j.Name)
+	cmd.Env = append(os.Environ(), "CULLY_JOB="+j.Name, "CULLY_JOB_RUN="+runID)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var out io.Writer = logf
 	if tee != nil {
@@ -683,7 +712,8 @@ func startJob(j scheduledJob, now time.Time, manual bool, tee io.Writer) (<-chan
 	pid := cmd.Process.Pid
 	_ = syscall.Setpriority(syscall.PRIO_PROCESS, pid, 10)
 	jobInflight.Store(j.Name, true)
-	_ = updateJobState(j.Name, func(s *jobState) { s.Running, s.PID = true, pid })
+	pidStart := procStart(pid)
+	_ = updateJobState(j.Name, func(s *jobState) { s.Running, s.PID, s.PIDStart = true, pid, pidStart })
 
 	done := make(chan jobResult, 1)
 	go func() {
@@ -725,7 +755,7 @@ func startJob(j scheduledJob, now time.Time, manual bool, tee io.Writer) (<-chan
 		if tail == "" {
 			tail = detail
 		}
-		recordJobRun(j.Name, jobRunRec{Start: now, End: jobsNow(), Status: status, Exit: res.Exit, Tail: tail, Result: jobLogResult(logPath, logFrom), Manual: manual})
+		recordJobRun(j.Name, jobRunRec{Start: now, End: jobsNow(), Status: status, Exit: res.Exit, Tail: tail, Result: jobLogResult(logPath, logFrom), Manual: manual, RunID: runID})
 		done <- res
 	}()
 	return done, nil
@@ -742,6 +772,7 @@ type jobRunRec struct {
 	Tail   string    `json:"tail,omitempty"`   // the end of the output, with secrets redacted
 	Result string    `json:"result,omitempty"` // the JSON object after the run's last CULLY_RESULT line, redacted
 	Manual bool      `json:"manual,omitempty"`
+	RunID  string    `json:"run_id,omitempty"` // shared by the run's log, history record and (for agent jobs) its bundle
 }
 
 func jobHistoryNS(name string) string { return "jobruns:" + name }
@@ -859,7 +890,8 @@ func setJobPaused(name string, paused bool) error {
 // reconcileJobs repairs bookkeeping for jobs this process did not start (a job
 // the daemon launched before it restarted). A job whose process is gone is
 // marked failed. One that has outlived twice its timeout is treated as lost
-// too, which also covers a recycled process id; it is never killed from here.
+// too, which also covers a recycled process id. A run past its persisted deadline is killed here,
+// but only when the process start time still matches the one recorded at launch.
 func reconcileJobs(jobs []scheduledJob, now time.Time) {
 	timeouts := map[string]time.Duration{}
 	for _, j := range jobs {
@@ -879,13 +911,30 @@ func reconcileJobs(jobs []scheduledJob, now time.Time) {
 		if limit == 0 {
 			limit = jobsDefaultTimeoutMin * time.Minute
 		}
-		if pidAlive(st.PID) && now.Sub(st.LastStart) <= 2*limit {
+		deadline := st.Deadline
+		if deadline.IsZero() { // a run recorded before deadlines were persisted
+			deadline = st.LastStart.Add(2 * limit)
+		}
+		alive := pidAlive(st.PID)
+		if alive && now.Before(deadline) {
 			continue
 		}
-		recordJobRun(name, jobRunRec{Start: st.LastStart, End: now, Status: "failed", Exit: -1, Tail: "lost: the daemon restarted before the job finished"})
+		detail := "lost: the daemon restarted before the job finished"
+		status := "failed"
+		if alive {
+			// Past its deadline with nobody watching it. Kill it only when the process is
+			// verifiably the one we started: a recycled pid has a different start time.
+			if st.PIDStart != "" && procStart(st.PID) == st.PIDStart {
+				killJobGroup(st.PID)
+				detail, status = fmt.Sprintf("timed out after %s; orphaned process killed", limit.Round(time.Second)), "timeout"
+			} else {
+				detail = "lost: the recorded process id no longer belongs to this job"
+			}
+		}
+		recordJobRun(name, jobRunRec{Start: st.LastStart, End: now, Status: status, Exit: -1, Tail: detail, RunID: st.RunID})
 		_ = updateJobState(name, func(s *jobState) {
-			s.Running, s.PID, s.LastEnd, s.LastExit = false, 0, now, -1
-			s.Detail = "lost: the daemon restarted before the job finished"
+			s.Running, s.PID, s.PIDStart, s.Deadline, s.LastEnd, s.LastExit = false, 0, "", time.Time{}, now, -1
+			s.Detail = detail
 		})
 	}
 }
@@ -963,9 +1012,18 @@ while a Cully session is running; "cully jobs run NAME" starts one now.`
 
 // RunJobs implements `cully jobs [list|run NAME]`.
 func RunJobs(w io.Writer, args []string) error {
+	if len(args) > 0 && args[0] == "validate" {
+		return validateJobs(w)
+	}
 	jobs, err := loadJobs(jobsConfigFile())
 	if err != nil {
 		return err
+	}
+	if len(args) > 0 && args[0] == "show" {
+		if len(args) != 2 {
+			return errors.New("usage: cully jobs show NAME")
+		}
+		return showJob(w, jobs, args[1])
 	}
 	if len(args) > 0 && args[0] == "agent-run" {
 		if len(args) != 2 {
@@ -1009,7 +1067,7 @@ func RunJobs(w io.Writer, args []string) error {
 		return fmt.Errorf("no job named %q in %s", args[1], jobsConfigFile())
 	}
 	if len(args) > 0 && args[0] != "list" {
-		return errors.New("usage: cully jobs [list|run NAME]")
+		return errors.New("usage: cully jobs [list|show NAME|validate|run NAME]")
 	}
 	if len(jobs) == 0 {
 		fmt.Fprintln(w, jobsHelp)
