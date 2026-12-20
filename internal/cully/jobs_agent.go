@@ -226,20 +226,16 @@ func RunAgentJob(w io.Writer, name string) error {
 		return errors.New("background work is paused; resume it to run agent jobs")
 	}
 	a := *job.Agent
-	harness, from := a.Harness, "job"
-	if harness == "" {
-		if harness = defaultHarness(); harness != "" {
-			from = "default"
-		} else if harness = (&uiManager{}).advisorHarness(false); harness != "" {
-			from = "auto"
-		}
-	}
+	harness, from := resolveJobHarness(a)
 	if harness == "" || !jobAgentInstalled(harness) {
 		return fmt.Errorf("the harness %q is not installed or not signed in; an agent job never falls back to another harness", harness)
 	}
 
 	started := jobsNow()
-	runID := started.UTC().Format("20060102T150405Z") + "-" + fmt.Sprint(os.Getpid())
+	runID := os.Getenv("CULLY_JOB_RUN") // the scheduler's id, so the log, history and bundle agree
+	if runID == "" {
+		runID = newJobRunID(started)
+	}
 	dir := filepath.Join(jobRunsDir(name), runID)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -309,4 +305,18 @@ func RunAgentJob(w io.Writer, name string) error {
 		return fmt.Errorf("agent job %s %s: %s", name, res.Status, res.Error)
 	}
 	return nil
+}
+
+// resolveJobHarness picks the harness an agent job runs on: the job's own, else the global default,
+// else the first one installed. from says which (job, default or auto).
+func resolveJobHarness(a jobAgent) (harness, from string) {
+	harness, from = a.Harness, "job"
+	if harness == "" {
+		if harness = defaultHarness(); harness != "" {
+			from = "default"
+		} else if harness = (&uiManager{}).advisorHarness(false); harness != "" {
+			from = "auto"
+		}
+	}
+	return harness, from
 }

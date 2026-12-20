@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -652,5 +653,103 @@ func TestUISaveJobConcurrentKeepsAll(t *testing.T) {
 	jobs, err := loadJobs(jobsConfigFile())
 	if err != nil || len(jobs) != n {
 		t.Fatalf("saved %d of %d jobs (err %v): a concurrent save was lost", len(jobs), n, err)
+	}
+}
+
+func startOrphan(t *testing.T) int {
+	t.Helper()
+	cmd := exec.Command("/bin/sh", "-c", "sleep 300")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pid := cmd.Process.Pid
+	go func() { _ = cmd.Wait() }()
+	t.Cleanup(func() { _ = syscall.Kill(-pid, syscall.SIGKILL) })
+	return pid
+}
+
+func TestReconcileKillsAnOrphanPastItsPersistedDeadline(t *testing.T) {
+	jobsHome(t)
+	j := testJob()
+	pid := startOrphan(t)
+	now := time.Now()
+	if err := updateJobState(j.Name, func(s *jobState) {
+		s.Running, s.PID, s.PIDStart, s.RunID = true, pid, procStart(pid), "r1"
+		s.LastStart, s.Deadline = now.Add(-2*time.Hour), now.Add(-time.Hour)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reconcileJobs([]scheduledJob{j}, now)
+	deadline := time.Now().Add(5 * time.Second)
+	for pidAlive(pid) && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if groupAlive(pid) {
+		t.Fatal("the orphan outlived its deadline")
+	}
+	st := readJobStates()[j.Name]
+	if st.Running || st.PID != 0 || !strings.Contains(st.Detail, "orphaned process killed") {
+		t.Fatalf("state = %+v", st)
+	}
+	h := jobHistory(j.Name)
+	if len(h) == 0 || h[0].Status != "timeout" || h[0].RunID != "r1" {
+		t.Fatalf("history = %+v", h)
+	}
+}
+
+func TestReconcileNeverKillsAProcessWhoseStartTimeDiffers(t *testing.T) {
+	jobsHome(t)
+	j := testJob()
+	pid := startOrphan(t)
+	now := time.Now()
+	if err := updateJobState(j.Name, func(s *jobState) {
+		s.Running, s.PID, s.PIDStart = true, pid, "Mon Jan  1 00:00:00 2001" // a recycled pid
+		s.LastStart, s.Deadline = now.Add(-2*time.Hour), now.Add(-time.Hour)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reconcileJobs([]scheduledJob{j}, now)
+	if !pidAlive(pid) {
+		t.Fatal("killed a process that is not the job")
+	}
+	if st := readJobStates()[j.Name]; st.Running || !strings.Contains(st.Detail, "no longer belongs") {
+		t.Fatalf("state = %+v", st)
+	}
+}
+
+func TestReconcileLeavesARunBeforeItsDeadline(t *testing.T) {
+	jobsHome(t)
+	j := testJob()
+	now := time.Now()
+	if err := updateJobState(j.Name, func(s *jobState) {
+		s.Running, s.PID, s.PIDStart = true, os.Getpid(), procStart(os.Getpid())
+		s.LastStart, s.Deadline = now.Add(-time.Minute), now.Add(time.Hour)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reconcileJobs([]scheduledJob{j}, now)
+	if st := readJobStates()[j.Name]; !st.Running {
+		t.Fatalf("a run inside its deadline was ended: %+v", st)
+	}
+}
+
+func TestRunIDIsSharedByEnvLogAndHistory(t *testing.T) {
+	home := jobsHome(t)
+	writeJobsFile(t, home, `{"jobs":[{"name":"ids","command":["/bin/sh","-c","echo run=$CULLY_JOB_RUN"],"after":"22:30"}]}`, 0o600)
+	var out bytes.Buffer
+	if err := RunJobs(&out, []string{"run", "ids"}); err != nil {
+		t.Fatal(err)
+	}
+	h := jobHistory("ids")
+	if len(h) != 1 || h[0].RunID == "" {
+		t.Fatalf("history = %+v", h)
+	}
+	if !strings.Contains(out.String(), "run="+h[0].RunID) {
+		t.Fatalf("env run id missing from output %q, want %s", out.String(), h[0].RunID)
+	}
+	log, _ := os.ReadFile(jobLogFile("ids"))
+	if !strings.Contains(string(log), "(run "+h[0].RunID+")") {
+		t.Fatalf("log header lacks the run id: %q", log)
 	}
 }
