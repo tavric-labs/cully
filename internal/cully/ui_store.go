@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -31,6 +32,9 @@ type uiStore struct {
 	db   *sql.DB
 	path string
 	fts  bool // keyword search is available
+	// openErr is why the database could not be opened; the store stays cached so the failure is logged once
+	// and callers can read it through health.
+	openErr error
 }
 
 var (
@@ -129,13 +133,13 @@ func uiLocalDB() *uiStore {
 	}
 	db, err := sql.Open("sqlite", "file:"+uiURIPath(path)+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)")
 	if err != nil {
-		return &uiStore{path: path}
+		return uiOpenFailed(path, err)
 	}
 	db.SetMaxOpenConns(1)
 	s := &uiStore{db: db, path: path}
 	if _, err := db.Exec(uiStoreSchema); err != nil {
 		_ = db.Close()
-		return &uiStore{path: path}
+		return uiOpenFailed(path, err)
 	}
 	_, err = db.Exec(`INSERT INTO meta(k,v) VALUES('schema_version',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, uiStoreVersion)
 	s.warn("record schema_version", err)
@@ -146,6 +150,29 @@ func uiLocalDB() *uiStore {
 	uiStores[path] = s
 	s.importLegacy()
 	return s
+}
+
+// uiOpenFailed caches an unavailable store for path (the caller holds uiStoresMu) so the failure is logged
+// once and reported by health, instead of every call reopening and silently dropping writes.
+func uiOpenFailed(path string, err error) *uiStore {
+	s := &uiStore{path: path, openErr: err}
+	log.Printf("store: open %s failed: %v", path, err)
+	uiStores[path] = s
+	return s
+}
+
+// health reports why the store is unavailable, or nil when it is usable.
+func (s *uiStore) health() error {
+	if s == nil {
+		return errors.New("Cully settings database is unavailable")
+	}
+	if s.openErr != nil {
+		return fmt.Errorf("Cully settings database is unavailable: %w", s.openErr)
+	}
+	if s.db == nil {
+		return errors.New("Cully settings database is unavailable")
+	}
+	return nil
 }
 
 // uiCloseStores closes every open database. Tests use it so temporary folders can be removed.
@@ -167,8 +194,8 @@ func (s *uiStore) put(ns, id string, v any) {
 }
 
 func (s *uiStore) putStrict(ns, id string, v any) error {
-	if !s.ok() {
-		return errors.New("Cully settings database is unavailable")
+	if err := s.health(); err != nil {
+		return err
 	}
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -241,7 +268,8 @@ func (s *uiStore) get(ns, id string, v any) bool {
 
 func (s *uiStore) del(ns, id string) {
 	if s.ok() {
-		_, _ = s.db.Exec(`DELETE FROM docs WHERE ns=? AND id=?`, ns, id)
+		_, err := s.db.Exec(`DELETE FROM docs WHERE ns=? AND id=?`, ns, id)
+		s.warn("delete "+ns, err)
 	}
 }
 
@@ -325,7 +353,8 @@ func (s *uiStore) metaGet(k string) string {
 
 func (s *uiStore) metaSet(k, v string) {
 	if s.ok() {
-		_, _ = s.db.Exec(`INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, k, v)
+		_, err := s.db.Exec(`INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, k, v)
+		s.warn("meta "+k, err)
 	}
 }
 
