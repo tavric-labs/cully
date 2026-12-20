@@ -119,8 +119,15 @@ func measuredRemaining(used *float64) *int {
 func RunUsageFeed(r io.Reader, w io.Writer, forward string) {
 	data, err := io.ReadAll(io.LimitReader(r, (1<<20)+1))
 	if err != nil || len(data) > 1<<20 {
+		// Nothing trustworthy to record, but the user's own statusLine
+		// command must still run with whatever input was read.
+		if len(data) > 1<<20 {
+			data = nil
+		}
+		forwardUsageFeed(data, w, forward)
 		return
 	}
+	defer forwardUsageFeed(data, w, forward)
 	session := usagePane("claude")
 	if session == "" {
 		return
@@ -161,14 +168,18 @@ func RunUsageFeed(r io.Reader, w io.Writer, forward string) {
 		}
 		writeCodexPrivateJSON(paneUsageFile(session), paneUsage{Agent: "claude", NativeKey: nativeUsageKey("claude", in.SessionID), Update: u})
 	}
-	if forward != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "sh", "-c", forward)
-		cmd.WaitDelay = time.Second
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(data), w, os.Stderr
-		_ = cmd.Run()
+}
+
+func forwardUsageFeed(data []byte, w io.Writer, forward string) {
+	if forward == "" {
+		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "sh", "-c", forward)
+	cmd.WaitDelay = time.Second
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(data), w, os.Stderr
+	_ = cmd.Run()
 }
 
 // Cursor exposes its selected model in hooks. preCompact additionally reports
