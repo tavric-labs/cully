@@ -149,3 +149,29 @@ func TestRemoveStagedCursorSandboxProfile(t *testing.T) {
 	}
 	_ = strings.TrimSpace
 }
+
+func TestUninstallRefreshesLegacySlashCommand(t *testing.T) {
+	isolateAgentHome(t)
+	path := slashCommandPath()
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	os.WriteFile(path, []byte("---\ndescription: Manage Cully — status, suggestions and apply\n---\nold\n"), 0o644)
+	if err := writeSlashCommand("/bin/cully"); err != nil {
+		t.Fatalf("legacy managed command not refreshed: %v", err)
+	}
+	if b, _ := os.ReadFile(path); !strings.Contains(string(b), "CULLY_BIN=") {
+		t.Fatal("legacy command not rewritten")
+	}
+}
+
+func TestUninstallKeepsUserEmptyHooksFile(t *testing.T) {
+	isolateAgentHome(t)
+	path := codexHooksPath()
+	os.MkdirAll(filepath.Dir(path), 0o700)
+	os.WriteFile(path, []byte(`{}`), 0o600)
+	if err := uninstallCodexContinuityHooks(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal("user's pre-existing empty hooks.json was deleted")
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 )
 
 // Cursor post-tool events that feed the Cully terminal panel.
@@ -122,6 +123,10 @@ func uninstallCursorContinuityHooks() error {
 // ours) is removed instead of leaving an empty shell; the backup is kept.
 func writeHookConfig(path string, m map[string]any, uninstall bool) error {
 	if uninstall {
+		// Only remove a file whose hooks we just stripped; a pre-existing empty file is the user's.
+		if before, err := loadSettings(path); err == nil && reflect.DeepEqual(before, m) {
+			return nil
+		}
 		rest := 0
 		for k := range m {
 			if k != "version" {

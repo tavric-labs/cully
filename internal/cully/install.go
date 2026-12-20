@@ -774,8 +774,8 @@ func writeSlashCommand(exe string) error {
 // same name is neither overwritten nor deleted.
 func isCullySlashCommand(b []byte) bool {
 	s := string(b)
-	return strings.Contains(s, "description: Manage Cully") && strings.Contains(s, "CULLY_BIN=") &&
-		strings.Contains(s, "CULLY_ASSUME_YES=1")
+	// Older Cully templates lack the CULLY_BIN/CULLY_ASSUME_YES markers; the description line is enough.
+	return strings.Contains(s, "description: Manage Cully")
 }
 
 func removeOwnedSlashCommand() error {

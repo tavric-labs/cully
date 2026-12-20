@@ -2,6 +2,7 @@ package cully
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -239,12 +240,21 @@ func gitLive(cwd string) (branch, diffStat string, files []string, total int) {
 
 func gitLiveState(cwd string) gitSnapshot {
 	var g gitSnapshot
+	if fi, err := os.Stat(cwd); err != nil || !fi.IsDir() {
+		g.Failed = true
+		return g
+	}
 	git := func(args ...string) (string, bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		out, err := exec.CommandContext(ctx, "git", append([]string{"-C", cwd}, args...)...).Output()
 		if err != nil {
-			g.Failed = true
+			// A non-zero exit means "not a repo" or "no commits yet", not an unknown state;
+			// only a timeout or an unrunnable git leaves the tree unreadable.
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) {
+				g.Failed = true
+			}
 			return "", false
 		}
 		return string(out), true
