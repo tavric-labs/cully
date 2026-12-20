@@ -1,7 +1,6 @@
 package cully
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -244,17 +243,15 @@ func gitLiveState(cwd string) gitSnapshot {
 	git := func(args ...string) (string, bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "git", append([]string{"-C", cwd}, args...)...)
-		var stderr bytes.Buffer
-		cmd.Stderr = &stderr
-		cmd.Env = append(os.Environ(), "LC_ALL=C") // the "cannot change to" check below reads git's English message
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir = cwd
 		out, err := cmd.Output()
 		if err != nil {
 			// A non-zero exit means "not a repo" or "no commits yet", not an unknown state;
-			// only a timeout, an unrunnable git or a directory git cannot enter leaves the
-			// tree unreadable. Git reports the last itself, so the path is never statted here.
+			// a timeout, an unrunnable git or a directory that cannot be entered (the process
+			// never starts, so the error is not an exit status) leaves the tree unreadable.
 			var exit *exec.ExitError
-			if !errors.As(err, &exit) || strings.Contains(stderr.String(), "cannot change to") {
+			if !errors.As(err, &exit) {
 				g.Failed = true
 			}
 			return "", false
