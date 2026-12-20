@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Security: eval command checks no longer inherit server credentials, MCP app HTTP connections no longer follow redirects or use plain http to remote hosts, and a world-readable UI token file now triggers a warning.
+- Claude tasks now run Bash inside Claude Code's OS sandbox where the host supports it, and ask before every Bash command where it does not; the sandbox state shows in run info and the capability matrix.
+- Bash risk rating now catches `git -C x push`, absolute-path commands such as `/usr/bin/ssh` and `/bin/rm -rf`, and wrapped commands as high risk.
+- UI checkpoints no longer snapshot secret files (.env, keys, tokens), revert cannot touch files outside the worktree through symlinks, and the privacy docs now describe checkpoints.
+- Failed sign-ins to the UI, /mcp and the data API are now throttled per client with backoff and logged, and the UI sign-in cookie holds a signed session value instead of the login token and is marked Secure behind a trusted HTTPS proxy. Existing browser sessions must sign in once more.
+- CI now runs govulncheck, npm audit and a scheduled Trivy scan that fails on fixable HIGH/CRITICAL findings, Dependabot tracks Go, npm, Docker and Actions dependencies, and workflow actions are pinned to commit SHAs.
 - Add agent jobs: a scheduled job can have an `agent` block (a prompt, a folder, an optional harness and subscription token file) instead of a `command`, and the selected harness does the task read-only. Claude gets only Read, Glob and Grep, Codex keeps its read-only sandbox and Cursor its ask mode, with no Cully memory, web, edits or commands. Each run writes a sealed audit bundle (manifest written before the model starts, redacted output, result) under `~/.cully/jobs/runs/`, and the job card shows its `CULLY_RESULT`. Agent jobs are created by editing `jobs.json`; older binaries refuse a file that contains one. The full design, review findings and what is not built yet are in `docs/superpowers/specs/2026-12-19-agent-jobs-design.md`.
 - Move **Background** to the top navigation bar (`#/background`) and **Memory** under Insights (`#/insights/memory`). The old `#/insights/background...` and `#/memory...` addresses redirect, so saved links keep working.
 - Add a page for what a scheduled job did each time it ran. Each job card has a **Runs** button, and each row of its run history links to **What it did**: how the run was triggered, how it ended, the result it reported, and its redacted output. See [scheduled jobs](docs/scheduled-jobs.md#what-a-run-did).
