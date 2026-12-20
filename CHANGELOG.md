@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Setup and uninstall now back up agent config privately (0600, bounded to 5 copies), keep a user's own /cully command, remove empty hooks.json files and the staged Cursor AppArmor profile.
+- Fixed: `cully uninstall` now removes agent and MCP configuration before stopping Docker, and reports a Docker failure last instead of aborting early.
+- Handoff now reports when git fails or times out instead of claiming a clean tree, and shows changed file names unquoted and sanitized.
+- The installer no longer edits ~/.zshrc over SSH and backs it up before adding its PATH line.
+- Fix the Claude plugin README's `cully mcp add --agent claude` flag and remove links to mobile-only reference files from the installed Cully skill.
 - Fix advisor harness being dropped from session snapshots, make snapshot and journal rotation writes atomic, and always run the forwarded statusLine command in the usage feed.
 - Fixed: the task diff view now shows git's error instead of "No changes yet." when reading the change fails, no longer cuts a long diff in the middle of a character, and a data race in the cached API answers is fixed.
 - Fix: a Stop-hook check that times out is now always stopped, even when a child process escaped its process group, and it no longer inherits Cully credential variables.

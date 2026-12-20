@@ -32,3 +32,18 @@ func TestSkillFrontmatterPortable(t *testing.T) {
 		t.Fatalf("description must be 1-1024 characters, got %d", len(d))
 	}
 }
+
+// Only SKILL.md is embedded and installed, so it must not link to files that
+// would be missing from an installed copy.
+func TestSkillHasNoDanglingLocalLinks(t *testing.T) {
+	for _, m := range regexp.MustCompile(`\]\(([^)]+)\)`).FindAllStringSubmatch(Content, -1) {
+		if l := m[1]; !strings.Contains(l, "://") && !strings.HasPrefix(l, "#") && !strings.HasPrefix(l, "mailto:") {
+			t.Errorf("SKILL.md links to a file that is not installed: %s", l)
+		}
+	}
+	for _, dir := range []string{"references/", "agents/"} {
+		if strings.Contains(Content, dir) {
+			t.Errorf("SKILL.md references %s, which is not installed", dir)
+		}
+	}
+}

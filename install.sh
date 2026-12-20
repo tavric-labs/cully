@@ -225,16 +225,23 @@ export PATH
 
 # Add an idempotent PATH entry for future terminals without replacing settings.
 profile="${ZDOTDIR:-$HOME}/.zshrc"
-if [ -n "$profile" ]; then
-  path_line='export PATH="$HOME/.local/bin:$PATH"'
-  if [ ! -f "$profile" ] || ! grep -Fqx "$path_line" "$profile"; then
-    if printf '\n%s\n' "$path_line" >> "$profile"; then
-      say "Added Cully PATH entry to $profile for future terminals."
-    else
-      say "Could not update $profile; add $BIN_DIR to PATH manually."
-    fi
+path_line='export PATH="$HOME/.local/bin:$PATH"'
+if [ -n "${SSH_TTY:-}${SSH_CONNECTION:-}${SSH_CLIENT:-}" ]; then
+  say "Remote SSH session: leaving $profile unchanged; add $BIN_DIR to PATH manually if needed."
+elif [ -f "$profile" ] && grep -Fqx "$path_line" "$profile"; then
+  say "Cully PATH entry already present in $profile."
+else
+  backup=
+  if [ -f "$profile" ]; then
+    backup="$profile.cully-backup-$(date +%Y%m%d%H%M%S 2>/dev/null || echo $$)"
+    cp -p "$profile" "$backup" 2>/dev/null || backup=failed
+  fi
+  if [ "$backup" = failed ]; then
+    say "Could not back up $profile; add $BIN_DIR to PATH manually."
+  elif printf '\n%s\n' "$path_line" >> "$profile"; then
+    say "Added Cully PATH entry to $profile for future terminals${backup:+ (backup: $backup)}."
   else
-    say "Cully PATH entry already present in $profile."
+    say "Could not update $profile; add $BIN_DIR to PATH manually."
   fi
 fi
 say 'Cully supports macOS/Linux native terminals with zsh + Oh My Zsh; setup installs the required shell and font configuration.'

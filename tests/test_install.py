@@ -250,6 +250,25 @@ cp "$TEST_ROOT/cully" "$GOBIN/cully"
         self.assertTrue(profile.read_text().startswith("# my own settings\n"))
         self.assertEqual((self.root / "setup-path").read_text().split(os.pathsep)[0], str(self.root / ".local" / "bin"))
 
+    def test_zshrc_is_backed_up_before_path_edit(self):
+        profile = self.root / ".zshrc"
+        profile.write_text("# mine\n")
+        result = self.run_installer("--agent", "codex", "--mcp-url", "https://example.com/mcp")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        backups = list(self.root.glob(".zshrc.cully-backup-*"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(), "# mine\n")
+        self.assertIn(".local/bin", profile.read_text())
+
+    def test_zshrc_untouched_over_ssh(self):
+        profile = self.root / ".zshrc"
+        profile.write_text("# mine\n")
+        self.env["SSH_CONNECTION"] = "1.2.3.4 1 5.6.7.8 22"
+        result = self.run_installer("--agent", "codex", "--mcp-url", "https://example.com/mcp")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(profile.read_text(), "# mine\n")
+        self.assertEqual(list(self.root.glob(".zshrc.cully-backup-*")), [])
+
     def test_checksum_mismatch_aborts_install(self):
         old = self.old_binary(self.bin / "cully")
         contents = old.read_bytes()

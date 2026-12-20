@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -438,13 +437,9 @@ func ReplaceMCP(agent, endpoint string) (backup string, err error) {
 		return "", err
 	}
 	if present {
-		data, rerr := os.ReadFile(path)
-		if rerr != nil {
+		var rerr error
+		if backup, rerr = backupFile(path, "cully-backup-"); rerr != nil {
 			return "", rerr
-		}
-		backup = path + ".cully-backup-" + time.Now().Format("20060102-150405")
-		if werr := os.WriteFile(backup, data, 0o600); werr != nil {
-			return "", werr
 		}
 		if spec.MCPKind == "toml" {
 			err = removeTOMLMCP(path, nil, true)

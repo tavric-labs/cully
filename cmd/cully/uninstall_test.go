@@ -255,3 +255,54 @@ func TestPositionalUninstallRemovesTheMatchingCullyMCPEntry(t *testing.T) {
 		t.Fatalf("a foreign cully entry was removed: %s", got)
 	}
 }
+
+func TestRunUninstallCleansAgentsBeforeReportingDockerFailure(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	t.Setenv("CURSOR_CONFIG_DIR", filepath.Join(home, ".cursor"))
+	base, err := selfHostedBase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	setupDir := filepath.Join(base, "releases", "v0.4.1", "deploy", "self-hosted")
+	if err := os.MkdirAll(setupDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, mode := range map[string]os.FileMode{"compose.yaml": 0o600, "setup.sh": 0o700} {
+		if err := os.WriteFile(filepath.Join(setupDir, name), []byte("#!/bin/sh\n"), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(base, "config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "config", ".env"), []byte("CULLY_MCP_PORT=18080\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cursor := filepath.Join(home, ".cursor", "mcp.json")
+	if err := os.MkdirAll(filepath.Dir(cursor), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cursor, []byte(`{"mcpServers":{"other":{"command":"other"},"cully":{"url":"http://127.0.0.1:18080/mcp"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dockerDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dockerDir, "docker"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dockerDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	err = runUninstall([]string{"--purge-data"})
+	if err == nil || !strings.Contains(err.Error(), "stop Cully Docker stack") {
+		t.Fatalf("Docker failure was not reported: %v", err)
+	}
+	content, readErr := os.ReadFile(cursor)
+	if readErr != nil || strings.Contains(string(content), "cully") || !strings.Contains(string(content), "other") {
+		t.Fatalf("agent MCP entry was not cleaned before the Docker failure: %s, %v", content, readErr)
+	}
+	if _, statErr := os.Stat(base); statErr != nil {
+		t.Fatalf("data was purged despite the Docker failure: %v", statErr)
+	}
+}

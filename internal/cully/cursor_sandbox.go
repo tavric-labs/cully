@@ -171,3 +171,19 @@ func cursorSandboxFailureHint(message string) string {
 func isCursorSandboxFailure(message string) bool {
 	return strings.Contains(message, "Sandbox mode is enabled but not available") || strings.Contains(message, "Sandbox failed to start")
 }
+
+// removeStagedCursorSandboxProfile deletes the user-local profile Cully staged, if it is still Cully's. The
+// system copy under /etc/apparmor.d needs an administrator, so uninstall only reports it.
+func removeStagedCursorSandboxProfile(w io.Writer, home string, uid int) error {
+	p := filepath.Join(home, ".local", "share", "cully", "apparmor", fmt.Sprintf("cursor-sandbox-%d", uid))
+	if st, err := os.Lstat(p); err != nil || st.Mode()&os.ModeSymlink != 0 {
+		return nil
+	}
+	if err := removeOwnedFile(p, cursorSandboxMarker); err != nil {
+		return err
+	}
+	if sys := cursorSandboxSystemPath(uid); fileExists(sys) {
+		fmt.Fprintf(w, "The loaded AppArmor profile %s was left in place. An administrator can unload and remove it with: sudo apparmor_parser --remove %s && sudo rm %s\n", sys, sys, sys)
+	}
+	return nil
+}

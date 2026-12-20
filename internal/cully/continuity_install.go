@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 )
 
 // Cursor post-tool events that feed the Cully terminal panel.
@@ -48,7 +49,7 @@ func installCodexContinuityHooks() error {
 	handler["async"] = true
 	handler["timeout"] = 5
 	setGuardHook(m, exe, "codex", codexGuardMatcher)
-	return writeSettings(path, m)
+	return writeHookConfig(path, m, false)
 }
 
 func uninstallCodexContinuityHooks() error {
@@ -66,7 +67,7 @@ func uninstallCodexContinuityHooks() error {
 	removeEventHook(m, "Stop", "", "continuity codex turn")
 	removeEventHook(m, "Stop", "", "continuity codex stop")
 	removeEventHook(m, "PostToolUse", "", "codex-signal")
-	return writeSettings(path, m)
+	return writeHookConfig(path, m, true)
 }
 
 func installCursorContinuityHooks() error {
@@ -94,7 +95,7 @@ func installCursorContinuityHooks() error {
 		list := toList(hooks[event])
 		list[len(list)-1].(map[string]any)["timeout"] = 5
 	}
-	return writeSettings(path, m)
+	return writeHookConfig(path, m, false)
 }
 
 func uninstallCursorContinuityHooks() error {
@@ -114,7 +115,32 @@ func uninstallCursorContinuityHooks() error {
 	for _, event := range cursorSignalEvents {
 		removeCursorHook(m, event, cursorSignalSub)
 	}
-	return writeSettings(path, m)
+	return writeHookConfig(path, m, true)
+}
+
+// writeHookConfig saves a hooks.json after backing up the existing file, skipping the write when nothing
+// changed. On uninstall, a file left with no hooks and no other keys (Cursor's bare version marker counts as
+// ours) is removed instead of leaving an empty shell; the backup is kept.
+func writeHookConfig(path string, m map[string]any, uninstall bool) error {
+	if uninstall {
+		// Only remove a file whose hooks we just stripped; a pre-existing empty file is the user's.
+		if before, err := loadSettings(path); err == nil && reflect.DeepEqual(before, m) {
+			return nil
+		}
+		rest := 0
+		for k := range m {
+			if k != "version" {
+				rest++
+			}
+		}
+		if rest == 0 {
+			if err := backup(path); err != nil {
+				return err
+			}
+			return os.Remove(path)
+		}
+	}
+	return writeSettingsBackedUp(path, m)
 }
 
 func loadHookConfig(path string) (map[string]any, error) {
