@@ -59,7 +59,7 @@ func TestAgentRequestsNeedExactlyOneMatchingInput(t *testing.T) {
 		t.Errorf("an agent input under another operation: %v", err)
 	}
 	q := AgentQueryInput{Limit: 99}
-	if err := (&Request{Operation: "agent_list", AgentQuery: &q}).Validate(); !errors.Is(err, ErrInvalid) {
-		t.Errorf("limit 99: %v", err)
+	if err := (&Request{Operation: "agent_list", AgentQuery: &q}).Validate(); err != nil || q.Limit != agentListMax {
+		t.Errorf("limit 99 clamps to %d: limit %d, %v", agentListMax, q.Limit, err)
 	}
 }
