@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Data API and remote store errors are now logged and distinguished (credentials rejected, payload too large), and bearer-token clients require https for non-loopback hosts unless `CULLY_ALLOW_INSECURE_HTTP=true` is set.
+- Fix: listener startup errors now name the address and cause; OAuth issuer and JWKS URLs must use https (loopback http only with `CULLY_AUTH_ALLOW_INSECURE_LOOPBACK=1`); the UI's `/mcp` endpoint refuses cross-origin requests.
+- MCP tool parameters now carry descriptions and bounds, list limits clamp consistently, `max_tokens` counts record metadata, and workspace read/write mix-ups name the right tool.
 - Add agent jobs: a scheduled job can have an `agent` block (a prompt, a folder, an optional harness and subscription token file) instead of a `command`, and the selected harness does the task read-only. Claude gets only Read, Glob and Grep, Codex keeps its read-only sandbox and Cursor its ask mode, with no Cully memory, web, edits or commands. Each run writes a sealed audit bundle (manifest written before the model starts, redacted output, result) under `~/.cully/jobs/runs/`, and the job card shows its `CULLY_RESULT`. Agent jobs are created by editing `jobs.json`; older binaries refuse a file that contains one. The full design, review findings and what is not built yet are in `docs/superpowers/specs/2026-12-19-agent-jobs-design.md`.
 - Move **Background** to the top navigation bar (`#/background`) and **Memory** under Insights (`#/insights/memory`). The old `#/insights/background...` and `#/memory...` addresses redirect, so saved links keep working.
 - Add a page for what a scheduled job did each time it ran. Each job card has a **Runs** button, and each row of its run history links to **What it did**: how the run was triggered, how it ended, the result it reported, and its redacted output. See [scheduled jobs](docs/scheduled-jobs.md#what-a-run-did).
