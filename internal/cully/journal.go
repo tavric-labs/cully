@@ -113,42 +113,59 @@ func appendJournal(cwd, session string, event journalEvent) {
 		return
 	}
 	line = append(line, '\n')
-	f, err := os.OpenFile(journalPath(cwd, session), os.O_CREATE|os.O_RDWR, 0o600)
+	path := journalPath(cwd, session)
+	for attempt := 0; attempt < 5; attempt++ {
+		if done := appendJournalLocked(path, line); done {
+			return
+		}
+	}
+}
+
+// appendJournalLocked reports false when the journal was replaced by a
+// rotation while waiting for the lock, so the caller retries on the new file.
+func appendJournalLocked(path string, line []byte) bool {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return
+		return true
 	}
 	defer f.Close()
 	if lockFile(f) != nil {
-		return
+		return true
 	}
 	defer unlockFile(f)
 	info, err := f.Stat()
 	if err != nil {
-		return
+		return true
+	}
+	if cur, err := os.Stat(path); err != nil || !os.SameFile(info, cur) {
+		return false
 	}
 	if info.Size() >= journalMaxBytes {
-		if _, err := f.Seek(0, io.SeekStart); err != nil {
-			return
-		}
 		data, err := io.ReadAll(f)
 		if err != nil {
-			return
+			return true
 		}
-		kept := keepHalfJournal(data)
-		kept = append(kept, line...)
-		if _, err := f.Seek(0, io.SeekStart); err != nil {
-			return
+		kept := append(keepHalfJournal(data), line...)
+		// Rotate through a temp file and rename so unlocked readers see either
+		// the old or the new journal, never a half-rewritten one.
+		tmp, err := os.CreateTemp(filepath.Dir(path), ".journal-*")
+		if err != nil {
+			return true
 		}
-		if _, err := f.Write(kept); err != nil {
-			return
+		defer os.Remove(tmp.Name()) //nolint:errcheck
+		_, writeErr := tmp.Write(kept)
+		closeErr := tmp.Close()
+		if writeErr != nil || closeErr != nil || os.Chmod(tmp.Name(), 0o600) != nil {
+			return true
 		}
-		_ = f.Truncate(int64(len(kept)))
-		return
+		_ = os.Rename(tmp.Name(), path)
+		return true
 	}
 	if _, err := f.Seek(0, io.SeekEnd); err != nil {
-		return
+		return true
 	}
 	_, _ = f.Write(line)
+	return true
 }
 
 // keepHalfJournal returns the newer half of a journal's lines.

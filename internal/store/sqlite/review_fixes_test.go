@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mcp-runtime/cully/internal/memory"
 )
@@ -217,5 +218,46 @@ func TestAnUnnamedVectorNeverCostsTheRecordInANamedIndex(t *testing.T) {
 	}
 	if _, err := m2.Execute(ctx, "o", memory.Request{Operation: "log", Log: &memory.LogInput{Summary: "then named", EntryType: "work", Assistant: "claude", Embedding: []float32{0, 1}, EmbeddingModel: "m1"}}); err != nil {
 		t.Fatalf("named after unnamed: %v", err)
+	}
+}
+
+// A long-lived reader must not stall a delete's best-effort WAL truncation for the full busy timeout.
+func TestShrinkWALDoesNotBlockOnReaders(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "w.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	other, err := Open(path) // another process holding a read transaction
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if _, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS wal_probe(x)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO wal_probe VALUES (1)`); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := other.db.Query(`SELECT x FROM wal_probe`) // an unfinished read pins a WAL snapshot
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		t.Fatal("no probe row")
+	}
+	if _, err := s.db.Exec(`INSERT INTO wal_probe VALUES (2)`); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	s.shrinkWAL(context.Background())
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("shrinkWAL blocked %v behind a reader", d)
+	}
+	var bt int
+	if err := s.db.QueryRow(`PRAGMA busy_timeout`).Scan(&bt); err != nil || bt != 20000 {
+		t.Fatalf("busy_timeout = %d %v", bt, err)
 	}
 }

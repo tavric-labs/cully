@@ -204,8 +204,31 @@ func (a *uiAgent) flushFollowups() {
 	a.mq.mu.Unlock()
 	a.publishQueue()
 	if err := a.send(m.Text); err != nil {
+		a.restoreQueued(m, idx)
 		a.add(uiEvent{Kind: "error", Text: "A queued message could not be sent: " + err.Error()})
 	}
+}
+
+// restoreQueued puts back a message whose send failed, at its old position, so it is not lost.
+// A stopped task takes no more messages, so nothing is restored there.
+func (a *uiAgent) restoreQueued(m uiMsg, idx int) {
+	a.mu.Lock()
+	stopped := a.stopped
+	a.mu.Unlock()
+	if stopped {
+		return
+	}
+	a.mq.mu.Lock()
+	if idx > len(a.mq.items) {
+		idx = len(a.mq.items)
+	}
+	items := make([]uiMsg, 0, len(a.mq.items)+1)
+	items = append(items, a.mq.items[:idx]...)
+	items = append(items, m)
+	items = append(items, a.mq.items[idx:]...)
+	a.mq.items = items
+	a.mq.mu.Unlock()
+	a.publishQueue()
 }
 
 // cancelQueued removes a message that has not been sent.
@@ -262,6 +285,7 @@ func (a *uiAgent) promoteQueued(id string) error {
 	a.mq.mu.Unlock()
 	a.publishQueue()
 	if err := a.send(m.Text); err != nil {
+		a.restoreQueued(m, idx)
 		return err
 	}
 	if a.busy() {

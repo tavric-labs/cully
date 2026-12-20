@@ -324,3 +324,42 @@ func TestCancelledDependencyBlocksAndRejectsDeadlock(t *testing.T) {
 		t.Fatal("drafted a lesson before the task was done")
 	}
 }
+
+func TestCheckpointKeepsBranchAndSessionWhenOmitted(t *testing.T) {
+	team, p, task, now := fixture(t)
+	apply(t, team, p, "dev", Input{Action: "task_claim", TaskID: task.ID, Version: 1, Agent: "claude"}, now)
+	apply(t, team, p, "dev", Input{Action: "task_checkpoint", TaskID: task.ID, Version: 2, Checkpoint: "a", NextStep: "b", Branch: "fix/x", SessionRef: "s1"}, now)
+	apply(t, team, p, "dev", Input{Action: "task_checkpoint", TaskID: task.ID, Version: 3, Checkpoint: "c", NextStep: "d"}, now)
+	if task.Branch != "fix/x" || task.Attempts[0].SessionRef != "s1" || task.Checkpoint != "c" {
+		t.Fatal("checkpoint overwrote branch or session ref")
+	}
+}
+
+func TestMaintainerRetractsLearningAfterAuthorLeaves(t *testing.T) {
+	team, p, task, now := fixture(t)
+	apply(t, team, p, "dev", Input{Action: "task_claim", TaskID: task.ID, Version: 1, Agent: "claude"}, now)
+	apply(t, team, p, "dev", Input{Action: "task_checkpoint", TaskID: task.ID, Version: 2, Checkpoint: "Done", NextStep: "Ship", Branch: "fix/x"}, now)
+	ev := []Evidence{{Criterion: 0, Check: "a", Status: "pass", Revision: "r1", ObservedAt: now}, {Criterion: 1, Check: "b", Status: "pass", Revision: "r1", ObservedAt: now}}
+	apply(t, team, p, "dev", Input{Action: "task_submit", TaskID: task.ID, Version: 3, Revision: "r1", Artifact: "https://github.com/mcp-runtime/cully/pull/19", Evidence: ev}, now)
+	apply(t, team, p, "lead", Input{Action: "task_approve", TaskID: task.ID, Version: 4, Revision: "r1"}, now)
+	l := apply(t, team, p, "dev", Input{Action: "learning_draft", TaskID: task.ID, Lesson: "Tip", AppliesWhen: "when", Limitations: "none"}, now).Learning
+	apply(t, team, p, "dev", Input{Action: "learning_publish", LearningID: l.ID, Version: 1}, now)
+	apply(t, team, p, "lead", Input{Action: "playbook_adopt", LearningID: l.ID, Version: 2, Steps: []string{"One"}}, now)
+	gv := p.GuidanceVersion
+	// Non-author, non-maintainer cannot retract; maintainer cannot edit.
+	for _, c := range []struct{ actor, action string }{{"next", "learning_unshare"}, {"lead", "learning_edit"}} {
+		_, _, err := team.Apply(c.actor, Input{Action: c.action, TeamID: team.ID, ProjectID: p.ID, LearningID: l.ID, Version: 2, Lesson: "x", AppliesWhen: "y", Limitations: "z"}, now)
+		if !errors.Is(err, ErrForbidden) {
+			t.Fatalf("%s by %s: %v", c.action, c.actor, err)
+		}
+	}
+	apply(t, team, p, "lead", Input{Action: "learning_unshare", LearningID: l.ID, Version: 2}, now)
+	if p.GuidanceVersion <= gv || len(apply(t, team, p, "dev", Input{Action: "lessons"}, now).Playbooks) != 0 {
+		t.Fatal("unshare did not retire guidance")
+	}
+	apply(t, team, p, "dev", Input{Action: "learning_publish", LearningID: l.ID, Version: 3}, now)
+	apply(t, team, p, "lead", Input{Action: "learning_delete", LearningID: l.ID, Version: 4}, now)
+	if team.Learnings[l.ID] != nil {
+		t.Fatal("maintainer delete failed")
+	}
+}

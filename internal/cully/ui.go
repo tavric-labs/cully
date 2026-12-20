@@ -317,7 +317,7 @@ func RunUI(w io.Writer, args []string) error {
 		if q, ok := local.Service.Store.(interface{ SetQueryEmbedder(func() embed.Embedder) }); ok {
 			q.SetQueryEmbedder(m.embed.embedder)
 		}
-		handler = uiMountMemory(handler, local.Handler, token)
+		handler = uiMountMemory(handler, local.Handler, token, uiLoopbackAddr(o.Addr))
 		fmt.Fprintf(w, "memory: embedded local service (SQLite + sqlite-vec) at %smcp, sign-in code as Bearer token\n", endpoint.link())
 	}
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
@@ -364,11 +364,15 @@ func uiMemoryOwner() string {
 
 // uiMountMemory serves the embedded memory service at /mcp on the UI's own listener, behind the same sign-in
 // code the UI uses (as a Bearer token), because the service itself has no accounts.
-func uiMountMemory(ui, mcp http.Handler, token string) http.Handler {
+func uiMountMemory(ui, mcp http.Handler, token string, loopback bool) http.Handler {
 	limiter := authlimit.New()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/mcp" && !strings.HasPrefix(r.URL.Path, "/mcp/") {
 			ui.ServeHTTP(w, r)
+			return
+		}
+		if !uiRequestOriginOK(r, loopback) {
+			uiError(w, http.StatusForbidden, "cross-origin request refused")
 			return
 		}
 		if !limiter.Check(w, r) {

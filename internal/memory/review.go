@@ -4,10 +4,10 @@ import "context"
 
 // Review requests cross the private data API with the same owner and validation as embedded calls.
 type ReviewInput struct {
-	Query   *BrowseQuery `json:"query,omitempty"`
-	EntryID string       `json:"entry_id,omitempty"`
-	Locked  *bool        `json:"locked,omitempty"`
-	Forget  *ForgetInput `json:"forget,omitempty"`
+	Query   *BrowseQuery `json:"query,omitempty" jsonschema:"not accepted; use cully_browse to read records"`
+	EntryID string       `json:"entry_id,omitempty" jsonschema:"ID of the record to pin or unpin"`
+	Locked  *bool        `json:"locked,omitempty" jsonschema:"true to pin the record, false to unpin"`
+	Forget  *ForgetInput `json:"forget,omitempty" jsonschema:"project or session whose records to delete"`
 }
 type ReviewResult struct {
 	Page    *BrowseResult `json:"page,omitempty"`

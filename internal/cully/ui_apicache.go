@@ -144,9 +144,9 @@ func (c *uiSWR) Get(build func() ([]byte, error)) (*uiSWRBody, error) {
 		c.mu.Unlock()
 		<-ch
 		c.mu.Lock()
-		err, cur := c.lastErr, c.cur
+		err, cur, hard := c.lastErr, c.cur, c.hard
 		c.mu.Unlock()
-		if err != nil && (cur == nil || cur.hard != c.hard) {
+		if err != nil && (cur == nil || cur.hard != hard) {
 			return nil, err
 		}
 	}

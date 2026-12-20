@@ -26,7 +26,7 @@ func TestRunningLocalMemoryGoesThroughTheUIsMCPEndpoint(t *testing.T) {
 	}
 	defer local.Close()
 	const token = "0123456789abcdef0123456789abcdef"
-	srv := httptest.NewServer(uiMountMemory(http.NotFoundHandler(), local.Handler, token))
+	srv := httptest.NewServer(uiMountMemory(http.NotFoundHandler(), local.Handler, token, true))
 	defer srv.Close()
 	if err := os.WriteFile(filepath.Join(dir, "ui-token"), []byte(token+"\n"), 0o600); err != nil {
 		t.Fatal(err)

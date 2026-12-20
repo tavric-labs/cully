@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-	"unicode"
 
+	"github.com/mcp-runtime/cully/internal/identity"
 	"github.com/mcp-runtime/cully/internal/memory"
 	"github.com/mcp-runtime/cully/internal/store/sqlite"
 	mcpt "github.com/mcp-runtime/cully/internal/transport/mcp"
@@ -43,7 +43,7 @@ type LocalService struct {
 // logs, when given, serves the cully_logs tool.
 func OpenLocal(version, dbPath, owner string, logs ...mcpt.LogSource) (*LocalService, error) {
 	owner = strings.TrimSpace(owner)
-	if owner == "" || len(owner) > 512 || strings.IndexFunc(owner, unicode.IsControl) >= 0 {
+	if !identity.ValidOwner(owner) {
 		return nil, fmt.Errorf("owner must be 1–512 characters without control characters")
 	}
 	store, err := sqlite.Open(dbPath)
@@ -69,7 +69,7 @@ func OpenLocal(version, dbPath, owner string, logs ...mcpt.LogSource) (*LocalSer
 
 func Local(version, dbPath, owner, addr string) error {
 	owner = strings.TrimSpace(owner)
-	if owner == "" || len(owner) > 512 || strings.IndexFunc(owner, unicode.IsControl) >= 0 {
+	if !identity.ValidOwner(owner) {
 		return fmt.Errorf("owner must be 1–512 characters without control characters")
 	}
 	store, err := sqlite.Open(dbPath)

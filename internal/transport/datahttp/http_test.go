@@ -1,7 +1,9 @@
 package datahttp
 
 import (
+	"bytes"
 	"github.com/mcp-runtime/cully/internal/memory"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -71,5 +73,28 @@ func TestRepeatedBadTokensAreThrottled(t *testing.T) {
 	}
 	if c := do("Bearer tok"); c != 429 {
 		t.Fatalf("correct token while locked out: %d, want 429", c)
+	}
+}
+
+func TestServiceErrorsAreLoggedWithoutSecrets(t *testing.T) {
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	defer slog.SetDefault(old)
+	h := Handler(memory.Service{}, "super-secret-token", nil)
+	r := httptest.NewRequest("POST", "/v1/memory", strings.NewReader(`{"owner":"o","request":{"operation":"stats"}}`))
+	r.Header.Set("Authorization", "Bearer super-secret-token")
+	r.Header.Set("X-Request-Id", "req-123")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code < 400 {
+		t.Fatalf("status %d", w.Code)
+	}
+	log := buf.String()
+	if !strings.Contains(log, "operation=stats") || !strings.Contains(log, "request_id=req-123") || !strings.Contains(log, "status=") {
+		t.Fatalf("log missing fields: %q", log)
+	}
+	if strings.Contains(log, "super-secret-token") {
+		t.Fatalf("token leaked: %q", log)
 	}
 }

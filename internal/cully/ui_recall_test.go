@@ -40,3 +40,30 @@ func TestLocalRecallFindsNamedSessionsByKeyword(t *testing.T) {
 		t.Fatal("pinned mcp mode used local recall")
 	}
 }
+
+func TestRecallReplaceIsIncremental(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	st := uiDB()
+	if !st.hasRecall() {
+		t.Skip("no FTS5")
+	}
+	if err := st.recallReplace([][2]string{{"a", "alpha login"}, {"b", "beta cache"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.recallReplace([][2]string{{"b", "beta cache"}, {"c", "gamma login"}}); err != nil {
+		t.Fatal(err)
+	}
+	got := st.recallSearch(`"login"`, 5)
+	if len(got) != 1 || got[0] != "c" {
+		t.Fatalf("login = %v", got)
+	}
+	if got := st.recallSearch(`"cache"`, 5); len(got) != 1 || got[0] != "b" {
+		t.Fatalf("cache = %v", got)
+	}
+	if err := st.recallReplace([][2]string{{"b", "beta zebra"}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.recallSearch(`"cache"`, 5)) != 0 || len(st.recallSearch(`"zebra"`, 5)) != 1 {
+		t.Fatal("changed row not rewritten")
+	}
+}

@@ -46,6 +46,7 @@ These variables are for deploying `cully-mcp` and `cully-data` yourself. Docker 
 | `CULLY_DATABASE_URL` | Data API | PostgreSQL connection URL; required. |
 | `CULLY_MEM0_URL` | Data API | Self-hosted Mem0 base URL for semantic recall. The standard stack sets this. |
 | `CULLY_MEM0_API_KEY` | Data API | Mem0 API key. Set it with `CULLY_MEM0_URL` for semantic recall. |
+| `CULLY_ALLOW_INSECURE_HTTP` | MCP, Data API | Set to `true` to let the data API and Mem0 clients use cleartext `http` to a non-loopback host on a private network. Otherwise they require `https`. |
 | `CULLY_DB_MAX_CONNS` | Data API | Database pool limit; default 8, allowed 2–100. |
 | `CULLY_HOST`, `CULLY_PORT` | Both | Bind address and port. MCP defaults to `127.0.0.1:8080` without OAuth and `0.0.0.0:8080` with OAuth; data API defaults to `0.0.0.0:8083` on its private network. |
 | `CULLY_MCP_AUTH_MODE` | MCP | `none` by default; set `oauth` for per-user sign-in. |

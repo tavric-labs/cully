@@ -222,3 +222,17 @@ func TestCursorAdvisorTrustsOnlyFoldersWithoutPrograms(t *testing.T) {
 		t.Fatalf("a folder that can start programs must not be auto-trusted: %v", args)
 	}
 }
+
+func TestTeamStanceOnlyReplyIsEmpty(t *testing.T) {
+	if _, _, body := splitStance(parseTeamReply("STANCE|db|use sqlite").Text); body != "" {
+		t.Fatalf("body %q", body)
+	}
+	roster := []Teammate{{Name: "a"}}
+	run := func(_ context.Context, tm Teammate, _, _ string) TeamReply {
+		return TeamReply{Teammate: tm.Name, Text: "STANCE|db|use sqlite"}
+	}
+	disc := routeTeam(context.Background(), roster, "q?", "sig", run)
+	if len(disc.Replies) != 1 || disc.Replies[0].Error != "empty reply" || disc.Replies[0].Text != "" {
+		t.Fatalf("%+v", disc.Replies)
+	}
+}
