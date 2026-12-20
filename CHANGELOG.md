@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fix advisor harness being dropped from session snapshots, make snapshot and journal rotation writes atomic, and always run the forwarded statusLine command in the usage feed.
+- Fixed: the task diff view now shows git's error instead of "No changes yet." when reading the change fails, no longer cuts a long diff in the middle of a character, and a data race in the cached API answers is fixed.
+- Fix: a Stop-hook check that times out is now always stopped, even when a child process escaped its process group, and it no longer inherits Cully credential variables.
+- Fix: disk quota, context-limit and similar ordinary errors no longer mark a Codex or Cursor harness as out of usage.
+- Fixed queued messages being lost when delivering them to the agent fails; they now stay in the queue in their original position.
+- Fixed: a failed local UI database open is now logged once and reported with its cause instead of silently dropping writes.
+- Fixed: stopping the advisor daemon now verifies the pid belongs to it and force-kills it if it ignores SIGTERM.
+- Fixed: a team reply containing only a STANCE line is now reported as an empty reply instead of showing as a live empty one.
 - Data API and remote store errors are now logged and distinguished (credentials rejected, payload too large), and bearer-token clients require https for non-loopback hosts unless `CULLY_ALLOW_INSECURE_HTTP=true` is set.
 - Fix: listener startup errors now name the address and cause; OAuth issuer and JWKS URLs must use https (loopback http only with `CULLY_AUTH_ALLOW_INSECURE_LOOPBACK=1`); the UI's `/mcp` endpoint refuses cross-origin requests.
 - MCP tool parameters now carry descriptions and bounds, list limits clamp consistently, `max_tokens` counts record metadata, and workspace read/write mix-ups name the right tool.

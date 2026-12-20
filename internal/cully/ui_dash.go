@@ -63,7 +63,7 @@ func uiGroupFiles(files []string) []uiFileGroup {
 
 // uiPorcelainFiles lists every changed and untracked file in a repository.
 func uiPorcelainFiles(repo string) []string {
-	out := uiReadGit(repo, "status", "--porcelain", "-uall")
+	out, _ := uiReadGit(repo, "status", "--porcelain", "-uall")
 	var files []string
 	for _, line := range strings.Split(out, "\n") {
 		if len(line) < 4 {

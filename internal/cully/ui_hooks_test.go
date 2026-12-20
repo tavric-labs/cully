@@ -3,6 +3,7 @@ package cully
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -185,5 +186,32 @@ func TestHookCheckTimeoutKillsGrandchildrenAndReturns(t *testing.T) {
 		}
 	case <-time.After(4 * time.Second):
 		t.Fatalf("hook-check hung after its time limit (%v): a child kept the output pipe open", time.Since(start))
+	}
+}
+
+func TestHookCheckEnvDropsCullyCredentials(t *testing.T) {
+	got := uiHookCheckEnv([]string{"PATH=/bin", "CULLY_UI_TOKEN=x", "CULLY_TEST_DATABASE_URL=y", "CULLY_SESSION=s", "HOME=/h"})
+	if strings.Join(got, ",") != "PATH=/bin,CULLY_SESSION=s,HOME=/h" {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestHookCheckTimeoutReturnsWhenADescendantLeftTheGroup(t *testing.T) {
+	old := uiHookCheckLimit
+	uiHookCheckLimit = 300 * time.Millisecond
+	defer func() { uiHookCheckLimit = old }()
+	if _, err := exec.LookPath("setsid"); err != nil {
+		t.Skip("no setsid")
+	}
+	dir := t.TempDir()
+	done := make(chan int, 1)
+	go func() { c, _ := hookCheckRun(t, dir, `{"cwd":"DIR"}`, "setsid sleep 8 & sleep 8"); done <- c }()
+	select {
+	case code := <-done:
+		if code != 0 {
+			t.Fatalf("code %d", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("hung on a descendant outside the process group")
 	}
 }
