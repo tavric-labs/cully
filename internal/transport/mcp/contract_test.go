@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"time"
 
 	"github.com/mcp-runtime/cully/internal/memory"
@@ -176,5 +177,37 @@ func TestWorkspaceActionMismatchIsSpecificAndAuthenticatedFirst(t *testing.T) {
 	}
 	if err := call(false, "cully_workspace_write", "board"); err == nil || strings.Contains(err.Error(), "cully_workspace_read") || !strings.Contains(err.Error(), "insufficient permission") {
 		t.Errorf("unauthenticated mismatch must report the auth refusal: %v", err)
+	}
+}
+
+// TestManifestDataAPIURLsPassTransportCheck keeps every manifest's data API URL usable: cleartext http to a
+// non-loopback host needs the explicit opt-in, otherwise the server refuses to start.
+func TestManifestDataAPIURLsPassTransportCheck(t *testing.T) {
+	root := repoRoot(t)
+	for _, manifest := range []string{
+		filepath.Join(root, ".mcp", "servers.yaml"),
+		filepath.Join(root, ".mcp", "examples", "no-oauth", "servers.yaml"),
+	} {
+		raw, err := os.ReadFile(manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(raw)
+		i := strings.Index(text, "name: CULLY_DATA_API_URL")
+		if i < 0 {
+			t.Fatalf("%s sets no CULLY_DATA_API_URL", manifest)
+		}
+		m := regexp.MustCompile(`value:\s*(\S+)`).FindStringSubmatch(text[i:])
+		u, err := url.Parse(m[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(memory.AllowInsecureHTTPEnv, "")
+		if strings.Contains(text, "name: "+memory.AllowInsecureHTTPEnv) {
+			t.Setenv(memory.AllowInsecureHTTPEnv, "true")
+		}
+		if err := memory.RequireSecureURL(u); err != nil {
+			t.Fatalf("%s: %v", manifest, err)
+		}
 	}
 }

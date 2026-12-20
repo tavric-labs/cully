@@ -78,7 +78,7 @@ type LogInput struct {
 	Assistant      string  `json:"assistant" jsonschema:"agent name such as codex, claude, cursor, chatgpt or other"`
 	SessionRef     *string `json:"session_ref,omitempty" jsonschema:"opaque session reference, as supplied by the Cully hook"`
 	AgentSessionID *string `json:"agent_session_id,omitempty" jsonschema:"the agent's native session ID, used to resume the conversation"`
-	EntryType      string  `json:"entry_type,omitempty" jsonschema:"record entry type; see cully_schema"`
+	EntryType      string  `json:"entry_type,omitempty" jsonschema:"entry type of the new record; allowed values in cully_schema"`
 	Approach       *string `json:"approach,omitempty" jsonschema:"how the work was done"`
 	Outcome        *string `json:"outcome,omitempty" jsonschema:"what resulted"`
 	Issue          *string `json:"issue,omitempty" jsonschema:"problems or missed steps"`
@@ -87,12 +87,12 @@ type LogInput struct {
 	OccurredAt     string  `json:"occurred_at,omitempty" jsonschema:"RFC3339 time with timezone offset when the work happened; default now"`
 	// Optional quality fields. Key makes the record addressable for capture; Locked protects it from capture.
 	Key  string `json:"key,omitempty" jsonschema:"stable key that makes the record addressable"`
-	Kind string `json:"kind,omitempty" jsonschema:"only records of this kind; see cully_schema"`
-	Area string `json:"area,omitempty" jsonschema:"only records of this area"`
+	Kind string `json:"kind,omitempty" jsonschema:"kind of the new record; allowed values in cully_schema"`
+	Area string `json:"area,omitempty" jsonschema:"area of the new record"`
 	// Project is not accepted from cully_log callers (a privacy test forbids caller-chosen project fields there);
 	// capture sets it through CaptureInput.Project.
 	Project    string   `json:"-"`
-	Status     string   `json:"status,omitempty" jsonschema:"only records with this status; see cully_schema"`
+	Status     string   `json:"status,omitempty" jsonschema:"status of the new record; allowed values in cully_schema"`
 	Refs       []string `json:"refs,omitempty" jsonschema:"references such as URLs or record IDs"`
 	Supersedes *string  `json:"supersedes,omitempty" jsonschema:"ID of a record this one replaces"`
 	Locked     *bool    `json:"locked,omitempty" jsonschema:"protect the record from capture overwrites"`
