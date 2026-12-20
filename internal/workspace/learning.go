@@ -41,7 +41,10 @@ func changeLearning(t *Team, actor string, p *Project, v Input, now time.Time) (
 	if err := conflict(l.Version, v.Version); err != nil {
 		return out, "", err
 	}
-	if l.Author != actor {
+	// Maintainers may withdraw or delete a published learning after its author
+	// leaves; editing and publishing stay with the author.
+	retract := v.Action == "learning_unshare" || v.Action == "learning_delete"
+	if l.Author != actor && !(retract && p.Members[actor] == "maintainer") {
 		return out, "", ErrForbidden
 	}
 	if v.Action == "learning_edit" {

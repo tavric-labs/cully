@@ -20,7 +20,7 @@ func TestEmbeddedMemoryServiceSitsBehindTheSignInCode(t *testing.T) {
 	}
 	defer closeDB()
 	ui := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ui")) })
-	srv := httptest.NewServer(uiMountMemory(ui, mcp, "code-123"))
+	srv := httptest.NewServer(uiMountMemory(ui, mcp, "code-123", true))
 	defer srv.Close()
 	get := func(path, auth string) (int, string) {
 		req, _ := http.NewRequest("GET", srv.URL+path, nil)
@@ -37,6 +37,12 @@ func TestEmbeddedMemoryServiceSitsBehindTheSignInCode(t *testing.T) {
 		n, _ := resp.Body.Read(buf)
 		b.Write(buf[:n])
 		return resp.StatusCode, b.String()
+	}
+	req, _ := http.NewRequest("GET", srv.URL+"/mcp", nil)
+	req.Header.Set("Authorization", "Bearer code-123")
+	req.Header.Set("Origin", "http://evil.example")
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != 403 {
+		t.Fatalf("foreign origin: %v %v", resp, err)
 	}
 	if c, b := get("/", ""); c != 200 || b != "ui" {
 		t.Fatalf("ui: %d %q", c, b)

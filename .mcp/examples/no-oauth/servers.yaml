@@ -20,6 +20,9 @@ servers:
         value: none
       - name: CULLY_DATA_API_URL
         value: http://data-api:8083
+      # Plain http is only for a private cluster network; use https otherwise.
+      - name: CULLY_ALLOW_INSECURE_HTTP
+        value: "true"
     secretEnvVars:
       - name: CULLY_MCP_OWNER
         secretKeyRef:

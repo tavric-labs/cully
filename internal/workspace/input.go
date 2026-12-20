@@ -9,32 +9,38 @@ import (
 )
 
 type Input struct {
-	Action       string     `json:"action"`
-	TeamID       string     `json:"team_id,omitempty"`
-	ProjectID    string     `json:"project_id,omitempty"`
-	TaskID       string     `json:"task_id,omitempty"`
-	LearningID   string     `json:"learning_id,omitempty"`
-	Version      int        `json:"version,omitempty"`
-	Name         string     `json:"name,omitempty"`
-	Principal    string     `json:"principal,omitempty"`
-	Role         string     `json:"role,omitempty"`
-	Repository   string     `json:"repository,omitempty"`
-	Criteria     []string   `json:"criteria,omitempty"`
-	Dependencies []string   `json:"dependencies,omitempty"`
-	State        string     `json:"state,omitempty"`
-	Agent        string     `json:"agent,omitempty"`
-	SessionRef   string     `json:"session_ref,omitempty"`
-	Branch       string     `json:"branch,omitempty"`
-	Checkpoint   string     `json:"checkpoint,omitempty"`
-	NextStep     string     `json:"next_step,omitempty"`
-	Revision     string     `json:"revision,omitempty"`
-	Artifact     string     `json:"artifact,omitempty"`
-	Evidence     []Evidence `json:"evidence,omitempty"`
-	Lesson       string     `json:"lesson,omitempty"`
-	AppliesWhen  string     `json:"applies_when,omitempty"`
-	Limitations  string     `json:"limitations,omitempty"`
-	Steps        []string   `json:"steps,omitempty"`
-	Query        string     `json:"query,omitempty"`
+	Action       string     `json:"action" jsonschema:"the operation to run; see the tool description"`
+	TeamID       string     `json:"team_id,omitempty" jsonschema:"team ID"`
+	ProjectID    string     `json:"project_id,omitempty" jsonschema:"project ID"`
+	TaskID       string     `json:"task_id,omitempty" jsonschema:"task ID"`
+	LearningID   string     `json:"learning_id,omitempty" jsonschema:"lesson ID"`
+	Version      int        `json:"version,omitempty" jsonschema:"current version of the task or lesson being changed"`
+	Name         string     `json:"name,omitempty" jsonschema:"name of the new object"`
+	Principal    string     `json:"principal,omitempty" jsonschema:"member principal"`
+	Role         string     `json:"role,omitempty" jsonschema:"role to grant"`
+	Repository   string     `json:"repository,omitempty" jsonschema:"repository the project covers"`
+	Criteria     []string   `json:"criteria,omitempty" jsonschema:"acceptance criteria"`
+	Dependencies []string   `json:"dependencies,omitempty" jsonschema:"task IDs this task depends on"`
+	State        string     `json:"state,omitempty" jsonschema:"target task state"`
+	Agent        string     `json:"agent,omitempty" jsonschema:"agent working the task"`
+	SessionRef   string     `json:"session_ref,omitempty" jsonschema:"opaque session reference, as supplied by the Cully hook"`
+	Branch       string     `json:"branch,omitempty" jsonschema:"Git branch"`
+	Checkpoint   string     `json:"checkpoint,omitempty" jsonschema:"portable checkpoint text"`
+	NextStep     string     `json:"next_step,omitempty" jsonschema:"next step for whoever resumes"`
+	Revision     string     `json:"revision,omitempty" jsonschema:"Git revision"`
+	Artifact     string     `json:"artifact,omitempty" jsonschema:"artifact reference"`
+	Evidence     []Evidence `json:"evidence,omitempty" jsonschema:"reported evidence per criterion; never an attestation"`
+	Lesson       string     `json:"lesson,omitempty" jsonschema:"lesson text"`
+	AppliesWhen  string     `json:"applies_when,omitempty" jsonschema:"when the lesson applies"`
+	Limitations  string     `json:"limitations,omitempty" jsonschema:"known limits of the lesson"`
+	Steps        []string   `json:"steps,omitempty" jsonschema:"playbook steps"`
+	Query        string     `json:"query,omitempty" jsonschema:"text to filter by"`
+}
+
+// KnownAction reports whether action names a workspace operation.
+func KnownAction(action string) bool {
+	_, ok := operations[action]
+	return ok
 }
 
 func (v Input) Write() bool {

@@ -88,11 +88,23 @@ func LoadMCP(oauthFlag bool) (Settings, error) {
 	s.Issuer = strings.TrimRight(value("MCP_AUTH_ISSUER", value("CULLY_AUTH_ISSUER", "")), "/")
 	s.Resource = strings.TrimRight(value("MCP_AUTH_RESOURCE", value("CULLY_AUTH_RESOURCE", "")), "/")
 	s.JWKSURL = value("CULLY_JWKS_URL", "")
+	allowLoopback := value("CULLY_AUTH_ALLOW_INSECURE_LOOPBACK", "") == "1"
 	for key, raw := range map[string]string{"MCP_AUTH_ISSUER or CULLY_AUTH_ISSUER": s.Issuer, "MCP_AUTH_RESOURCE or CULLY_AUTH_RESOURCE": s.Resource, "CULLY_JWKS_URL": s.JWKSURL} {
 		u, e := url.Parse(raw)
 		if e != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 			return s, fmt.Errorf("%s must be an absolute HTTP(S) URL without credentials, query or fragment in OAuth mode", key)
 		}
+		if u.Scheme == "http" && !strings.HasPrefix(key, "MCP_AUTH_RESOURCE") && !(allowLoopback && loopbackHost(u.Hostname())) {
+			return s, fmt.Errorf("%s must use https in OAuth mode (plain http is allowed only for a loopback host with CULLY_AUTH_ALLOW_INSECURE_LOOPBACK=1)", key)
+		}
 	}
 	return s, nil
+}
+
+func loopbackHost(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

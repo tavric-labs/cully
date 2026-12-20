@@ -90,8 +90,16 @@ dedupe_key,kind,area,project,status,source,locked,rev,text_hash,supersedes_id) V
 func (s *Store) writeRevision(ctx context.Context, tx *sql.Tx, id string, rev int, summary string, a, o, i, l, n *string, hash, source string) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO entry_revisions(entry_id,rev,summary,approach,outcome,issue,learning,next_steps,text_hash,source,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 		id, rev, summary, a, o, i, l, n, hash, nullIf(source), now())
+	if err != nil {
+		return err
+	}
+	// Retention: only the newest maxRevisions versions stay, so superseded text does not live on forever.
+	_, err = tx.ExecContext(ctx, `DELETE FROM entry_revisions WHERE entry_id=? AND rev<=?`, id, rev-maxRevisions)
 	return err
 }
+
+// maxRevisions is how many saved versions of a record are kept, including the current one.
+const maxRevisions = 20
 
 func (s *Store) setRefs(ctx context.Context, tx *sql.Tx, id string, refs []string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM entry_refs WHERE entry_id=?`, id); err != nil {

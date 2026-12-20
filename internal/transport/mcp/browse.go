@@ -10,7 +10,7 @@ import (
 // BrowseInput is cully_browse's input: the Memory page's filters. Paging is capped lower than the page's, because
 // an agent reads every record it gets in full.
 type BrowseInput struct {
-	Pinned     *bool  `json:"pinned,omitempty"`
+	Pinned     *bool  `json:"pinned,omitempty" jsonschema:"true for only pinned records, false for only unpinned"`
 	Kind       string `json:"kind,omitempty" jsonschema:"only records of this kind"`
 	Area       string `json:"area,omitempty" jsonschema:"only records of this area"`
 	Project    string `json:"project,omitempty" jsonschema:"only records of this project (folder) label"`

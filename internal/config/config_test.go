@@ -90,3 +90,22 @@ func TestSecretAndURLSettingsAreTrimmed(t *testing.T) {
 		t.Fatalf("jwks %q err %v", s.JWKSURL, err)
 	}
 }
+
+func TestOAuthRequiresHTTPSExceptOptedInLoopback(t *testing.T) {
+	clearMCPEnv(t)
+	t.Setenv("CULLY_MCP_AUTH_MODE", "oauth")
+	t.Setenv("MCP_AUTH_RESOURCE", "https://r")
+	t.Setenv("MCP_AUTH_ISSUER", "http://127.0.0.1:9000")
+	t.Setenv("CULLY_JWKS_URL", "http://127.0.0.1:9000/jwks")
+	if _, err := LoadMCP(false); err == nil || !strings.Contains(err.Error(), "https") {
+		t.Fatalf("plain http accepted: %v", err)
+	}
+	t.Setenv("CULLY_AUTH_ALLOW_INSECURE_LOOPBACK", "1")
+	if _, err := LoadMCP(false); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MCP_AUTH_ISSUER", "http://idp.example")
+	if _, err := LoadMCP(false); err == nil {
+		t.Fatal("non-loopback http accepted")
+	}
+}

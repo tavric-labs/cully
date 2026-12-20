@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"sort"
@@ -62,6 +63,28 @@ func SchemaVersion() int {
 	return len(ms)
 }
 
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// readSchemaVersion returns 0 when the file has no meta table or no version row yet (a fresh file), and an
+// error for anything else, so a locked or damaged file is not mistaken for an empty one.
+func readSchemaVersion(ctx context.Context, q rowQuerier) (int, error) {
+	var v string
+	err := q.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='schema_version'`).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) || (err != nil && strings.Contains(err.Error(), "no such table")) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("sqlite store: read schema version: %w", err)
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("sqlite store: schema_version %q is not a number", v)
+	}
+	return n, nil
+}
+
 // migrate brings the file to the latest version, one transaction per step. A fresh file starts at 0 and runs
 // every step; a file made before the runner existed holds schema_version 1 and runs from step 2.
 func migrate(ctx context.Context, db *sql.DB) error {
@@ -69,10 +92,9 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	cur := 0
-	var v string
-	if db.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='schema_version'`).Scan(&v) == nil {
-		cur, _ = strconv.Atoi(v)
+	cur, err := readSchemaVersion(ctx, db)
+	if err != nil {
+		return err
 	}
 	if cur > len(ms) {
 		return fmt.Errorf("sqlite store: the file has schema version %d but this build knows %d; upgrade cully", cur, len(ms))
@@ -84,12 +106,14 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		}
 		// Another process may have applied this step while this one waited for the write lock (the transaction
 		// is immediate), so read the version again under the lock and skip a step that is already done.
-		var have string
-		if tx.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='schema_version'`).Scan(&have) == nil {
-			if n, _ := strconv.Atoi(have); n >= m.version {
-				tx.Rollback()
-				continue
-			}
+		n, err := readSchemaVersion(ctx, tx)
+		if err != nil {
+			tx.Rollback()
+			return err
+		}
+		if n >= m.version {
+			tx.Rollback()
+			continue
 		}
 		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
 			tx.Rollback()

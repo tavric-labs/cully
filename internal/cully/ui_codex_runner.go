@@ -231,6 +231,7 @@ func (r *uiCodexRunner) Send(text string) error {
 		r.mu.Unlock()
 		return nil
 	}
+	r.active = true // claim the turn before unlocking, so a second concurrent Send queues instead of starting its own
 	r.mu.Unlock()
 	return r.startTurn(text)
 }

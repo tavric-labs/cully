@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -59,17 +60,17 @@ func (c *CaptureInput) Hash() string {
 type CaptureInput struct {
 	LogInput
 	// Project labels the record with the project it belongs to (owner-scoped free text).
-	Project string `json:"project,omitempty"`
+	Project string `json:"project,omitempty" jsonschema:"only records of this project label"`
 	// Fingerprint identifies the source the record was derived from (for example a file hash); optional.
-	Fingerprint string `json:"fingerprint,omitempty"`
+	Fingerprint string `json:"fingerprint,omitempty" jsonschema:"identifies the source the record was derived from, such as a file hash"`
 	// Semantic duplicate check (the self-hosted store, with Embedding and EmbeddingModel set). When a new key is
 	// created, existing active records of the same owner whose meaning scores at or above RelatedAt are reported
 	// in Result.Candidates. With OnDuplicate "merge", a candidate at or above MergeAt that is not locked, was not
 	// hand-edited and has the same kind is rewritten instead of adding a second record. The default "report"
 	// never merges. The thresholds belong to the model that made the vectors; the caller supplies them.
-	OnDuplicate string  `json:"on_duplicate,omitempty"`
-	MergeAt     float64 `json:"merge_at,omitempty"`
-	RelatedAt   float64 `json:"related_at,omitempty"`
+	OnDuplicate string  `json:"on_duplicate,omitempty" jsonschema:"report (default) or merge"`
+	MergeAt     float64 `json:"merge_at,omitempty" jsonschema:"similarity at or above which a duplicate is merged"`
+	RelatedAt   float64 `json:"related_at,omitempty" jsonschema:"similarity at or above which a record is reported as related"`
 }
 
 // Candidate is an existing record that a capture resembles by meaning.
@@ -297,7 +298,18 @@ const DuplicateCandidate = "duplicate-candidate"
 // EstimateTokens approximates the token count of s at four characters per token.
 func EstimateTokens(s string) int { return (len([]rune(s)) + 3) / 4 }
 
+// entryTokens estimates the tokens of the entry as it is serialized, so metadata (ids, timestamps, kind, key,
+// refs) counts against max_tokens along with the text.
 func entryTokens(e *Entry) int {
+	b, err := json.Marshal(e)
+	if err != nil {
+		return textTokens(e)
+	}
+	return EstimateTokens(string(b))
+}
+
+// textTokens estimates the tokens of the entry's text fields alone.
+func textTokens(e *Entry) int {
 	n := EstimateTokens(e.Summary)
 	for _, p := range []*string{e.Approach, e.Outcome, e.Issue, e.Learning, e.NextSteps} {
 		if p != nil {
@@ -309,6 +321,7 @@ func entryTokens(e *Entry) int {
 
 // clip shortens the entry's text fields so they fit in budget tokens, keeping the summary first.
 func (e *Entry) clip(budget int) {
+	budget -= entryTokens(e) - textTokens(e) // the serialized metadata is not clipped
 	if budget < 8 {
 		budget = 8
 	}

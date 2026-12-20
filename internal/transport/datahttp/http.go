@@ -6,7 +6,9 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -59,6 +61,10 @@ func Handler(service memory.Service, token string, ready func(context.Context) e
 			write(w, 400, map[string]string{"error": "invalid request"})
 			return
 		}
+		reqID := r.Header.Get("X-Request-Id")
+		if len(reqID) > 64 || strings.ContainsAny(reqID, "\r\n") {
+			reqID = ""
+		}
 		result, err := service.Execute(r.Context(), in.Owner, in.Request)
 		if err != nil {
 			status := 503
@@ -68,6 +74,11 @@ func Handler(service memory.Service, token string, ready func(context.Context) e
 				status = 403
 			} else if errors.Is(err, memory.ErrConflict) {
 				status = 409
+			}
+			if status >= 500 {
+				slog.Error("data API operation failed", "operation", in.Request.Operation, "status", status, "request_id", reqID, "error_type", fmt.Sprintf("%T", err))
+			} else {
+				slog.Warn("data API request rejected", "operation", in.Request.Operation, "status", status, "request_id", reqID)
 			}
 			write(w, status, map[string]string{"error": http.StatusText(status)})
 			return
