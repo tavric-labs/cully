@@ -581,6 +581,7 @@ func uiCheckRun(c uiExecCheck, src, wt, text string, timeout time.Duration) uiCh
 		}
 		cmd := exec.CommandContext(ctx, bin, args...)
 		cmd.Dir = wt
+		cmd.Env = uiAgentEnv("") // no server secrets reach a check the run could influence
 		cmd.Stdin = nil
 		out := &uiCapWriter{max: uiCheckOutMax}
 		cmd.Stdout, cmd.Stderr = out, out
