@@ -74,6 +74,7 @@ services:
       CULLY_DATABASE_URL: ${CULLY_DATABASE_URL:?set CULLY_DATABASE_URL}
       CULLY_DATA_API_TOKEN: ${CULLY_DATA_API_TOKEN:?set CULLY_DATA_API_TOKEN}
       CULLY_MEM0_URL: http://mem0:8000
+      CULLY_ALLOW_INSECURE_HTTP: "true"
       CULLY_MEM0_API_KEY: ${CULLY_MEM0_API_KEY:?set CULLY_MEM0_API_KEY}
     restart: unless-stopped
     read_only: true
