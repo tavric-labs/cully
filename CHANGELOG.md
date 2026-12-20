@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Local memory now overwrites deleted records, keeps only the newest 20 saved versions per record, and no longer treats an unreadable schema version as a fresh database.
+- Mem0 projection worker no longer holds a database connection during HTTP calls, and projection updates now write the new copy before removing the old one.
+- Fixed: workspace task checkpoints no longer clear the branch or session reference when omitted, and project maintainers can unshare or delete published learnings after the author leaves.
+- Fixed: token verifiers and local owner configuration now share one owner-subject check that rejects padded and control-character subjects.
+- Local recall now updates its search index incrementally instead of rebuilding it at every task start.
+- Docs now state the correct private schema version (14), describe migrations 12-14, and a test keeps them in step with the code.
 - Add agent jobs: a scheduled job can have an `agent` block (a prompt, a folder, an optional harness and subscription token file) instead of a `command`, and the selected harness does the task read-only. Claude gets only Read, Glob and Grep, Codex keeps its read-only sandbox and Cursor its ask mode, with no Cully memory, web, edits or commands. Each run writes a sealed audit bundle (manifest written before the model starts, redacted output, result) under `~/.cully/jobs/runs/`, and the job card shows its `CULLY_RESULT`. Agent jobs are created by editing `jobs.json`; older binaries refuse a file that contains one. The full design, review findings and what is not built yet are in `docs/superpowers/specs/2026-12-19-agent-jobs-design.md`.
 - Move **Background** to the top navigation bar (`#/background`) and **Memory** under Insights (`#/insights/memory`). The old `#/insights/background...` and `#/memory...` addresses redirect, so saved links keep working.
 - Add a page for what a scheduled job did each time it ran. Each job card has a **Runs** button, and each row of its run history links to **What it did**: how the run was triggered, how it ended, the result it reported, and its redacted output. See [scheduled jobs](docs/scheduled-jobs.md#what-a-run-did).
