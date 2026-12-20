@@ -55,7 +55,7 @@ func Open(path string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1) // a single connection keeps the vector table, the triggers and ":memory:" coherent
 	s := &Store{db: db}
-	if err := migrate(context.Background(), db); err != nil {
+	if err := migrateWhenUnlocked(context.Background(), db); err != nil {
 		db.Close()
 		if msg := err.Error(); strings.Contains(msg, "not a database") || strings.Contains(msg, "malformed") || strings.Contains(msg, "SQLITE_CORRUPT") {
 			return nil, fmt.Errorf("sqlite store: the database file %s is corrupt or not a SQLite database; restore it from a backup or move it aside to start a new one", path)
@@ -67,6 +67,21 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// migrateWhenUnlocked runs migrate, retrying while the file is locked. Switching a file made before WAL
+// mode to WAL needs a moment with no other connection reading it, and SQLite reports that as "database is
+// locked" without waiting for the busy timeout, so two processes opening the same old file at once could
+// fail. Anything but a lock error is returned at once, and the wait is bounded.
+func migrateWhenUnlocked(ctx context.Context, db *sql.DB) error {
+	deadline := time.Now().Add(20 * time.Second)
+	for wait := 5 * time.Millisecond; ; wait = min(wait*2, 250*time.Millisecond) {
+		err := migrate(ctx, db)
+		if err == nil || !strings.Contains(err.Error(), "database is locked") || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(wait)
+	}
 }
 
 // uriPath escapes the characters that a SQLite file: URI would read as a query, a fragment or a percent

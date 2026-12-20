@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix two Cully processes opening the same older memory file at once sometimes failing with "database is locked": the open now waits and retries (up to 20 seconds) while the file is locked.
 - Local memory now overwrites deleted records, keeps only the newest 20 saved versions per record, and no longer treats an unreadable schema version as a fresh database.
 - Mem0 projection worker no longer holds a database connection during HTTP calls, and projection updates now write the new copy before removing the old one.
 - Fixed: workspace task checkpoints no longer clear the branch or session reference when omitted, and project maintainers can unshare or delete published learnings after the author leaves.
