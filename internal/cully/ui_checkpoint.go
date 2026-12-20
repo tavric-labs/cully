@@ -258,7 +258,7 @@ func (a *uiAgent) snapshotTree() (string, error) {
 }
 
 // uiSecretGlobs name files that checkpoints never snapshot, restore or delete.
-var uiSecretGlobs = []string{".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*token*", ".netrc", ".npmrc", ".pypirc", "credentials.json"}
+var uiSecretGlobs = []string{".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*.token", "*.tokens", ".token", "token", "token.txt", "token.json", "tokens.json", ".netrc", ".npmrc", ".pypirc", "credentials.json"}
 
 func uiSecretPath(p string) bool {
 	base := strings.ToLower(filepath.Base(p))

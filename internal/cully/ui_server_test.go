@@ -607,6 +607,22 @@ func TestSessionCookieRejectsRawTokenExpiredAndForged(t *testing.T) {
 	}
 }
 
+func TestStaleSessionCookiesDoNotLockOutSignIn(t *testing.T) {
+	srv, _, _ := uiTestServer(t, false)
+	c := uiTestSessionCookie()
+	stale := func(r *http.Request) {
+		r.AddCookie(&http.Cookie{Name: c.Name, Value: uiSessionValue(uiTestToken, time.Now().Add(-time.Minute))})
+	}
+	for i := 0; i < 10; i++ {
+		if res := uiDo(t, "GET", srv.URL+"/api/info", nil, stale); res.StatusCode != 401 {
+			t.Fatalf("stale cookie %d: %d, want 401", i, res.StatusCode)
+		}
+	}
+	if res := uiDo(t, "GET", srv.URL+"/api/info", nil, uiAuthed); res.StatusCode != http.StatusOK {
+		t.Fatalf("correct token after stale cookies: %d", res.StatusCode)
+	}
+}
+
 func TestFailedSignInsAreThrottled(t *testing.T) {
 	srv, _, _ := uiTestServer(t, false)
 	bad := func(r *http.Request) { r.Header.Set("Authorization", "Bearer wrong") }

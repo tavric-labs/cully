@@ -460,3 +460,16 @@ func TestFirstCheckpointOfANoGitFolderListsItsFilesAgainstTheEmptyTree(t *testin
 		t.Fatalf("first checkpoint should list f.txt as added: %+v", first)
 	}
 }
+
+func TestUISecretPathSparesTokenNamedSource(t *testing.T) {
+	for _, p := range []string{"internal/cully/ui_tokens.go", "ui_tokens_test.go", "token_store.go"} {
+		if uiSecretPath(p) {
+			t.Errorf("%s treated as a secret", p)
+		}
+	}
+	for _, p := range []string{".env", "a/server.pem", "x/api.token", "token", "tokens.json", "id_rsa"} {
+		if !uiSecretPath(p) {
+			t.Errorf("%s not treated as a secret", p)
+		}
+	}
+}

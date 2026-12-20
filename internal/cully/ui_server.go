@@ -467,14 +467,15 @@ func (s *uiServer) api(h http.HandlerFunc) http.Handler {
 		if !s.limiter.Check(w, r) {
 			return
 		}
-		authed, presented := false, false
+		authed, guessed := false, false
 		if auth := r.Header.Get("Authorization"); len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
-			presented, authed = true, s.tokenOK(auth[7:])
+			guessed, authed = true, s.tokenOK(auth[7:])
 		} else if c, err := r.Cookie(s.cookie); err == nil {
-			presented, authed = true, s.sessionOK(c.Value)
+			// A stale or forged signed cookie is not a guess at the access code.
+			authed = s.sessionOK(c.Value)
 		}
 		if !authed {
-			if presented {
+			if guessed {
 				s.limiter.Reject(r)
 			}
 			uiError(w, http.StatusUnauthorized, "sign in to Cully")
