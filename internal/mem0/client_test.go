@@ -3,8 +3,10 @@ package mem0
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,7 +66,7 @@ func TestProjectionLifecycleAndScope(t *testing.T) {
 	if err = c.Reconcile(context.Background(), "owner-a", "entry-a", e); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 3 || calls[0] != "GET /memories" || calls[1] != "DELETE /memories/memory-a" || calls[2] != "POST /memories" {
+	if len(calls) != 3 || calls[0] != "GET /memories" || calls[1] != "POST /memories" || calls[2] != "DELETE /memories/memory-a" {
 		t.Fatalf("incorrect lifecycle %v", calls)
 	}
 	calls = nil
@@ -91,5 +93,65 @@ func TestUpstreamFailureAndRedirect(t *testing.T) {
 	c, _ := New(server.URL, "secret")
 	if _, err := c.Search(context.Background(), "owner", memory.SearchInput{Query: "test", Limit: 3}); err != memory.ErrUnavailable {
 		t.Fatalf("upstream error escaped: %v", err)
+	}
+}
+
+func TestReconcileKeepsOldProjectionWhenWriteFails(t *testing.T) {
+	var deletes int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "GET":
+			_ = json.NewEncoder(w).Encode(hits{Results: []Hit{{ID: "old", UserID: UserID("o"), RunID: "e"}}})
+		case "DELETE":
+			deletes++
+		case "POST":
+			w.WriteHeader(503)
+		}
+	}))
+	defer server.Close()
+	c, _ := New(server.URL, "k")
+	if err := c.Reconcile(context.Background(), "o", "e", &memory.Entry{Summary: "x", UpdatedAt: time.Now()}); err == nil {
+		t.Fatal("expected write failure")
+	}
+	if deletes != 0 {
+		t.Fatal("old projection deleted before replacement was written")
+	}
+}
+
+func TestReconcileDrainsTruncatedProjections(t *testing.T) {
+	uid := UserID("o")
+	stamp := time.Now()
+	fresh := stamp.Format(time.RFC3339Nano)
+	live := map[string]bool{}
+	for i := 0; i < projectionPage+5; i++ {
+		live[fmt.Sprintf("old-%d", i)] = true
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "GET":
+			var out []Hit
+			for id := range live {
+				if len(out) < projectionPage {
+					md := map[string]any{"cully_updated_at": "old"}
+					if id == "new" {
+						md["cully_updated_at"] = fresh
+					}
+					out = append(out, Hit{ID: id, UserID: uid, RunID: "e", Metadata: md})
+				}
+			}
+			_ = json.NewEncoder(w).Encode(hits{Results: out})
+		case "DELETE":
+			delete(live, strings.TrimPrefix(r.URL.Path, "/memories/"))
+		case "POST":
+			live["new"] = true
+		}
+	}))
+	defer server.Close()
+	c, _ := New(server.URL, "k")
+	if err := c.Reconcile(context.Background(), "o", "e", &memory.Entry{Summary: "x", UpdatedAt: stamp}); err != nil {
+		t.Fatal(err)
+	}
+	if len(live) != 1 || !live["new"] {
+		t.Fatalf("stale projections remain: %d", len(live))
 	}
 }

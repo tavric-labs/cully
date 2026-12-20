@@ -151,3 +151,23 @@ func TestMigrationNumbering(t *testing.T) {
 		t.Fatal("the PostgreSQL quality migration must stay at version 12:", err)
 	}
 }
+
+// TestDocsStateRequiredSchemaVersion keeps the operator docs in step with the code.
+func TestDocsStateRequiredSchemaVersion(t *testing.T) {
+	want := "schema version " + strconv.Itoa(migrations.RequiredVersion)
+	if doc := read(t, "../../../docs/memory.md"); !strings.Contains(doc, "requires "+want) {
+		t.Fatalf("docs/memory.md must say it requires %q", want)
+	}
+	stale := regexp.MustCompile(`(?i)(?:schema is version|\(version) (\d+)`)
+	for _, f := range []string{"../../../docs/memory.md", "../../../docs/team-deployment.md"} {
+		doc := read(t, f)
+		for _, m := range stale.FindAllStringSubmatch(doc, -1) {
+			if m[1] != strconv.Itoa(migrations.RequiredVersion) {
+				t.Errorf("%s names schema version %s, code requires %d", f, m[1], migrations.RequiredVersion)
+			}
+		}
+	}
+	if doc := read(t, "../../../docs/team-deployment.md"); !strings.Contains(doc, "current schema is version "+strconv.Itoa(migrations.RequiredVersion)) {
+		t.Fatalf("docs/team-deployment.md must state the current schema is version %d", migrations.RequiredVersion)
+	}
+}
