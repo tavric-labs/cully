@@ -61,7 +61,7 @@ func uiRepoFiles(dir string) []string {
 		return c.paths
 	}
 	uiFilesMu.Unlock()
-	raw := uiReadGit(dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	raw, _ := uiReadGit(dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	seen := map[string]bool{}
 	var paths []string
 	for _, p := range strings.Split(raw, "\x00") {
