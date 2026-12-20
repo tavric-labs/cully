@@ -29,6 +29,7 @@ type handoffInput struct {
 	Files      []string // changed file names read live from git
 	TotalFiles int
 	Events     []journalEvent
+	GitFailed  bool // a git call failed or timed out; state is unknown
 }
 
 type handoffFacts struct {
@@ -110,7 +111,7 @@ func buildHandoff(in handoffInput) string {
 
 	var state []string
 	if in.Branch != "" {
-		state = append(state, "- Branch: "+in.Branch)
+		state = append(state, "- Branch: "+safeText(in.Branch))
 	}
 	if in.TotalFiles > 0 {
 		state = append(state, fmt.Sprintf("- %s changed", plural(in.TotalFiles, "file", "files")))
@@ -123,6 +124,8 @@ func buildHandoff(in handoffInput) string {
 		if more := in.TotalFiles - len(in.Files); more > 0 {
 			state = append(state, fmt.Sprintf("  - ... and %d more", more))
 		}
+	} else if in.GitFailed {
+		state = append(state, "- Git state unavailable (git failed or timed out); verify the working tree")
 	} else if in.Branch != "" {
 		state = append(state, "- Working tree is clean")
 	}
@@ -219,31 +222,57 @@ func handoffActivityLines(sum fileSummary) []string {
 	return lines
 }
 
+// gitSnapshot is the live git state. Failed is set when a git call errored or
+// timed out, so callers do not report an unreadable tree as clean.
+type gitSnapshot struct {
+	Branch, DiffStat string
+	Files            []string
+	Total            int
+	Failed           bool
+}
+
 // gitLive reads the working-tree state from git at render time only.
 func gitLive(cwd string) (branch, diffStat string, files []string, total int) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	git := func(args ...string) string {
+	g := gitLiveState(cwd)
+	return g.Branch, g.DiffStat, g.Files, g.Total
+}
+
+func gitLiveState(cwd string) gitSnapshot {
+	var g gitSnapshot
+	git := func(args ...string) (string, bool) {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
 		out, err := exec.CommandContext(ctx, "git", append([]string{"-C", cwd}, args...)...).Output()
 		if err != nil {
-			return ""
+			g.Failed = true
+			return "", false
 		}
-		return strings.TrimRight(string(out), "\n")
+		return string(out), true
 	}
-	branch = gitBranch(cwd)
-	diffStat = strings.TrimSpace(git("diff", "--shortstat", "HEAD"))
-	for _, line := range strings.Split(git("status", "--porcelain"), "\n") {
-		if len(line) < 4 {
+	g.Branch = gitBranch(cwd)
+	stat, _ := git("diff", "--shortstat", "HEAD")
+	g.DiffStat = strings.TrimSpace(stat)
+	status, _ := git("status", "--porcelain", "-z")
+	g.Files, g.Total = parsePorcelainZ(status)
+	return g
+}
+
+// parsePorcelainZ parses `git status --porcelain -z` output. Names are raw
+// (never quoted); rename and copy entries are followed by the source path,
+// which is skipped. Names are stripped of control characters.
+func parsePorcelainZ(out string) (files []string, total int) {
+	parts := strings.Split(out, "\x00")
+	for i := 0; i < len(parts); i++ {
+		e := parts[i]
+		if len(e) < 4 {
 			continue
 		}
-		name := line[3:]
-		if i := strings.Index(name, " -> "); i >= 0 {
-			name = name[i+4:]
+		if e[0] == 'R' || e[0] == 'C' || e[1] == 'R' || e[1] == 'C' {
+			i++
 		}
-		name = strings.Trim(name, `"`)
 		total++
 		if len(files) < handoffMaxFiles {
-			files = append(files, name)
+			files = append(files, safeText(e[3:]))
 		}
 	}
 	return
@@ -280,7 +309,8 @@ func RunHandoff(args []string, input, output *os.File) error {
 		events = ev
 	}
 	in := handoffInput{Events: events}
-	in.Branch, in.DiffStat, in.Files, in.TotalFiles = gitLive(cwd)
+	g := gitLiveState(cwd)
+	in.Branch, in.DiffStat, in.Files, in.TotalFiles, in.GitFailed = g.Branch, g.DiffStat, g.Files, g.Total, g.Failed
 	text := buildHandoff(in)
 	if agent == "" || printOnly || !term.IsTerminal(int(input.Fd())) || !term.IsTerminal(int(output.Fd())) {
 		_, err := io.WriteString(output, text)
