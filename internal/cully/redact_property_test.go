@@ -136,7 +136,7 @@ func TestPEMAssignmentIsFullyRemoved(t *testing.T) {
 		"escaped quotes":   `api_key=\"` + pem + `\" done`,
 		"json escaped nl":  `{"secret":"-----BEGIN RSA PRIVATE KEY-----\\n` + body + `\\n-----END RSA PRIVATE KEY-----"}`,
 	} {
-		out := uiScrubSecretLike(in, "[removed]")
+		out := uiRemoveRiskySpans(in, "[removed]")
 		if strings.Contains(out, body) || strings.Contains(out, "PRIVATE KEY") {
 			t.Errorf("%s: key material survived: %q", name, out)
 		}
@@ -145,11 +145,11 @@ func TestPEMAssignmentIsFullyRemoved(t *testing.T) {
 
 func TestLeftoverKeyFragmentIsRefusedOutbound(t *testing.T) {
 	for _, in := range []string{"x RSA PRIVATE KEY-----\nMIIEvQ", "MIIEvQ\n-----END RSA PRIVATE KEY-----"} {
-		if !uiHasSecretLike(in) {
+		if !uiHasRiskySpans(in) {
 			t.Errorf("fragment %q would be sent", in)
 		}
 	}
-	if uiHasSecretLike("plain note about keys and passwords") {
+	if uiHasRiskySpans("plain note about keys and passwords") {
 		t.Error("harmless text refused")
 	}
 }
@@ -165,7 +165,7 @@ func TestPEMSurvivesNoRedactionOrder(t *testing.T) {
 		for chain, out := range map[string]string{
 			"uiScrub":       uiScrub(in, nil),
 			"redactSecrets": redactSecrets(in),
-			"detail chain":  uiScrubSecretLike(redactSecrets(in), "[redacted]"),
+			"detail chain":  uiRemoveRiskySpans(redactSecrets(in), "[redacted]"),
 		} {
 			if strings.Contains(out, body) || strings.Contains(out, "PRIVATE KEY-----") {
 				t.Errorf("%s via %s: key material survived: %q", name, chain, out)
@@ -179,13 +179,13 @@ func TestQuotedCredentialKeysAreCaughtAndCleanTextIsNotRefused(t *testing.T) {
 		`{"password": "hunter2hunter2"}`, `'api_key': 'abcdefgh12345678'`,
 		`{\"secret\":\"abcdefgh12345678\"}`, `access_token = "abcdefgh12345678"`,
 	} {
-		if !uiHasSecretLike(in) {
+		if !uiHasRiskySpans(in) {
 			t.Errorf("not detected: %q", in)
 		}
-		if out := uiScrubSecretLike(in, "[removed]"); strings.Contains(out, "hunter2") || strings.Contains(out, "abcdefgh") {
+		if out := uiRemoveRiskySpans(in, "[removed]"); strings.Contains(out, "hunter2") || strings.Contains(out, "abcdefgh") {
 			t.Errorf("not removed from %q: %q", in, out)
 		}
-		if cleaned := uiScrubSecretLike(in, "[removed]"); uiHasSecretLike(cleaned) {
+		if cleaned := uiRemoveRiskySpans(in, "[removed]"); uiHasRiskySpans(cleaned) {
 			t.Errorf("cleaned text refused: %q", cleaned)
 		}
 	}

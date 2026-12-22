@@ -32,16 +32,16 @@ var uiPEMBlock = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(
 
 var uiCleanMarkers = strings.NewReplacer("[removed]", "", "[redacted]", "", "[env line removed]", "")
 
-// uiScrubSecretLike replaces every credential-shaped span of s with repl. Private-key blocks go first, in
+// uiRemoveRiskySpans replaces every credential-shaped span of s with repl. Private-key blocks go first, in
 // their own pass, so the assignment pattern (password=, secret:) can never swallow the BEGIN line and
 // leave the key body behind, whatever brackets or quotes surround the value.
-func uiScrubSecretLike(s, repl string) string {
+func uiRemoveRiskySpans(s, repl string) string {
 	return uiTaskSecretLike.ReplaceAllString(uiPEMBlock.ReplaceAllString(s, repl), repl)
 }
 
-// uiHasSecretLike reports whether s still holds anything credential-shaped, including a leftover
+// uiHasRiskySpans reports whether s still holds anything credential-shaped, including a leftover
 // fragment of a private-key block.
-func uiHasSecretLike(s string) bool {
+func uiHasRiskySpans(s string) bool {
 	// Text that was already cleaned holds the markers; a marker is not a credential.
 	s = uiCleanMarkers.Replace(s)
 	return uiPEMBlock.MatchString(s) || uiTaskSecretLike.MatchString(s) ||
@@ -51,13 +51,13 @@ func uiHasSecretLike(s string) bool {
 // cleanOut prepares any text that leaves this machine for Cully memory: token values and anything shaped
 // like a credential are removed, and it is shortened. Every outbound field goes through it.
 func (m *uiManager) cleanOut(s string, n int) string {
-	return uiClipWords(uiScrubSecretLike(m.cfg.Tokens.redact(s), "[removed]"), n)
+	return uiClipWords(uiRemoveRiskySpans(m.cfg.Tokens.redact(s), "[removed]"), n)
 }
 
 // outboundOK is the last check before a call: no argument may still hold a token value or a credential.
 // It refuses the whole call rather than send it.
 func (m *uiManager) outboundOK(argsJSON string) bool {
-	if uiHasSecretLike(argsJSON) {
+	if uiHasRiskySpans(argsJSON) {
 		return false
 	}
 	return m.cfg.Tokens.redact(argsJSON) == argsJSON
@@ -100,7 +100,7 @@ func (m *uiManager) taskSummary(r uiTaskRecord) (summary, outcome, next string) 
 		by[s.ID] = s
 	}
 	clean := func(s string, n int) string {
-		return uiClipWords(uiScrubSecretLike(m.cfg.Tokens.redact(s), "[removed]"), n)
+		return uiClipWords(uiRemoveRiskySpans(m.cfg.Tokens.redact(s), "[removed]"), n)
 	}
 	var b strings.Builder
 	b.WriteString("Task: " + clean(r.Title, 120) + ". ")

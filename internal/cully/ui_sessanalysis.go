@@ -387,7 +387,7 @@ func uiScrub(s string, tokens *uiTokenPool) string {
 	s = uiEmailAddr.ReplaceAllString(s, "[email]")
 	s = uiRedactParamsText(s)
 	s = redactSecrets(s)
-	s = uiScrubSecretLike(s, "[redacted]")
+	s = uiRemoveRiskySpans(s, "[redacted]")
 	return tokens.redact(s)
 }
 
