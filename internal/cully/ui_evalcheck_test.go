@@ -433,3 +433,29 @@ func TestSameFamilyJudgeIsRecordedOnTheRun(t *testing.T) {
 		t.Fatalf("run = %+v", r)
 	}
 }
+
+func TestCommandChecksDoNotSeeServerSecrets(t *testing.T) {
+	uiNeedTool(t, "make")
+	uiNewTestRepo(t)
+	t.Setenv("OPENAI_API_KEY", "sk-leak")
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "tok-leak")
+	src, wt := t.TempDir(), t.TempDir()
+	mk := "test:\n\t@echo \"[$$OPENAI_API_KEY][$$CLAUDE_CODE_OAUTH_TOKEN]\" > seen.txt\n"
+	for _, d := range []string{src, wt} {
+		if err := os.WriteFile(filepath.Join(d, "Makefile"), []byte(mk), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	uiDB().put("evalcmd", uiEvalCmdKey(src, "make test"), uiEvalCmdApproval{ID: "a", Cwd: src, Command: "make test", At: time.Now()})
+	c, _, _ := uiParseCheck("command passes: make test")
+	if r := uiCheckRun(c, src, wt, "command passes: make test", 10*time.Second); r.Status != "pass" {
+		t.Fatalf("check: %+v", r)
+	}
+	b, err := os.ReadFile(filepath.Join(wt, "seen.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(string(b)); got != "[][]" {
+		t.Fatalf("check saw server secrets: %q", got)
+	}
+}

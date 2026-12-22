@@ -162,7 +162,7 @@ func TestCrossSiteRequestsAreRefused(t *testing.T) {
 	// a form post from another site carries the cookie but cannot add the header; a post that does is refused on origin
 	form := func(r *http.Request) {
 		r.Host = "localhost:7777"
-		r.AddCookie(&http.Cookie{Name: uiCookieName, Value: uiTestToken})
+		r.AddCookie(uiTestSessionCookie())
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		r.Header.Set("Origin", "http://localhost:3000")
 	}

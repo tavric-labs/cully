@@ -37,11 +37,11 @@ func TestOversizedBodyIs413(t *testing.T) {
 }
 
 func TestBearerSchemeHandling(t *testing.T) {
-	h := Handler(memory.Service{}, "tok", nil)
 	for auth, want401 := range map[string]bool{
 		"bearer tok": false, "BEARER tok": false, "Bearer  tok": false,
 		"Bearer": true, "Bearer tok extra": true, "Basic tok": true, "Bearer wrong": true, "tok": true, "": true,
 	} {
+		h := Handler(memory.Service{}, "tok", nil) // a fresh handler: failed cases must not throttle later ones
 		r := httptest.NewRequest("POST", "/v1/memory", strings.NewReader("{}"))
 		if auth != "" {
 			r.Header.Set("Authorization", auth)
@@ -51,6 +51,28 @@ func TestBearerSchemeHandling(t *testing.T) {
 		if (w.Code == 401) != want401 {
 			t.Fatalf("%q: status %d", auth, w.Code)
 		}
+	}
+}
+
+func TestRepeatedBadTokensAreThrottled(t *testing.T) {
+	h := Handler(memory.Service{}, "tok", nil)
+	do := func(auth string) int {
+		r := httptest.NewRequest("POST", "/v1/memory", strings.NewReader("{}"))
+		r.Header.Set("Authorization", auth)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for i := 0; i < 5; i++ {
+		if c := do("Bearer bad"); c != 401 {
+			t.Fatalf("attempt %d: %d", i, c)
+		}
+	}
+	if c := do("Bearer bad"); c != 429 {
+		t.Fatalf("after 5 failures: %d, want 429", c)
+	}
+	if c := do("Bearer tok"); c != 429 {
+		t.Fatalf("correct token while locked out: %d, want 429", c)
 	}
 }
 
