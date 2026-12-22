@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 
-	vec "github.com/asg017/sqlite-vec-go-bindings/ncruces"
 	"github.com/mcp-runtime/cully/internal/embed"
 	"github.com/mcp-runtime/cully/internal/memory"
 )
@@ -21,7 +20,7 @@ func (s *Store) neighbors(ctx context.Context, tx *sql.Tx, owner string, v []flo
 		return nil, nil
 	}
 	q := embed.Normalize(append([]float32(nil), v...))
-	blob, err := vec.SerializeFloat32(q)
+	blob, err := serializeFloat32(q)
 	if err != nil {
 		return nil, err
 	}

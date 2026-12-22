@@ -18,20 +18,18 @@ import (
 	"sync/atomic"
 	"time"
 
-	vec "github.com/asg017/sqlite-vec-go-bindings/ncruces"
 	"github.com/google/uuid"
+	_ "github.com/luist18/sqlite-vec-go"
 	"github.com/mcp-runtime/cully/internal/embed"
 	"github.com/mcp-runtime/cully/internal/memory"
 	"github.com/ncruces/go-sqlite3"
 	_ "github.com/ncruces/go-sqlite3/driver"
-	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
-	"github.com/tetratelabs/wazero/experimental"
+	"github.com/ncruces/go-sqlite3/ext/fts5"
 )
 
 func init() {
-	// The sqlite-vec build of SQLite uses WebAssembly atomics, which wazero keeps off unless asked.
-	sqlite3.RuntimeConfig = wazero.NewRuntimeConfig().WithCoreFeatures(api.CoreFeaturesV2 | experimental.CoreFeaturesThreads)
+	// Newer drivers load FTS5 separately, just like the vec0 extension.
+	sqlite3.AutoExtension(fts5.Register)
 }
 
 // Store is a memory.Repository on a SQLite file.
@@ -45,7 +43,6 @@ type Store struct {
 
 // Open opens (creating if needed) the store at path. ":memory:" gives a private in-memory store for tests.
 func Open(path string) (*Store, error) {
-	_ = vec.SerializeFloat32 // the import loads the SQLite build that carries sqlite-vec
 	dsn := "file:" + uriPath(path) + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)&_pragma=secure_delete(1)"
 	network := path != ":memory:" && onNetworkFS(path)
 	if path != ":memory:" && !network {
@@ -599,7 +596,7 @@ func (s *Store) putVector(ctx context.Context, tx *sql.Tx, owner string, rowid i
 			return err
 		}
 	}
-	blob, err := vec.SerializeFloat32(v)
+	blob, err := serializeFloat32(v)
 	if err != nil {
 		return err
 	}

@@ -19,7 +19,6 @@ import (
 	"time"
 	"unicode"
 
-	vec "github.com/asg017/sqlite-vec-go-bindings/ncruces"
 	"github.com/mcp-runtime/cully/internal/embed"
 	"github.com/mcp-runtime/cully/internal/memory"
 )
@@ -188,7 +187,7 @@ func scanRowids(rs interface {
 // filters (w, args from where), nearest first. The vector table is partitioned by owner, so another owner's
 // vectors are never compared; the filter query repeats the owner check on the records themselves.
 func (s *Store) vectorCandidates(ctx context.Context, owner string, q []float32, filtered bool, w string, args []any) ([]int64, error) {
-	blob, err := vec.SerializeFloat32(q)
+	blob, err := serializeFloat32(q)
 	if err != nil {
 		return nil, err
 	}
