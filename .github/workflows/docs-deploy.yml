@@ -41,7 +41,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test deployment controller
         run: python3 -m unittest discover -s deploy -p 'test_website*.py' -v
       - name: Validate Caddy and Compose configuration
@@ -82,7 +82,7 @@ jobs:
       DEPLOY_USER: ${{ vars.CULLY_WEB_SSH_USER }}
       DEPLOY_PORT: ${{ vars.CULLY_WEB_SSH_PORT }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Configure deployment identity
         env:
           DEPLOY_KEY: ${{ secrets.CULLY_WEB_SSH_KEY }}
