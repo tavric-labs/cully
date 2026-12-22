@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,5 +60,28 @@ func TestUITokensIgnoresOtherKeysAndComments(t *testing.T) {
 	pool, _ := loadUITokens(writeTokenFile(t, "# comment\nOTHER=zzz\nANTHROPIC_API_KEY=nope\nCLAUDE_CODE_OAUTH_TOKEN_1=aaa\nCLAUDE_CODE_OAUTH_TOKEN_X=bad\n"))
 	if pool.count() != 1 {
 		t.Fatalf("count = %d, want 1", pool.count())
+	}
+}
+
+func TestReadUITokenFileWarnsOnLoosePermissions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tokens")
+	if err := os.WriteFile(path, []byte("CLAUDE_CODE_OAUTH_TOKEN_1=abc\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil { // WriteFile applies the umask
+		t.Fatal(err)
+	}
+	r, w, _ := os.Pipe()
+	old := os.Stderr
+	os.Stderr = w
+	_, _, err := readUITokenFile(path)
+	os.Stderr = old
+	w.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(r)
+	if !strings.Contains(string(b), "readable by other users") {
+		t.Fatalf("no warning: %q", b)
 	}
 }

@@ -469,3 +469,62 @@ func TestEveryTaskRecordsHowItsHarnessWasSetUp(t *testing.T) {
 		t.Fatalf("lean run = %+v", r)
 	}
 }
+
+func uiSandboxSettingsFor(t *testing.T, avail bool) (map[string]any, *uiAgent) {
+	t.Helper()
+	saved := uiSandboxAvailable
+	uiSandboxAvailable = func() bool { return avail }
+	t.Cleanup(func() { uiSandboxAvailable = saved })
+	m, repo, out := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	a, err := m.start(uiStartRequest{Repo: repo, Prompt: "go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uiWaitState(t, a, "waiting")
+	b, _ := os.ReadFile(filepath.Join(out, "args.log"))
+	fields := strings.Fields(string(b))
+	for i, f := range fields {
+		if f == "--settings" && i+1 < len(fields) {
+			raw, err := os.ReadFile(fields[i+1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			var cfg map[string]any
+			if err := json.Unmarshal(raw, &cfg); err != nil {
+				t.Fatal(err)
+			}
+			return cfg, a
+		}
+	}
+	t.Fatalf("no --settings in %s", b)
+	return nil, nil
+}
+
+func TestClaudeTaskGetsOSSandboxSettings(t *testing.T) {
+	cfg, a := uiSandboxSettingsFor(t, true)
+	sb, _ := cfg["sandbox"].(map[string]any)
+	if sb["enabled"] != true || sb["allowUnsandboxedCommands"] != false {
+		t.Fatalf("sandbox settings = %v", cfg)
+	}
+	if a.snapshot().Run.Sandbox != "on" {
+		t.Errorf("run info sandbox = %q", a.snapshot().Run.Sandbox)
+	}
+}
+
+func TestClaudeTaskAsksForEveryBashWithoutSandbox(t *testing.T) {
+	cfg, a := uiSandboxSettingsFor(t, false)
+	if _, ok := cfg["sandbox"]; ok {
+		t.Fatalf("sandbox block written on an unsupported host: %v", cfg)
+	}
+	asks, _ := cfg["permissions"].(map[string]any)["ask"].([]any)
+	found := false
+	for _, r := range asks {
+		found = found || r == "Bash"
+	}
+	if !found {
+		t.Errorf("Bash is not an ask rule: %v", asks)
+	}
+	if got := a.snapshot().Run.Sandbox; got != "unsupported" {
+		t.Errorf("run info sandbox = %q", got)
+	}
+}

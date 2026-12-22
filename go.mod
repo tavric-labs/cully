@@ -2,7 +2,7 @@ module github.com/mcp-runtime/cully
 
 go 1.26.0
 
-toolchain go1.26.8
+toolchain go1.26.12
 
 require (
 	github.com/Agent-Hellboy/mcp-auth/auth-client/go v0.3.0

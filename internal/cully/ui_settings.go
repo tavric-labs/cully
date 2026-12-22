@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -163,11 +165,20 @@ func (m *uiManager) toolPolicyAsk(plan bool, groups map[string]bool, canAsk bool
 }
 
 // uiWriteAskSettings writes the ask rules as a settings file for --settings, private to this task.
-func uiWriteAskSettings(dir string, asks []string) string {
-	if len(asks) == 0 {
+// With sandbox set, it also switches on Claude Code's OS sandbox for Bash: commands run confined to the
+// task's folder, and the escape hatch that retries a command outside the sandbox is closed.
+func uiWriteAskSettings(dir string, asks []string, sandbox bool) string {
+	if len(asks) == 0 && !sandbox {
 		return ""
 	}
-	b, err := json.Marshal(map[string]any{"permissions": map[string]any{"ask": asks}})
+	cfg := map[string]any{}
+	if len(asks) > 0 {
+		cfg["permissions"] = map[string]any{"ask": asks}
+	}
+	if sandbox {
+		cfg["sandbox"] = map[string]any{"enabled": true, "autoAllowBashIfSandboxed": false, "allowUnsandboxedCommands": false}
+	}
+	b, err := json.Marshal(cfg)
 	if err != nil {
 		return ""
 	}
@@ -349,4 +360,21 @@ func (m *uiManager) mcpFilterArgs() []string {
 		return nil
 	}
 	return []string{"--strict-mcp-config", "--mcp-config", path}
+}
+
+// uiSandboxAvailable reports whether this host can run Claude Code's OS sandbox: Seatbelt on macOS,
+// bubblewrap and socat on Linux. A variable so tests need no real host.
+var uiSandboxAvailable = func() bool {
+	switch runtime.GOOS {
+	case "darwin":
+		return true
+	case "linux":
+		for _, bin := range []string{"bwrap", "socat"} {
+			if _, err := exec.LookPath(bin); err != nil {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }

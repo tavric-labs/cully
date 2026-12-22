@@ -175,7 +175,15 @@ func uiDialHTTP(def map[string]any) (*uiHTTPConn, error) {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return nil, errors.New("the server has no usable address")
 	}
-	return &uiHTTPConn{url: raw, client: &http.Client{Timeout: 30 * time.Second}}, nil
+	if u.Scheme == "http" && !uiLoopbackHost(u.Hostname()) {
+		return nil, errors.New("plain http is only allowed for a local server")
+	}
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+		// A redirect could carry the request, and any session header, to another host.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	return &uiHTTPConn{url: raw, client: client}, nil
 }
 
 func (c *uiHTTPConn) post(ctx context.Context, body map[string]any) (*http.Response, error) {

@@ -37,6 +37,16 @@ type uiAPIKeys struct {
 	openAI    string
 }
 
+var uiTokenWarned sync.Map
+
+// uiWarnTokenFileOnce tells the operator, once per file, that other local users can read the token file.
+func uiWarnTokenFileOnce(path string, mode os.FileMode) {
+	if _, dup := uiTokenWarned.LoadOrStore(path, true); dup {
+		return
+	}
+	fmt.Fprintf(os.Stderr, "cully: %s is readable by other users (mode %04o); run chmod 600 on it\n", path, mode)
+}
+
 // readUITokenFile reads the subscription tokens and provider API keys from the env-style file.
 func readUITokenFile(path string) (*uiTokenPool, uiAPIKeys, error) {
 	f, err := os.Open(path)
@@ -47,6 +57,9 @@ func readUITokenFile(path string) (*uiTokenPool, uiAPIKeys, error) {
 		return nil, uiAPIKeys{}, err
 	}
 	defer f.Close()
+	if fi, serr := f.Stat(); serr == nil && fi.Mode().Perm()&0o077 != 0 {
+		uiWarnTokenFileOnce(path, fi.Mode().Perm())
+	}
 	type entry struct {
 		n   int
 		val string
