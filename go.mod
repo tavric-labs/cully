@@ -4,7 +4,6 @@ go 1.27.5
 
 require (
 	github.com/Agent-Hellboy/mcp-auth/auth-client/go v0.3.0
-	github.com/asg017/sqlite-vec-go-bindings v0.1.6
 	github.com/charmbracelet/ultraviolet v0.0.0-20260303162955-0b88c25f3fff
 	github.com/charmbracelet/x/ansi v0.11.7
 	github.com/charmbracelet/x/vt v0.1.2
@@ -13,10 +12,10 @@ require (
 	github.com/google/jsonschema-go v0.4.4
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
+	github.com/luist18/sqlite-vec-go v0.1.0-alpha.1
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/ncruces/go-sqlite3 v0.39.0
 	github.com/pelletier/go-toml/v2 v2.4.3
-	github.com/tetratelabs/wazero v1.12.0
 	golang.org/x/term v0.49.0
 	modernc.org/sqlite v1.63.0
 )
