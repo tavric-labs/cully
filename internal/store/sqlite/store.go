@@ -10,6 +10,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -42,9 +44,15 @@ type Store struct {
 // Open opens (creating if needed) the store at path. ":memory:" gives a private in-memory store for tests.
 func Open(path string) (*Store, error) {
 	dsn := "file:" + uriPath(path) + "?_txlock=immediate&_pragma=busy_timeout(20000)&_pragma=foreign_keys(1)&_pragma=secure_delete(1)"
-	if path != ":memory:" {
+	network := path != ":memory:" && onNetworkFS(path)
+	if path != ":memory:" && !network {
 		// WAL lets the UI and an `mcp serve` process share the file without readers and writers blocking each other.
 		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+	}
+	if network {
+		if err := leaveWAL(path); err != nil {
+			return nil, fmt.Errorf("sqlite store: %s is in WAL mode, which a network filesystem cannot use; close the other programs using it and retry: %w", path, err)
+		}
 	}
 	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
@@ -79,6 +87,40 @@ func migrateWhenUnlocked(ctx context.Context, db *sql.DB) error {
 		}
 		time.Sleep(wait)
 	}
+}
+
+// leaveWAL switches a WAL file to a rollback journal. Exclusive locking lets SQLite read the WAL without
+// the shared-memory file, which is what fails on a network filesystem. Any other file is left alone.
+func leaveWAL(path string) error {
+	if !inWALMode(path) {
+		return nil
+	}
+	db, err := sql.Open("sqlite3", "file:"+uriPath(path)+"?_pragma=busy_timeout(20000)&_pragma=locking_mode(EXCLUSIVE)")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	var mode string
+	if err := db.QueryRow("PRAGMA journal_mode=DELETE").Scan(&mode); err != nil {
+		return err
+	}
+	if mode != "delete" {
+		return fmt.Errorf("journal mode stayed %q", mode)
+	}
+	return nil
+}
+
+// inWALMode reads the write version byte of the SQLite file header; 2 means WAL.
+func inWALMode(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	header := make([]byte, 19)
+	_, err = io.ReadFull(f, header)
+	return err == nil && header[18] == 2
 }
 
 // uriPath escapes the characters that a SQLite file: URI would read as a query, a fragment or a percent

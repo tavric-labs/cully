@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	cullyskill "github.com/mcp-runtime/cully/skills/cully"
@@ -355,6 +356,9 @@ func Uninstall(targets ...string) error {
 		if err := removeManagedMemorySkill(target); err != nil {
 			return err
 		}
+	}
+	if slices.Contains(targets, "all") {
+		return SetNativeMemory(false)
 	}
 	return nil
 }

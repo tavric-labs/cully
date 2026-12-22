@@ -466,6 +466,11 @@ func runSetupFlow(options setupOptions) error {
 			return fmt.Errorf("find the cully program to register its local MCP: %w", err)
 		}
 		fmt.Println("Local setup: installing the agent integrations and a stdio MCP (cully mcp serve) backed by a SQLite file; no servers are started")
+		if options.nativeMemory != nil {
+			if err := cully.SetNativeMemory(*options.nativeMemory); err != nil {
+				return fmt.Errorf("record the native memory choice: %w", err)
+			}
+		}
 		return cully.InstallAgentsOnly(cully.StdioEndpoint(exe), targets...)
 	}
 	if options.endpoint != "" {
@@ -512,6 +517,7 @@ type setupOptions struct {
 	terminal                       string
 	auth                           mcpAuthOptions
 	all, local, yes, noInterview   bool
+	nativeMemory                   *bool
 	answers                        string
 }
 
@@ -529,6 +535,7 @@ func parseSetup(args []string) (setupOptions, error) {
 	fs.BoolVar(&options.terminalOnly, "terminal-only", false, "install the required zsh/Oh My Zsh and font setup without services or agents")
 	fs.BoolVar(&options.cursorSandboxOnly, "cursor-sandbox", false, "prepare a user-local Cursor AppArmor profile; an administrator must review and load it")
 	fs.BoolVar(&options.local, "local", false, "one machine: install the agent integrations and keep everything local: agents start `cully mcp serve` over stdio, memory in one SQLite file, no servers")
+	nativeMemory := fs.Bool("native-memory", false, "with --local: also tell sessions started without `cully run` to load and save memory")
 	fs.BoolVar(&options.yes, "yes", false, "approve the proposed dev-workflow rules without asking")
 	fs.BoolVar(&options.noInterview, "no-interview", false, "skip the dev-workflow rules questions")
 	fs.StringVar(&options.answers, "answers", "", "answer the rules questions from a JSON file (question id to answer, null to skip) instead of asking")
@@ -545,6 +552,9 @@ func parseSetup(args []string) (setupOptions, error) {
 	}
 	if (*all && options.endpoint != "") || (options.local && (*all || options.endpoint != "")) {
 		return setupOptions{}, fmt.Errorf("choose one of --all for a local stack, --mcp-url for a deployed stack, or --local for one machine")
+	}
+	if flagSet(fs, "native-memory") && !options.local {
+		return setupOptions{}, fmt.Errorf("--native-memory needs --local")
 	}
 	if options.terminalOnly && (*all || options.local || options.endpoint != "" || options.target != "" || options.oauth || options.auth.specified()) {
 		return setupOptions{}, fmt.Errorf("--terminal-only cannot be combined with stack or agent setup options")
@@ -571,6 +581,9 @@ func parseSetup(args []string) (setupOptions, error) {
 	}
 	var emptyFlag string
 	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "native-memory" {
+			options.nativeMemory = nativeMemory
+		}
 		if f.Name == "agent" && options.target == "" || f.Name == "mcp-url" && options.endpoint == "" {
 			emptyFlag = f.Name
 		}
@@ -582,6 +595,12 @@ func parseSetup(args []string) (setupOptions, error) {
 		return setupOptions{}, fmt.Errorf("--%s requires a value", emptyFlag)
 	}
 	return options, nil
+}
+
+func flagSet(fs *flag.FlagSet, name string) bool {
+	found := false
+	fs.Visit(func(f *flag.Flag) { found = found || f.Name == name })
+	return found
 }
 
 func parseApply(args []string) (n int, yes, dryRun bool, cwd string, err error) {

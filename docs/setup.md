@@ -40,7 +40,7 @@ On a terminal this runs an interactive wizard with the same steps. The existing 
 | --- | --- | --- |
 | Browser-first setup | `cully ui` | Starts the browser/task server with embedded local memory unless a hosted MCP URL was supplied. Finish the Setup page and choose a harness. |
 | Guided terminal setup | `cully setup` | Requires interactive stdin and stdout; asks for local or hosted memory, registers the connection and installs detected agents' integrations, then offers workflow rules and suggestions. |
-| One machine, no Docker | `cully setup --local` | Registers this Cully binary as `cully mcp serve` over stdio. It installs agent integrations but starts no daemon or service and does not provision the terminal. |
+| One machine, no Docker | `cully setup --local` (add `--native-memory` so plain agent sessions use memory too) | Registers this Cully binary as `cully mcp serve` over stdio. It installs agent integrations but starts no daemon or service and does not provision the terminal. |
 | Local Docker memory stack | `cully setup --all` | Starts the stack and advisor, connects detected agents and, in a local interactive terminal, provisions and checks shell/font settings. |
 | Existing hosted memory | `cully setup --mcp-url https://mcp.example.com/mcp --oauth` | Connects agents, checks the endpoint and starts the local advisor; it deploys no remote services. Authentication is a separate step in the agent. |
 | Terminal appearance only | `cully setup --terminal-only` | Configures the backed-up shell/font preset and runs the live exercise, without changing memory or agent integration. |
