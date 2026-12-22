@@ -131,10 +131,25 @@ func TestPEMAssignmentIsFullyRemoved(t *testing.T) {
 		"json key":         `{"api_key": "` + pem + `"} done`,
 		"bare pem":         "note " + pem + " done",
 		"truncated pem":    "secret: -----BEGIN PRIVATE KEY-----\n" + body,
+		"array value":      `secret: ["` + pem + `"] done`,
+		"nested object":    `password: {"k": "` + pem + `"} done`,
+		"escaped quotes":   `api_key=\"` + pem + `\" done`,
+		"json escaped nl":  `{"secret":"-----BEGIN RSA PRIVATE KEY-----\\n` + body + `\\n-----END RSA PRIVATE KEY-----"}`,
 	} {
-		out := uiTaskSecretLike.ReplaceAllString(in, "[removed]")
+		out := uiScrubSecretLike(in, "[removed]")
 		if strings.Contains(out, body) || strings.Contains(out, "PRIVATE KEY") {
 			t.Errorf("%s: key material survived: %q", name, out)
 		}
+	}
+}
+
+func TestLeftoverKeyFragmentIsRefusedOutbound(t *testing.T) {
+	for _, in := range []string{"x RSA PRIVATE KEY-----\nMIIEvQ", "MIIEvQ\n-----END RSA PRIVATE KEY-----"} {
+		if !uiHasSecretLike(in) {
+			t.Errorf("fragment %q would be sent", in)
+		}
+	}
+	if uiHasSecretLike("plain note about keys and passwords") {
+		t.Error("harmless text refused")
 	}
 }
