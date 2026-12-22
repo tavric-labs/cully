@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
 	cullyskill "github.com/mcp-runtime/cully/skills/cully"
 	cullysessionsskill "github.com/mcp-runtime/cully/skills/cully-sessions"
@@ -454,7 +453,9 @@ func uninstallClaude() error {
 		}
 	}
 
-	_ = os.Remove(slashCommandPath())
+	if err := removeOwnedSlashCommand(); err != nil {
+		return err
+	}
 
 	// transient state, consolidated under cullyDir()
 	dir := cullyDir()
@@ -512,6 +513,11 @@ func uninstallCursor() error {
 	if err := uninstallCursorContinuityHooks(); err != nil {
 		return err
 	}
+	if home, err := os.UserHomeDir(); err == nil {
+		if err := removeStagedCursorSandboxProfile(os.Stdout, home, os.Getuid()); err != nil {
+			return err
+		}
+	}
 	fmt.Printf("\033[32mUninstalled.\033[0m Removed Cully Cursor integration from %s\n", CursorConfigDir())
 	return nil
 }
@@ -556,7 +562,12 @@ func writeSettings(path string, m map[string]any) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(b, '\n'), 0o644)
+	// Settings can hold secrets in env: keep an existing file's mode, and create new files private.
+	mode := os.FileMode(0o600)
+	if fi, err := os.Stat(path); err == nil {
+		mode = fi.Mode().Perm()
+	}
+	return os.WriteFile(path, append(b, '\n'), mode)
 }
 
 // writeSettingsBackedUp saves m to path, first backing up the existing file, and only when the
@@ -578,28 +589,11 @@ func writeSettingsBackedUp(path string, m map[string]any) error {
 }
 
 func backup(path string) error {
-	b, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
+	dst, err := backupFile(path, "bak.")
+	if err != nil || dst == "" {
 		return err
 	}
-	dst := fmt.Sprintf("%s.bak.%s", path, time.Now().Format("20060102150405"))
-	// A backup made in the same second already holds the earlier, untouched copy: keep that one.
-	if _, err := os.Stat(dst); err == nil {
-		return nil
-	}
-	// Settings can hold secrets in env; the copy must be no more readable than the original.
-	mode := os.FileMode(0o600)
-	if fi, err := os.Stat(path); err == nil {
-		mode = fi.Mode().Perm()
-	}
-	if err := os.WriteFile(dst, b, mode); err != nil {
-		return err
-	}
-	_ = os.Chmod(dst, mode)
-	fmt.Printf("Backed up settings.json -> %s\n", dst)
+	fmt.Printf("Backed up %s -> %s\n  Restore with: cp %s %s\n", filepath.Base(path), dst, quote(dst), quote(path))
 	return nil
 }
 
@@ -769,8 +763,34 @@ func writeSlashCommand(exe string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
+	if b, err := os.ReadFile(path); err == nil && !isCullySlashCommand(b) {
+		return fmt.Errorf("%s exists and is not managed by Cully; left unchanged", path)
+	}
 	body := strings.ReplaceAll(cullyCommandMD, "{{EXE}}", quote(exe))
 	return os.WriteFile(path, []byte(body), 0o644)
+}
+
+// isCullySlashCommand reports whether b is the /cully command Cully writes, so a user's own command of the
+// same name is neither overwritten nor deleted.
+func isCullySlashCommand(b []byte) bool {
+	s := string(b)
+	// Older Cully templates lack the CULLY_BIN/CULLY_ASSUME_YES markers; the description line is enough.
+	return strings.Contains(s, "description: Manage Cully")
+}
+
+func removeOwnedSlashCommand() error {
+	path := slashCommandPath()
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !isCullySlashCommand(b) {
+		return nil
+	}
+	return os.Remove(path)
 }
 
 func expandInstallTargets(targets []string) []string {
