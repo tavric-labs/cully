@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The changelog check no longer fails Dependabot pull requests, which only change dependency versions.
 - Fixed: text sent to Cully memory from the task UI kept the body of a private key (only the BEGIN line was removed); the whole key block is now removed.
 - Tests: added fuzz targets for the stream, Codex line, apply-plan, transcript-tail, team-file, teammate and mention parsers, generated-secret property tests for the redactors, a migration rollback and closed-store test, data API status-mapping tests, and embed checks for the skills and self-hosted assets. Process-group, absence and paused-queue tests now wait on real conditions, and e2e tests fail instead of skipping when `CULLY_E2E_REQUIRED=true`.
 - Evals: knowledge-update cases can name superseded notes, reports show a stale count, per-mode and per-ability scores, and optional precision and stale gates; the eval run now reports failed cleanup and refuses results it cannot leak-check. `evals.Run` no longer takes the unused run tag.

@@ -13,6 +13,8 @@ permissions:
 jobs:
   changelog:
     name: Changelog updated
+    # Dependabot PRs change dependency versions only and do not edit CHANGELOG.md.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
