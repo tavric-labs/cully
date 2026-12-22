@@ -8,6 +8,9 @@ on:
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
   security-events: write
@@ -33,7 +36,7 @@ jobs:
           - image: ui
             dockerfile: Dockerfile.ui
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build container
         run: docker build -f "${{ matrix.dockerfile }}" -t "cully-${{ matrix.image }}:scan" .
       - name: Scan container

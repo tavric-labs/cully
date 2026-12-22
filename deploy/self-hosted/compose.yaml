@@ -1,7 +1,7 @@
 # Complete Docker deployment. OAuth services are optional profiles.
 services:
   db:
-    image: postgres:17
+    image: postgres:17.12
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${CULLY_DB_NAME:?set CULLY_DB_NAME}
@@ -62,6 +62,7 @@ services:
       CULLY_DATA_API_URL: http://data-api:8083
       CULLY_ALLOW_INSECURE_HTTP: "true"
       CULLY_DATA_API_TOKEN: ${CULLY_DATA_API_TOKEN:?set CULLY_DATA_API_TOKEN}
+      # none is loopback-only here; the Caddy (oauth profile) path must run with oauth, as setup.sh sets.
       CULLY_MCP_AUTH_MODE: ${CULLY_MCP_AUTH_MODE:-none}
       CULLY_MCP_OWNER: ${CULLY_MCP_OWNER:-}
       CULLY_AUTH_ISSUER: ${CULLY_AUTH_ISSUER:-}
@@ -74,7 +75,7 @@ services:
       - 127.0.0.1:${CULLY_MCP_PORT:-3393}:8080
     networks: [private, edge]
   mem0-db:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:1.0.0-pg17
     restart: unless-stopped
     environment:
       POSTGRES_DB: postgres
@@ -125,7 +126,7 @@ services:
     networks: [private, edge]
   caddy:
     profiles: [oauth]
-    image: caddy:2
+    image: caddy:2.11.9
     restart: unless-stopped
     environment:
       CULLY_MCP_HOST: ${CULLY_MCP_HOST:-}
@@ -138,7 +139,7 @@ services:
     networks: [edge]
   mcp-auth:
     profiles: [mcp-auth]
-    image: princekrroshan01/mcp-auth-server:0.4.4
+    image: princekrroshan01/mcp-auth-server:0.4.4@sha256:86f482f3b8ceda61c6049188b99ca13b865040657bd1709d4c0249e019a3e963
     restart: unless-stopped
     environment:
       MCP_AUTH_ISSUER: ${CULLY_AUTH_ISSUER:-}
@@ -149,7 +150,7 @@ services:
       MCP_AUTH_PRIVATE_KEY_FILE: /run/secrets/signing_key
       MCP_AUTH_STORE: sqlite
       MCP_AUTH_DATABASE_URL: /var/lib/mcp-auth/state.db
-      MCP_AUTH_REGISTRATION_ENABLED: "true"
+      MCP_AUTH_REGISTRATION_ENABLED: ${CULLY_MCP_AUTH_REGISTRATION:-true}
       MCP_AUTH_REQUIRE_HTTPS: "true"
       MCP_AUTH_TRUST_PROXY_TLS: "true"
       MCP_AUTH_UPSTREAM_CLIENT_SECRET: ${MCP_AUTH_UPSTREAM_CLIENT_SECRET:-}

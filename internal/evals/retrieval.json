@@ -201,6 +201,9 @@
    "query": "retry policy sync worker",
    "relevant": [
     "retry-policy-new"
+   ],
+   "superseded": [
+    "retry-policy-old"
    ]
   },
   {

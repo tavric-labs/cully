@@ -17,6 +17,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -62,6 +63,9 @@ type Case struct {
 	Mode     string   `json:"mode"`
 	Query    string   `json:"query"`
 	Relevant []string `json:"relevant"`
+	// Superseded lists outdated notes for a knowledge-update case. Returning one above the current
+	// note, or returning one when the current note is missing, is a stale result.
+	Superseded []string `json:"superseded,omitempty"`
 }
 
 type Dataset struct {
@@ -116,6 +120,20 @@ func (ds Dataset) Validate() error {
 				return fmt.Errorf("case %s: relevant note %q is missing or in another project", c.ID, key)
 			}
 		}
+		if (c.Ability == AbilityUpdate) != (len(c.Superseded) > 0) {
+			return fmt.Errorf("case %s: knowledge-update cases, and only those, name superseded notes", c.ID)
+		}
+		for _, key := range c.Superseded {
+			n, ok := notes[key]
+			if !ok || n.Other {
+				return fmt.Errorf("case %s: superseded note %q is missing or in another project", c.ID, key)
+			}
+			for _, rel := range c.Relevant {
+				if rel == key {
+					return fmt.Errorf("case %s: note %q is both relevant and superseded", c.ID, key)
+				}
+			}
+		}
 	}
 	return nil
 }
@@ -139,6 +157,7 @@ type CaseResult struct {
 	RR         float64 // reciprocal rank of the first relevant note
 	Leaked     int     // returned notes from another project
 	Duplicates int     // repeated results are a retrieval error, not extra hits
+	Stale      int     // superseded notes returned above the current note, or without it
 	Silent     bool    // the case expects no results
 }
 
@@ -155,21 +174,30 @@ type Summary struct {
 	Recall, Precision, F1, MRR, Silence float64
 	Leaked                              int
 	Duplicates                          int
+	Stale                               int
 	HasAnswerable, HasSilent            bool
 }
 
 // Run seeds the dataset under two fresh session references, scores every case and
 // removes what it seeded. sessionRef and otherSession must be distinct, unused
 // session references so a failed earlier run cannot change the result.
-func Run(ctx context.Context, store Store, ds Dataset, sessionRef, otherSession, runTag string, k int) (Report, error) {
+//
+// A failed cleanup is returned together with any other error, naming the entries left behind.
+func Run(ctx context.Context, store Store, ds Dataset, sessionRef, otherSession string, k int) (report Report, err error) {
 	if err := ds.Validate(); err != nil {
 		return Report{}, err
 	}
 	ids := map[string]string{} // entry ID -> note key
 	var created []string
 	defer func() {
+		var left []string
 		for _, id := range created {
-			_ = store.Delete(context.WithoutCancel(ctx), id)
+			if derr := store.Delete(context.WithoutCancel(ctx), id); derr != nil {
+				left = append(left, fmt.Sprintf("%s (%v)", id, derr))
+			}
+		}
+		if len(left) > 0 {
+			err = errors.Join(err, fmt.Errorf("eval cleanup left %d seeded notes behind: %s", len(left), strings.Join(left, "; ")))
 		}
 	}()
 	for _, n := range ds.Notes {
@@ -199,7 +227,7 @@ func Run(ctx context.Context, store Store, ds Dataset, sessionRef, otherSession,
 	for _, n := range ds.Notes {
 		other[n.Key] = n.Other
 	}
-	report := Report{K: k}
+	report = Report{K: k}
 	for _, c := range ds.Cases {
 		entries, err := store.Search(ctx, c.Mode, memory.SearchInput{Query: c.Query, SessionRef: &sessionRef, Limit: k})
 		if err != nil {
@@ -210,6 +238,11 @@ func Run(ctx context.Context, store Store, ds Dataset, sessionRef, otherSession,
 			key, ok := ids[e.ID]
 			if !ok {
 				key = "unseeded:" + e.ID
+				// Leak detection reads the session reference. An unseeded result without one cannot be
+				// checked, so it must not pass as clean.
+				if e.SessionRef == nil {
+					return Report{}, fmt.Errorf("case %s: result %s is not a seeded note and has no session reference, so leaks cannot be detected", c.ID, e.ID)
+				}
 			}
 			if e.SessionRef != nil && *e.SessionRef != sessionRef {
 				other[key] = true
@@ -259,19 +292,58 @@ func score(c Case, returned []string, other map[string]bool) CaseResult {
 	if r.Precision+r.Recall > 0 {
 		r.F1 = 2 * r.Precision * r.Recall / (r.Precision + r.Recall)
 	}
+	r.Stale = staleCount(c, returned)
 	return r
+}
+
+// staleCount counts distinct superseded notes returned above the first current note, or returned when no
+// current note was returned at all.
+func staleCount(c Case, returned []string) int {
+	if len(c.Superseded) == 0 {
+		return 0
+	}
+	old, want := map[string]bool{}, map[string]bool{}
+	for _, k := range c.Superseded {
+		old[k] = true
+	}
+	for _, k := range c.Relevant {
+		want[k] = true
+	}
+	n := 0
+	seen := map[string]bool{}
+	for _, key := range returned {
+		if want[key] {
+			break
+		}
+		if old[key] && !seen[key] {
+			seen[key] = true
+			n++
+		}
+	}
+	return n
 }
 
 // ByAbility returns the mean F1 of each ability, which is how LongMemEval
 // breaks results down. Abstention cases score 1 for silence and 0 otherwise.
+// It pools every mode; ByModeAbility keeps text and semantic results apart.
 func (r Report) ByAbility() map[string]float64 {
+	return r.meanF1(func(c CaseResult) string { return c.Ability })
+}
+
+// ByModeAbility is ByAbility keyed "mode/ability", so a strong text score cannot hide a weak semantic one.
+func (r Report) ByModeAbility() map[string]float64 {
+	return r.meanF1(func(c CaseResult) string { return c.Mode + "/" + c.Ability })
+}
+
+func (r Report) meanF1(key func(CaseResult) string) map[string]float64 {
 	sum, n := map[string]float64{}, map[string]int{}
 	for _, c := range r.Results {
-		sum[c.Ability] += c.F1
-		n[c.Ability]++
+		k := key(c)
+		sum[k] += c.F1
+		n[k]++
 	}
-	for ability := range sum {
-		sum[ability] /= float64(n[ability])
+	for k := range sum {
+		sum[k] /= float64(n[k])
 	}
 	return sum
 }
@@ -290,6 +362,7 @@ func (r Report) Summaries() []Summary {
 		s.Cases++
 		s.Leaked += c.Leaked
 		s.Duplicates += c.Duplicates
+		s.Stale += c.Stale
 		if c.Silent {
 			s.HasSilent = true
 			s.Silence += c.Recall
@@ -322,16 +395,16 @@ func (r Report) Format() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "retrieval eval (k=%d)\n", r.K)
 	for _, s := range r.Summaries() {
-		fmt.Fprintf(&b, "  %-8s cases=%d recall=%.2f precision=%.2f f1=%.2f mrr=%.2f abstention=%.2f leaked=%d duplicates=%d\n", s.Mode, s.Cases, s.Recall, s.Precision, s.F1, s.MRR, s.Silence, s.Leaked, s.Duplicates)
+		fmt.Fprintf(&b, "  %-8s cases=%d recall=%.2f precision=%.2f f1=%.2f mrr=%.2f abstention=%.2f leaked=%d duplicates=%d stale=%d\n", s.Mode, s.Cases, s.Recall, s.Precision, s.F1, s.MRR, s.Silence, s.Leaked, s.Duplicates, s.Stale)
 	}
-	abilities := r.ByAbility()
+	abilities := r.ByModeAbility()
 	names := make([]string, 0, len(abilities))
 	for name := range abilities {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		fmt.Fprintf(&b, "  ability %-17s f1=%.2f\n", name, abilities[name])
+		fmt.Fprintf(&b, "  ability %-26s f1=%.2f\n", name, abilities[name])
 	}
 	for _, c := range r.Results {
 		if c.Recall < 1 || c.Leaked > 0 {
@@ -346,6 +419,11 @@ func (r Report) Format() string {
 type Thresholds struct {
 	Recall, MRR, Silence float64
 	MaxLeaked            int
+	// Precision is a floor on mean precision. Zero leaves it ungated, because the right floor depends on
+	// the retrieval limit and has to be set from a live run.
+	Precision float64
+	// GateStale fails the check when any superseded note outranks its current note (see Case.Superseded).
+	GateStale bool
 }
 
 // Check returns an error naming every threshold the report misses.
@@ -360,6 +438,12 @@ func (r Report) Check(mode string, t Thresholds) error {
 		}
 		if s.HasAnswerable && s.MRR < t.MRR {
 			failed = append(failed, fmt.Sprintf("mrr %.2f < %.2f", s.MRR, t.MRR))
+		}
+		if s.HasAnswerable && s.Precision < t.Precision {
+			failed = append(failed, fmt.Sprintf("precision %.2f < %.2f", s.Precision, t.Precision))
+		}
+		if t.GateStale && s.Stale > 0 {
+			failed = append(failed, fmt.Sprintf("stale results: %d superseded notes outranked the current one", s.Stale))
 		}
 		if s.HasSilent && s.Silence < t.Silence {
 			failed = append(failed, fmt.Sprintf("silence %.2f < %.2f", s.Silence, t.Silence))

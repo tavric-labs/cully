@@ -15,6 +15,8 @@ import (
 	"github.com/mcp-runtime/cully/internal/website"
 )
 
+var version = "dev"
+
 func env(key, fallback string) string {
 	if value := os.Getenv(key); value != "" {
 		return value
@@ -23,6 +25,10 @@ func env(key, fallback string) string {
 }
 
 func run() error {
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version") {
+		fmt.Println("cully-web", version)
+		return nil
+	}
 	s, err := website.New(env("CULLY_WEB_SITE_DIR", "/srv/site"), env("CULLY_WEB_DATA_DIR", "/var/lib/cully-web"))
 	if err != nil {
 		return err
@@ -41,7 +47,7 @@ func run() error {
 			}
 			return website.Review(s.DataDir, os.Args[1], os.Args[2])
 		default:
-			return fmt.Errorf("usage: cully-web [list|approve ID|reject ID]")
+			return fmt.Errorf("usage: cully-web [list|approve ID|reject ID|version]")
 		}
 	}
 	server := &http.Server{Addr: env("CULLY_WEB_LISTEN", ":8080"), Handler: s.Handler(),

@@ -25,7 +25,11 @@ func uiStaticCache(next http.Handler, build string) http.Handler {
 			return
 		}
 		h := w.Header()
-		h.Set("Cache-Control", "no-cache")
+		cacheControl := "no-cache"
+		if h.Get("Cache-Control") == uiDiagramCacheControl {
+			cacheControl = uiDiagramCacheControl
+		}
+		h.Set("Cache-Control", cacheControl)
 		h.Set("ETag", etag)
 		h.Add("Vary", "Accept-Encoding")
 		if uiETagMatch(r.Header.Get("If-None-Match"), etag) {
@@ -66,7 +70,7 @@ func uiStaticCache(next http.Handler, build string) http.Handler {
 			}
 			h[k] = v
 		}
-		h.Set("Cache-Control", "no-cache")
+		h.Set("Cache-Control", cacheControl)
 		h.Set("ETag", etag)
 		if z.gz {
 			h.Set("Content-Encoding", "gzip")

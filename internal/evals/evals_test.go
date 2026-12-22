@@ -112,7 +112,7 @@ func TestValidateRejectsBadCases(t *testing.T) {
 func TestRunScoresAndCleansUp(t *testing.T) {
 	ds, _ := Load()
 	store := &fakeStore{}
-	report, err := Run(context.Background(), store, ds, "https://github.com/e/app", "https://github.com/e/other", "run1", 5)
+	report, err := Run(context.Background(), store, ds, "https://github.com/e/app", "https://github.com/e/other", 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestRunScoresAndCleansUp(t *testing.T) {
 
 func TestRunDetectsSessionLeak(t *testing.T) {
 	ds, _ := Load()
-	report, err := Run(context.Background(), &fakeStore{ignoreSession: true}, ds, "https://github.com/e/app", "https://github.com/e/other", "run2", 5)
+	report, err := Run(context.Background(), &fakeStore{ignoreSession: true}, ds, "https://github.com/e/app", "https://github.com/e/other", 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestRetrievalEvaluatorRejectsBrokenStores(t *testing.T) {
 		{"empty", "recall"}, {"duplicate", "duplicate results"}, {"unseeded", "silence"}, {"reverse", "mrr"},
 	} {
 		t.Run(tc.broken, func(t *testing.T) {
-			report, err := Run(context.Background(), &fakeStore{broken: tc.broken}, ds, "https://github.com/e/app", "https://github.com/e/other", "broken", 5)
+			report, err := Run(context.Background(), &fakeStore{broken: tc.broken}, ds, "https://github.com/e/app", "https://github.com/e/other", 5)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -176,5 +176,90 @@ func TestDuplicateResultsCannotInflateRecall(t *testing.T) {
 	r := score(Case{Relevant: []string{"a", "b"}}, []string{"a", "a", "a"}, nil)
 	if r.Recall != 0.5 || r.Precision != 1.0/3 || r.Duplicates != 2 {
 		t.Fatalf("inflated score: %+v", r)
+	}
+}
+
+func TestStaleResultsAreScoredForKnowledgeUpdates(t *testing.T) {
+	c := Case{ID: "u", Ability: AbilityUpdate, Relevant: []string{"new"}, Superseded: []string{"old"}}
+	for name, tc := range map[string]struct {
+		returned []string
+		stale    int
+	}{
+		"current first":        {[]string{"new", "old"}, 0},
+		"stale first":          {[]string{"old", "new"}, 1},
+		"only stale":           {[]string{"old"}, 1},
+		"stale twice counts 1": {[]string{"old", "old"}, 1},
+		"nothing":              {nil, 0},
+	} {
+		if got := score(c, tc.returned, nil).Stale; got != tc.stale {
+			t.Errorf("%s: stale = %d, want %d", name, got, tc.stale)
+		}
+	}
+	r := Report{Results: []CaseResult{score(c, []string{"old", "new"}, nil)}}
+	r.Results[0].Mode = ModeText
+	if err := r.Check(ModeText, Thresholds{GateStale: true}); err == nil || !strings.Contains(err.Error(), "stale") {
+		t.Fatalf("stale gate did not fire: %v", err)
+	}
+	if err := r.Check(ModeText, Thresholds{}); err != nil {
+		t.Fatalf("stale results must not gate unless asked: %v", err)
+	}
+	if err := r.Check(ModeText, Thresholds{Precision: 0.9}); err == nil {
+		t.Fatal("precision floor did not fire")
+	}
+}
+
+func TestValidateRequiresSupersededNotesForUpdates(t *testing.T) {
+	notes := []Note{{Key: "a", Summary: "x"}, {Key: "b", Summary: "y"}}
+	for name, c := range map[string]Case{
+		"update without superseded": {ID: "1", Ability: AbilityUpdate, Mode: ModeText, Query: "q", Relevant: []string{"a"}},
+		"superseded on extraction":  {ID: "1", Ability: AbilityExtraction, Mode: ModeText, Query: "q", Relevant: []string{"a"}, Superseded: []string{"b"}},
+		"unknown superseded":        {ID: "1", Ability: AbilityUpdate, Mode: ModeText, Query: "q", Relevant: []string{"a"}, Superseded: []string{"zz"}},
+		"relevant and superseded":   {ID: "1", Ability: AbilityUpdate, Mode: ModeText, Query: "q", Relevant: []string{"a"}, Superseded: []string{"a"}},
+	} {
+		if err := (Dataset{Notes: notes, Cases: []Case{c}}).Validate(); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
+func TestByModeAbilityKeepsModesApart(t *testing.T) {
+	r := Report{Results: []CaseResult{
+		{Mode: ModeText, Ability: AbilityExtraction, F1: 1},
+		{Mode: ModeSemantic, Ability: AbilityExtraction, F1: 0},
+	}}
+	by := r.ByModeAbility()
+	if by["text/extraction"] != 1 || by["semantic/extraction"] != 0 || r.ByAbility()[AbilityExtraction] != 0.5 {
+		t.Fatalf("by mode = %v, pooled = %v", by, r.ByAbility())
+	}
+}
+
+type deleteFailsStore struct{ fakeStore }
+
+func (d *deleteFailsStore) Delete(context.Context, string) error { return fmt.Errorf("boom") }
+
+func TestRunSurfacesCleanupFailures(t *testing.T) {
+	ds, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Run(context.Background(), &deleteFailsStore{}, ds, "https://github.com/e/app", "https://github.com/e/other", 5)
+	if err == nil || !strings.Contains(err.Error(), "left") {
+		t.Fatalf("cleanup failure was not reported: %v", err)
+	}
+}
+
+type noRefStore struct{ fakeStore }
+
+func (n *noRefStore) Search(context.Context, string, memory.SearchInput) ([]memory.Entry, error) {
+	return []memory.Entry{{ID: "mystery"}}, nil
+}
+
+func TestRunRefusesUnseededResultsWithoutSessionRef(t *testing.T) {
+	ds, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Run(context.Background(), &noRefStore{}, ds, "https://github.com/e/app", "https://github.com/e/other", 5); err == nil || !strings.Contains(err.Error(), "session reference") {
+		t.Fatalf("a result that cannot be leak-checked passed: %v", err)
 	}
 }

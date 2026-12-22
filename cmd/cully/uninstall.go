@@ -32,7 +32,7 @@ func runUninstall(args []string) error {
 		return removeMatchingMCP(agents)
 	}
 	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
-	purgeData := fs.Bool("purge-data", false, "delete local Docker volumes, memory, and self-hosted configuration")
+	purgeData := fs.Bool("purge-data", false, "delete local Docker volumes, memory, session logs and history, and self-hosted configuration")
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
 		fmt.Println("Usage: cully uninstall [--purge-data] or cully uninstall [claude|codex|cursor|all]")
 		return nil
@@ -62,7 +62,10 @@ func runUninstall(args []string) error {
 				return err
 			}
 		}
-		fmt.Println("Removed local Cully memory volumes and self-hosted configuration.")
+		if err := cully.PurgeSessionData(); err != nil {
+			return err
+		}
+		fmt.Println("Removed local Cully memory volumes, self-hosted configuration, session logs and session history.")
 	} else {
 		fmt.Println("Kept local Cully memory volumes and self-hosted configuration. Use cully uninstall --purge-data to delete them.")
 	}

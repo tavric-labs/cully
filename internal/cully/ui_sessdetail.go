@@ -121,7 +121,7 @@ func (m *uiManager) sessionDetail(id string, offset int) (uiSessionDetail, error
 	for i := range activity.Calls {
 		activity.Calls[i].Name = m.cfg.Tokens.redact(redactSecrets(activity.Calls[i].Name))
 		if pr := activity.Calls[i].Params; pr != "" {
-			activity.Calls[i].Params = uiClipRaw(m.cfg.Tokens.redact(uiRedactParamsText(uiTaskSecretLike.ReplaceAllString(redactSecrets(pr), "[redacted]"))), uiCallParamsMax)
+			activity.Calls[i].Params = uiClipRaw(m.cfg.Tokens.redact(uiRedactParamsText(uiRemoveRiskySpans(redactSecrets(pr), "[redacted]"))), uiCallParamsMax)
 		}
 	}
 	return uiSessionDetail{Session: uiSessionView(e), Activity: activity, Snapshot: snap, Exists: exists}, nil

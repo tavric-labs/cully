@@ -37,10 +37,7 @@ type teamStack struct {
 // Only the identity provider is a fixture; no memory or workspace handler is mocked.
 func startTeamStack(t *testing.T) *teamStack {
 	t.Helper()
-	database := os.Getenv("CULLY_E2E_TEAM_DATABASE_URL")
-	if database == "" {
-		t.Skip("CULLY_E2E_TEAM_DATABASE_URL not set")
-	}
+	database := requireEnv(t, "CULLY_E2E_TEAM_DATABASE_URL")
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	t.Cleanup(cancel)
 	admin, err := pgxpool.New(ctx, database)

@@ -147,9 +147,6 @@ tbody tr:hover td { background: var(--surface2); }
 .kbhelp dt { white-space: nowrap; }
 .kbhelp dd { margin: 0; color: var(--soft); }
 
-/* responsive: 360 and 768 px. Touch targets reach 44 px on narrow or coarse screens. */
-
-@media (hover: none) { .card:hover, .item:hover { border-color: inherit; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .skeleton i { background: var(--line); }

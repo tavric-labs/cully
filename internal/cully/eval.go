@@ -729,7 +729,7 @@ func evalMemory(o evalOptions) EvalSuite {
 	}
 	defer store.Close()
 	run := strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
-	report, err := evals.Run(ctx, store, ds, "eval-"+run, "eval-other-"+run, "eval-"+run, 5)
+	report, err := evals.Run(ctx, store, ds, "eval-"+run, "eval-other-"+run, 5)
 	if err != nil {
 		s.check("run retrieval eval", false, "%v", err)
 		return s

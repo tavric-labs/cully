@@ -351,19 +351,22 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	})
 }
 
+// uiDiagramCacheControl lets the browser keep the fixed, embedded diagram frame; uiStaticCache keeps it.
+const uiDiagramCacheControl = "public, max-age=3600"
+
 func uiPageHeaders(h http.Header, path string) {
-	h.Set("Content-Security-Policy", uiCSP)
-	h.Set("Cache-Control", "no-store")
-	if strings.HasPrefix(path, "/diagram/") {
+	diagram := strings.HasPrefix(path, "/diagram/")
+	if diagram {
 		h.Set("Content-Security-Policy", uiDiagramCSP)
-		h.Set("Cache-Control", "public, max-age=3600")
+		h.Set("Cache-Control", uiDiagramCacheControl)
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+	} else {
+		h.Set("Content-Security-Policy", uiCSP)
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Frame-Options", "DENY")
 	}
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("X-Frame-Options", "DENY")
-	if strings.HasPrefix(path, "/diagram/") {
-		h.Set("X-Frame-Options", "SAMEORIGIN")
-	}
 	h.Set("Permissions-Policy", uiPermissionsPolicy)
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")
 }

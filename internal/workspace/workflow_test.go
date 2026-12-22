@@ -363,3 +363,23 @@ func TestMaintainerRetractsLearningAfterAuthorLeaves(t *testing.T) {
 		t.Fatal("maintainer delete failed")
 	}
 }
+
+// A team admin may grant themselves a project role. That is intended: it is how an admin recovers a project
+// whose maintainers left, it needs an explicit grant before any content is readable, and it is audited.
+func TestAdminSelfGrantIsExplicitAndAudited(t *testing.T) {
+	team, p, task, now := fixture(t)
+	delete(p.Members, "lead")
+	p.Members["next"] = "maintainer"
+	read := Input{Action: "task_get", TeamID: team.ID, ProjectID: p.ID, TaskID: task.ID}
+	if _, _, err := team.Apply("lead", read, now); !errors.Is(err, ErrForbidden) {
+		t.Fatal("team admin read content without a grant")
+	}
+	grant := Input{Action: "project_member", TeamID: team.ID, ProjectID: p.ID, Principal: "lead", Role: "maintainer"}
+	_, event, err := team.Apply("lead", grant, now)
+	if err != nil || event == nil || event.ProjectID != p.ID || event.TargetID != "lead" || p.Members["lead"] != "maintainer" {
+		t.Fatalf("self-grant must succeed and be audited: %v %+v", err, event)
+	}
+	if _, _, err := team.Apply("lead", read, now); err != nil {
+		t.Fatalf("read after explicit grant: %v", err)
+	}
+}

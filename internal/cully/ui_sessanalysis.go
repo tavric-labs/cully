@@ -378,6 +378,8 @@ var (
 )
 
 func uiScrub(s string, tokens *uiTokenPool) string {
+	// Private-key blocks first, before the env-line rules can cut a block after its BEGIN line.
+	s = uiPEMBlock.ReplaceAllString(s, "[redacted]")
 	s = uiEnvLine.ReplaceAllString(s, "[env line removed]")
 	s = uiEnvInline.ReplaceAllString(s, "$1=[redacted]")
 	s = uiAuthHdr.ReplaceAllString(s, "$1: [redacted]")
@@ -385,7 +387,7 @@ func uiScrub(s string, tokens *uiTokenPool) string {
 	s = uiEmailAddr.ReplaceAllString(s, "[email]")
 	s = uiRedactParamsText(s)
 	s = redactSecrets(s)
-	s = uiTaskSecretLike.ReplaceAllString(s, "[redacted]")
+	s = uiRemoveRiskySpans(s, "[redacted]")
 	return tokens.redact(s)
 }
 

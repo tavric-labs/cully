@@ -3,20 +3,37 @@ on:
   push:
     tags: ['v*']
 permissions:
-  contents: write
-  packages: write
+  contents: read
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Check versioned release notes
-        run: test -f ".github/release-notes/${GITHUB_REF_NAME}.md"
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      - name: Check the tag is a release version with a changelog section
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag $TAG is not vX.Y.Z"; exit 1; }
+          scripts/release-notes.sh "$TAG" > /dev/null
+      - name: Check the tagged commit is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_SHA is not an ancestor of main"; exit 1; }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: Vet and race tests
+        run: |
+          go vet ./...
+          go test ./... -race -count=1
       - name: Check the plugins match their generator
         run: go test ./internal/cully -run 'PluginFiles|PluginHooks' -count=1
       - name: Package the plugins
@@ -26,13 +43,16 @@ jobs:
             (cd "plugins/$agent" && zip -qr "../../dist-plugins/cully-plugin-$agent.zip" .)
           done
       # goreleaser replaces the whole release body with --release-notes, so its
-      # footer would be ignored. Compose the notes here instead.
+      # footer would be ignored. Compose the notes here: any curated per-tag file, then the
+      # CHANGELOG section for the tag.
       - name: Compose the release notes
         env:
           TAG: ${{ github.ref_name }}
         run: |
           {
-            cat ".github/release-notes/$TAG.md"
+            if [ -f ".github/release-notes/$TAG.md" ]; then cat ".github/release-notes/$TAG.md"; printf '\n'; fi
+            printf '## Changelog\n\n'
+            scripts/release-notes.sh "$TAG"
             printf '\n## Install the plugins from this release\n\n'
             printf 'Pin the plugin marketplaces to this tag. The plugins add Cully'"'"'s hooks and skill; use one install route per agent, and connect memory with `cully mcp add` since you run the MCP server yourself.\n\n'
             printf '```sh\n'
@@ -42,7 +62,7 @@ jobs:
             printf '```\n\n'
             printf 'Each plugin is also attached as `cully-plugin-claude.zip`, `cully-plugin-cursor.zip` and `cully-plugin-codex.zip`. See the [plugin guide](https://docs.cully.net/plugins).\n'
           } > release-notes-composed.md
-      - uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: '~> v2'
           args: release --clean --release-notes release-notes-composed.md
@@ -50,6 +70,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   service-images:
     needs: release
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/publish-images.yml
     with:
       tag: ${{ github.ref_name }}

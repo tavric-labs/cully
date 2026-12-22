@@ -10,7 +10,7 @@ func BenchmarkServer(b *testing.B) {
 	s := SetupBenchmarkHelper(b)
 	h := s.Handler()
 	rec := httptest.NewRequest(http.MethodGet, "/", nil)
-	assertBenchmarkResponse(b, h, rec, http.StatusOK, "Cully Solo")
+	assertBenchmarkResponse(b, h, rec, http.StatusOK, "<title>Cully")
 	b.ResetTimer()
 	b.ReportAllocs()
 
@@ -23,7 +23,7 @@ func BenchmarkServer(b *testing.B) {
 func BenchmarkServerConcurrency(b *testing.B) {
 	s := SetupBenchmarkHelper(b)
 	h := s.Handler()
-	assertBenchmarkResponse(b, h, httptest.NewRequest(http.MethodGet, "/", nil), http.StatusOK, "Cully Solo")
+	assertBenchmarkResponse(b, h, httptest.NewRequest(http.MethodGet, "/", nil), http.StatusOK, "<title>Cully")
 	b.ResetTimer()
 	b.ReportAllocs()
 

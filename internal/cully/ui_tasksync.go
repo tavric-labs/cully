@@ -25,18 +25,39 @@ const (
 	uiTaskIdle       = 30 * time.Minute // a task waiting on you this long is treated as settled
 )
 
-var uiTaskSecretLike = regexp.MustCompile(`(?i)\b(?:password|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*\S{8,}|\bgh[pousr]_[A-Za-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----`)
+var uiTaskSecretLike = regexp.MustCompile(`(?i)\b(?:password|secret|api[_-]?key|access[_-]?token)(?:\\*["'])?\s*[:=]\s*\S{8,}|\bgh[pousr]_[A-Za-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)
+
+// uiPEMBlock matches a whole private-key block, or the rest of the text when the END line is missing.
+var uiPEMBlock = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)
+
+var uiCleanMarkers = strings.NewReplacer("[removed]", "", "[redacted]", "", "[env line removed]", "")
+
+// uiRemoveRiskySpans replaces every credential-shaped span of s with repl. Private-key blocks go first, in
+// their own pass, so the assignment pattern (password=, secret:) can never swallow the BEGIN line and
+// leave the key body behind, whatever brackets or quotes surround the value.
+func uiRemoveRiskySpans(s, repl string) string {
+	return uiTaskSecretLike.ReplaceAllString(uiPEMBlock.ReplaceAllString(s, repl), repl)
+}
+
+// uiHasRiskySpans reports whether s still holds anything credential-shaped, including a leftover
+// fragment of a private-key block.
+func uiHasRiskySpans(s string) bool {
+	// Text that was already cleaned holds the markers; a marker is not a credential.
+	s = uiCleanMarkers.Replace(s)
+	return uiPEMBlock.MatchString(s) || uiTaskSecretLike.MatchString(s) ||
+		strings.Contains(s, "PRIVATE KEY-----")
+}
 
 // cleanOut prepares any text that leaves this machine for Cully memory: token values and anything shaped
 // like a credential are removed, and it is shortened. Every outbound field goes through it.
 func (m *uiManager) cleanOut(s string, n int) string {
-	return uiClipWords(uiTaskSecretLike.ReplaceAllString(m.cfg.Tokens.redact(s), "[removed]"), n)
+	return uiClipWords(uiRemoveRiskySpans(m.cfg.Tokens.redact(s), "[removed]"), n)
 }
 
 // outboundOK is the last check before a call: no argument may still hold a token value or a credential.
 // It refuses the whole call rather than send it.
 func (m *uiManager) outboundOK(argsJSON string) bool {
-	if uiTaskSecretLike.MatchString(argsJSON) {
+	if uiHasRiskySpans(argsJSON) {
 		return false
 	}
 	return m.cfg.Tokens.redact(argsJSON) == argsJSON
@@ -79,7 +100,7 @@ func (m *uiManager) taskSummary(r uiTaskRecord) (summary, outcome, next string) 
 		by[s.ID] = s
 	}
 	clean := func(s string, n int) string {
-		return uiClipWords(uiTaskSecretLike.ReplaceAllString(m.cfg.Tokens.redact(s), "[removed]"), n)
+		return uiClipWords(uiRemoveRiskySpans(m.cfg.Tokens.redact(s), "[removed]"), n)
 	}
 	var b strings.Builder
 	b.WriteString("Task: " + clean(r.Title, 120) + ". ")

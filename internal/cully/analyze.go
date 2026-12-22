@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // transcript entry (subset we care about).
@@ -476,6 +477,8 @@ func tailEntries(path string, max int) []tEntry {
 }
 
 func redactSecrets(s string) string {
+	// Private-key blocks first: secretRe would otherwise rewrite the BEGIN line and leave the body.
+	s = uiPEMBlock.ReplaceAllString(s, "[redacted]")
 	s = secretRe.ReplaceAllString(s, "$1=[redacted]")
 	return bearerRe.ReplaceAllStringFunc(s, func(m string) string {
 		sub := bearerRe.FindStringSubmatch(m)
@@ -759,7 +762,8 @@ func RunCleanup(r io.Reader) {
 	for _, p := range paths {
 		_ = os.Remove(p)
 	}
-	// Keep the .log itself as the durable record; the user can prune ~/.cully.
+	// The session .log is kept as the record of the session; logs older than 30 days are pruned here.
+	pruneSessionData(time.Now())
 }
 
 func writeDebriefNote(session string) {
