@@ -58,21 +58,71 @@ var uiRiskMediumWords = []struct {
 	{regexp.MustCompile(`(?i)\bcurl\b|\bwget\b`), "talks to the network"},
 }
 
+// Words that run another command, and git options that take a separate value.
+var uiRiskWrappers = map[string]bool{"sudo": true, "env": true, "command": true, "nohup": true, "time": true, "xargs": true, "exec": true, "nice": true}
+var uiRiskGitValueOpts = map[string]bool{"-C": true, "-c": true, "--git-dir": true, "--work-tree": true, "--namespace": true, "--super-prefix": true, "--config-env": true}
+
+// uiNormalizeBash rewrites each part of a command so its program is a bare name (/usr/bin/ssh becomes
+// ssh) and git's global options are dropped (git -C x push becomes git push). It is only used to rate
+// risk, never to run anything. Wrapper words such as sudo are kept in front.
+func uiNormalizeBash(cmd string) string {
+	parts := uiRiskSplit.Split(cmd, -1)
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		fs := strings.Fields(part)
+		var res []string
+		i := 0
+		for i < len(fs) {
+			t := fs[i]
+			if strings.Contains(t, "=") && !strings.HasPrefix(t, "-") && !strings.Contains(t, "/") {
+				i++ // VAR=value prefix
+				continue
+			}
+			if strings.HasPrefix(t, "-") && len(res) > 0 {
+				res = append(res, t) // option of a wrapper such as sudo -u
+				i++
+				continue
+			}
+			base := filepath.Base(t)
+			res = append(res, base)
+			i++
+			if base == "git" {
+				for i < len(fs) && strings.HasPrefix(fs[i], "-") {
+					o := fs[i]
+					i++
+					if uiRiskGitValueOpts[o] && i < len(fs) {
+						i++
+					}
+				}
+			}
+			if !uiRiskWrappers[base] {
+				break
+			}
+		}
+		res = append(res, fs[min(i, len(fs)):]...)
+		out = append(out, strings.Join(res, " "))
+	}
+	return strings.Join(out, "\n")
+}
+
 // uiBashRisk classifies a shell command, taking the riskiest of its parts.
 func uiBashRisk(cmd string) (string, string) {
-	if uiRiskPipeSh.MatchString(cmd) {
-		return uiRiskHigh, "downloads a script and runs it"
-	}
-	if uiRiskRmRec.MatchString(cmd) {
-		return uiRiskHigh, "deletes files recursively"
-	}
-	for _, h := range uiRiskHighWords {
-		if h.re.MatchString(cmd) {
-			return uiRiskHigh, h.why
+	norm := uiNormalizeBash(cmd)
+	for _, c := range []string{cmd, norm} {
+		if uiRiskPipeSh.MatchString(c) {
+			return uiRiskHigh, "downloads a script and runs it"
+		}
+		if uiRiskRmRec.MatchString(c) {
+			return uiRiskHigh, "deletes files recursively"
+		}
+		for _, h := range uiRiskHighWords {
+			if h.re.MatchString(c) {
+				return uiRiskHigh, h.why
+			}
 		}
 	}
 	level, why := uiRiskLow, "only reads"
-	for _, part := range uiRiskSplit.Split(cmd, -1) {
+	for _, part := range uiRiskSplit.Split(norm, -1) {
 		fs := strings.Fields(strings.TrimSpace(part))
 		if len(fs) == 0 {
 			continue
@@ -90,7 +140,7 @@ func uiBashRisk(cmd string) (string, string) {
 		}
 	}
 	for _, m := range uiRiskMediumWords {
-		if m.re.MatchString(cmd) {
+		if m.re.MatchString(cmd) || m.re.MatchString(norm) {
 			return uiRiskMedium, m.why
 		}
 	}

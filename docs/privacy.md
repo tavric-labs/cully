@@ -71,6 +71,10 @@ Draft lessons are visible only to their author while that author retains project
 
 Audit events contain actor, action, target IDs and timestamp, without checkpoint or lesson text. Operators access them in the private database; they are not a coworker activity feed. Agent/session metadata is declared, with no inferred productivity scores or automatic journal uploads.
 
+## UI task checkpoints
+
+The browser UI snapshots a task's worktree at the start and after each turn so you can revert files. Snapshots are Git tree objects in a private shadow or task repository on your machine and are never uploaded. They include tracked and untracked files but skip ignored files and secret-like names: `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*` and similar keys, `*token*`, `.netrc`, `.npmrc`, `.pypirc` and `credentials.json`. Revert never restores, overwrites or deletes those files, and never writes through a symlink that leaves the worktree. This is name-based, so a secret stored in an ordinary file name can still be snapshotted.
+
 ## Your workflow profile
 
 The optional `dev-workflow-rules` skill is a private file under `~/.cully/skills/dev-workflow-rules/` that you write and edit yourself; Cully installs only a starter with hint comments. Cully sends at most 12 KiB of it, with likely credentials redacted, to your configured advisor model as background for local analysis: `SKILL.md` up to 10 KiB (cut at a line with a notice when longer) plus up to 2 KiB of the newest lines of `references/lessons.md` when that file exists. It is excluded from web-research prompts, is never saved to memory automatically, and grants no tool or infrastructure access. Hint comments are not sent, and likely credentials are redacted. Delete the file to remove it.
