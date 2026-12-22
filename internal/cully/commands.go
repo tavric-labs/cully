@@ -244,11 +244,12 @@ func appendHistory(session string) {
 	if err != nil {
 		return
 	}
-	f, err := os.OpenFile(historyFile(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(historyFile(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return
 	}
 	defer f.Close()
+	_ = f.Chmod(0o600) // a file made by an earlier version was world-readable
 	_, _ = f.Write(append(b, '\n'))
 }
 

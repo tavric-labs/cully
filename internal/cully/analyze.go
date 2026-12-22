@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // transcript entry (subset we care about).
@@ -761,7 +762,8 @@ func RunCleanup(r io.Reader) {
 	for _, p := range paths {
 		_ = os.Remove(p)
 	}
-	// Keep the .log itself as the durable record; the user can prune ~/.cully.
+	// The session .log is kept as the record of the session; logs older than 30 days are pruned here.
+	pruneSessionData(time.Now())
 }
 
 func writeDebriefNote(session string) {

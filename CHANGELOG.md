@@ -6,6 +6,10 @@
 - Tests: added fuzz targets for the stream, Codex line, apply-plan, transcript-tail, team-file, teammate and mention parsers, generated-secret property tests for the redactors, a migration rollback and closed-store test, data API status-mapping tests, and embed checks for the skills and self-hosted assets. Process-group, absence and paused-queue tests now wait on real conditions, and e2e tests fail instead of skipping when `CULLY_E2E_REQUIRED=true`.
 - Evals: knowledge-update cases can name superseded notes, reports show a stale count, per-mode and per-ability scores, and optional precision and stale gates; the eval run now reports failed cleanup and refuses results it cannot leak-check. `evals.Run` no longer takes the unused run tag.
 - Benchmarks: the website benchmarks use `dist/site` when it is built, check status in read loops, and `BenchmarkServer` no longer fails on a stale page marker; the load and benchmark notes no longer cite a missing revision.
+- Memory writes now also refuse JSON-quoted credentials such as `"api_key": "..."`, AWS access key ids, `sk-` keys, Slack tokens, Bearer tokens and JWTs.
+- `history.jsonl` is created mode 0600 (existing files are tightened). Session logs older than 30 days are deleted at session end, `history.jsonl` is bounded, `cully uninstall --purge-data` removes both, and `docs/privacy.md` describes them.
+- `cully setup --agent NAME` in the interactive wizard now installs into that agent instead of ignoring the flag.
+- Document that a team admin may grant themselves a project role (audited, needed to recover a project), with a test.
 - `make build` and `make install` now stamp the git version into every binary instead of reporting `dev`; `cully-data version` and `cully-web version` were added, and `make check` runs gofmt, vet and race tests as CI does.
 - `cully-data` now refuses to start when the PostgreSQL schema is newer than the binary, instead of serving against tables it does not know.
 - `cully ui stack --host-server` now fails with a clear message off Linux and rejects Docker-only flags (`--file`, `--env-file`, `--project`, `--prebuilt`, `--ssh-agent`) instead of ignoring them.
