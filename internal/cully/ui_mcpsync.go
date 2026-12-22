@@ -163,7 +163,7 @@ func (m *uiManager) outBlock(s string, n int) string {
 	if home, _ := os.UserHomeDir(); home != "" && len(home) > 1 {
 		s = strings.ReplaceAll(s, home, "~")
 	}
-	s = uiTaskSecretLike.ReplaceAllString(m.cfg.Tokens.redact(uiSyncScrubPaths(s)), "[removed]")
+	s = uiRemoveRiskySpans(m.cfg.Tokens.redact(uiSyncScrubPaths(s)), "[removed]")
 	if r := []rune(s); len(r) > n {
 		s = string(r[:n])
 	}

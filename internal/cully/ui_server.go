@@ -3,6 +3,7 @@ package cully
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
@@ -24,6 +25,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mcp-runtime/cully/internal/transport/authlimit"
 )
 
 //go:embed ui_static
@@ -91,6 +94,7 @@ type uiServer struct {
 	cookie   string
 	loopback bool
 	apps     *uiAppStore
+	limiter  *authlimit.Limiter
 }
 
 // newUIServer returns the UI handler. loopback true means the listener is
@@ -100,7 +104,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	// Browsers share cookies across ports on the same host. Keep Cully
 	// instances with distinct login tokens from overwriting each other.
 	digest := sha256.Sum256([]byte(token))
-	s := &uiServer{m: m, token: token, cookie: uiCookieName + "_" + hex.EncodeToString(digest[:8]), loopback: loopback, apps: newUIAppStore()}
+	s := &uiServer{m: m, token: token, cookie: uiCookieName + "_" + hex.EncodeToString(digest[:8]), loopback: loopback, apps: newUIAppStore(), limiter: authlimit.New()}
 	static, _ := fs.Sub(uiStaticFS, "ui_static")
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/info", s.api(s.info))
@@ -317,8 +321,14 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 			return
 		}
 		if r.URL.Path == "/" && r.URL.Query().Has("token") {
+			if !s.limiter.Check(w, r) {
+				return
+			}
 			if s.tokenOK(r.URL.Query().Get("token")) {
+				s.limiter.Accept(r)
 				s.setSignInCookie(w, r)
+			} else {
+				s.limiter.Reject(r)
 			}
 			http.Redirect(w, r, "/", http.StatusFound)
 			return
@@ -341,19 +351,22 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	})
 }
 
+// uiDiagramCacheControl lets the browser keep the fixed, embedded diagram frame; uiStaticCache keeps it.
+const uiDiagramCacheControl = "public, max-age=3600"
+
 func uiPageHeaders(h http.Header, path string) {
-	h.Set("Content-Security-Policy", uiCSP)
-	h.Set("Cache-Control", "no-store")
-	if strings.HasPrefix(path, "/diagram/") {
+	diagram := strings.HasPrefix(path, "/diagram/")
+	if diagram {
 		h.Set("Content-Security-Policy", uiDiagramCSP)
-		h.Set("Cache-Control", "public, max-age=3600")
+		h.Set("Cache-Control", uiDiagramCacheControl)
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+	} else {
+		h.Set("Content-Security-Policy", uiCSP)
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Frame-Options", "DENY")
 	}
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("X-Frame-Options", "DENY")
-	if strings.HasPrefix(path, "/diagram/") {
-		h.Set("X-Frame-Options", "SAMEORIGIN")
-	}
 	h.Set("Permissions-Policy", uiPermissionsPolicy)
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")
 }
@@ -394,10 +407,35 @@ func (s *uiServer) tokenOK(got string) bool {
 	return len(got) > 0 && subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) == 1
 }
 
+const uiSessionLife = 30 * 24 * time.Hour
+
+// uiSessionValue signs an expiry with a key derived from the login token, so the
+// cookie never holds the token itself and stops working when the token changes.
+func uiSessionValue(token string, exp time.Time) string {
+	key := sha256.Sum256([]byte("cully-ui-session|" + token))
+	ts := strconv.FormatInt(exp.Unix(), 10)
+	mac := hmac.New(sha256.New, key[:])
+	mac.Write([]byte(ts))
+	return "v1." + ts + "." + hex.EncodeToString(mac.Sum(nil))
+}
+
+func (s *uiServer) sessionOK(v string) bool {
+	parts := strings.Split(v, ".")
+	if len(parts) != 3 || parts[0] != "v1" {
+		return false
+	}
+	sec, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil || !time.Now().Before(time.Unix(sec, 0)) {
+		return false
+	}
+	want := uiSessionValue(s.token, time.Unix(sec, 0))
+	return subtle.ConstantTimeCompare([]byte(v), []byte(want)) == 1
+}
+
 func (s *uiServer) setSignInCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
-		Name: s.cookie, Value: s.token, Path: "/", MaxAge: 30 * 24 * 3600,
-		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
+		Name: s.cookie, Value: uiSessionValue(s.token, time.Now().Add(uiSessionLife)), Path: "/", MaxAge: int(uiSessionLife / time.Second),
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: authlimit.HTTPS(r),
 	})
 }
 
@@ -413,10 +451,15 @@ func (s *uiServer) signIn(w http.ResponseWriter, r *http.Request) {
 	if !uiDecode(w, r, &form) {
 		return
 	}
+	if !s.limiter.Check(w, r) {
+		return
+	}
 	if !s.tokenOK(strings.TrimSpace(form.Code)) {
+		s.limiter.Reject(r)
 		uiError(w, http.StatusUnauthorized, "incorrect access code")
 		return
 	}
+	s.limiter.Accept(r)
 	s.setSignInCookie(w, r)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -424,16 +467,20 @@ func (s *uiServer) signIn(w http.ResponseWriter, r *http.Request) {
 // api wraps a handler with authentication and the mutation header check.
 func (s *uiServer) api(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got := ""
-		if auth := r.Header.Get("Authorization"); len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
-			got = auth[7:]
-		} else if c, err := r.Cookie(s.cookie); err == nil {
-			got = c.Value
-		} else if c, err := r.Cookie(uiCookieName); err == nil {
-			// Keep browser sessions issued before cookies became instance-specific.
-			got = c.Value
+		if !s.limiter.Check(w, r) {
+			return
 		}
-		if !s.tokenOK(got) {
+		authed, guessed := false, false
+		if auth := r.Header.Get("Authorization"); len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
+			guessed, authed = true, s.tokenOK(auth[7:])
+		} else if c, err := r.Cookie(s.cookie); err == nil {
+			// A stale or forged signed cookie is not a guess at the access code.
+			authed = s.sessionOK(c.Value)
+		}
+		if !authed {
+			if guessed {
+				s.limiter.Reject(r)
+			}
 			uiError(w, http.StatusUnauthorized, "sign in to Cully")
 			return
 		}

@@ -51,7 +51,20 @@ With this set, the journal still records the kind of tool and whether it passed.
 
 ## Self-hosted memory
 
-In self mode, project memory is one SQLite file on your machine, `~/.cully/memory.db` (mode 0600). Nothing leaves it. Cully runs no embedding model: if your coding agent supplies an embedding with a note or a query, the vector is stored beside the note and used only for recall in that file. Deleting a record overwrites its freed pages (SQLite `secure_delete`) and truncates the write-ahead log. Cully keeps the newest 20 saved versions of each record, so older edited text is dropped as new edits arrive. Free space is not returned to the file system until you run `VACUUM`. `cully uninstall --purge-data` deletes the file. The UI's saves to it (agents, task and session links) follow the same limits as hosted sync: settings and one-line summaries, never a transcript, a file's contents, an absolute path or a secret.
+In self mode, project memory is one SQLite file on your machine, `~/.cully/memory.db` (mode 0600). Nothing leaves it. Cully runs no embedding model: if your coding agent supplies an embedding with a note or a query, the vector is stored beside the note and used only for recall in that file. Deleting a record overwrites its freed pages (SQLite `secure_delete`) and truncates the write-ahead log. Cully keeps the newest 20 saved versions (revisions) of each record, so older edited text is dropped as new edits arrive; until then an edited-away version is still in the file. Free space is not returned to the file system until you run `VACUUM`. `secure_delete` covers the database file only. It cannot erase copies you or a backup tool made, blocks a journaling file system or an SSD has already remapped, or text that also sits in the files listed under [Other files in the Cully directory](#other-files-in-the-cully-directory). `cully uninstall --purge-data` deletes the file. The UI's saves to it (agents, task and session links) follow the same limits as hosted sync: settings and one-line summaries, never a transcript, a file's contents, an absolute path or a secret.
+
+## Other files in the Cully directory
+
+Two kinds of local file stay after a session ends. Both are outside the memory database and outside `secure_delete`.
+
+- **Session `.log` files.** Each session has a `<session>.log` in the Cully directory (mode 0600). It holds timestamped advisor diagnostics and, at the end of a session, a debrief summary of that session's instruments. Cully removes the other per-session files (reports, snapshots, signals) when a session ends but keeps the `.log` as a durable record. Nothing prunes these files automatically today, and the Claude Code integration uninstall does not delete them. Delete them yourself if you want them gone.
+- **`history.jsonl`.** One line per ended session with its time, a sanitized session ID, the working directory (an absolute path), cost, context use and error counts. It holds no prompts or output. Cully reads only the newest 1 MiB of it for the seven-day baseline, but does not prune the file; the Claude Code integration uninstall deletes it.
+
+Pending: automatic retention and a narrower file mode for these two files are not part of Cully yet. This page describes current behavior and will change when they are.
+
+## Session logs and history
+
+Each session writes a log, `~/.cully/<session>.log`, with timestamps, the working directory and a short debrief. Each ended session also adds one line (time, session id, working directory, cost, context use and error counts) to `~/.cully/history.jsonl`. Both files are mode 0600 and hold no transcripts or file contents. Session logs not written to for 30 days are deleted when a session ends. `history.jsonl` keeps its newest 1000 lines once it passes 256 KiB. `cully uninstall --purge-data` removes every session log and `history.jsonl`.
 
 ## Project memory is separate
 
@@ -66,6 +79,10 @@ Workspace tasks, criteria, selected checkpoints, branch/artifact references and 
 Draft lessons are visible only to their author while that author retains project access. `learning_publish` shares the lesson with its project; `learning_edit` makes it private again, and `learning_unshare` or `learning_delete` removes it from shared lookup immediately. Dependent playbooks stop appearing. There are no shared semantic projections or managed lesson caches yet. Membership removal denies subsequent reads and writes; Cully cannot erase material already read or exported.
 
 Audit events contain actor, action, target IDs and timestamp, without checkpoint or lesson text. Operators access them in the private database; they are not a coworker activity feed. Agent/session metadata is declared, with no inferred productivity scores or automatic journal uploads.
+
+## UI task checkpoints
+
+The browser UI snapshots a task's worktree at the start and after each turn so you can revert files. Snapshots are Git tree objects in a private shadow or task repository on your machine and are never uploaded. They include tracked and untracked files but skip ignored files and secret-like names: `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*` and similar keys, `*token*`, `.netrc`, `.npmrc`, `.pypirc` and `credentials.json`. Revert never restores, overwrites or deletes those files, and never writes through a symlink that leaves the worktree. This is name-based, so a secret stored in an ordinary file name can still be snapshotted.
 
 ## Your workflow profile
 

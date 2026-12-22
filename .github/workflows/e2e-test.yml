@@ -11,6 +11,9 @@ on:
         description: Exercise the published CLI from the matching release without replacing it
         type: boolean
         default: false
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -19,12 +22,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      CULLY_E2E_REQUIRED: 'true'
       CULLY_E2E_PUBLISHED_CLI: ${{ inputs.published_cli || false }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -46,10 +50,11 @@ jobs:
           --health-cmd "pg_isready -U cully_test -d cully_team_e2e"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
+      CULLY_E2E_REQUIRED: 'true'
       CULLY_E2E_TEAM_DATABASE_URL: postgresql://cully_test:cully_test@127.0.0.1:5432/cully_team_e2e
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true

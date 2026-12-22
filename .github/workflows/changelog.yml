@@ -4,26 +4,25 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 
 jobs:
   changelog:
     name: Changelog updated
+    # Dependabot PRs change dependency versions only and do not edit CHANGELOG.md.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Require a changelog update in every PR
+      - name: Require a changelog entry under Unreleased
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          result=0
-          git diff --quiet "$BASE_SHA...$HEAD_SHA" -- CHANGELOG.md || result=$?
-          case "$result" in
-            0) echo '::error::Every PR must update CHANGELOG.md under Unreleased.'; exit 1 ;;
-            1) echo 'CHANGELOG.md updated.' ;;
-            *) exit "$result" ;;
-          esac
+        run: python3 scripts/check-changelog.py "$BASE_SHA" "$HEAD_SHA"

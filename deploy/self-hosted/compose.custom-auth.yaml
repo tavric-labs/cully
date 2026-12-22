@@ -15,7 +15,7 @@ services:
       MCP_AUTH_PRIVATE_KEY_FILE: /run/secrets/signing_key
       MCP_AUTH_STORE: sqlite
       MCP_AUTH_DATABASE_URL: /var/lib/mcp-auth/state.db
-      MCP_AUTH_REGISTRATION_ENABLED: "true"
+      MCP_AUTH_REGISTRATION_ENABLED: ${CULLY_MCP_AUTH_REGISTRATION:-true}
       MCP_AUTH_REQUIRE_HTTPS: "true"
       MCP_AUTH_TRUST_PROXY_TLS: "true"
     volumes:
@@ -32,7 +32,7 @@ services:
       edge:
         aliases: [mcp-auth]
   mcp-auth-state-init:
-    image: postgres:17
+    image: postgres:17.12
     user: "0:0"
     entrypoint: [/bin/sh, -c]
     command: ['chown "$$1" /state && chmod 700 /state', 'cully-auth-state', '${CULLY_MCP_AUTH_STATE_OWNER:-65532:65532}']

@@ -1,19 +1,28 @@
 # Build the self-hosted Mem0 REST server from the pinned upstream commit.
-FROM alpine:3.20 AS upstream
+FROM alpine:3.25.1 AS upstream
 RUN apk add --no-cache git ca-certificates
 WORKDIR /src
 RUN git init -q && git remote add origin https://github.com/mem0ai/mem0.git && \
     git fetch -q --depth=1 origin c93420c49a6b14c3d446bdb156d96811908fd90a && \
     git checkout -q FETCH_HEAD
 
-FROM python:3.12-slim
+FROM python:3.12.16-slim
 WORKDIR /app
+# Pin the embedding model cache so the build-time download is what the
+# non-root runtime user reads (the default is a path under /tmp).
+ENV FASTEMBED_CACHE_PATH=/opt/fastembed-cache
 COPY --from=upstream /src/server/ ./
 COPY deploy/patch_mem0_server.py /tmp/patch_mem0_server.py
+# Upstream pins fastapi 0.115.8 (starlette 0.45.3) and fastembed 0.7.4 caps pillow below 12; all three have
+# HIGH/CRITICAL advisories. Replace them with tested releases (fastembed only uses pillow for image models).
 RUN python /tmp/patch_mem0_server.py /app/main.py && \
     pip install --no-cache-dir -r requirements.txt fastembed==0.7.4 && \
+    pip install --no-cache-dir fastapi==0.168.4 starlette==1.11.2 pillow==13.0.0 && \
     python -c 'from fastembed import TextEmbedding; TextEmbedding(model_name="BAAI/bge-small-en-v1.5")' && \
     rm /tmp/patch_mem0_server.py
 ENV PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin mem0 && \
+    mkdir -p /app/history && chown -R mem0:mem0 /app/history /opt/fastembed-cache
+USER 10001
 EXPOSE 8000
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

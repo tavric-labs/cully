@@ -3,7 +3,7 @@
 name: cully-login-methods
 services:
   db:
-    image: postgres:17
+    image: postgres:17.12
     restart: unless-stopped
     environment:
       POSTGRES_DB: cully
@@ -17,7 +17,7 @@ services:
       retries: 10
     networks: [private]
   mem0-db:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:1.0.0-pg17
     restart: unless-stopped
     environment:
       POSTGRES_DB: postgres
@@ -137,7 +137,7 @@ services:
     networks: [edge]
   auth-state-init:
     # The auth image runs as UID 65532; a new volume otherwise belongs to root.
-    image: postgres:17
+    image: postgres:17.12
     user: "0:0"
     entrypoint: [/bin/sh, -c]
     command: ['chown 65532:65532 /state && chmod 700 /state']

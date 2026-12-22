@@ -3,7 +3,6 @@ package e2e
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"testing"
 	"time"
 
@@ -16,10 +15,7 @@ import (
 // TestSolo crosses the live MCP, data API, PostgreSQL and Mem0 services.
 // The setup workflow supplies a disposable stack; local unit runs skip it.
 func TestSolo(t *testing.T) {
-	endpoint := os.Getenv("CULLY_E2E_MCP_URL")
-	if endpoint == "" {
-		t.Skip("CULLY_E2E_MCP_URL not set")
-	}
+	endpoint := requireEnv(t, "CULLY_E2E_MCP_URL")
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	client := sdk.NewClient(&sdk.Implementation{Name: "cully-e2e", Version: "1"}, nil)

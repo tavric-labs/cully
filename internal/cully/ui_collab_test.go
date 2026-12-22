@@ -44,7 +44,17 @@ func TestConflictAlertsReachBothAgentsOnce(t *testing.T) {
 	uiWaitFor(t, "alerts on both agents", func() bool {
 		return uiNotes(a1, "also edited a.txt") >= 1 && uiNotes(a2, "also edited a.txt") >= 1
 	})
-	time.Sleep(600 * time.Millisecond) // the alert triggers another turn; it must not re-alert
+	// The alert triggers another turn on each agent; wait for both turns to end and for both alerts to
+	// reach stdin, so a second alert would already have been sent.
+	uiWaitFor(t, "both alert turns to finish", func() bool {
+		n := 0
+		for _, l := range uiStdinLines(t, out) {
+			if strings.Contains(l, "Heads up from Cully") {
+				n++
+			}
+		}
+		return n >= 2 && a1.snapshot().State == "waiting" && a2.snapshot().State == "waiting"
+	})
 	if uiNotes(a1, "also edited a.txt") != 1 || uiNotes(a2, "also edited a.txt") != 1 {
 		t.Fatalf("alert counts = %d, %d, want 1 each", uiNotes(a1, "also edited a.txt"), uiNotes(a2, "also edited a.txt"))
 	}
@@ -70,7 +80,7 @@ func TestConflictAlertsCanBeDisabled(t *testing.T) {
 	a2, _ := m.start(uiStartRequest{Repo: repo, Prompt: "two"})
 	uiWaitState(t, a2, "waiting")
 	time.Sleep(500 * time.Millisecond)
-	if uiNotes(a1, "") != 0 || uiNotes(a2, "") != 0 {
+	if uiNotes(a1, "also edited") != 0 || uiNotes(a2, "also edited") != 0 {
 		t.Fatal("alerts sent although disabled")
 	}
 }
@@ -193,8 +203,11 @@ func TestPlanModeAgentsAreLeftOutOfConflictAlerts(t *testing.T) {
 	// The fake edits a.txt whatever the mode; a real plan-mode agent cannot.
 	a2, _ := m.start(uiStartRequest{Repo: repo, Title: "Planner", Prompt: "two", Mode: "plan"})
 	uiWaitState(t, a2, "waiting")
-	time.Sleep(500 * time.Millisecond)
-	if uiNotes(a1, "") != 0 || uiNotes(a2, "") != 0 {
-		t.Fatalf("a read-only agent took part in a conflict alert: %d, %d", uiNotes(a1, ""), uiNotes(a2, ""))
+	// Run the check inline for both edits instead of waiting to see whether the background one did nothing.
+	m.conflictAlerts(a2, "a.txt")
+	m.conflictAlerts(a1, "a.txt")
+	// Count only conflict alerts: a host without a sandbox adds an unrelated note to every task.
+	if uiNotes(a1, "also edited") != 0 || uiNotes(a2, "also edited") != 0 {
+		t.Fatalf("a read-only agent took part in a conflict alert: %d, %d", uiNotes(a1, "also edited"), uiNotes(a2, "also edited"))
 	}
 }

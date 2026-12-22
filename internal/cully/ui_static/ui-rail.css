@@ -17,7 +17,8 @@
   background: var(--surface2); box-shadow: none; transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 #view-agents .railfilter:hover { background: color-mix(in srgb, var(--surface2) 80%, var(--raised)); }
-#view-agents .railfilter:focus { background: var(--raised); border-color: var(--line2); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest-hi) 22%, transparent); }
+#view-agents .railfilter:focus { background: var(--raised); border-color: var(--line2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest-hi) 22%, transparent); }
+#view-agents .railfilter:focus:not(:focus-visible) { outline: 0; }
 
 /* Figures card: context, limits, tokens as one grouped list */
 #view-agents #taskpanel { margin: 12px 14px 0; padding: 0; }
