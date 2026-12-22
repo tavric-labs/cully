@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CI hardening: the release workflow now uses per-job permissions and a per-tag concurrency group, refuses a tag that is not `vX.Y.Z`, has no `CHANGELOG.md` section or is not on `main`, runs `go vet` and race tests, and builds the release notes from the changelog. PR workflows cancel superseded runs and every job has a timeout, and the Changelog check now requires a new line under Unreleased. Removed a duplicate changelog bullet.
 - Build with Go 1.26.12 (`go.mod` toolchain and the Cully, data API and UI images) to pick up fixes for 19 Go standard-library vulnerabilities (`net/http`, `crypto/tls`, `crypto/x509`, `html/template` and others) that the new `govulncheck` check reports against 1.26.8, and fix every `npm audit` finding in the docs tooling (DOMPurify, KaTeX, Vite) with package overrides so `npm audit --audit-level=high` passes again, and make the Trivy scan fail only on HIGH/CRITICAL findings (it counted every severity) after patching Alpine packages in the docs and website images and Pillow in the Mem0 image.
 - Security: eval command checks no longer inherit server credentials, MCP app HTTP connections no longer follow redirects or use plain http to remote hosts, and a world-readable UI token file now triggers a warning.
 - Claude tasks now run Bash inside Claude Code's OS sandbox where the host supports it, and ask before every Bash command where it does not; the sandbox state shows in run info and the capability matrix.
@@ -141,7 +142,6 @@
 - Run Claude Code and Codex tasks side by side with `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, or use an OpenAI key alongside Claude subscriptions. The browser shows each harness's sign-in mode and Codex keeps its saved CLI login.
 - Build all four Cully executables with `make build` and install them in `~/.local/bin` with `make install`.
 - Add role-based advisory teammates (#129): create, edit, pause and remove read-only personas with `cully team` or the browser Team panel, run them on the existing advisor workers with per-teammate and overall request budgets, talk to one with `@name` or run a multi-teammate discussion with deduplication and side-by-side disagreements, save a discussion summary to memory only on request, and hear replies through local open-source Kokoro text to speech (set up from the panel or `cully voice setup`, read aloud by default, with a speaker on every reply and hold-to-talk input; a clear unavailable state otherwise). Teammates with memory `none` get no memory tools and never receive your workflow profile. The panel has a technical console look. Includes a design doc and a recorded noise eval.
-- Stop showing "Could not draw this diagram: it took too long" for a diagram that had not started loading. The 15-second limit now starts when the diagram frame has loaded, so a diagram below the fold or in a background tab is drawn once it is shown.
 
 ## 0.41.0
 
