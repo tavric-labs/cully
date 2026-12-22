@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	vec "github.com/asg017/sqlite-vec-go-bindings/ncruces"
 	"github.com/mcp-runtime/cully/internal/embed"
 	"github.com/mcp-runtime/cully/internal/memory"
 )
@@ -81,7 +80,7 @@ func TestStatsAndHealthAreScopedToTheOwner(t *testing.T) {
 
 func mustBlob(t *testing.T, v []float32) []byte {
 	t.Helper()
-	b, err := vec.SerializeFloat32(v)
+	b, err := serializeFloat32(v)
 	if err != nil {
 		t.Fatal(err)
 	}
