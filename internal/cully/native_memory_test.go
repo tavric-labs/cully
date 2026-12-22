@@ -46,3 +46,22 @@ func TestNativeMemoryIsOptIn(t *testing.T) {
 		t.Fatal("opt-out did not take effect")
 	}
 }
+
+func TestNativeMemoryUninstall(t *testing.T) {
+	isolateAgentHome(t)
+	if err := SetNativeMemory(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := Uninstall("codex"); err != nil {
+		t.Fatal(err)
+	}
+	if !nativeMemoryEnabled() {
+		t.Fatal("uninstalling one agent cleared the other agents' memory choice")
+	}
+	if err := Uninstall("all"); err != nil {
+		t.Fatal(err)
+	}
+	if nativeMemoryEnabled() {
+		t.Fatal("full uninstall kept native memory enabled")
+	}
+}
