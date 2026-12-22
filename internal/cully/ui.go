@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/mcp-runtime/cully/internal/app"
 	"github.com/mcp-runtime/cully/internal/embed"
+	"github.com/mcp-runtime/cully/internal/transport/authlimit"
 	"io"
 	"net"
 	"net/http"
@@ -364,6 +365,7 @@ func uiMemoryOwner() string {
 // uiMountMemory serves the embedded memory service at /mcp on the UI's own listener, behind the same sign-in
 // code the UI uses (as a Bearer token), because the service itself has no accounts.
 func uiMountMemory(ui, mcp http.Handler, token string, loopback bool) http.Handler {
+	limiter := authlimit.New()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/mcp" && !strings.HasPrefix(r.URL.Path, "/mcp/") {
 			ui.ServeHTTP(w, r)
@@ -373,11 +375,18 @@ func uiMountMemory(ui, mcp http.Handler, token string, loopback bool) http.Handl
 			uiError(w, http.StatusForbidden, "cross-origin request refused")
 			return
 		}
+		if !limiter.Check(w, r) {
+			return
+		}
 		got, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
+			if got != "" {
+				limiter.Reject(r)
+			}
 			uiError(w, http.StatusUnauthorized, "send the Cully sign-in code as a Bearer token")
 			return
 		}
+		limiter.Accept(r)
 		mcp.ServeHTTP(w, r)
 	})
 }

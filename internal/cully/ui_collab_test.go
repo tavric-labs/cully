@@ -80,7 +80,7 @@ func TestConflictAlertsCanBeDisabled(t *testing.T) {
 	a2, _ := m.start(uiStartRequest{Repo: repo, Prompt: "two"})
 	uiWaitState(t, a2, "waiting")
 	time.Sleep(500 * time.Millisecond)
-	if uiNotes(a1, "") != 0 || uiNotes(a2, "") != 0 {
+	if uiNotes(a1, "also edited") != 0 || uiNotes(a2, "also edited") != 0 {
 		t.Fatal("alerts sent although disabled")
 	}
 }
@@ -206,7 +206,8 @@ func TestPlanModeAgentsAreLeftOutOfConflictAlerts(t *testing.T) {
 	// Run the check inline for both edits instead of waiting to see whether the background one did nothing.
 	m.conflictAlerts(a2, "a.txt")
 	m.conflictAlerts(a1, "a.txt")
-	if uiNotes(a1, "") != 0 || uiNotes(a2, "") != 0 {
-		t.Fatalf("a read-only agent took part in a conflict alert: %d, %d", uiNotes(a1, ""), uiNotes(a2, ""))
+	// Count only conflict alerts: a host without a sandbox adds an unrelated note to every task.
+	if uiNotes(a1, "also edited") != 0 || uiNotes(a2, "also edited") != 0 {
+		t.Fatalf("a read-only agent took part in a conflict alert: %d, %d", uiNotes(a1, "also edited"), uiNotes(a2, "also edited"))
 	}
 }
