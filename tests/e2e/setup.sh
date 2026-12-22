@@ -48,7 +48,13 @@ cleanup() {
 trap cleanup EXIT
 
 cd "$HOME"
-sh "$repo_root/install.sh" --agent codex
+# v0.43.0 predates signed manifests. Keep this explicit compatibility path
+# confined to that pinned release; new releases must verify their signature.
+if [[ "$stack_tag" = v0.43.0 ]]; then
+  CULLY_VERSION="$stack_tag" CULLY_INSTALL_ALLOW_UNSIGNED=1 sh "$repo_root/install.sh" --agent codex
+else
+  CULLY_VERSION="$stack_tag" sh "$repo_root/install.sh" --agent codex
+fi
 test -x "$cli"
 if [[ "${CULLY_E2E_PUBLISHED_CLI:-false}" == true ]]; then
   test "$("$cli" version)" = "cully ${stack_tag#v}"
@@ -89,7 +95,7 @@ if [[ "${CULLY_E2E_PUBLISHED_CLI:-false}" == true ]]; then
   # Releases before `cully eval` still get the retrieval eval through Go.
   go test ./tests/e2e -run '^(TestSolo|TestRetrievalEval)$' -race -count=1 -v
 else
-  go test ./tests/e2e -run '^(TestSolo|TestTerminal)$' -race -count=1 -v
+  go test -tags=terminal ./tests/e2e -run '^(TestSolo|TestTerminal)$' -race -count=1 -v
   # All four eval suites through the CLI under test, memory against this stack.
   "$cli" eval --mcp-url "$CULLY_E2E_MCP_URL"
 fi

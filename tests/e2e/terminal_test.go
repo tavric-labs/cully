@@ -1,3 +1,5 @@
+//go:build terminal
+
 package e2e
 
 import (
@@ -11,13 +13,14 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+	"github.com/mcp-runtime/cully/internal/testutil"
 )
 
 // fakeAgent stands in for Codex, Claude Code or Cursor. It reports the
 // environment it was given, the exact bytes of its first key press and each
 // later key, and exits on q.
 const fakeAgent = `#!/bin/sh
-stty raw -echo
+if [ -t 0 ]; then stty raw -echo; fi
 n=$(cat "$E2E_DIR/count" 2>/dev/null || echo 0)
 n=$((n+1))
 echo $n > "$E2E_DIR/count"
@@ -28,6 +31,11 @@ while true; do
 c=$(dd bs=1 count=1 2>/dev/null)
 [ -z "$c" ] && exit 0
 [ "$c" = q ] && exit 0
+if [ "$c" = u ]; then
+ unicode=$(dd bs=1 count=7 2>/dev/null | od -An -tx1 | tr -d ' \n')
+ printf 'UNICODE=%s-%s\r\n' "$unicode" "$n"
+ continue
+fi
 printf 'GOT%s-%s\r\n' "$c" "$n"
 done
 `
@@ -44,10 +52,7 @@ func TestTerminal(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
-	agentPath := filepath.Join(dir, "codex")
-	if err := os.WriteFile(agentPath, []byte(fakeAgent), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	agentPath := testutil.FakeBin(t, "codex", fakeAgent)
 	home := filepath.Join(dir, "home")
 	if err := os.MkdirAll(home, 0o755); err != nil {
 		t.Fatal(err)
@@ -55,7 +60,7 @@ func TestTerminal(t *testing.T) {
 	env := append(os.Environ(),
 		"HOME="+home, "E2E_DIR="+dir, "CLAUDE_CONFIG_DIR="+filepath.Join(home, ".claude"),
 		"CODEX_HOME="+filepath.Join(home, ".codex"), "CURSOR_CONFIG_DIR="+filepath.Join(home, ".cursor"),
-		"PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"PATH="+filepath.Dir(agentPath)+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"TERM=xterm-256color", "TERM_PROGRAM=Apple_Terminal", "CULLY_ANALYZE_DISABLE=1", "CULLY_SHORTCUTS=0",
 		"CULLY_RUN_ACTIVE=", "CULLY_PANE_SESSION=")
 
@@ -115,6 +120,10 @@ func TestTerminal(t *testing.T) {
 	waitFor("Sessions", 0)
 	send("\x1b[1;2C") // Shift+Right
 	waitFor("KEYS=1b5b313b3243-1", 0)
+
+	// Synthetic UTF-8 transport check; this does not establish font rendering.
+	send("u雪🙂")
+	waitFor("UNICODE=e99baaf09f9982-1", 0)
 
 	// + New starts a second session; each session keeps its own input.
 	mark := len(snapshot())

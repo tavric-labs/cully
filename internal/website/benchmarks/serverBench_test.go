@@ -16,7 +16,11 @@ func BenchmarkServer(b *testing.B) {
 
 	for b.Loop() {
 		rr := httptest.NewRecorder()
-		h.ServeHTTP(rr, rec)
+		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+		if rr.Code != http.StatusOK {
+			b.Errorf("status %d", rr.Code)
+			return
+		}
 	}
 }
 
@@ -29,10 +33,13 @@ func BenchmarkServerConcurrency(b *testing.B) {
 
 	b.RunParallel(func(p *testing.PB) {
 		for p.Next() {
-			rec := httptest.NewRequest(http.MethodGet, "/", nil)
 			rr := httptest.NewRecorder()
 
-			h.ServeHTTP(rr, rec)
+			h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+			if rr.Code != http.StatusOK {
+				b.Errorf("status %d", rr.Code)
+				return
+			}
 		}
 	})
 }

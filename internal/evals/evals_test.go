@@ -15,6 +15,7 @@ import (
 // ignoreSession simulates a store that leaks other projects' notes.
 type fakeStore struct {
 	entries       []memory.Entry
+	summaries     map[string]string
 	deleted       []string
 	ignoreSession bool
 	broken        string
@@ -22,6 +23,10 @@ type fakeStore struct {
 
 func (f *fakeStore) Log(_ context.Context, in memory.LogInput) (string, error) {
 	id := fmt.Sprintf("id-%d", len(f.entries))
+	if f.summaries == nil {
+		f.summaries = map[string]string{}
+	}
+	f.summaries[id] = in.Summary
 	text := in.Summary
 	for _, p := range []*string{in.Approach, in.Outcome, in.Learning} {
 		if p != nil {
@@ -56,8 +61,23 @@ func (f *fakeStore) Search(_ context.Context, mode string, in memory.SearchInput
 			out = append(out, e)
 		}
 	}
-	// Like the real store, break ties in favour of the newest record.
-	sort.SliceStable(out, func(i, j int) bool { return out[i].OccurredAt.After(out[j].OccurredAt) })
+	// Prefer query terms in the summary over incidental mentions in the other
+	// fields; like the SQL store, break ties in favour of the newest record.
+	weight := func(e memory.Entry) int {
+		n := 0
+		for _, word := range strings.Fields(strings.ToLower(in.Query)) {
+			if strings.Contains(strings.ToLower(f.summaries[e.ID]), word) {
+				n++
+			}
+		}
+		return n
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if a, b := weight(out[i]), weight(out[j]); a != b {
+			return a > b
+		}
+		return out[i].OccurredAt.After(out[j].OccurredAt)
+	})
 	if f.broken == "duplicate" && len(out) > 0 {
 		out = append(out, out[0])
 	}
@@ -75,20 +95,21 @@ func (f *fakeStore) Delete(_ context.Context, id string) error {
 }
 
 func TestDatasetIsValid(t *testing.T) {
+	t.Parallel()
 	ds, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	modes := map[string]int{}
-	silent := 0
+	coverage := map[string]int{}
 	for _, c := range ds.Cases {
-		modes[c.Mode]++
-		if len(c.Relevant) == 0 {
-			silent++
-		}
+		coverage[c.Mode+"/"+c.Ability]++
 	}
-	if modes[ModeText] < 5 || modes[ModeSemantic] < 3 || silent == 0 {
-		t.Fatalf("dataset too thin: %v silent=%d", modes, silent)
+	for _, mode := range []string{ModeText, ModeSemantic} {
+		for _, ability := range []string{AbilityExtraction, AbilityMultiNote, AbilityUpdate, AbilityAbstention} {
+			if coverage[mode+"/"+ability] < 5 {
+				t.Errorf("dataset too thin for %s/%s: %d cases", mode, ability, coverage[mode+"/"+ability])
+			}
+		}
 	}
 }
 

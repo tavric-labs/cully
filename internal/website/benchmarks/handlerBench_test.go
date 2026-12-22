@@ -26,8 +26,8 @@ func BenchmarkPublishedHandler(b *testing.B) {
 	b.ReportAllocs()
 
 	b.RunParallel(func(p *testing.PB) {
-		req := httptest.NewRequest(http.MethodGet, "/testimonials.json", nil)
 		for p.Next() {
+			req := httptest.NewRequest(http.MethodGet, "/testimonials.json", nil)
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
 			if rr.Code != http.StatusOK {
@@ -47,8 +47,8 @@ func BenchmarkPhotoHandler404(b *testing.B) {
 
 	b.RunParallel(func(p *testing.PB) {
 		// assuming http.NotFound() responses:
-		req := httptest.NewRequest(http.MethodGet, "/testimonial-photos/10", nil)
 		for p.Next() {
+			req := httptest.NewRequest(http.MethodGet, "/testimonial-photos/10", nil)
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
 			if rr.Code != http.StatusNotFound {
@@ -97,8 +97,8 @@ func BenchmarkInstillationHandler(b *testing.B) {
 	b.ReportAllocs()
 
 	b.RunParallel(func(p *testing.PB) {
-		req := httptest.NewRequest(http.MethodGet, "/install.sh", nil)
 		for p.Next() {
+			req := httptest.NewRequest(http.MethodGet, "/install.sh", nil)
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
 			if rr.Code != http.StatusOK {
@@ -185,12 +185,10 @@ func setupBenchmarkFixture(b *testing.B) benchmarkFixture {
 	}
 	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(sourceFile), "../../.."))
 	siteDir := b.TempDir()
-	// The server ships the built site (node site/build.mjs writes dist/site). Use it when it exists, so the
-	// benchmark measures the page that is served; otherwise fall back to the unbuilt source page.
+	// Require the same built page that the server ships.
 	indexSource := filepath.Join(repoRoot, "dist", "site", "index.html")
 	if _, err := os.Stat(indexSource); err != nil {
-		indexSource = filepath.Join(repoRoot, "site", "index.html")
-		b.Log("dist/site/index.html not built; benchmarking the unbuilt site/index.html (run `node site/build.mjs` first)")
+		b.Fatal("build the website first: node site/build.mjs")
 	}
 	for _, file := range []struct{ source, target string }{
 		{indexSource, filepath.Join(siteDir, "index.html")},
@@ -249,30 +247,27 @@ func benchmarkIsolatedRequest(b *testing.B, fixture benchmarkFixture, method, pa
 	}
 
 	b.ReportAllocs()
-	b.SetBytes(bytesPerOp)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		// A fresh default-configured server per request keeps rate-limit,
-		// upload, and pending-inbox state out of the measured workload.
-		b.StopTimer()
+	for b.Loop() {
+		// This measures the complete isolated write lifecycle, including fixture
+		// creation and cleanup. It deliberately does not report transfer throughput.
 		server := fixture.newServer(b)
 		if configure != nil {
 			configure(server)
 		}
 		handler := server.Handler()
-		b.StartTimer()
 
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest(method, path, bytes.NewReader(body))
 		request.Header = headers.Clone()
 		handler.ServeHTTP(response, request)
 
-		b.StopTimer()
 		check(response)
 		if err := os.RemoveAll(server.DataDir); err != nil {
 			b.Fatal(err)
 		}
 	}
+	b.ReportMetric(float64(bytesPerOp), "request-bytes/op")
 }
 
 func assertBenchmarkResponse(b *testing.B, handler http.Handler, request *http.Request, wantStatus int, wantContent string) {

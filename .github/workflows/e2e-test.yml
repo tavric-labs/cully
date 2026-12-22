@@ -1,5 +1,7 @@
 name: E2E Test
 on:
+  schedule:
+    - cron: '17 3 * * 1'
   push:
     branches: [main]
     paths-ignore: ['README.md']
@@ -32,6 +34,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
       - name: Install, set up and use Cully end to end
         run: bash tests/e2e/setup.sh
   team:
@@ -40,7 +45,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17.12@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
         env:
           POSTGRES_DB: cully_team_e2e
           POSTGRES_USER: cully_test

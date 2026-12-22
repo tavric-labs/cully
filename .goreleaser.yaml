@@ -39,6 +39,14 @@ archives:
     files: [README.md, LICENSE, NOTICE]
 checksum:
   name_template: checksums.txt
+  extra_files:
+    - glob: dist-plugins/*.zip
+signs:
+  - id: sigstore-checksums
+    cmd: cosign
+    signature: '${artifact}.sigstore.json'
+    args: ['sign-blob', '--bundle=${signature}', '${artifact}', '--yes']
+    artifacts: checksum
 release:
   github:
     owner: tavric-labs

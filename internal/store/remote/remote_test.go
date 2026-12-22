@@ -9,12 +9,12 @@ import (
 	"testing"
 
 	"github.com/mcp-runtime/cully/internal/memory"
+	"github.com/mcp-runtime/cully/internal/testutil"
 )
 
 func run(t *testing.T, h http.HandlerFunc) error {
 	t.Helper()
-	srv := httptest.NewServer(h)
-	defer srv.Close()
+	srv := testutil.Server(t, h)
 	s, err := New(srv.URL, "tok")
 	if err != nil {
 		t.Fatal(err)

@@ -1,0 +1,97 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/mcp-runtime/cully/internal/website/benchmarks
+cpu: Apple M4 Pro
+                       │ internal/website/benchmarks/results/Audit169.txt │
+                       │                      sec/op                      │
+PublishedHandler                                             49.72µ ± 18%
+PublishedHandler-4                                           28.27µ ± 11%
+PublishedHandler-8                                           23.82µ ±  4%
+PhotoHandler404                                              1.026µ ± 15%
+PhotoHandler404-4                                            760.2n ± 13%
+PhotoHandler404-8                                            882.5n ± 13%
+PhotoHandler                                                 21.99µ ± 35%
+PhotoHandler-4                                               15.47µ ± 12%
+PhotoHandler-8                                               13.80µ ±  8%
+InstillationHandler                                          21.88µ ±  7%
+InstillationHandler-4                                        15.77µ ±  5%
+InstillationHandler-8                                        15.01µ ± 14%
+SubmitHandler                                                974.2µ ± 13%
+SubmitHandler-4                                              885.7µ ±  6%
+SubmitHandler-8                                              820.5µ ± 10%
+ProfileImportHandler                                         370.7µ ±  4%
+ProfileImportHandler-4                                       348.7µ ±  2%
+ProfileImportHandler-8                                       347.8µ ±  2%
+Server                                                       53.48µ ±  6%
+Server-4                                                     41.28µ ± 23%
+Server-8                                                     44.61µ ±  8%
+ServerConcurrency                                            55.06µ ±  5%
+ServerConcurrency-4                                          37.73µ ±  9%
+ServerConcurrency-8                                          43.39µ ± 11%
+geomean                                                      39.05µ
+
+                       │ internal/website/benchmarks/results/Audit169.txt │
+                       │                       B/op                       │
+PublishedHandler                                             8.681Ki ± 0%
+PublishedHandler-4                                           8.715Ki ± 0%
+PublishedHandler-8                                           8.753Ki ± 0%
+PhotoHandler404                                              6.126Ki ± 0%
+PhotoHandler404-4                                            6.136Ki ± 0%
+PhotoHandler404-8                                            6.164Ki ± 0%
+PhotoHandler                                                 7.368Ki ± 0%
+PhotoHandler-4                                               7.375Ki ± 0%
+PhotoHandler-8                                               7.385Ki ± 0%
+InstillationHandler                                          39.01Ki ± 0%
+InstillationHandler-4                                        39.02Ki ± 0%
+InstillationHandler-8                                        39.04Ki ± 0%
+SubmitHandler                                                33.89Ki ± 0%
+SubmitHandler-4                                              33.99Ki ± 0%
+SubmitHandler-8                                              34.03Ki ± 0%
+ProfileImportHandler                                         24.26Ki ± 0%
+ProfileImportHandler-4                                       24.47Ki ± 1%
+ProfileImportHandler-8                                       24.69Ki ± 1%
+Server                                                       135.1Ki ± 0%
+Server-4                                                     135.1Ki ± 0%
+Server-8                                                     135.2Ki ± 0%
+ServerConcurrency                                            135.2Ki ± 0%
+ServerConcurrency-4                                          135.2Ki ± 0%
+ServerConcurrency-8                                          135.3Ki ± 0%
+geomean                                                      26.37Ki
+
+                       │ internal/website/benchmarks/results/Audit169.txt │
+                       │                    allocs/op                     │
+PublishedHandler                                               37.00 ± 0%
+PublishedHandler-4                                             37.00 ± 0%
+PublishedHandler-8                                             37.00 ± 0%
+PhotoHandler404                                                23.00 ± 0%
+PhotoHandler404-4                                              23.00 ± 0%
+PhotoHandler404-8                                              23.00 ± 0%
+PhotoHandler                                                   29.00 ± 0%
+PhotoHandler-4                                                 29.00 ± 0%
+PhotoHandler-8                                                 29.00 ± 0%
+InstillationHandler                                            37.00 ± 0%
+InstillationHandler-4                                          37.00 ± 0%
+InstillationHandler-8                                          37.00 ± 0%
+SubmitHandler                                                  268.0 ± 0%
+SubmitHandler-4                                                268.0 ± 0%
+SubmitHandler-8                                                268.0 ± 0%
+ProfileImportHandler                                           231.0 ± 0%
+ProfileImportHandler-4                                         231.0 ± 0%
+ProfileImportHandler-8                                         231.0 ± 0%
+Server                                                         42.00 ± 0%
+Server-4                                                       42.00 ± 0%
+Server-8                                                       42.00 ± 0%
+ServerConcurrency                                              42.00 ± 0%
+ServerConcurrency-4                                            42.00 ± 0%
+ServerConcurrency-8                                            42.00 ± 0%
+geomean                                                        56.21
+
+                       │ internal/website/benchmarks/results/Audit169.txt │
+                       │                 request-bytes/op                 │
+SubmitHandler                                                  435.0 ± 0%
+SubmitHandler-4                                                435.0 ± 0%
+SubmitHandler-8                                                435.0 ± 0%
+ProfileImportHandler                                           52.00 ± 0%
+ProfileImportHandler-4                                         52.00 ± 0%
+ProfileImportHandler-8                                         52.00 ± 0%
+geomean                                                        150.4

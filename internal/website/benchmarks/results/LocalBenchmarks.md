@@ -1,32 +1,32 @@
-# Local website benchmark results
+# Local website benchmarks
 
-Captured 2026-10-14 on macOS 26, Apple M4 Pro, Go 1.26.8, `darwin/arm64`.
-These are local measurements, not portable performance guarantees. Each row is
-one of three 100-iteration samples. Fixture checks and new server/data-directory
-setup are outside the timed region for stateful requests; request creation,
-handler execution, recorder creation and state cleanup are inside it.
-
-Command:
+Measured on 2026-12-22, Apple M4 Pro, macOS, Go 1.27.5, darwin/arm64, at source
+[`97e8471e8465d54958cdd62fc63bee8c86d74828`](https://github.com/tavric-labs/cully/commit/97e8471e8465d54958cdd62fc63bee8c86d74828).
+The only uncommitted changes at measurement were executable file modes on three scripts.
 
 ```sh
-go test ./internal/website/benchmarks -run '^$' -bench . -benchmem -benchtime=100x -count=3 -cpu=1
+bash scripts/bench-web.sh samples > samples.txt
+go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce samples.txt
 ```
 
-This run used `-cpu=1`, so `RunParallel` ran on one worker and the numbers say nothing
-about scaling. Treat them as single-core handler cost. For a comparison, run with
-`-cpu=1,4,8 -count=10` before and after a change and compare with
-`benchstat old.txt new.txt`; three samples are too few for a significance claim.
+The script builds `dist/site`, then runs all benchmarks with `-benchmem
+-benchtime=100x -cpu=1,4,8 -count=10`. See [raw samples](Audit169.txt) and the
+[benchstat summary](Audit169Benchstat.txt) for medians, allocation counts and
+uncertainty. These are a reproducible baseline, not a before/after performance claim.
+Several confidence intervals are wide; this shared laptop run does not establish a
+speedup or a production capacity estimate.
 
-| Benchmark | ns/op (three samples) | B/op | allocs/op |
-|---|---:|---:|---:|
-| PublishedHandler | 57660, 35885, 34115 | 3956 | 30 |
-| PhotoHandler404 | 642.1, 755.0, 629.6 | 1173, 1172, 1172 | 14 |
-| PhotoHandler | 18345, 16532, 16591 | 7545 | 29 |
-| InstillationHandler (`GET /install.sh`, 200) | 17149, 22757, 16773 | 23876 | 28 |
-| SubmitHandler (successful 201) | 243185, 235585, 248285 | 22885, 22889, 22883 | 134 |
-| ProfileImportHandler (successful 200) | 19081, 23351, 18178 | 14122, 14127, 14118 | 102 |
-| Server | 39178, 41584, 39384 | 56712 | 32 |
-| ServerConcurrency | 56386, 53805, 43759 | 61876 | 41 |
+Read benchmarks create a fresh request and recorder for every operation and check
+every response status. Parallel read benchmarks use `RunParallel`, so CPU settings
+control the available workers. Serial benchmarks remain serial at each CPU setting.
 
-The benchmark preflights expected status and response content before timing.
-The installer fixture is copied from the repository's root `install.sh`.
+Write benchmarks measure the **complete isolated request lifecycle**, including
+server/data-directory creation, request handling, response checks and cleanup. They
+use `b.Loop` without per-operation timer toggling and report `request-bytes/op` as
+metadata, not transfer throughput. Their values are not comparable with the old
+handler-only write measurements. Each operation has fresh limiter and storage state.
+Profile import uses a fixed local HTTP transport fixture; no external profile is fetched.
+
+`bash scripts/bench-web.sh smoke` runs every benchmark once in CI and fails on an
+unexpected response. Missing built assets fail instead of silently benchmarking the
+unbuilt source page.

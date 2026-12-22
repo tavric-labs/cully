@@ -16,6 +16,10 @@ import (
 // records what it receives, answers each stdin line with one tool call and a
 // result, and leaves a background child so stop() can prove it kills the group.
 const fakeClaude = `#!/bin/bash
+case "$1" in
+  --version) echo '2.1.332 (fixture)'; exit 0 ;;
+  --help) exit 0 ;;
+esac
 echo "$@" >> "$FAKE_OUT/args.log"
 echo -n "${CLAUDE_CODE_OAUTH_TOKEN: -1}" >> "$FAKE_OUT/token.log"
 echo >> "$FAKE_OUT/token.log"
@@ -107,6 +111,10 @@ func uiTestManager(t *testing.T, bin string, tokens ...string) (*uiManager, stri
 			}
 			m.mu.Unlock()
 			for _, a := range live {
+				// Hand-built view fixtures have no worker or completion channel.
+				if a.done == nil {
+					continue
+				}
 				select {
 				case <-a.done:
 				case <-time.After(10 * time.Second):

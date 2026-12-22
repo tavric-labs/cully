@@ -11,7 +11,7 @@ Start locally without Docker. Use a hosted MCP when you want private memory acro
 
 ## 1. Install Cully
 
-Install on macOS or Linux, selecting an agent if you already use one:
+Install on macOS or Linux, selecting an agent if you already use one: First install [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) to verify signed release downloads.
 
 <InstallCommand />
 

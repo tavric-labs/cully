@@ -1,3 +1,5 @@
+//go:build terminal
+
 package cully
 
 import (
@@ -89,8 +91,8 @@ func TestPaneDividerResizesRealChildAndPreservesInput(t *testing.T) {
 			_, _ = master.Write([]byte("\x1b[<32;10;"))
 			_, _ = master.Write([]byte("16M\x1b[<0;10;16ma"))
 			waitFor("ACK1 rows=15")
-			// Let advice refresh before shrinking; it must respect the manual height.
-			time.Sleep(200 * time.Millisecond)
+			// ACK1 is the child-side barrier: the first resize and input have
+			// completed before the next drag begins.
 			_, _ = master.Write([]byte("\x1b[<0;10;16M\x1b[<32;10;39M\x1b[<0;10;39mb"))
 			waitFor("ACK2 rows=38")
 			// Esc also releases a picked-up divider, without leaking the control

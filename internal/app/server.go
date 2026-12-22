@@ -29,14 +29,18 @@ func lifetime() (context.Context, context.CancelFunc) {
 }
 func serve(ctx context.Context, address string, handler http.Handler) error {
 	server := &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
+	return serveHTTP(ctx, server, server.ListenAndServe)
+}
+
+func serveHTTP(ctx context.Context, server *http.Server, start func() error) error {
 	errorsCh := make(chan error, 1)
-	go func() { errorsCh <- server.ListenAndServe() }()
+	go func() { errorsCh <- start() }()
 	select {
 	case err := <-errorsCh:
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
 		}
-		return fmt.Errorf("HTTP listener on %s failed: %w", address, err)
+		return fmt.Errorf("HTTP listener on %s failed: %w", server.Addr, err)
 	case <-ctx.Done():
 	}
 	stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)

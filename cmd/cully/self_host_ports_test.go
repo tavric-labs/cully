@@ -38,10 +38,6 @@ func TestEnsureSelfHostPortsPersistsDistinctPorts(t *testing.T) {
 	if err := os.WriteFile(path, []byte(fmt.Sprintf("CULLY_MCP_HOST=mcp.example.com\nCULLY_MCP_PORT=%d\n", busyPort)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	listener, err := net.Listen("tcp", "127.0.0.1:3393")
-	if err == nil {
-		defer listener.Close()
-	}
 	chosen, err := ensureSelfHostPorts(path, false)
 	if err != nil {
 		t.Fatal(err)

@@ -16,7 +16,9 @@ cully eval --json
 cully eval memory --mcp-url http://127.0.0.1:3393/mcp --semantic-min 0.6
 ```
 
-`--semantic-min` fails the memory suite when semantic recall is below that value (0 only reports). Advisor flags: `--project`, `--days`, `--max`, `--agent`, `--dir` and `--live N`.
+Memory retrieval now has 42 cases, with at least five cases for each ability in each mode. Text retrieval requires recall 0.85, precision 0.5, MRR 0.8, perfect abstention and no cross-project leaks. Semantic retrieval requires recall 0.5, precision 0.2 and no leaks by default. `--semantic-min` overrides the semantic recall floor; 0 explicitly selects report-only semantic scoring.
+
+Before scoring semantic queries, the runner waits until every seeded note is retrievable by its exact ID and session reference. Each scored query then runs once, including abstention queries; it never retries until a favorable page appears. Readiness has a one-minute deadline and cleanup has its own bounded context, including when the evaluation is canceled. Advisor flags: `--project`, `--days`, `--max`, `--agent`, `--dir` and `--live N`.
 
 It exits nonzero when any check fails, so it can gate a script or CI job. Setup, harness and the planted advisor checks run in a scratch home, restore your environment afterwards and never touch your agent configuration or start a process.
 

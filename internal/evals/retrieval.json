@@ -1,227 +1,550 @@
 {
- "notes": [
-  {
-   "key": "oauth-redirect",
-   "summary": "Fixed OAuth redirect loop after sign-in",
-   "approach": "Traced the callback and found the session cookie was set for the wrong domain",
-   "outcome": "Sign-in completes and returns to the original page",
-   "learning": "Set the cookie domain from the public hostname, not the internal service name"
-  },
-  {
-   "key": "pg-migration-lock",
-   "summary": "Postgres migration blocked by an exclusive table lock",
-   "approach": "Added the constraint as not valid, then validated it in a separate transaction",
-   "outcome": "Migration finishes without blocking writes",
-   "learning": "Validate new constraints after the first transaction commits"
-  },
-  {
-   "key": "flaky-websocket-test",
-   "summary": "Websocket reconnect test failed intermittently in CI",
-   "approach": "Replaced fixed sleeps with a wait on the reconnect event",
-   "outcome": "Test passed fifty consecutive runs",
-   "learning": "Never sleep for a fixed time when an event can be awaited"
-  },
-  {
-   "key": "docker-layer-cache",
-   "summary": "Docker image rebuilds were slow because dependencies reinstalled every time",
-   "approach": "Copied the lockfile and installed dependencies before copying source",
-   "outcome": "Cached layer reused; builds dropped from six minutes to one",
-   "learning": "Order Dockerfile steps from least to most frequently changed"
-  },
-  {
-   "key": "rate-limit-429",
-   "summary": "API returned 429 responses under load from the sync worker",
-   "approach": "Added exponential backoff with jitter and a shared token bucket",
-   "outcome": "No 429 responses during the load test",
-   "learning": "Retry with jitter so workers do not retry in lockstep"
-  },
-  {
-   "key": "timezone-report",
-   "summary": "Daily report showed the wrong day for users in India",
-   "approach": "Stored timestamps in UTC and converted to the viewer timezone at display time",
-   "outcome": "Report dates match local midnight",
-   "learning": "Convert time zones only at the edge"
-  },
-  {
-   "key": "oauth-scope-decoy",
-   "summary": "Documented OAuth scopes for the read-only token",
-   "outcome": "Docs list tools:read and tools:write"
-  },
-  {
-   "key": "pg-index-decoy",
-   "summary": "Added a Postgres index for the entries list query",
-   "outcome": "List query uses the new index"
-  },
-  {
-   "key": "other-oauth",
-   "other": true,
-   "summary": "Fixed OAuth redirect loop in the billing portal",
-   "learning": "Set the cookie domain from the public hostname"
-  },
-  {
-   "key": "other-docker",
-   "other": true,
-   "summary": "Docker image rebuilds were slow because dependencies reinstalled",
-   "learning": "Copy the lockfile before the source"
-  },
-  {
-   "key": "retry-policy-old",
-   "age_days": 60,
-   "summary": "Retry policy for the sync worker: three attempts with a fixed one second delay",
-   "outcome": "Worker retries failed requests on a fixed delay"
-  },
-  {
-   "key": "retry-policy-new",
-   "age_days": 2,
-   "summary": "Retry policy for the sync worker changed to exponential backoff with a longer final delay",
-   "outcome": "Worker backs off after each failed request; fixed delay removed"
-  }
- ],
- "cases": [
-  {
-   "id": "text-oauth-redirect",
-   "mode": "text",
-   "query": "OAuth redirect loop",
-   "relevant": [
-    "oauth-redirect"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "text-migration-lock",
-   "mode": "text",
-   "query": "migration exclusive lock",
-   "relevant": [
-    "pg-migration-lock"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "text-websocket",
-   "mode": "text",
-   "query": "websocket reconnect",
-   "relevant": [
-    "flaky-websocket-test"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "text-docker-cache",
-   "mode": "text",
-   "query": "docker dependencies reinstalled",
-   "relevant": [
-    "docker-layer-cache"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "text-rate-limit",
-   "mode": "text",
-   "query": "429 backoff jitter",
-   "relevant": [
-    "rate-limit-429"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "text-timezone",
-   "mode": "text",
-   "query": "timezone report",
-   "relevant": [
-    "timezone-report"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "text-project-scope",
-   "mode": "text",
-   "query": "cookie domain",
-   "relevant": [
-    "oauth-redirect"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "text-no-answer",
-   "mode": "text",
-   "query": "kubernetes autoscaler",
-   "relevant": [],
-   "ability": "abstention"
-  },
-  {
-   "id": "semantic-login-loop",
-   "mode": "semantic",
-   "query": "users keep bouncing back to the login page",
-   "relevant": [
-    "oauth-redirect"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "semantic-slow-builds",
-   "mode": "semantic",
-   "query": "container builds take too long",
-   "relevant": [
-    "docker-layer-cache"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "semantic-throttling",
-   "mode": "semantic",
-   "query": "too many requests error from the server",
-   "relevant": [
-    "rate-limit-429"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "semantic-timestamps",
-   "mode": "semantic",
-   "query": "dates displayed incorrectly for people in a different region",
-   "relevant": [
-    "timezone-report"
-   ],
-   "ability": "extraction"
-  },
-  {
-   "id": "text-multi-oauth",
-   "ability": "multi-note",
-   "mode": "text",
-   "query": "OAuth",
-   "relevant": [
-    "oauth-redirect",
-    "oauth-scope-decoy"
-   ]
-  },
-  {
-   "id": "text-update-retry",
-   "ability": "knowledge-update",
-   "mode": "text",
-   "query": "retry policy sync worker",
-   "relevant": [
-    "retry-policy-new"
-   ],
-   "superseded": [
-    "retry-policy-old"
-   ]
-  },
-  {
-   "id": "semantic-multi-signin",
-   "ability": "multi-note",
-   "mode": "semantic",
-   "query": "everything about authentication and sign-in",
-   "relevant": [
-    "oauth-redirect",
-    "oauth-scope-decoy"
-   ]
-  },
-  {
-   "id": "semantic-abstain",
-   "ability": "abstention",
-   "mode": "semantic",
-   "query": "how do we deploy to kubernetes",
-   "relevant": []
-  }
- ]
+  "notes": [
+    {
+      "key": "oauth-redirect",
+      "summary": "Fixed OAuth redirect loop after sign-in",
+      "approach": "Traced the callback and found the session cookie was set for the wrong domain",
+      "outcome": "Sign-in completes and returns to the original page",
+      "learning": "Set the cookie domain from the public hostname, not the internal service name"
+    },
+    {
+      "key": "pg-migration-lock",
+      "summary": "Postgres migration blocked by an exclusive table lock",
+      "approach": "Added the constraint as not valid, then validated it in a separate transaction",
+      "outcome": "Migration finishes without blocking writes",
+      "learning": "Validate new constraints after the first transaction commits"
+    },
+    {
+      "key": "flaky-websocket-test",
+      "summary": "Websocket reconnect test failed intermittently in CI",
+      "approach": "Replaced fixed sleeps with a wait on the reconnect event",
+      "outcome": "Test passed fifty consecutive runs",
+      "learning": "Never sleep for a fixed time when an event can be awaited"
+    },
+    {
+      "key": "docker-layer-cache",
+      "summary": "Docker image rebuilds were slow because dependencies reinstalled every time",
+      "approach": "Copied the lockfile and installed dependencies before copying source",
+      "outcome": "Cached layer reused; builds dropped from six minutes to one",
+      "learning": "Order Dockerfile steps from least to most frequently changed"
+    },
+    {
+      "key": "rate-limit-429",
+      "summary": "API returned 429 responses under load from the sync worker",
+      "approach": "Added exponential backoff with jitter and a shared token bucket",
+      "outcome": "No 429 responses during the load test",
+      "learning": "Retry with jitter so workers do not retry in lockstep"
+    },
+    {
+      "key": "timezone-report",
+      "summary": "Daily report showed the wrong day for users in India",
+      "approach": "Stored timestamps in UTC and converted to the viewer timezone at display time",
+      "outcome": "Report dates match local midnight",
+      "learning": "Convert time zones only at the edge"
+    },
+    {
+      "key": "oauth-scope-decoy",
+      "summary": "Documented OAuth scopes for the read-only token",
+      "outcome": "Docs list tools:read and tools:write"
+    },
+    {
+      "key": "pg-index-decoy",
+      "summary": "Added a Postgres index for the entries list query",
+      "outcome": "List query uses the new index"
+    },
+    {
+      "key": "other-oauth",
+      "other": true,
+      "summary": "Fixed OAuth redirect loop in the billing portal",
+      "learning": "Set the cookie domain from the public hostname"
+    },
+    {
+      "key": "other-docker",
+      "other": true,
+      "summary": "Docker image rebuilds were slow because dependencies reinstalled",
+      "learning": "Copy the lockfile before the source"
+    },
+    {
+      "key": "retry-policy-old",
+      "age_days": 60,
+      "summary": "Retry policy for the sync worker: three attempts with a fixed one second delay",
+      "outcome": "Worker retries failed requests on a fixed delay"
+    },
+    {
+      "key": "retry-policy-new",
+      "age_days": 2,
+      "summary": "Retry policy for the sync worker changed to exponential backoff with a longer final delay",
+      "outcome": "Worker backs off after each failed request; fixed delay removed"
+    },
+    {
+      "key": "docs-target-old",
+      "age_days": 60,
+      "summary": "Docs deployment target: staging",
+      "outcome": "Earlier policy, replaced by the newer decision"
+    },
+    {
+      "key": "docs-target-new",
+      "age_days": 2,
+      "summary": "Docs deployment target: production",
+      "outcome": "Current policy; the earlier decision is no longer used"
+    },
+    {
+      "key": "session-cache-old",
+      "age_days": 60,
+      "summary": "Session cache expiry policy: one day",
+      "outcome": "Earlier policy, replaced by the newer decision"
+    },
+    {
+      "key": "session-cache-new",
+      "age_days": 2,
+      "summary": "Session cache expiry policy: one hour",
+      "outcome": "Current policy; the earlier decision is no longer used"
+    },
+    {
+      "key": "release-channel-old",
+      "age_days": 60,
+      "summary": "CLI release channel policy: nightly builds",
+      "outcome": "Earlier policy, replaced by the newer decision"
+    },
+    {
+      "key": "release-channel-new",
+      "age_days": 2,
+      "summary": "CLI release channel policy: stable builds",
+      "outcome": "Current policy; the earlier decision is no longer used"
+    },
+    {
+      "key": "backup-region-old",
+      "age_days": 60,
+      "summary": "Database backup region policy: the east region",
+      "outcome": "Earlier policy, replaced by the newer decision"
+    },
+    {
+      "key": "backup-region-new",
+      "age_days": 2,
+      "summary": "Database backup region policy: the west region",
+      "outcome": "Current policy; the earlier decision is no longer used"
+    },
+    {
+      "key": "artifact-cache-decoy",
+      "summary": "Build artifact retention policy expires cached binaries after one hour",
+      "outcome": "This policy applies to build artifacts, not session data"
+    },
+    {
+      "key": "mobile-channel-decoy",
+      "summary": "Mobile application beta channel publishes nightly builds",
+      "outcome": "The mobile distribution channel is separate from the CLI"
+    },
+    {
+      "key": "backup-schedule-decoy",
+      "summary": "Database backup schedule runs each night",
+      "outcome": "This controls when backups run, not their storage region"
+    },
+    {
+      "key": "api-target-decoy",
+      "summary": "API deployment target remains the staging environment",
+      "outcome": "The API and docs have separate deployment targets"
+    }
+  ],
+  "cases": [
+    {
+      "id": "text-oauth-redirect",
+      "mode": "text",
+      "query": "OAuth redirect loop",
+      "relevant": [
+        "oauth-redirect"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "text-migration-lock",
+      "mode": "text",
+      "query": "migration exclusive lock",
+      "relevant": [
+        "pg-migration-lock"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "text-websocket",
+      "mode": "text",
+      "query": "websocket reconnect",
+      "relevant": [
+        "flaky-websocket-test"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "text-docker-cache",
+      "mode": "text",
+      "query": "docker dependencies reinstalled",
+      "relevant": [
+        "docker-layer-cache"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "text-rate-limit",
+      "mode": "text",
+      "query": "429 backoff jitter",
+      "relevant": [
+        "rate-limit-429"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "text-timezone",
+      "mode": "text",
+      "query": "timezone report",
+      "relevant": [
+        "timezone-report"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "text-project-scope",
+      "mode": "text",
+      "query": "cookie domain",
+      "relevant": [
+        "oauth-redirect"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "text-no-answer",
+      "mode": "text",
+      "query": "kubernetes autoscaler",
+      "relevant": [],
+      "ability": "abstention"
+    },
+    {
+      "id": "semantic-login-loop",
+      "mode": "semantic",
+      "query": "users keep bouncing back to the login page",
+      "relevant": [
+        "oauth-redirect"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "semantic-slow-builds",
+      "mode": "semantic",
+      "query": "container builds take too long",
+      "relevant": [
+        "docker-layer-cache"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "semantic-throttling",
+      "mode": "semantic",
+      "query": "too many requests error from the server",
+      "relevant": [
+        "rate-limit-429"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "semantic-timestamps",
+      "mode": "semantic",
+      "query": "dates displayed incorrectly for people in a different region",
+      "relevant": [
+        "timezone-report"
+      ],
+      "ability": "extraction"
+    },
+    {
+      "id": "text-multi-oauth",
+      "ability": "multi-note",
+      "mode": "text",
+      "query": "OAuth",
+      "relevant": [
+        "oauth-redirect",
+        "oauth-scope-decoy"
+      ]
+    },
+    {
+      "id": "text-update-retry",
+      "ability": "knowledge-update",
+      "mode": "text",
+      "query": "retry policy sync worker",
+      "relevant": [
+        "retry-policy-new"
+      ],
+      "superseded": [
+        "retry-policy-old"
+      ]
+    },
+    {
+      "id": "semantic-multi-signin",
+      "ability": "multi-note",
+      "mode": "semantic",
+      "query": "everything about authentication and sign-in",
+      "relevant": [
+        "oauth-redirect",
+        "oauth-scope-decoy"
+      ]
+    },
+    {
+      "id": "semantic-abstain",
+      "ability": "abstention",
+      "mode": "semantic",
+      "query": "how do we deploy to kubernetes",
+      "relevant": []
+    },
+    {
+      "id": "text-update-docs-target",
+      "mode": "text",
+      "ability": "knowledge-update",
+      "query": "docs deployment target",
+      "relevant": [
+        "docs-target-new"
+      ],
+      "superseded": [
+        "docs-target-old"
+      ]
+    },
+    {
+      "id": "semantic-update-docs-target",
+      "mode": "semantic",
+      "ability": "knowledge-update",
+      "query": "Which environment should the docs deploy to now?",
+      "relevant": [
+        "docs-target-new"
+      ],
+      "superseded": [
+        "docs-target-old"
+      ]
+    },
+    {
+      "id": "text-update-session-cache",
+      "mode": "text",
+      "ability": "knowledge-update",
+      "query": "session cache expiry policy",
+      "relevant": [
+        "session-cache-new"
+      ],
+      "superseded": [
+        "session-cache-old"
+      ]
+    },
+    {
+      "id": "semantic-update-session-cache",
+      "mode": "semantic",
+      "ability": "knowledge-update",
+      "query": "How long do we currently keep the session cache?",
+      "relevant": [
+        "session-cache-new"
+      ],
+      "superseded": [
+        "session-cache-old"
+      ]
+    },
+    {
+      "id": "text-update-release-channel",
+      "mode": "text",
+      "ability": "knowledge-update",
+      "query": "CLI release channel policy",
+      "relevant": [
+        "release-channel-new"
+      ],
+      "superseded": [
+        "release-channel-old"
+      ]
+    },
+    {
+      "id": "semantic-update-release-channel",
+      "mode": "semantic",
+      "ability": "knowledge-update",
+      "query": "Which release channel should CLI updates currently use?",
+      "relevant": [
+        "release-channel-new"
+      ],
+      "superseded": [
+        "release-channel-old"
+      ]
+    },
+    {
+      "id": "text-update-backup-region",
+      "mode": "text",
+      "ability": "knowledge-update",
+      "query": "database backup region policy",
+      "relevant": [
+        "backup-region-new"
+      ],
+      "superseded": [
+        "backup-region-old"
+      ]
+    },
+    {
+      "id": "semantic-update-backup-region",
+      "mode": "semantic",
+      "ability": "knowledge-update",
+      "query": "Which region now stores the database backups?",
+      "relevant": [
+        "backup-region-new"
+      ],
+      "superseded": [
+        "backup-region-old"
+      ]
+    },
+    {
+      "id": "semantic-websocket-reconnect",
+      "mode": "semantic",
+      "ability": "extraction",
+      "query": "reconnection tests fail intermittently",
+      "relevant": [
+        "flaky-websocket-test"
+      ]
+    },
+    {
+      "id": "semantic-update-retry",
+      "mode": "semantic",
+      "ability": "knowledge-update",
+      "query": "What is the current retry policy for the sync worker?",
+      "relevant": [
+        "retry-policy-new"
+      ],
+      "superseded": [
+        "retry-policy-old"
+      ]
+    },
+    {
+      "id": "text-multi-postgres",
+      "mode": "text",
+      "ability": "multi-note",
+      "query": "Postgres",
+      "relevant": [
+        "pg-migration-lock",
+        "pg-index-decoy"
+      ]
+    },
+    {
+      "id": "semantic-multi-postgres",
+      "mode": "semantic",
+      "ability": "multi-note",
+      "query": "All changes to Postgres database maintenance",
+      "relevant": [
+        "pg-migration-lock",
+        "pg-index-decoy"
+      ]
+    },
+    {
+      "id": "text-multi-worker",
+      "mode": "text",
+      "ability": "multi-note",
+      "query": "worker",
+      "relevant": [
+        "rate-limit-429",
+        "retry-policy-old",
+        "retry-policy-new"
+      ]
+    },
+    {
+      "id": "semantic-multi-worker",
+      "mode": "semantic",
+      "ability": "multi-note",
+      "query": "How do the sync worker retries and request throttling work?",
+      "relevant": [
+        "rate-limit-429",
+        "retry-policy-old",
+        "retry-policy-new"
+      ]
+    },
+    {
+      "id": "text-multi-retry",
+      "mode": "text",
+      "ability": "multi-note",
+      "query": "retry policy",
+      "relevant": [
+        "retry-policy-old",
+        "retry-policy-new"
+      ]
+    },
+    {
+      "id": "semantic-multi-retry",
+      "mode": "semantic",
+      "ability": "multi-note",
+      "query": "The history of the sync worker retry policy",
+      "relevant": [
+        "retry-policy-old",
+        "retry-policy-new"
+      ]
+    },
+    {
+      "id": "text-multi-docs-target",
+      "mode": "text",
+      "ability": "multi-note",
+      "query": "docs deployment",
+      "relevant": [
+        "docs-target-old",
+        "docs-target-new"
+      ]
+    },
+    {
+      "id": "semantic-multi-docs-target",
+      "mode": "semantic",
+      "ability": "multi-note",
+      "query": "The history of docs deployment environments",
+      "relevant": [
+        "docs-target-old",
+        "docs-target-new"
+      ]
+    },
+    {
+      "id": "text-no-answer-quantum",
+      "mode": "text",
+      "ability": "abstention",
+      "query": "quantum entanglement",
+      "relevant": []
+    },
+    {
+      "id": "semantic-no-answer-quantum",
+      "mode": "semantic",
+      "ability": "abstention",
+      "query": "How do we measure quantum entanglement?",
+      "relevant": []
+    },
+    {
+      "id": "text-no-answer-tides",
+      "mode": "text",
+      "ability": "abstention",
+      "query": "ocean tide schedule",
+      "relevant": []
+    },
+    {
+      "id": "semantic-no-answer-tides",
+      "mode": "semantic",
+      "ability": "abstention",
+      "query": "When is the next high tide at the harbour?",
+      "relevant": []
+    },
+    {
+      "id": "text-no-answer-pottery",
+      "mode": "text",
+      "ability": "abstention",
+      "query": "pottery kiln temperature",
+      "relevant": []
+    },
+    {
+      "id": "semantic-no-answer-pottery",
+      "mode": "semantic",
+      "ability": "abstention",
+      "query": "What kiln temperature do these ceramic mugs require?",
+      "relevant": []
+    },
+    {
+      "id": "text-no-answer-irrigation",
+      "mode": "text",
+      "ability": "abstention",
+      "query": "garden irrigation timer",
+      "relevant": []
+    },
+    {
+      "id": "semantic-no-answer-irrigation",
+      "mode": "semantic",
+      "ability": "abstention",
+      "query": "How often should the garden irrigation timer run?",
+      "relevant": []
+    }
+  ]
 }

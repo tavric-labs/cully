@@ -33,6 +33,7 @@ func RunUpdate(w io.Writer, current string, args []string) error {
 	fs.SetOutput(w)
 	check := fs.Bool("check", false, "check the release without changing anything")
 	tag := fs.String("version", "", "release tag to install (default: latest stable)")
+	allowUnsigned := fs.Bool("allow-unsigned", false, "explicitly allow an older release without a signed manifest")
 	fs.Usage = func() {
 		fmt.Fprintln(w, "Usage: cully update [--check] [--version vX.Y.Z]")
 		fs.PrintDefaults()
@@ -52,7 +53,7 @@ func RunUpdate(w io.Writer, current string, args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	u := cliUpdater{client: &http.Client{Timeout: 2 * time.Minute}, api: "https://api.github.com/repos/tavric-labs/cully", releases: "https://github.com/tavric-labs/cully/releases/download"}
+	u := cliUpdater{client: &http.Client{Timeout: 2 * time.Minute}, api: "https://api.github.com/repos/tavric-labs/cully", releases: "https://github.com/tavric-labs/cully/releases/download", allowUnsigned: *allowUnsigned}
 	fmt.Fprintln(w, "Checking Cully releases…")
 	if *tag == "" {
 		data, err := u.get(ctx, u.api+"/releases/latest", 1<<20)
@@ -79,6 +80,9 @@ func RunUpdate(w io.Writer, current string, args []string) error {
 	if *check {
 		fmt.Fprintf(w, "No changes made. Run cully update --version %s to install this release.\n", *tag)
 		return nil
+	}
+	if *allowUnsigned {
+		fmt.Fprintln(w, "WARNING: release signature verification explicitly disabled by --allow-unsigned")
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -110,6 +114,7 @@ func RunUpdate(w io.Writer, current string, args []string) error {
 type cliUpdater struct {
 	client        *http.Client
 	api, releases string
+	allowUnsigned bool
 }
 
 func (u cliUpdater) get(ctx context.Context, url string, limit int64) ([]byte, error) {
@@ -141,6 +146,15 @@ func (u cliUpdater) install(ctx context.Context, destination, tag, asset string)
 	sums, err := u.get(ctx, base+"checksums.txt", 1<<20)
 	if err != nil {
 		return err
+	}
+	if !u.allowUnsigned {
+		bundle, err := u.get(ctx, base+"checksums.txt.sigstore.json", 1<<20)
+		if err != nil {
+			return fmt.Errorf("fetch release signature: %w", err)
+		}
+		if err = verifyReleaseManifest(ctx, tag, sums, bundle); err != nil {
+			return err
+		}
 	}
 	var expected string
 	for _, line := range strings.Split(string(sums), "\n") {
@@ -202,4 +216,31 @@ func (u cliUpdater) install(ctx context.Context, destination, tag, asset string)
 		}
 		return os.Rename(staged.Name(), destination)
 	}
+}
+
+// Cosign verifies the published Sigstore bundle against one release workflow
+// identity and GitHub's issuer before any archive is extracted or executed.
+func verifyReleaseManifest(ctx context.Context, tag string, sums, bundle []byte) error {
+	verifier, err := exec.LookPath("cosign")
+	if err != nil {
+		return fmt.Errorf("Cosign is required to verify release signatures; use --allow-unsigned only for an explicitly trusted older release")
+	}
+	dir, err := os.MkdirTemp("", "cully-release-verify-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	manifestPath, bundlePath := filepath.Join(dir, "checksums.txt"), filepath.Join(dir, "checksums.txt.sigstore.json")
+	for path, data := range map[string][]byte{manifestPath: sums, bundlePath: bundle} {
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			return err
+		}
+	}
+	cmd := exec.CommandContext(ctx, verifier, "verify-blob", manifestPath, "--bundle", bundlePath,
+		"--certificate-identity", "https://github.com/tavric-labs/cully/.github/workflows/release.yml@refs/tags/"+tag,
+		"--certificate-oidc-issuer", "https://token.actions.githubusercontent.com")
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("release signature verification failed: %w", err)
+	}
+	return nil
 }

@@ -16,6 +16,7 @@ func ptr[T any](v T) *T { return &v }
 // Run executes the suite against stores made by newStore (one fresh store per subtest).
 func Run(t *testing.T, newStore func(t *testing.T) memory.Repository) {
 	t.Helper()
+	t.Run("randomized two-owner lifecycle and filters", func(t *testing.T) { ownerModel(t, newStore(t)) })
 	ctx := context.Background()
 	exec := func(t *testing.T, m memory.Service, owner string, r memory.Request) memory.Result {
 		t.Helper()

@@ -25,3 +25,58 @@ jobs:
         run: go test ./... -race -count=1 -timeout=15m
       - name: Deployment controller unit tests
         run: python3 -m unittest discover -s deploy -p 'test_*.py' -v
+
+  terminal:
+    name: Synthetic PTY (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Native CLI and wheel, advisor and divider PTY checks
+        run: |
+          go test -tags=terminal ./tests/e2e -run '^TestTerminal$' -count=1 -timeout=5m -v
+          go test -tags=terminal ./internal/cully -run '^Test(Pane|CodexPane)' -race -count=1 -timeout=10m -v
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: All benchmark paths return expected responses
+        run: bash scripts/bench-web.sh smoke
+
+  browser:
+    name: Desktop browser and Docker task smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /tmp/cully-browsers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: go test -tags=browser ./internal/cully -run '^TestUIBrowserSmoke$' -count=1 -timeout=5m -v
+      - name: Docker frontend and task-server browser flow
+        run: bash scripts/test-ui-docker.sh
