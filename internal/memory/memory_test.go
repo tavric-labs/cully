@@ -168,15 +168,20 @@ func TestTextRejectsNULAndInvalidUTF8(t *testing.T) {
 
 func TestTextRejectsCredentialShapes(t *testing.T) {
 	bad := map[string]string{
-		"json key":      `{"api_key": "abcdefgh12345678"}`,
-		"json password": `{"password":"hunter2hunter2"}`,
-		"single quoted": `secret: 'abcdefgh12345678'`,
-		"aws key id":    "key AKIAABCDEFGHIJKLMNOP here",
-		"aws temp":      "ASIAABCDEFGHIJKLMNOP",
-		"sk token":      "use sk-abcdefghijklmnopqrstuvwx",
-		"slack":         "xoxb-1234567890-abcdefghij",
-		"bearer":        "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345",
-		"jwt":           "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk",
+		"json key":           `{"api_key": "abcdefgh12345678"}`,
+		"quote inside value": `password=ab"cdefghij`,
+		"escaped quotes":     `api_key=\"abcdefgh12345\"`,
+		"triple quotes":      `password = """longsecretvalue"""`,
+		"doubled quote":      `secret='it''s-a-long-one'`,
+		"mixed quotes":       `password: "ab'cdefghij"`,
+		"json password":      `{"password":"hunter2hunter2"}`,
+		"single quoted":      `secret: 'abcdefgh12345678'`,
+		"aws key id":         "key AKIAABCDEFGHIJKLMNOP here",
+		"aws temp":           "ASIAABCDEFGHIJKLMNOP",
+		"sk token":           "use sk-abcdefghijklmnopqrstuvwx",
+		"slack":              "xoxb-1234567890-abcdefghij",
+		"bearer":             "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345",
+		"jwt":                "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk",
 	}
 	for name, v := range bad {
 		s := v
