@@ -58,6 +58,7 @@ export default withMermaid(defineConfig({
           { text: 'How Cully works', link: '/how-cully-works' },
           { text: 'Session intelligence', link: '/session-intelligence' },
           { text: 'Advisor', link: '/advisor' },
+          { text: 'Teammates', link: '/teammates' },
           { text: 'Task and token guardrails', link: '/guardrails' },
           { text: 'Project memory', link: '/memory' },
           { text: 'Memory store: self and hosted', link: '/memory-store' },

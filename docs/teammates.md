@@ -1,9 +1,9 @@
 ---
-title: Teammates design
+title: "Teammates: read-only AI roles"
 description: Role-based, read-only AI teammates that watch a session, speak rarely and can be discussed with by text or voice.
 ---
 
-# Teammates design
+# Teammates: read-only AI roles
 
 Teammates are advisory, read-only personas that you create with a responsibility. They run on the advisor worker harness Cully already uses (`claude` print mode, `codex exec`, `cursor-agent`), so there is no new model setup and no external multi-agent framework. This page is the design for [issue #129](https://github.com/tavric-labs/cully/issues/129). The [local advisor](/advisor) remains the single background reviewer; teammates split its concerns (review, security, docs, release) into named roles.
 

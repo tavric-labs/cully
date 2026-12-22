@@ -30,6 +30,8 @@ final class CullyConnection implements AutoCloseable {
     private boolean debugReadTest;
     private volatile McpMobileJavaClient client;
     private volatile String modelTools = "[]";
+    /** The cully_context arguments this host lets the model send; the advertised schema is narrowed to these. */
+    private static final java.util.Set<String> ALLOWED_ARGUMENTS = new java.util.HashSet<>(java.util.Arrays.asList("query", "session_ref", "mode", "limit", "since", "until"));
 
     String modelTools() { return modelTools; }
 
@@ -40,10 +42,8 @@ final class CullyConnection implements AutoCloseable {
         if (!name.equals("cully_context")) throw new IOException("This tool is not enabled in Self mode.");
         if (rawArguments.length() > 4096) throw new IOException("Tool arguments exceeded the local limit.");
         JSONObject arguments = new JSONObject(rawArguments);
-        java.util.Set<String> allowed = new java.util.HashSet<>(java.util.Arrays.asList("query", "session_ref", "mode", "limit", "since", "until"));
         java.util.Iterator<String> keys = arguments.keys();
-        while(keys.hasNext()) if(!allowed.contains(keys.next())) throw new IOException("Unsupported tool argument.");
-        if (!arguments.optString("personal").equals("personal")) throw new IOException("Only private personal context is enabled.");
+        while(keys.hasNext()) if(!ALLOWED_ARGUMENTS.contains(keys.next())) throw new IOException("Unsupported tool argument.");
         String mode = arguments.optString("mode", arguments.optString("query").isEmpty()?"recent":"text");
         if (!mode.equals("recent") && !mode.equals("text")) throw new IOException("Only recent and text lookups are enabled.");
         for(String field:new String[]{"since","until"})if(arguments.has(field)){
@@ -182,6 +182,9 @@ final class CullyConnection implements AutoCloseable {
                                     String description="Read saved private work notes. Use mode text for a topic or recent for latest work. Request at most three owned notes.";
                                     JSONObject schema=new JSONObject(tool.getJSONObject("inputSchema").toString());
                                     JSONObject properties=schema.getJSONObject("properties");
+                                    java.util.List<String> extra=new java.util.ArrayList<>(); java.util.Iterator<String> names=properties.keys();
+                                    while(names.hasNext()){String n=names.next(); if(!ALLOWED_ARGUMENTS.contains(n))extra.add(n);}
+                                    for(String n:extra)properties.remove(n);
                                     properties.put("limit",new JSONObject().put("type","integer").put("minimum",1).put("maximum",3).put("default",3));
                                     properties.put("mode",new JSONObject().put("type","string").put("enum",new JSONArray().put("text").put("recent")));
                                     functions.put(new JSONObject().put("type","function").put("function",new JSONObject()
