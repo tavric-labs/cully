@@ -37,11 +37,11 @@ func TestOversizedBodyIs413(t *testing.T) {
 }
 
 func TestBearerSchemeHandling(t *testing.T) {
-	h := Handler(memory.Service{}, "tok", nil)
 	for auth, want401 := range map[string]bool{
 		"bearer tok": false, "BEARER tok": false, "Bearer  tok": false,
 		"Bearer": true, "Bearer tok extra": true, "Basic tok": true, "Bearer wrong": true, "tok": true, "": true,
 	} {
+		h := Handler(memory.Service{}, "tok", nil) // a fresh handler: failed cases must not throttle later ones
 		r := httptest.NewRequest("POST", "/v1/memory", strings.NewReader("{}"))
 		if auth != "" {
 			r.Header.Set("Authorization", auth)
