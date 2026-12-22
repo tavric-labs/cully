@@ -25,7 +25,7 @@ const (
 	uiTaskIdle       = 30 * time.Minute // a task waiting on you this long is treated as settled
 )
 
-var uiTaskSecretLike = regexp.MustCompile(`(?i)\b(?:password|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*\S{8,}|\bgh[pousr]_[A-Za-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)
+var uiTaskSecretLike = regexp.MustCompile(`(?i)\b(?:password|secret|api[_-]?key|access[_-]?token)["']?\s*[:=]\s*(?:["']?-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)|\S{8,})|\bgh[pousr]_[A-Za-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)
 
 // cleanOut prepares any text that leaves this machine for Cully memory: token values and anything shaped
 // like a credential are removed, and it is shortened. Every outbound field goes through it.

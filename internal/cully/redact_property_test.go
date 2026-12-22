@@ -121,3 +121,20 @@ func TestRedactorsAgreeOnGeneratedSecrets(t *testing.T) {
 		}
 	}
 }
+
+func TestPEMAssignmentIsFullyRemoved(t *testing.T) {
+	body := "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC"
+	pem := "-----BEGIN RSA PRIVATE KEY-----\n" + body + "\n-----END RSA PRIVATE KEY-----"
+	for name, in := range map[string]string{
+		"assignment colon": "secret: " + pem + " done",
+		"assignment quote": `password="` + pem + `" done`,
+		"json key":         `{"api_key": "` + pem + `"} done`,
+		"bare pem":         "note " + pem + " done",
+		"truncated pem":    "secret: -----BEGIN PRIVATE KEY-----\n" + body,
+	} {
+		out := uiTaskSecretLike.ReplaceAllString(in, "[removed]")
+		if strings.Contains(out, body) || strings.Contains(out, "PRIVATE KEY") {
+			t.Errorf("%s: key material survived: %q", name, out)
+		}
+	}
+}
