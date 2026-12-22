@@ -1,12 +1,12 @@
 # Build the self-hosted Mem0 REST server from the pinned upstream commit.
-FROM alpine:3.25.1 AS upstream
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS upstream
 RUN apk add --no-cache git ca-certificates
 WORKDIR /src
 RUN git init -q && git remote add origin https://github.com/mem0ai/mem0.git && \
     git fetch -q --depth=1 origin c93420c49a6b14c3d446bdb156d96811908fd90a && \
     git checkout -q FETCH_HEAD
 
-FROM python:3.12.16-slim
+FROM python:3.12.16-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 WORKDIR /app
 # Pin the embedding model cache so the build-time download is what the
 # non-root runtime user reads (the default is a path under /tmp).

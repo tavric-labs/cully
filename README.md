@@ -16,7 +16,7 @@ Useful context should survive a session. Cully surfaces repeated failures and un
 
 ## Get started
 
-Install on macOS or Linux:
+Install on macOS or Linux: First install [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) to verify signed release downloads.
 
 ```sh
 curl -fsSL https://cully.net/install.sh | sh -s -- --agent codex

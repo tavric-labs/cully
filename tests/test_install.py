@@ -40,10 +40,12 @@ esac
         self.stub("curl", '''
 printf '%s\\n' "$*" >> "$TEST_ROOT/curl-calls"
 [ "${DOWNLOAD_FAIL:-0}" = 0 ] || exit 28
+case "$*" in *url_effective*) printf 'https://github.com/tavric-labs/cully/releases/tag/v0.43.1'; exit 0;; esac
 source_file=archive.tar.gz
 while [ "$#" -gt 0 ]; do
   case "$1" in
     */checksums.txt) source_file=checksums.txt ;;
+    */checksums.txt.sigstore.json) source_file=checksums.txt ;;
     -o) shift; destination="$1" ;;
   esac
   shift
@@ -55,7 +57,7 @@ cp "$TEST_ROOT/$source_file" "$destination"
 printf '%s\\n' "$*" > "$TEST_ROOT/go-call"
 cp "$TEST_ROOT/cully" "$GOBIN/cully"
 ''')
-        self.env = dict(os.environ, TEST_ROOT=str(self.root), HOME=str(self.root), SHELL="/bin/zsh",
+        self.env = dict(os.environ, CULLY_INSTALL_ALLOW_UNSIGNED="1", TEST_ROOT=str(self.root), HOME=str(self.root), SHELL="/bin/zsh",
                         CLAUDE_CONFIG_DIR=str(self.root / "claude"),
                         CODEX_HOME=str(self.root / ".codex"),
                         CURSOR_CONFIG_DIR=str(self.root / ".cursor"),
@@ -100,6 +102,25 @@ cp "$TEST_ROOT/cully" "$GOBIN/cully"
                 self.assertEqual((self.root / "go-call").read_text().strip(),
                                  f"install -v github.com/mcp-runtime/cully/cmd/cully@{ref}")
                 self.assertFalse((self.root / "curl-calls").exists())
+
+
+    def test_signature_failure_never_installs_or_runs_download(self):
+        self.env.pop("CULLY_INSTALL_ALLOW_UNSIGNED")
+        self.stub("cosign", 'exit 1')
+        result = self.run_installer()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Release signature verification failed", result.stderr)
+        self.assertFalse((self.root / ".local/bin/cully").exists())
+        self.assertFalse((self.root / "setup").exists())
+
+    def test_signature_identity_uses_resolved_release_tag(self):
+        self.env.pop("CULLY_INSTALL_ALLOW_UNSIGNED")
+        self.stub("cosign", 'printf "%s\\n" "$*" > "$TEST_ROOT/cosign-call"')
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        call = (self.root / "cosign-call").read_text()
+        self.assertIn("release.yml@refs/tags/v0.43.1", call)
+        self.assertIn("https://token.actions.githubusercontent.com", call)
 
     def old_binary(self, path, version="0.3.0"):
         path.parent.mkdir(parents=True, exist_ok=True)

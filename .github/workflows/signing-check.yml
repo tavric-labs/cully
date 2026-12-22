@@ -1,0 +1,37 @@
+name: Release signing contract
+on:
+  pull_request:
+    paths: ['.goreleaser.yaml', '.github/workflows/release.yml', '.github/workflows/publish-images.yml', '.github/workflows/signing-check.yml', 'scripts/verify-release.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: signing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  keyless:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Sign and verify a public fixture through GitHub OIDC
+        run: |
+          printf 'Cully release-signing fixture for %s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/fixture.txt"
+          cosign sign-blob --yes --bundle "$RUNNER_TEMP/fixture.sigstore.json" "$RUNNER_TEMP/fixture.txt"
+          cosign verify-blob "$RUNNER_TEMP/fixture.txt" --bundle "$RUNNER_TEMP/fixture.sigstore.json" \
+            --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          printf 'changed\n' >> "$RUNNER_TEMP/fixture.txt"
+          if cosign verify-blob "$RUNNER_TEMP/fixture.txt" --bundle "$RUNNER_TEMP/fixture.sigstore.json" \
+            --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com; then
+            echo 'Tampered fixture passed signature verification' >&2
+            exit 1
+          fi

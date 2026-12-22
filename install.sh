@@ -77,11 +77,12 @@ esac
 
 ver="${CULLY_VERSION:-latest}"
 asset="cully_${os}_${arch}.tar.gz"
-if [ "$ver" = "latest" ]; then
-  url="https://github.com/$REPO/releases/latest/download/$asset"
-else
-  url="https://github.com/$REPO/releases/download/$ver/$asset"
+# Resolve latest once so the archive, manifest and signature use one release.
+if [ "$from_source" = false ] && [ "$ver" = latest ]; then
+  release_url=$(curl -fsSL --connect-timeout 10 --max-time 30 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") || die 'Cannot resolve the latest release; retry later or use --from-source'
+  case "$release_url" in "https://github.com/$REPO/releases/tag/"*) ver=${release_url##*/} ;; *) die 'Unexpected latest release URL' ;; esac
 fi
+url="https://github.com/$REPO/releases/download/$ver/$asset"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -98,6 +99,15 @@ else
     sums_url="$(dirname "$url")/checksums.txt"
     say "Verifying download"
     if curl -fsSL --connect-timeout 10 --max-time 30 "$sums_url" -o "$tmp/checksums.txt"; then
+      if [ "${CULLY_INSTALL_ALLOW_UNSIGNED:-}" = 1 ]; then
+        say 'WARNING: release signature verification explicitly disabled by CULLY_INSTALL_ALLOW_UNSIGNED=1'
+      else
+        command -v cosign >/dev/null 2>&1 || die 'Cosign is required to verify release signatures. Install Cosign first; older unsigned releases require CULLY_INSTALL_ALLOW_UNSIGNED=1.'
+        curl -fsSL --connect-timeout 10 --max-time 30 "$(dirname "$url")/checksums.txt.sigstore.json" -o "$tmp/checksums.txt.sigstore.json" || die 'Cannot fetch release signature'
+        cosign verify-blob "$tmp/checksums.txt" --bundle "$tmp/checksums.txt.sigstore.json" \
+          --certificate-identity "https://github.com/$REPO/.github/workflows/release.yml@refs/tags/$ver" \
+          --certificate-oidc-issuer https://token.actions.githubusercontent.com || die 'Release signature verification failed'
+      fi
       expected="$(awk -v asset="$asset" '$2 == asset {print $1; exit}' "$tmp/checksums.txt")"
       if [ -n "$expected" ]; then
         if command -v sha256sum >/dev/null 2>&1; then

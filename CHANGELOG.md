@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Release verification: checksum manifests now cover archives and plugin ZIPs and carry Sigstore bundles; service images are signed by immutable digest. Installation and CLI updates verify the exact GitHub release workflow identity with Cosign, with explicit overrides for older unsigned releases.
+- Retrieval evals now include 42 cases, at least five per ability and mode, hard distractors and a default semantic recall/precision/isolation gate. The runner waits for every seeded note to index before scoring each query once and bounds cleanup after cancellation.
+- Legacy UI imports retain every source file when a later database write fails, so earlier files are available for retry too.
+- Tests now cover randomized owner/filter lifecycles and workspace ACL changes, closed PostgreSQL pools, graceful app shutdown and service command validation. Shared isolated-home, executable and server fixtures replace duplicated setup; runtime tests are split by feature and pure tests can run in parallel.
+- Desktop browser smoke tests exercise sign-in, task creation, streamed replies and reload, including the Docker frontend/task-server flow. Synthetic PTY tests run explicitly on Ubuntu and macOS and cover wheel input, Unicode transport, advisor controls and divider resizing.
+- Website benchmarks require built assets, create fresh requests, validate every response and measure complete isolated write lifecycles without per-operation timer toggling. CI runs every benchmark once; the sampling script uses CPU counts 1, 4 and 8 with ten samples.
+- Base and deployment images, including CI PostgreSQL services, now use verified immutable registry digests.
+
 ## 0.43.0
 
 - Release maintenance: changelog checks now accept promoting every pending entry into a new version while preserving prior release history.

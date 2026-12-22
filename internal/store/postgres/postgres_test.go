@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -565,5 +566,25 @@ func TestMem0WorkerReleasesConnectionDuringHTTP(t *testing.T) {
 	var count int
 	if err := s.Pool.QueryRow(context.Background(), "SELECT count(*) FROM cully_mem0_jobs").Scan(&count); err != nil || count != 0 {
 		t.Fatal("completed job not removed")
+	}
+}
+
+// Exercise the public service boundary: a failed pool must not look like an empty result.
+func TestClosedPoolReturnsUnavailable(t *testing.T) {
+	s := testStore(t)
+	s.Pool.Close()
+	for _, operation := range []string{"search", "log"} {
+		t.Run(operation, func(t *testing.T) {
+			request := memory.Request{Operation: operation}
+			if operation == "search" {
+				request.Search = &memory.SearchInput{Query: "fixture"}
+			} else {
+				request.Log = &memory.LogInput{Assistant: "Codex", Summary: "Closed pool fixture"}
+			}
+			_, err := (memory.Service{Store: s}).Execute(context.Background(), "owner-a", request)
+			if !errors.Is(err, memory.ErrUnavailable) {
+				t.Fatalf("got %v, want ErrUnavailable", err)
+			}
+		})
 	}
 }

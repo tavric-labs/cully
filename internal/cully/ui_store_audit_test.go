@@ -2,6 +2,7 @@ package cully
 
 import (
 	"errors"
+	"github.com/mcp-runtime/cully/internal/testutil"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,8 +33,8 @@ func TestUIStorePathWithURISpecialChars(t *testing.T) {
 
 func TestUIImportLegacyKeepsFilesWhenWriteFails(t *testing.T) {
 	uiCloseStores()
-	dir := t.TempDir()
-	t.Setenv("CULLY_STATE_DIR", dir)
+	home := testutil.Home(t)
+	dir := filepath.Join(home, ".cully")
 	t.Cleanup(uiCloseStores)
 	s := uiLocalDB()
 	p := filepath.Join(dir, "coach.json")
@@ -54,8 +55,8 @@ func TestUIImportLegacyKeepsFilesWhenWriteFails(t *testing.T) {
 
 func TestUIImportLegacyEvalRunsWithoutID(t *testing.T) {
 	uiCloseStores()
-	dir := t.TempDir()
-	t.Setenv("CULLY_STATE_DIR", dir)
+	home := testutil.Home(t)
+	dir := filepath.Join(home, ".cully")
 	t.Cleanup(uiCloseStores)
 	_ = os.MkdirAll(filepath.Join(dir, "evals"), 0o700)
 	_ = os.WriteFile(filepath.Join(dir, "evals", "runs.json"), []byte(`[{"n":1},{"n":2},{"n":3}]`), 0o600)
@@ -74,8 +75,7 @@ func TestUIRecallReplaceUnavailableStore(t *testing.T) {
 
 func TestUILocalDBCachesFailedOpen(t *testing.T) {
 	uiCloseStores()
-	dir := t.TempDir()
-	t.Setenv("CULLY_STATE_DIR", dir)
+	testutil.Home(t)
 	t.Cleanup(uiCloseStores)
 	path := uiStorePath()
 	uiStoresMu.Lock()
@@ -93,5 +93,30 @@ func TestUILocalDBCachesFailedOpen(t *testing.T) {
 	var nilStore *uiStore
 	if nilStore.health() == nil {
 		t.Fatal("nil store reported healthy")
+	}
+}
+
+func TestUIImportLegacyLateFailureRetainsEarlierFiles(t *testing.T) {
+	uiCloseStores()
+	home := testutil.Home(t)
+	t.Cleanup(uiCloseStores)
+	store := uiLocalDB()
+	_, err := store.db.Exec(`DELETE FROM meta WHERE k='imported'; CREATE TRIGGER reject_coach BEFORE INSERT ON docs WHEN new.ns='coach' BEGIN SELECT RAISE(ABORT,'fixture failure'); END;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"session-index.json": `{"sessions":{"s-1":{"title":"fixture"}}}`, "coach.json": `{"a":1}`} {
+		if err := os.WriteFile(filepath.Join(home, ".cully", name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store.importLegacy()
+	for _, name := range []string{"session-index.json", "coach.json"} {
+		if _, err := os.Stat(filepath.Join(home, ".cully", name)); err != nil {
+			t.Fatalf("source %s removed after later write failure: %v", name, err)
+		}
+	}
+	if store.metaGet("imported") != "" {
+		t.Fatal("failed import marked complete")
 	}
 }

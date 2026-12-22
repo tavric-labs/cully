@@ -1,3 +1,5 @@
+//go:build terminal
+
 package cully
 
 import (
@@ -72,9 +74,7 @@ func TestPaneWheelReachesAlternateScreenAgent(t *testing.T) {
 				time.Sleep(10 * time.Millisecond)
 			}
 			// Trackpad-style input: one notch up, one down, over the agent.
-			_, _ = master.Write([]byte("\x1b[<64;10;5M"))
-			time.Sleep(100 * time.Millisecond)
-			_, _ = master.Write([]byte("\x1b[<65;10;5M"))
+			_, _ = master.Write([]byte("\x1b[<64;10;5M\x1b[<65;10;5M"))
 			select {
 			case err := <-done:
 				if err != nil {

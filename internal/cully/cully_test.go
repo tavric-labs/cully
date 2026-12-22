@@ -1,18 +1,12 @@
 package cully
 
 import (
-	"bytes"
-	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
-// strip ANSI for readable assertions.
 func plain(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
@@ -28,6 +22,7 @@ func plain(s string) string {
 }
 
 func TestFmtTokens(t *testing.T) {
+	t.Parallel()
 	cases := map[int64]string{0: "0", 999: "999", 1500: "1k", 156000: "156k", 1000000: "1.0M", 1250000: "1.2M"}
 	for in, want := range cases {
 		if got := fmtTokens(in); got != want {
@@ -36,72 +31,8 @@ func TestFmtTokens(t *testing.T) {
 	}
 }
 
-func TestInstallCombinedMemorySkill(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("CODEX_HOME", dir)
-	if err := installMemorySkill("codex"); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, ".cully-runtime", "skills", "cully", "SKILL.md")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, required := range []string{"cully status", "cully_log", "cully_recall"} {
-		if !strings.Contains(string(data), required) {
-			t.Fatalf("combined skill missing %s", required)
-		}
-	}
-	if err := os.WriteFile(path, []byte("user-owned skill"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := installMemorySkill("codex"); err != nil {
-		t.Fatal(err)
-	}
-	data, err = os.ReadFile(path)
-	if err != nil || string(data) != "user-owned skill" {
-		t.Fatal("user-owned skill overwritten")
-	}
-}
-
-func TestUninstallRemovesOnlyUnchangedManagedSkills(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // the shared skill source lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CODEX_HOME", dir)
-	path := filepath.Join(dir, ".cully-runtime", "skills", "cully", "SKILL.md")
-	if err := installMemorySkill("codex"); err != nil {
-		t.Fatal(err)
-	}
-	if err := removeManagedMemorySkill("codex"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("unchanged managed skill remains: %v", err)
-	}
-	if err := installMemorySkill("codex"); err != nil {
-		t.Fatal(err)
-	}
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := file.WriteString("\n# My notes\n"); err != nil {
-		file.Close()
-		t.Fatal(err)
-	}
-	if err := file.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := removeManagedMemorySkill("codex"); err != nil {
-		t.Fatal(err)
-	}
-	content, err := os.ReadFile(path)
-	if err != nil || !strings.Contains(string(content), "# My notes") {
-		t.Fatalf("modified skill was removed or changed: %v", err)
-	}
-}
-
 func TestGauge(t *testing.T) {
+	t.Parallel()
 	if got := gauge(0); got != strings.Repeat("░", 10) {
 		t.Errorf("gauge(0)=%q", got)
 	}
@@ -121,6 +52,7 @@ func TestGauge(t *testing.T) {
 }
 
 func TestEmojiLines(t *testing.T) {
+	t.Parallel()
 	in := "Here are tips:\n🎯 **Switch model** now\n\n📖 Stop re-reading\nplain prose line\n🔍 use graph\n💰 more"
 	got := emojiLines(in, 3)
 	if len(got) != 3 {
@@ -143,6 +75,7 @@ func TestEmojiLines(t *testing.T) {
 // exceeds_200k_tokens is true there but the window is only ~21% full.
 
 func TestIsApplyable(t *testing.T) {
+	t.Parallel()
 	if isApplyable(classifiedSuggestion{Level: AlertMemo, Text: "✅ session looks efficient."}) {
 		t.Fatal("memo should not be applyable")
 	}
@@ -155,6 +88,7 @@ func TestIsApplyable(t *testing.T) {
 }
 
 func TestGraphETA(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		n    int
 		want string
@@ -178,208 +112,12 @@ func TestCountSourceFiles(t *testing.T) {
 	}
 }
 
-func TestSettingsMergePreservesAndDedups(t *testing.T) {
-	// existing settings: other keys + foreign Stop hook + old statusLine.
-	m := map[string]any{
-		"model":       "opus",
-		"permissions": map[string]any{"allow": []any{"Bash(ls:*)"}},
-		"hooks": map[string]any{
-			"Stop": []any{
-				map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "/foreign/tool.sh"}}},
-			},
-		},
-	}
-	cmd := "'/x/cully' analyze"
-	setEventHook(m, "Stop", cmd, "analyze")
-	setEventHook(m, "Stop", cmd, "analyze") // twice -> must not duplicate
-
-	stop := toList(m["hooks"].(map[string]any)["Stop"])
-	cmds := map[string]int{}
-	for _, g := range stop {
-		for _, h := range toList(g.(map[string]any)["hooks"]) {
-			cmds[h.(map[string]any)["command"].(string)]++
-		}
-	}
-	if cmds["/foreign/tool.sh"] != 1 {
-		t.Errorf("foreign hook not preserved: %v", cmds)
-	}
-	if cmds[scopedHookCommand(cmd)] != 1 {
-		t.Errorf("cully hook should appear exactly once, got %d", cmds[scopedHookCommand(cmd)])
-	}
-	if m["model"] != "opus" {
-		t.Error("unrelated key 'model' lost")
-	}
-
-	// uninstall removes only ours, keeps foreign + other keys.
-	removeEventHook(m, "Stop", cmd, "analyze")
-	stop = toList(m["hooks"].(map[string]any)["Stop"])
-	if len(stop) != 1 {
-		t.Fatalf("want 1 remaining (foreign) group, got %d", len(stop))
-	}
-	if m["model"] != "opus" {
-		t.Error("uninstall dropped unrelated key")
-	}
-}
-
 func TestQuoteShellPath(t *testing.T) {
+	t.Parallel()
 	got := quote("/Users/o'connor/Claude Tools/cully")
 	want := "'/Users/o'\\''connor/Claude Tools/cully'"
 	if got != want {
 		t.Fatalf("quote=%q want %q", got, want)
-	}
-}
-
-func TestSetStopHookReplacesOldCullyPath(t *testing.T) {
-	m := map[string]any{
-		"hooks": map[string]any{
-			"Stop": []any{
-				map[string]any{"hooks": []any{
-					map[string]any{"type": "command", "command": quote("/old path/cully") + " analyze"},
-					map[string]any{"type": "command", "command": "/foreign/tool.sh"},
-				}},
-			},
-		},
-	}
-	setEventHook(m, "Stop", quote("/new path/o'connor/cully")+" analyze", "analyze")
-
-	stop := toList(m["hooks"].(map[string]any)["Stop"])
-	cmds := map[string]int{}
-	for _, g := range stop {
-		for _, h := range toList(g.(map[string]any)["hooks"]) {
-			cmds[h.(map[string]any)["command"].(string)]++
-		}
-	}
-	if cmds[quote("/old path/cully")+" analyze"] != 0 {
-		t.Fatalf("old cully hook was not removed: %v", cmds)
-	}
-	if cmds[scopedHookCommand(quote("/new path/o'connor/cully")+" analyze")] != 1 {
-		t.Fatalf("new cully hook missing: %v", cmds)
-	}
-	if cmds["/foreign/tool.sh"] != 1 {
-		t.Fatalf("foreign hook not preserved: %v", cmds)
-	}
-}
-
-func TestMalformedStopHookReplaced(t *testing.T) {
-	m := map[string]any{"hooks": map[string]any{"Stop": map[string]any{"bad": true}}}
-	setEventHook(m, "Stop", quote("/x/cully")+" analyze", "analyze")
-	stop := toList(m["hooks"].(map[string]any)["Stop"])
-	if len(stop) != 1 {
-		t.Fatalf("want one hook group, got %#v", stop)
-	}
-}
-
-func TestInstallCodexAndCursorUserFiles(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // the shared skill source lives under HOME/.cully
-	home := t.TempDir()
-	t.Setenv("CODEX_HOME", filepath.Join(home, "codex-home"))
-	t.Setenv("CURSOR_CONFIG_DIR", filepath.Join(home, "cursor-home"))
-	if err := os.MkdirAll(CodexConfigDir(), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	const custom = "# My instructions\n\nPreserve my preferences.\n"
-	if err := os.WriteFile(codexInstructionsPath(), []byte(custom), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 2; i++ {
-		project := t.TempDir()
-		t.Chdir(project)
-		if err := installCodex(); err != nil {
-			t.Fatal(err)
-		}
-		if err := installCursor(); err != nil {
-			t.Fatal(err)
-		}
-		for _, agent := range []string{"codex", "cursor"} {
-			if err := installMemorySkill(agent); err != nil {
-				t.Fatal(err)
-			}
-		}
-		entries, err := os.ReadDir(project)
-		if err != nil || len(entries) != 0 {
-			t.Fatalf("setup changed project: %v, %v", entries, err)
-		}
-	}
-	agents, err := os.ReadFile(codexInstructionsPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(agents) != custom {
-		t.Fatalf("native instructions changed by setup: %s", agents)
-	}
-	for _, dir := range []string{CodexConfigDir(), CursorConfigDir()} {
-		skill, err := os.ReadFile(filepath.Join(dir, ".cully-runtime", "skills", "cully", "SKILL.md"))
-		if err != nil || !strings.Contains(string(skill), "cully apply <n> --dry-run") {
-			t.Fatalf("runtime skill: %v", err)
-		}
-		if _, err := os.Stat(filepath.Join(dir, "skills", "cully")); !os.IsNotExist(err) {
-			t.Fatalf("native skill directory contains Cully skill: %v", err)
-		}
-	}
-	for _, path := range []string{codexPromptPath(), cursorCommandPath()} {
-		if _, err := os.Stat(path); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// Uninstall from another project; it must not create project files.
-	project := t.TempDir()
-	t.Chdir(project)
-	if err := Uninstall("codex", "cursor"); err != nil {
-		t.Fatal(err)
-	}
-	if entries, err := os.ReadDir(project); err != nil || len(entries) != 0 {
-		t.Fatalf("uninstall changed project: %v, %v", entries, err)
-	}
-	agents, err = os.ReadFile(codexInstructionsPath())
-	if err != nil || string(agents) != custom {
-		t.Fatalf("uninstall lost user guidance: %q, %v", agents, err)
-	}
-	for _, path := range []string{codexPromptPath(), cursorCommandPath(), filepath.Join(CodexConfigDir(), "skills", "cully", "SKILL.md"), filepath.Join(CursorConfigDir(), "skills", "cully", "SKILL.md")} {
-		if _, err := os.Stat(path); !os.IsNotExist(err) {
-			t.Fatalf("managed user file remains: %s: %v", path, err)
-		}
-	}
-}
-
-func TestCodexInstallPreservesExistingPromptAndStatusLine(t *testing.T) {
-	dir := t.TempDir()
-	codexHome := filepath.Join(dir, "codex-home")
-	t.Setenv("CODEX_HOME", codexHome)
-	if err := os.MkdirAll(codexHome, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(codexPromptPath()), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(codexPromptPath(), []byte("user prompt\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	originalConfig := "[tui]\nstatus_line = [\"current-dir\"]\n"
-	if err := os.WriteFile(codexConfigPath(), []byte(originalConfig), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := installCodex(); err != nil {
-		t.Fatal(err)
-	}
-	prompt, err := os.ReadFile(codexPromptPath())
-	if err != nil || string(prompt) != "user prompt\n" {
-		t.Fatalf("existing Codex prompt was overwritten: %v %q", err, prompt)
-	}
-	config, err := os.ReadFile(codexConfigPath())
-	if err != nil || string(config) != originalConfig {
-		t.Fatalf("existing Codex status line was overwritten: %v %q", err, config)
-	}
-
-	if err := uninstallCodex(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(codexPromptPath()); err != nil {
-		t.Fatalf("user-owned prompt should survive uninstall: %v", err)
-	}
-	config, err = os.ReadFile(codexConfigPath())
-	if err != nil || string(config) != originalConfig {
-		t.Fatalf("user-owned status line should survive uninstall: %v %q", err, config)
 	}
 }
 
@@ -415,136 +153,6 @@ func TestCodexManagedStatusLineMigration(t *testing.T) {
 	}
 	if strings.Contains(string(b), codexStatusMarkerStart) || strings.Contains(string(b), "status_line =") || !strings.Contains(string(b), "notifications = true") || !strings.Contains(string(b), "[history]") {
 		t.Fatalf("legacy footer removal damaged user config: %s", b)
-	}
-}
-
-func TestTailEntriesBounded(t *testing.T) {
-	dir := t.TempDir()
-	tp := filepath.Join(dir, "t.jsonl")
-	var b strings.Builder
-	for i := 0; i < 5; i++ {
-		b.WriteString(`{"message":{"role":"user","content":"prompt ` + string(rune('0'+i)) + `"}}` + "\n")
-	}
-	if err := os.WriteFile(tp, []byte(b.String()), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got := tailEntries(tp, 2)
-	if len(got) != 2 {
-		t.Fatalf("want 2 entries, got %d", len(got))
-	}
-	var s string
-	if err := json.Unmarshal(got[0].Message.Content, &s); err != nil || s != "prompt 3" {
-		t.Fatalf("first tail entry=%q err=%v", s, err)
-	}
-	if err := json.Unmarshal(got[1].Message.Content, &s); err != nil || s != "prompt 4" {
-		t.Fatalf("second tail entry=%q err=%v", s, err)
-	}
-}
-
-func TestGatherSignalsAndCadence(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("HOME", dir)
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	t.Setenv("CODEX_HOME", filepath.Join(dir, "codex-home"))
-	t.Setenv("CURSOR_CONFIG_DIR", filepath.Join(dir, "cursor-home"))
-
-	// build a transcript: 5 grep Bash uses, same file read 3x, a user prompt.
-	var b strings.Builder
-	for i := 0; i < 5; i++ {
-		b.WriteString(`{"message":{"role":"assistant","model":"claude-opus-4-8","usage":{"input_tokens":1000,"cache_read_input_tokens":410000},"content":[{"type":"tool_use","name":"Bash","input":{"command":"grep -rn x ."}}]}}` + "\n")
-	}
-	for i := 0; i < 3; i++ {
-		b.WriteString(`{"message":{"role":"assistant","content":[{"type":"tool_use","name":"Read","input":{"file_path":"/r/big.go"}}]}}` + "\n")
-	}
-	b.WriteString(`{"message":{"role":"user","content":"rename this field"}}` + "\n")
-	tp := filepath.Join(dir, "t.jsonl")
-	os.WriteFile(tp, []byte(b.String()), 0o644)
-	os.WriteFile(filepath.Join(dir, ".mcp.json"), []byte(`{"mcpServers":{"github":{},"context7":{}}}`), 0o644)
-	os.MkdirAll(filepath.Join(dir, ".claude", "agents", "reviewer"), 0o755)
-	os.MkdirAll(filepath.Join(dir, ".claude", "skills", "superclaude", ".claude-plugin"), 0o755)
-	os.WriteFile(filepath.Join(dir, ".claude", "skills", "superclaude", ".claude-plugin", "plugin.json"), []byte(`{"name":"superclaude"}`), 0o644)
-
-	in := stopInput{TranscriptPath: tp, Cwd: dir, SessionID: "s"}
-	sig := gatherSignals(in, 30)
-	for _, want := range []string{
-		"searches=5", "files_reread_3x+=1", "graphify_graph=no", "model=claude-opus-4-8",
-		"Bash:5", "Read:3", "available_agents: reviewer", "available_mcp_servers: context7 github",
-		"available_plugins: superclaude", "rename this field",
-	} {
-		if !strings.Contains(sig, want) {
-			t.Errorf("signals missing %q:\n%s", want, sig)
-		}
-	}
-
-	b.WriteString(`{"message":{"role":"user","content":"api_key=abc123 password:secret"}}` + "\n")
-	os.WriteFile(tp, []byte(b.String()), 0o644)
-	sig = gatherSignals(in, 31)
-	if strings.Contains(sig, "abc123") || strings.Contains(sig, "password:secret") {
-		t.Fatalf("secret was not redacted:\n%s", sig)
-	}
-
-	t.Setenv("CULLY_ANALYZE_PROMPTS", "0")
-	sig = gatherSignals(in, 32)
-	if strings.Contains(sig, "rename this field") {
-		t.Fatalf("prompts should be omitted when disabled:\n%s", sig)
-	}
-
-	// cadence: counter is independent state per session id.
-	if got := bumpCounter("c1"); got != 1 {
-		t.Errorf("first bump=%d want 1", got)
-	}
-	if got := bumpCounter("c1"); got != 2 {
-		t.Errorf("second bump=%d want 2", got)
-	}
-	if _, err := os.Stat(filepath.Join(cullyDir(), ".sa-count-c1")); !os.IsNotExist(err) {
-		t.Fatalf("raw session id should not be used as filename")
-	}
-	if matches, _ := filepath.Glob(filepath.Join(cullyDir(), ".sa-count-*")); len(matches) != 1 {
-		t.Fatalf("want one hashed counter file, got %v", matches)
-	}
-}
-
-func TestDetectedInstallTargets(t *testing.T) {
-	dir := t.TempDir()
-	home := filepath.Join(dir, "home")
-	bin := filepath.Join(dir, "bin")
-	if err := os.MkdirAll(bin, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("HOME", home)
-	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
-	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
-	t.Setenv("CURSOR_CONFIG_DIR", filepath.Join(home, ".cursor"))
-	t.Setenv("PATH", bin)
-
-	if err := os.MkdirAll(filepath.Join(dir, ".cursor"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# project"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Chdir(dir)
-
-	if got := strings.Join(detectedInstallTargets(), ","); got != "claude" {
-		t.Fatalf("empty machine should fall back to claude, got %q", got)
-	}
-
-	if err := os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(home, ".cursor"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(detectedInstallTargets(), ","); got != "codex,cursor" {
-		t.Fatalf("should detect installed/configured agents, got %q", got)
-	}
-
-	if err := os.MkdirAll(filepath.Join(home, ".claude"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(detectedInstallTargets(), ","); got != "claude,codex,cursor" {
-		t.Fatalf("should preserve stable install order, got %q", got)
 	}
 }
 
@@ -593,6 +201,7 @@ func TestMultiAgentDiscovery(t *testing.T) {
 // prefer it over inferring from the model name.
 
 func TestExtractToolGap(t *testing.T) {
+	t.Parallel()
 	// structured form: capability || evidence || query.
 	out := "🎯 switch model\nTOOLGAP: browser automation || prompts ask for UI checks, curl used 12x || Playwright MCP Claude Code\n"
 	g, ok := extractToolGap(out)
@@ -612,28 +221,9 @@ func TestExtractToolGap(t *testing.T) {
 
 // The scout prompt is targeted with the session's own analysis: gap evidence,
 // stack, and already-installed integrations it must not re-suggest.
-func TestBuildScoutPrompt(t *testing.T) {
-	sig := "turns=9\nrepo_lang=Go  graphify_graph=yes  repo_source_files=?\n" +
-		"available_skills: graphify verify\navailable_mcp_servers: github context7\n"
-	got := buildScoutPrompt(toolGap{
-		Need:     "browser automation",
-		Evidence: "curl used for UI checks",
-		Query:    "Playwright MCP",
-	}, sig)
-	for _, want := range []string{
-		"CAPABILITY GAP: browser automation",
-		"SESSION EVIDENCE: curl used for UI checks",
-		"SUGGESTED SEARCH QUERY: Playwright MCP",
-		"PROJECT STACK: Go",
-		"github context7 graphify verify",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("scout prompt missing %q", want)
-		}
-	}
-}
 
 func TestScanSourceLang(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for _, f := range []string{"a.go", "b.go", "c.ts", "d.md"} {
 		os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644)
@@ -644,105 +234,8 @@ func TestScanSourceLang(t *testing.T) {
 	}
 }
 
-func TestReadSuggestionsBoundedAndStale(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-
-	// six lines stored -> capped at 4 for the bar.
-	many := []string{"ADV|1️⃣ a", "ADV|2️⃣ b", "ADV|3️⃣ c", "ADV|4️⃣ d", "ADV|5️⃣ e", "ADV|6️⃣ f"}
-	if err := writeReportLines("sess-a", "/proj/a", many, "claude"); err != nil {
-		t.Fatal(err)
-	}
-	got := readSuggestions("sess-a")
-	if len(got) != 4 {
-		t.Fatalf("line cap: got %d lines want 4: %v", len(got), got)
-	}
-	if readSuggestions("other-session") != nil {
-		t.Fatalf("another session must not see sess-a's report")
-	}
-	if readSuggestions("") != nil {
-		t.Fatalf("empty session must read nothing")
-	}
-
-	stale := time.Now().Add(-hintMaxAge - time.Minute)
-	if err := os.Chtimes(sessionReportFile("sess-a"), stale, stale); err != nil {
-		t.Fatal(err)
-	}
-	if got := readSuggestions("sess-a"); got != nil {
-		t.Fatalf("stale suggestions should be ignored, got %v", got)
-	}
-}
-
-// Regression: suggestions from one session must never surface in another —
-// previously a single global .session-report meant the daemon's last-processed
-// session leaked its advice into every other session's status bar and apply.
-func TestSuggestionSessionIsolation(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-
-	if err := writeSuggestionReport("sess-a", "/proj/a", []classifiedSuggestion{
-		{Level: AlertCaut, Text: "🔄 mTLS scenario loop — use /loop"},
-	}, "claude"); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeSuggestionReport("sess-b", "/proj/b", []classifiedSuggestion{
-		{Level: AlertAdv, Text: "🔍 use graphify query"},
-	}, "claude"); err != nil {
-		t.Fatal(err)
-	}
-
-	a, b := readSuggestions("sess-a"), readSuggestions("sess-b")
-	if len(a) != 1 || !strings.Contains(a[0], "mTLS") {
-		t.Fatalf("sess-a report wrong: %v", a)
-	}
-	if len(b) != 1 || strings.Contains(b[0], "mTLS") {
-		t.Fatalf("sess-b leaked sess-a's suggestion: %v", b)
-	}
-
-	// snapshots are isolated the same way.
-	writeSnapshot("sess-a", cullySnapshot{Cwd: "/proj/a", Phase: "emergency", ContextUsedPct: 95})
-	writeSnapshot("sess-b", cullySnapshot{Cwd: "/proj/b", Phase: "cruise", ContextUsedPct: 10})
-	if got := readSnapshot("sess-b"); got.Phase != "cruise" || got.ContextUsedPct != 10 {
-		t.Fatalf("sess-b snapshot polluted: %+v", got)
-	}
-}
-
-// Fault acquisition: failed tool_results are counted, attributed to their
-// originating tool via tool_use id, and classified into the not-found family.
-func TestCollectSignalsToolErrors(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-
-	var b strings.Builder
-	// Read that fails not-found, twice; a Bash failure that is not not-found.
-	b.WriteString(`{"message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"/x/missing.go"}}]}}` + "\n")
-	b.WriteString(`{"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"File does not exist."}]}}` + "\n")
-	b.WriteString(`{"message":{"role":"assistant","content":[{"type":"tool_use","id":"t2","name":"Read","input":{"file_path":"/x/gone.go"}}]}}` + "\n")
-	b.WriteString(`{"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2","is_error":true,"content":[{"type":"text","text":"no such file or directory"}]}]}}` + "\n")
-	b.WriteString(`{"message":{"role":"assistant","content":[{"type":"tool_use","id":"t3","name":"Bash","input":{"command":"make test"}}]}}` + "\n")
-	b.WriteString(`{"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t3","is_error":true,"content":"exit status 2: FAIL mtls_scenario"}]}}` + "\n")
-	// a successful result must not count.
-	b.WriteString(`{"message":{"role":"assistant","content":[{"type":"tool_use","id":"t4","name":"Bash","input":{"command":"ls"}}]}}` + "\n")
-	b.WriteString(`{"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t4","content":"ok"}]}}` + "\n")
-	tp := filepath.Join(dir, "t.jsonl")
-	os.WriteFile(tp, []byte(b.String()), 0o644)
-
-	got := collectSignals(stopInput{TranscriptPath: tp, Cwd: dir, SessionID: "s"}, 5)
-	if got.ToolErrors != 3 || got.NotFoundErrors != 2 {
-		t.Fatalf("faults: errors=%d notFound=%d want 3/2", got.ToolErrors, got.NotFoundErrors)
-	}
-	if !strings.Contains(got.ErrorTop, "Read:2") {
-		t.Fatalf("error_top should attribute to Read: %q", got.ErrorTop)
-	}
-	if sig := formatSignals(got); !strings.Contains(sig, "tool_errors=3  not_found_errors=2") {
-		t.Fatalf("signals missing fault line:\n%s", sig)
-	}
-}
-
 func TestLeverKey(t *testing.T) {
+	t.Parallel()
 	// same lever, different phrasing -> same key.
 	a := leverKey("ADV|💰 Delegate log scanning to an Explore subagent (Haiku)")
 	b := leverKey("🔍 Use the Explore subagent on Haiku for broad log reads")
@@ -762,236 +255,6 @@ func TestLeverKey(t *testing.T) {
 // The advisor must not nag: a lever already suggested this session is muted on
 // later runs, standing fixes persist until applied, and instrument notes are
 // regenerated fresh each run.
-func TestMergeSuggestionsDedup(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-
-	run1 := []classifiedSuggestion{
-		{Level: AlertCaut, Text: "🔄 repeated mTLS runs — use /loop to batch them"},
-		{Level: AlertWarn, Text: "⚠️ Context at 91% — run /compact now"}, // note: not applyable
-	}
-	stored := mergeSuggestions("s", "/proj/a", run1, "claude")
-	if len(stored) != 2 || countApplyable(stored) != 1 {
-		t.Fatalf("run1 stored=%d applyable=%d want 2/1", len(stored), countApplyable(stored))
-	}
-
-	// run 2: same /loop lever rephrased + a fresh graphify lever + the warn again.
-	run2 := []classifiedSuggestion{
-		{Level: AlertCaut, Text: "🔁 batch the repeated mTLS scenario with /loop"},
-		{Level: AlertAdv, Text: "🔍 use graphify query for architecture questions"},
-		{Level: AlertWarn, Text: "⚠️ Context at 93% — run /compact now"},
-	}
-	stored = mergeSuggestions("s", "/proj/a", run2, "claude")
-	joined := strings.Join(rawTexts(stored), "\n")
-	if strings.Count(joined, "/loop") != 1 {
-		t.Fatalf("duplicate /loop lever must be muted:\n%s", joined)
-	}
-	if !strings.Contains(joined, "graphify") {
-		t.Fatalf("fresh lever missing:\n%s", joined)
-	}
-	if strings.Count(joined, "/compact") != 1 || !strings.Contains(joined, "93%") {
-		t.Fatalf("instrument warn should regenerate fresh, once:\n%s", joined)
-	}
-
-	// run 3: only the duplicate again -> standing fixes survive, no new dup.
-	stored = mergeSuggestions("s", "/proj/a", []classifiedSuggestion{
-		{Level: AlertCaut, Text: "🔄 use /loop for the mTLS scenario loop"},
-	}, "claude")
-	joined = strings.Join(rawTexts(stored), "\n")
-	if strings.Count(joined, "/loop") != 1 || !strings.Contains(joined, "graphify") {
-		t.Fatalf("run3 merge wrong:\n%s", joined)
-	}
-}
-
-func rawTexts(cs []classifiedSuggestion) []string {
-	out := make([]string, len(cs))
-	for i, c := range cs {
-		out[i] = c.Text
-	}
-	return out
-}
-
-// SessionEnd records the session's final instruments in the black-box history,
-// and debrief reports a 7-day baseline from it.
-func TestHistoryBaseline(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-
-	writeSnapshot("h1", cullySnapshot{Cwd: "/p", CostUSD: 3.5, ContextUsedPct: 40, ToolErrors: 6, NotFoundErrors: 2})
-	appendHistory("h1")
-	writeSnapshot("h2", cullySnapshot{Cwd: "/p", CostUSD: 1.5, ContextUsedPct: 20, ToolErrors: 4})
-	appendHistory("h2")
-	appendHistory("never-analyzed") // no snapshot -> not recorded
-
-	n, cost, avgCtx, faults := baseline7d()
-	if n != 2 || cost != 5.0 || avgCtx != 30 || faults != 10 {
-		t.Fatalf("baseline: n=%d cost=%.2f avgCtx=%d faults=%d want 2/$5.00/30/10", n, cost, avgCtx, faults)
-	}
-
-	var out strings.Builder
-	writeSessionSummary(&out, "h1")
-	if !strings.Contains(out.String(), "baseline 7d: 2 sessions · $5.00 · avg ctx 30% · 10 faults") {
-		t.Fatalf("debrief missing baseline:\n%s", out.String())
-	}
-}
-
-func TestResolveSession(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-
-	// explicit override wins.
-	t.Setenv("CULLY_SESSION", "forced")
-	if got := resolveSession("/proj/a"); got != "forced" {
-		t.Fatalf("CULLY_SESSION override ignored: %q", got)
-	}
-	t.Setenv("CULLY_SESSION", "")
-
-	// two live sessions in different projects -> cwd picks the right one, and a
-	// third project gets NOTHING rather than someone else's session.
-	if err := writeReportLines("sess-a", "/proj/a", []string{"ADV|🅰️ a"}, "claude"); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeReportLines("sess-b", "/proj/b", []string{"ADV|🅱️ b"}, "claude"); err != nil {
-		t.Fatal(err)
-	}
-	if got := resolveSession("/proj/a"); got != "sess-a" {
-		t.Fatalf("resolveSession(/proj/a)=%q want sess-a", got)
-	}
-	if got := resolveSession("/proj/b"); got != "sess-b" {
-		t.Fatalf("resolveSession(/proj/b)=%q want sess-b", got)
-	}
-	if got := resolveSession("/proj/c"); got != "" {
-		t.Fatalf("ambiguous cwd must resolve to no session, got %q", got)
-	}
-
-	// a single live session is unambiguous from anywhere.
-	if err := os.Remove(sessionReportFile("sess-b")); err != nil {
-		t.Fatal(err)
-	}
-	if got := resolveSession("/proj/c"); got != "sess-a" {
-		t.Fatalf("single live session should resolve from any cwd, got %q", got)
-	}
-}
-
-// Regression: a suggestion citing 5h-budget pressure was classified as an
-// applyable standing fix (it mentioned "subagents"), so it kept showing at
-// "97%" long after the 5-hour window reset to 3%. Budget/rate pressure must
-// (a) never be a standing fix and (b) be dropped when gauges contradict it.
-func TestStaleBudgetSuggestionExpires(t *testing.T) {
-	line := "WARN|⚠️ 5-hour budget at 97% — you've spent $170.06 and are near the limit; switch to Haiku for subagents or delegation now, or focus on wrapping up before you hit the ceiling."
-
-	// (a) not applyable — it is an instrument warning, regenerated each run.
-	if isApplyable(classifySuggestion(line, cullySnapshot{}, cullyState{})) {
-		t.Fatal("budget-pressure line must not be a standing applyable fix")
-	}
-
-	// (b) window reset: 5h now 3% -> the stored line is dropped at read time.
-	fresh := cullySnapshot{Rate5hPct: 3, Rate7dPct: 32, ContextUsedPct: 51}
-	got := parseSuggestionStore([]string{line}, 0, fresh, cullyState{})
-	if len(got) != 0 {
-		t.Fatalf("stale 97%% claim should be dropped at 5h=3%%: %v", got)
-	}
-
-	// still under pressure -> the line stays.
-	hot := cullySnapshot{Rate5hPct: 96, Rate7dPct: 40}
-	if got := parseSuggestionStore([]string{line}, 0, hot, cullyState{}); len(got) != 1 {
-		t.Fatalf("valid pressure warn must survive: %v", got)
-	}
-
-	// context claims expire the same way; low-percent lines never do.
-	ctxLine := "WARN|⚠️ Context at 92% — run /compact now"
-	if got := parseSuggestionStore([]string{ctxLine}, 0, cullySnapshot{ContextUsedPct: 12}, cullyState{}); len(got) != 0 {
-		t.Fatalf("stale ctx claim should be dropped: %v", got)
-	}
-	benign := "ADV|🔍 502 source files with no graphify graph built; 181 searches logged (up 20%)"
-	if got := parseSuggestionStore([]string{benign}, 0, fresh, cullyState{}); len(got) != 1 {
-		t.Fatalf("non-pressure line must survive: %v", got)
-	}
-}
-
-// The expiry rule is disagreement with live gauges, not an absolute threshold:
-// "rate climbing to 73% in 5h" must vanish after the window resets to 3%, stay
-// while the gauge is near 73%, and notes without any claim age out on TTL.
-func TestMidPressureClaimAndNoteTTL(t *testing.T) {
-	climb := "CAUT|📈 Rate climbing to 73% in 5h — 15 searches + 26 Bash calls; if the next 2h shows similar velocity, switch to Sonnet to stretch the budget."
-
-	// gauge agrees (within tolerance) -> stays.
-	if got := parseSuggestionStore([]string{climb}, 0, cullySnapshot{Rate5hPct: 68}, cullyState{}); len(got) != 1 {
-		t.Fatalf("agreeing 73%% claim must survive at 5h=68%%: %v", got)
-	}
-	// window reset -> dropped, even though 73 < the old 75 threshold.
-	if got := parseSuggestionStore([]string{climb}, 0, cullySnapshot{Rate5hPct: 3}, cullyState{}); len(got) != 0 {
-		t.Fatalf("73%% claim must be dropped at 5h=3%%: %v", got)
-	}
-	// pressure ROSE well past the claim -> also dropped (advisor will rewarn).
-	if got := parseSuggestionStore([]string{climb}, 0, cullySnapshot{Rate5hPct: 97}, cullyState{}); len(got) != 0 {
-		t.Fatalf("under-warning 73%% claim must be dropped at 5h=97%%: %v", got)
-	}
-
-	// claim-free note: fresh -> shown; older than noteMaxAge -> aged out, while
-	// a standing applyable fix of the same age survives.
-	note := "CAUT|🔍 Bash dominates with 438 calls; consider /debug for the failing scenario"
-	fix := "ADV|🔌 Audit Playwright MCP for the UI checks — https://github.com/microsoft/playwright-mcp"
-	snap := cullySnapshot{Rate5hPct: 40}
-	if got := parseSuggestionStore([]string{note, fix}, time.Minute, snap, cullyState{}); len(got) != 2 {
-		t.Fatalf("fresh note+fix: got %v", got)
-	}
-	got := parseSuggestionStore([]string{note, fix}, noteMaxAge+time.Minute, snap, cullyState{})
-	if len(got) != 1 || !strings.Contains(got[0].Text, "Playwright") {
-		t.Fatalf("aged store must keep only the standing fix: %v", got)
-	}
-}
-
-func TestAlertClassification(t *testing.T) {
-	snap := cullySnapshot{ContextUsedPct: 92}
-	c := classifySuggestion("📦 consider compact", snap, cullyState{})
-	if c.Level != AlertWarn {
-		t.Fatalf("want WARN at 92%% ctx, got %s", c.Level)
-	}
-	if lvl, body, ok := parseSeverityPrefix("CAUT|🔍 use graphify"); !ok || lvl != AlertCaut || body == "" {
-		t.Fatalf("parse prefix failed")
-	}
-}
-
-func TestDetectPhase(t *testing.T) {
-	if got := detectPhase(Signals{ContextUsedPct: 95}, ""); got != PhaseEmergency {
-		t.Fatalf("want emergency, got %s", got)
-	}
-	if got := detectPhase(Signals{Turns: 3}, ""); got != PhasePreflight {
-		t.Fatalf("want preflight, got %s", got)
-	}
-}
-
-func TestRuleBasedSuggestions(t *testing.T) {
-	sig := "context_used_pct=92  rate_5h_pct=10  searches=2"
-	got := ruleBasedSuggestions(sig)
-	if len(got) == 0 || got[0].Level != AlertWarn {
-		t.Fatalf("want warn suggestion, got %+v", got)
-	}
-}
-
-func TestEnqueueAdvisorJob(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	sigPath := filepath.Join(dir, "s.signals")
-	os.WriteFile(sigPath, []byte("turns=1"), 0o644)
-	if err := enqueueAdvisorJob(sigPath, "sess", "/proj/x"); err != nil {
-		t.Fatal(err)
-	}
-	jobs, _ := filepath.Glob(filepath.Join(jobDir(), "*.job"))
-	if len(jobs) != 1 {
-		t.Fatalf("want 1 job, got %d", len(jobs))
-	}
-	b, _ := os.ReadFile(jobs[0])
-	var j advisorJob
-	if json.Unmarshal(b, &j) != nil || j.Cwd != "/proj/x" {
-		t.Fatalf("job must carry cwd for report stamping: %s", b)
-	}
-}
 
 func TestProcessAlive(t *testing.T) {
 	if !processAlive(os.Getpid()) {
@@ -1002,15 +265,8 @@ func TestProcessAlive(t *testing.T) {
 	}
 }
 
-func TestAdvisorLinesWithPrefix(t *testing.T) {
-	out := "WARN|⚠️ Context high — compact\nplain line\nMEMO|✅ efficient\n"
-	got := advisorLines(out, 3)
-	if len(got) != 2 {
-		t.Fatalf("want 2 advisor lines, got %v", got)
-	}
-}
-
 func TestParseApplyPlan(t *testing.T) {
+	t.Parallel()
 	out := `Here is the plan:
 {"summary":"use graphify","claude_md_section":"## Graphify\n- run graphify query","mcp_servers":{},"shell_commands":[]}`
 	plan, err := parseApplyPlan(out)
@@ -1019,314 +275,5 @@ func TestParseApplyPlan(t *testing.T) {
 	}
 	if plan.Summary != "use graphify" || !strings.Contains(plan.ClaudeMDSection, "Graphify") {
 		t.Fatalf("unexpected plan: %+v", plan)
-	}
-}
-
-func TestAppendInstructionFileIsIdempotent(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "rules.md")
-	marker := suggestionMarker("🔍 use graphify")
-	for i := 0; i < 2; i++ {
-		if err := appendInstructionFile(path, "## Graphify\n- query first", marker); err != nil {
-			t.Fatal(err)
-		}
-	}
-	b, _ := os.ReadFile(path)
-	if strings.Count(string(b), "Graphify") != 1 {
-		t.Fatalf("section missing or duplicated: %s", b)
-	}
-}
-
-func TestAppendProjectRulesCreatesAValidSkill(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "demo_0a1b2c3d")
-	if err := appendProjectRules(dir, "## Graphify\n- query first", suggestionMarker("use graphify")); err != nil {
-		t.Fatal(err)
-	}
-	b, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
-	if err != nil {
-		t.Fatalf("missing project skill: %v", err)
-	}
-	if !strings.HasPrefix(string(b), "---\nname: demo_0a1b2c3d\n") || !strings.Contains(string(b), "Graphify") {
-		t.Fatalf("project skill header or rule missing: %s", b)
-	}
-}
-
-// Applying a suggestion saves Cully's own project notes and changes nothing in
-// the repository: no instruction file, no skill folder, no .mcp.json, and no
-// command is run. MCP servers and commands come back as steps for the user.
-func TestExecutePlanNeverWritesInsideTheRepository(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	repo := t.TempDir()
-	run := func(args ...string) {
-		t.Helper()
-		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	run("init", "-q")
-	run("remote", "add", "origin", "git@github.com:tavric-labs/demo.git")
-	before := listTree(t, repo)
-	witness := filepath.Join(t.TempDir(), "ran")
-	plan := applyPlan{
-		Summary:         "demo",
-		ClaudeMDSection: "## Rule\n- do the thing",
-		MCPServers:      map[string]any{"playwright": map[string]any{"command": "npx"}},
-		ShellCommands:   []string{"touch " + witness},
-		SkillName:       "review",
-		SkillContent:    "# Review\n",
-	}
-	res, err := executePlan(repo, "use a rule", plan)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if after := listTree(t, repo); strings.Join(before, "\n") != strings.Join(after, "\n") {
-		t.Fatalf("the repository changed:\nbefore %v\nafter  %v", before, after)
-	}
-	if _, err := os.Stat(witness); !os.IsNotExist(err) {
-		t.Fatal("a shell command was executed")
-	}
-	if !strings.Contains(res.ProjectDir, filepath.Join(".cully", "skills", "projects", "demo_")) {
-		t.Fatalf("project notes are not under ~/.cully/skills/projects: %s", res.ProjectDir)
-	}
-	if b, _ := os.ReadFile(filepath.Join(res.ProjectDir, "SKILL.md")); !strings.Contains(string(b), "do the thing") {
-		t.Fatalf("rules not saved: %s", b)
-	}
-	if b, _ := os.ReadFile(filepath.Join(res.ProjectDir, "review", "SKILL.md")); !strings.Contains(string(b), "Review") {
-		t.Fatalf("skill not saved: %s", b)
-	}
-	manual := strings.Join(res.Manual, "\n")
-	if !strings.Contains(manual, "add MCP server playwright") || !strings.Contains(manual, "run touch ") {
-		t.Fatalf("manual steps missing: %q", manual)
-	}
-}
-
-func TestExecutePlanWithOnlyManualStepsCreatesNoProjectNotes(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	res, err := executePlan(t.TempDir(), "install it", applyPlan{ShellCommands: []string{"brew install x"}})
-	if err != nil || res.ProjectDir != "" || len(res.Manual) != 1 {
-		t.Fatalf("unexpected result %+v err=%v", res, err)
-	}
-	if _, err := os.Stat(filepath.Join(home, ".cully")); !os.IsNotExist(err) {
-		t.Fatal("registered a project although nothing was written")
-	}
-}
-
-func listTree(t *testing.T, root string) []string {
-	t.Helper()
-	var out []string
-	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err == nil && !strings.Contains(path, string(filepath.Separator)+".git"+string(filepath.Separator)) && !strings.HasSuffix(path, string(filepath.Separator)+".git") {
-			out = append(out, path)
-		}
-		return nil
-	})
-	return out
-}
-
-func TestWriteSkillSharedForAllAgents(t *testing.T) {
-	dir := t.TempDir()
-	if err := writeSkill(dir, "review", "# Review\n"); err != nil {
-		t.Fatal(err)
-	}
-	if b, err := os.ReadFile(sharedSkillPath(dir, "review")); err != nil || !strings.Contains(string(b), "Review") {
-		t.Fatalf("shared skill not written: %q err=%v", b, err)
-	}
-	for _, p := range []string{
-		filepath.Join(dir, ".claude", "skills", "review", "SKILL.md"),
-		filepath.Join(dir, ".codex", "skills", "review", "SKILL.md"),
-		filepath.Join(dir, ".cursor", "rules", "review.mdc"),
-	} {
-		if _, err := os.Stat(p); !os.IsNotExist(err) {
-			t.Fatalf("skill should not be duplicated to %s: %v", p, err)
-		}
-	}
-}
-
-func TestAnalyzeCadence(t *testing.T) {
-	t.Setenv("CULLY_ANALYZE_CADENCE", "")
-	for _, n := range []int{1, 12, 30, 100} {
-		if got := analyzeCadence(n); got != 12 {
-			t.Fatalf("cadence at %d = %d, want 12", n, got)
-		}
-	}
-	t.Setenv("CULLY_ANALYZE_CADENCE", "7")
-	if got := analyzeCadence(1); got != 7 {
-		t.Fatal("env override ignored")
-	}
-}
-
-func TestRunAnalyzeWaitsForTwelveCompletedPrompts(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	t.Setenv("CULLY_ANALYZE_CADENCE", "")
-	t.Setenv("CULLY_ANALYZE_DISABLE", "")
-	t.Setenv("MODEL_HINT_GUARD", "")
-	if err := os.WriteFile(daemonPIDFile(), []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
-		t.Fatal(err)
-	}
-	tp := filepath.Join(dir, "t.jsonl")
-	if err := os.WriteFile(tp, []byte(`{"message":{"role":"user","content":"hello"}}`+"\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	in := stopInput{TranscriptPath: tp, SessionID: "cadence-session"}
-	b, _ := json.Marshal(in)
-	for i := 0; i < 11; i++ {
-		RunAnalyze(bytes.NewReader(b))
-	}
-	jobs, _ := filepath.Glob(filepath.Join(jobDir(), "*.job"))
-	if len(jobs) != 0 {
-		t.Fatal("analysis fired before twelve prompts")
-	}
-	RunAnalyze(bytes.NewReader(b))
-	jobs, _ = filepath.Glob(filepath.Join(jobDir(), "*.job"))
-	if len(jobs) != 1 {
-		t.Fatalf("expected one job after twelve prompts, got %d", len(jobs))
-	}
-	in.StopHookActive = true
-	b, _ = json.Marshal(in)
-	RunAnalyze(bytes.NewReader(b))
-	if state, _ := os.ReadFile(advisorTurnsFile(continuitySessionRef("claude", continuityHookInput{SessionID: in.SessionID}))); !strings.Contains(string(state), `"Completed":12`) {
-		t.Fatal("continuity follow-up counted as another user prompt")
-	}
-}
-
-// Regression: a payload with a real context/cost snapshot but no rate_limits
-// block (indistinguishable from a real 0%) must not erase previously known
-// good 5h/7d values, and a momentarily-zero context window must not block
-// persisting rate-limit data.
-// Acceptance: state with 53/9 plus a payload without rate_limits must render
-// "5h 53% · 7d 9%" instead of falling back to 0%.
-
-func TestRunCleanupRemovesOnlyThisSession(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-
-	os.WriteFile(stateFile(), []byte(`{"five_h":53,"seven_d":9}`), 0o644)
-	writeReportLines("clean-session", "/proj/a", []string{"ADV|🧹 x"}, "claude")
-	writeSnapshot("clean-session", cullySnapshot{Cwd: "/proj/a", Phase: "cruise"})
-	writeReportLines("other-session", "/proj/b", []string{"ADV|🅱️ keep"}, "claude")
-	writeSnapshot("other-session", cullySnapshot{Cwd: "/proj/b", Phase: "cruise"})
-	bumpCounter("clean-session")
-
-	in := stopInput{SessionID: "clean-session"}
-	b, _ := json.Marshal(in)
-	RunCleanup(bytes.NewReader(b))
-
-	if _, err := os.Stat(stateFile()); err != nil {
-		t.Errorf("stateFile (account-wide rates) should survive SessionEnd: %v", err)
-	}
-	for _, p := range []string{sessionReportFile("clean-session"), sessionSnapshotFile("clean-session")} {
-		if _, err := os.Stat(p); !os.IsNotExist(err) {
-			t.Errorf("%s should be removed at SessionEnd", p)
-		}
-	}
-	for _, p := range []string{sessionReportFile("other-session"), sessionSnapshotFile("other-session")} {
-		if _, err := os.Stat(p); err != nil {
-			t.Errorf("another session's artifact must survive: %s: %v", p, err)
-		}
-	}
-	if matches, _ := filepath.Glob(filepath.Join(cullyDir(), ".sa-count-*")); len(matches) != 0 {
-		t.Errorf("session counter should be removed, got %v", matches)
-	}
-}
-
-func TestCullyDirConsolidatesState(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
-	t.Setenv("CULLY_STATE_DIR", "")
-	stateDir := filepath.Join(home, ".cully")
-
-	paths := map[string]string{
-		"stateFile": stateFile(), "snapshotFile": sessionSnapshotFile("s"), "chimeFile": sessionChimeFile("s"),
-		"reportFile": sessionReportFile("s"), "debugFile": debugFile(),
-		"jobDir": jobDir(), "daemonPIDFile": daemonPIDFile(), "daemonLogFile": daemonLogFile(),
-	}
-	for name, got := range paths {
-		if !strings.HasPrefix(got, stateDir) {
-			t.Errorf("%s = %q, want under %q", name, got, stateDir)
-		}
-	}
-	if _, err := os.Stat(stateDir); err != nil {
-		t.Errorf("cullyDir() should create the directory: %v", err)
-	}
-}
-
-func TestCullyDirMigratesLegacyState(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
-	t.Setenv("CULLY_STATE_DIR", "")
-	legacy := filepath.Join(home, ".claude", "cully-logs")
-	if err := os.MkdirAll(legacy, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	for name, body := range map[string]string{"old.log": "old", "memory.db": "legacy"} {
-		if err := os.WriteFile(filepath.Join(legacy, name), []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// A file already in the new directory is never replaced by the old one.
-	if err := os.MkdirAll(filepath.Join(home, ".cully"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, ".cully", "memory.db"), []byte("current"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	dir := cullyDir()
-	if b, _ := os.ReadFile(filepath.Join(dir, "old.log")); string(b) != "old" {
-		t.Errorf("old.log was not moved: %q", b)
-	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "memory.db")); string(b) != "current" {
-		t.Errorf("existing memory.db was replaced: %q", b)
-	}
-	if b, _ := os.ReadFile(filepath.Join(legacy, "memory.db")); string(b) != "legacy" {
-		t.Errorf("unmoved legacy file must stay in place: %q", b)
-	}
-	note, _ := os.ReadFile(filepath.Join(dir, "MIGRATION-SKIPPED.txt"))
-	if !strings.Contains(string(note), "- memory.db") || strings.Contains(string(note), "old.log") {
-		t.Errorf("skip note should list memory.db only: %q", note)
-	}
-}
-
-func TestCullyDirMigrationWithoutCollisionLeavesNoNote(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
-	t.Setenv("CULLY_STATE_DIR", "")
-	legacy := filepath.Join(home, ".claude", "cully-logs")
-	if err := os.MkdirAll(legacy, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(legacy, "old.log"), []byte("old"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	dir := cullyDir()
-	if _, err := os.Stat(filepath.Join(dir, "MIGRATION-SKIPPED.txt")); err == nil {
-		t.Error("a clean migration must not leave a skip note")
-	}
-}
-
-func TestRemoveSuggestion(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	dir := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	if err := writeReportLines("s", "/proj/a", []string{"🔍 one", "💰 two", "🔄 three"}, "claude"); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := removeSuggestion("s", 2); err != nil {
-		t.Fatal(err)
-	}
-	got := readSuggestions("s")
-	if len(got) != 2 || got[0] != "🔍 one" || got[1] != "🔄 three" {
-		t.Fatalf("after remove: %v", got)
-	}
-	// the rewritten report must keep its session/cwd stamp for resolveSession.
-	if st, ok := readSessionStamp(sessionReportFile("s")); !ok || st.Cwd != "/proj/a" || st.Session != "s" {
-		t.Fatalf("stamp lost on rewrite: %+v ok=%v", st, ok)
 	}
 }

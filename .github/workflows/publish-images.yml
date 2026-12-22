@@ -28,6 +28,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,8 +53,21 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
       - name: Publish release service images
         run: |
           docker push "$MCP_IMAGE"
           docker push "$DATA_IMAGE"
           docker push "$MEM0_IMAGE"
+      - name: Sign and verify the published immutable image digests
+        run: |
+          for image in "$MCP_IMAGE" "$DATA_IMAGE" "$MEM0_IMAGE"; do
+            digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
+            case "$digest" in *@sha256:*) ;; *) echo "No published digest for $image" >&2; exit 1;; esac
+            cosign sign --yes "$digest"
+            cosign verify "$digest" \
+              --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/publish-images.yml@${GITHUB_REF}" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          done

@@ -1,4 +1,4 @@
-FROM golang:1.27.5-bookworm AS build
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -11,13 +11,13 @@ COPY --from=build /cully /cully
 EXPOSE 7777
 ENTRYPOINT ["/cully", "ui", "frontend"]
 
-FROM node:26.15.1-bookworm-slim AS claude
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS claude
 ARG CLAUDE_CODE_VERSION=2.1.332
 RUN npm install --global @anthropic-ai/claude-code@"${CLAUDE_CODE_VERSION}" \
     && install -m 0755 "$(readlink -f "$(command -v claude)")" /claude \
     && /claude --version
 
-FROM debian:bookworm-20261218-slim AS server
+FROM debian:bookworm-20261218-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS server
 ARG CULLY_UID=1000
 ARG CULLY_GID=1000
 RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates git openssh-client passwd \

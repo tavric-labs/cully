@@ -11,6 +11,14 @@ For one machine, start with `cully setup --local` and `cully ui`; no Docker is r
 
 Follow the [quickstart](/quickstart) for the local browser workspace, or [connect to a remote MCP server](#connect-to-a-remote-memory-stack) to keep only the agent integration and advisor on your machine. The installer accepts `--agent claude`, `--agent codex`, `--agent cursor` or `--agent all`; every agent uses the single binary at `~/.local/bin/cully`. After a bare installation, choose `cully setup --local` for SQLite memory without services, or `cully setup --all` for the local Docker memory stack and advisor daemon.
 
+## Verify release downloads
+
+Starting with v0.43.1, binary installation and `cully update` require [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/). They verify the signed checksum manifest against GitHub's OIDC issuer and the exact Cully release workflow identity before extracting or running a download. `latest` is resolved once to an explicit tag so all assets belong to the same release. A missing bundle, wrong signer or invalid signature aborts the operation.
+
+For an explicitly trusted older unsigned release, use `CULLY_INSTALL_ALLOW_UNSIGNED=1` with the installer or `cully update --allow-unsigned --version v0.43.0`. This bypasses signature verification while retaining checksum verification. `CULLY_INSTALL_SKIP_CHECKSUM=1` is the separate opt-out for a missing checksum manifest; it installs an unverified download and prints a warning. A checksum mismatch always aborts.
+
+To verify archives or plugin ZIPs manually, download the assets, `checksums.txt` and `checksums.txt.sigstore.json` into one directory, then run the repository's `scripts/verify-release.sh v0.43.1 /path/to/downloads`. The signed manifest covers both CLI/service archives and all three plugin ZIPs. Service images carry Cosign signatures on their immutable registry digests; verify against `https://token.actions.githubusercontent.com` and the identity `https://github.com/tavric-labs/cully/.github/workflows/publish-images.yml@refs/tags/v0.43.1`. An image republished manually from main has that workflow's `@refs/heads/main` identity instead.
+
 ## One setup across projects
 
 Run setup once for your user account, from any directory. It configures selected agents in their user-level directories. `--all` and the hosted setup path start the shared advisor daemon; `--local` installs integrations without starting services. Open any project and run `cully run AGENT`; no per-project Cully folder, setup command or Git changes are needed. Sessions still derive their project identity from the active repository, so installing globally does not combine unrelated project memory or change access controls.
@@ -50,7 +58,7 @@ The only installed binary is `~/.local/bin/cully`. Agent paths are symlinks:
 
 The installer creates links for selected agents and existing agent directories, honoring `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `CURSOR_CONFIG_DIR`. Recognized older Cully copies become links; old Cully links are repointed without modifying their previous targets. Custom wrappers and system installations are preserved and reported. Later upgrades replace only the canonical binary, so all linked agents use the same version.
 
-Install logs show the previous PATH selection, downloaded version, each link created or migrated, preserved paths, and the next setup command. The installer verifies the download against the release `checksums.txt` and fails closed: a checksum mismatch, a `checksums.txt` that cannot be fetched, or one with no entry for the asset aborts the install and leaves existing installations in place. To install without verification (not recommended), set `CULLY_INSTALL_SKIP_CHECKSUM=1`; the installer then prints a warning and continues.
+Install logs show the previous PATH selection, downloaded version, each link created or migrated, preserved paths, and the next setup command. The installer verifies the signature and checks the download against the release `checksums.txt` and fails closed: a checksum mismatch, a `checksums.txt` that cannot be fetched, or one with no entry for the asset aborts the install and leaves existing installations in place. For older unsigned releases or missing manifests, see the explicit verification overrides above.
 
 The installer adds `~/.local/bin` to the zsh startup file (`${ZDOTDIR:-$HOME}/.zshrc`), preserving existing settings. A piped installer cannot change its parent terminal's PATH or command cache. It explicitly prints the refresh and verification commands:
 
@@ -89,7 +97,7 @@ cully update --check             # check without changing anything
 cully update --version v0.15.0   # select a release, including a rollback
 ```
 
-The updater verifies the release checksum and version before atomically replacing the CLI you invoked. Existing agent symlinks keep using that binary. A running local advisor restarts on the new version; open a new Cully terminal to use the updated wrapper. If the CLI is already at the selected version, nothing changes. If your installation directory requires administrator access, use the installer or package manager that owns it.
+The updater verifies the signed manifest, release checksum and version before atomically replacing the CLI you invoked. Existing agent symlinks keep using that binary. A running local advisor restarts on the new version; open a new Cully terminal to use the updated wrapper. If the CLI is already at the selected version, nothing changes. If your installation directory requires administrator access, use the installer or package manager that owns it.
 
 `cully update` updates the local CLI and running advisor. Refresh hooks and skills by rerunning `cully setup` with your original options. It preserves agent settings and MCP connections. It does not upgrade services, whether hosted locally or remotely: follow your deployment procedure for Cully MCP, the data API, Mem0 and databases. See [service deployment](/team-deployment) for component compatibility and upgrade steps.
 

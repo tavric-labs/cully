@@ -84,7 +84,7 @@ func parseEval(args []string) (evalOptions, error) {
 	fs.StringVar(&o.agent, "agent", "", "advisor: history and live-pass agent (default: cully run agent, otherwise detected)")
 	fs.StringVar(&o.dir, "dir", "", "advisor: override the selected agent's transcript directory")
 	fs.StringVar(&o.mcpURL, "mcp-url", "", "memory: MCP endpoint that needs no sign-in, such as the local stack")
-	fs.Float64Var(&o.semanticMin, "semantic-min", 0, "memory: fail when semantic recall is below this (0 reports only)")
+	fs.Float64Var(&o.semanticMin, "semantic-min", evals.SemanticThresholds.Recall, "memory: minimum semantic recall; precision and isolation are also gated (0 explicitly reports only)")
 	fs.BoolVar(&o.asJSON, "json", false, "print JSON")
 	if err := fs.Parse(args); err != nil {
 		return o, err
@@ -737,7 +737,9 @@ func evalMemory(o evalOptions) EvalSuite {
 	err = report.Check(evals.ModeText, evals.RetrievalThresholds)
 	s.check("text search meets the retrieval thresholds", err == nil, "%v", err)
 	if o.semanticMin > 0 {
-		err = report.Check(evals.ModeSemantic, evals.Thresholds{Recall: o.semanticMin})
+		gates := evals.SemanticThresholds
+		gates.Recall = o.semanticMin
+		err = report.Check(evals.ModeSemantic, gates)
 		s.check(fmt.Sprintf("semantic recall at least %.2f", o.semanticMin), err == nil, "%v", err)
 	}
 	for _, line := range strings.Split(strings.TrimSpace(report.Format()), "\n") {

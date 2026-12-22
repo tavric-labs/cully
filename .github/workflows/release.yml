@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,6 +43,9 @@ jobs:
           for agent in claude cursor codex; do
             (cd "plugins/$agent" && zip -qr "../../dist-plugins/cully-plugin-$agent.zip" .)
           done
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
       # goreleaser replaces the whole release body with --release-notes, so its
       # footer would be ignored. Compose the notes here: any curated per-tag file, then the
       # CHANGELOG section for the tag.
@@ -68,11 +72,20 @@ jobs:
           args: release --clean --release-notes release-notes-composed.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify the signed release checksum manifest
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          cosign verify-blob dist/checksums.txt \
+            --bundle dist/checksums.txt.sigstore.json \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/${TAG}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
   service-images:
     needs: release
     permissions:
       contents: read
       packages: write
+      id-token: write
     uses: ./.github/workflows/publish-images.yml
     with:
       tag: ${{ github.ref_name }}

@@ -36,9 +36,8 @@ func TestRetrievalEvalSessionsMatchMemoryContract(t *testing.T) {
 }
 
 // TestRetrievalEval scores real text search and semantic recall against the
-// embedded dataset. Text retrieval is gated. Semantic recall depends on the
-// embedding model, so it is reported and gated only when
-// CULLY_EVAL_SEMANTIC_MIN names a minimum recall (for example 0.5).
+// embedded dataset. Both modes have default quality gates; an explicit
+// CULLY_EVAL_SEMANTIC_MIN may override the semantic recall floor.
 func TestRetrievalEval(t *testing.T) {
 	endpoint := requireEnv(t, "CULLY_E2E_MCP_URL")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -62,13 +61,15 @@ func TestRetrievalEval(t *testing.T) {
 	if err := report.Check(evals.ModeText, evals.RetrievalThresholds); err != nil {
 		t.Error(err)
 	}
+	gates := evals.SemanticThresholds
 	if v := os.Getenv("CULLY_EVAL_SEMANTIC_MIN"); v != "" {
 		min, err := strconv.ParseFloat(v, 64)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := report.Check(evals.ModeSemantic, evals.Thresholds{Recall: min, MaxLeaked: 0}); err != nil {
-			t.Error(err)
-		}
+		gates.Recall = min
+	}
+	if err := report.Check(evals.ModeSemantic, gates); err != nil {
+		t.Error(err)
 	}
 }

@@ -146,6 +146,16 @@ type Store interface {
 	Delete(ctx context.Context, id string) error
 }
 
+// SeededNote identifies a fixture whose asynchronous projection must be ready
+// before scoring. Readiness queries are separate from the scored questions.
+type SeededNote struct {
+	ID, Summary, SessionRef string
+}
+
+type readyStore interface {
+	WaitReady(context.Context, []SeededNote) error
+}
+
 // CaseResult is the score for one case.
 type CaseResult struct {
 	ID, Mode   string
@@ -189,10 +199,13 @@ func Run(ctx context.Context, store Store, ds Dataset, sessionRef, otherSession 
 	}
 	ids := map[string]string{} // entry ID -> note key
 	var created []string
+	var seeded []SeededNote
 	defer func() {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
 		var left []string
 		for _, id := range created {
-			if derr := store.Delete(context.WithoutCancel(ctx), id); derr != nil {
+			if derr := store.Delete(cleanup, id); derr != nil {
 				left = append(left, fmt.Sprintf("%s (%v)", id, derr))
 			}
 		}
@@ -221,7 +234,18 @@ func Run(ctx context.Context, store Store, ds Dataset, sessionRef, otherSession 
 			return Report{}, fmt.Errorf("seed %s: %w", n.Key, err)
 		}
 		created = append(created, id)
+		seeded = append(seeded, SeededNote{ID: id, Summary: n.Summary, SessionRef: ref})
 		ids[id] = n.Key
+	}
+	if ready, ok := store.(readyStore); ok {
+		for _, c := range ds.Cases {
+			if c.Mode == ModeSemantic {
+				if err := ready.WaitReady(ctx, seeded); err != nil {
+					return Report{}, fmt.Errorf("prepare semantic index: %w", err)
+				}
+				break
+			}
+		}
 	}
 	other := map[string]bool{}
 	for _, n := range ds.Notes {

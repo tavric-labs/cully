@@ -405,11 +405,8 @@ func (s *uiStore) importLegacy() {
 		}
 		return true
 	}
-	setAside := func(p string) {
-		if !failed {
-			_ = os.Rename(p, p+".imported")
-		}
-	}
+	var importedPaths []string
+	setAside := func(p string) { importedPaths = append(importedPaths, p) }
 	readJSON := func(name string, v any) (string, bool) {
 		p := filepath.Join(dir, name)
 		b, err := os.ReadFile(p)
@@ -545,6 +542,14 @@ func (s *uiStore) importLegacy() {
 	}
 	if failed {
 		return
+	}
+	// Retain all source files if any database write failed. In particular, a
+	// later failure must not strand files that happened to be processed first.
+	for _, p := range importedPaths {
+		if err := os.Rename(p, p+".imported"); err != nil && !errors.Is(err, os.ErrNotExist) {
+			s.warn("import rename", err)
+			return
+		}
 	}
 	s.metaSet("imported", time.Now().UTC().Format(time.RFC3339))
 }

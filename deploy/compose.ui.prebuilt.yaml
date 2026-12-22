@@ -1,7 +1,7 @@
 # Run host-built Cully binaries on a Docker host that uses prebuilt runtime images.
 services:
   cully-server:
-    image: ${CULLY_UI_SERVER_RUNTIME:-golang:1.27.4}
+    image: ${CULLY_UI_SERVER_RUNTIME:-golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e}
     user: "${CULLY_UI_UID:-1000}:${CULLY_UI_GID:-1000}"
     entrypoint: ["/cully-release/cully-server", "ui"]
     working_dir: /workspaces

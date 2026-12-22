@@ -10,6 +10,7 @@
     "site:preview": "vitepress preview docs"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "mermaid": "^13.0.0",
     "vitepress": "1.6.4"
   },
