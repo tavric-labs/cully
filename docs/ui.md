@@ -126,17 +126,27 @@ Then open `http://localhost:7777/` and enter the access code. To connect without
 
 The agent shows as **needs you** when it has finished a turn and is waiting. Pick **plan only** to let it read and propose without editing.
 
-## Start a task from your phone (webhook)
+## Manage Cully from your phone (webhook)
 
-`cully ui webhook` creates a separate webhook secret (`~/.cully/webhook-token`, mode 0600) and prints it; `--rotate` replaces it. Until you run it, `/webhook/task` does not exist. The secret is not the sign-in code and can only start tasks. It cannot read tasks, memory or settings.
+`cully ui webhook` creates a separate webhook secret (`~/.cully/webhook-token`, mode 0600) and prints it; `--rotate` replaces it. Until you run it, the `/webhook/` endpoints do not exist. The secret is not the sign-in code. It lets the holder work on tasks only. It cannot read memory or settings, change the host's configuration, or approve a permission prompt (approve those on the machine).
+
+| Request | Does |
+| --- | --- |
+| `POST /webhook/task` | Starts a task. Body: `prompt` (required), `repo`, `title`, `harness` (`claude`, `codex` or `cursor`) and `mode` (`plan`, the default and read-only, or `edit`). Answers `{"id","title","mode"}`. |
+| `GET /webhook/tasks` | Lists every task, newest first: id, title, state, latest activity line, agent and how many approvals wait on the host. Paths and settings are not included. |
+| `GET /webhook/task/ID` | One task's summary plus its latest 40 events, each cut to 2,000 characters. |
+| `POST /webhook/task/ID/message` | Sends `{"text"}` to a task, as the browser does. |
+| `POST /webhook/task/ID/stop` | Stops a task. |
+
+Send the secret as `Authorization: Bearer SECRET`. States are preparing, working, waiting, done, failed and stopped.
 
 ```sh
 curl -X POST https://YOUR-HOST/webhook/task \
   -H "Authorization: Bearer $(cully ui webhook)" -H "Content-Type: application/json" \
-  -d '{"prompt":"run the tests and summarize failures","repo":"/path/to/repo"}'
+  -d '{"prompt":"run the tests and summarize failures","repo":"/path/to/repo","harness":"codex"}'
 ```
 
-The body takes `prompt` (required), `repo`, `title`, `harness` and `mode`. `mode` defaults to read-only `plan`; send `"edit"` only when you want the task to change files. The answer is `{"id","title","mode"}`. `GET /webhook/task/ID` with the same secret returns `{"id","title","state","last"}` (state is preparing, working, waiting, done, failed or stopped), which the iOS app's Run tab polls. Run the webhook on the machine that has `claude` or `codex` installed; a task fails there if neither is. On an iPhone, build a Shortcut with "Get Contents of URL" (POST, JSON, an `Authorization` header). Reach the host over your HTTPS ingress or a private network such as Tailscale, never plain HTTP over the internet.
+A task runs the agent's own CLI on the host, as the user that runs `cully ui`. That CLI (`claude`, `codex` or `cursor-agent`) must be installed and signed in there, or the task ends `failed` with the reason. The iOS app is a remote control for this: add each laptop or VM as a host (URL and secret, kept in the device Keychain), then list, open, reply to, start and stop its tasks. It makes no MCP connection. The browser UI and `/mcp` are not exposed by these endpoints, but `cully ui` serves them on the same listener, so bind it to loopback and put HTTPS in front, or use a private network. Plain `http://` sends the secret unencrypted; the app allows it only for local-network addresses.
 
 ## Sign in to the Cully MCP
 

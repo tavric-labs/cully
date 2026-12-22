@@ -40,6 +40,9 @@ func TestWebhookTask(t *testing.T) {
 	get := func(auth, id string) *http.Response {
 		return uiDo(t, "GET", srv.URL+"/webhook/task/"+id, nil, func(r *http.Request) { r.Header.Set("Authorization", auth) })
 	}
+	get2 := func(auth, path string) *http.Response {
+		return uiDo(t, "GET", srv.URL+path, nil, func(r *http.Request) { r.Header.Set("Authorization", auth) })
+	}
 	var started struct {
 		ID string `json:"id"`
 	}
@@ -52,6 +55,29 @@ func TestWebhookTask(t *testing.T) {
 	}
 	if r := get("Bearer "+tok, started.ID); r.StatusCode != 200 {
 		t.Fatalf("status = %d, want 200", r.StatusCode)
+	}
+	lr := get2("Bearer "+tok, "/webhook/tasks")
+	var listed []map[string]any
+	if lr.StatusCode != 200 || json.NewDecoder(lr.Body).Decode(&listed) != nil || len(listed) == 0 {
+		t.Fatalf("list = %d %v", lr.StatusCode, listed)
+	}
+	if _, leaked := listed[0]["worktree"]; leaked {
+		t.Fatal("webhook list must not expose the worktree path")
+	}
+	if r := get2("Bearer "+uiTestToken, "/webhook/tasks"); r.StatusCode != 401 {
+		t.Fatalf("list with UI code = %d, want 401", r.StatusCode)
+	}
+	pm := func(auth, path string, body any) *http.Response {
+		return uiDo(t, "POST", srv.URL+path, body, func(r *http.Request) { r.Header.Set("Authorization", auth) })
+	}
+	if r := pm("Bearer "+uiTestToken, "/webhook/task/"+started.ID+"/stop", nil); r.StatusCode != 401 {
+		t.Fatalf("stop with UI code = %d, want 401", r.StatusCode)
+	}
+	if r := pm("Bearer "+tok, "/webhook/task/nope/message", map[string]string{"text": "hi"}); r.StatusCode != 404 {
+		t.Fatalf("message to unknown task = %d, want 404", r.StatusCode)
+	}
+	if r := pm("Bearer "+tok, "/webhook/task/"+started.ID+"/stop", nil); r.StatusCode != 204 {
+		t.Fatalf("stop = %d, want 204", r.StatusCode)
 	}
 	if res := post("Bearer "+tok, map[string]string{"prompt": "x", "mode": "root"}); res.StatusCode != 400 {
 		t.Fatalf("bad mode = %d, want 400", res.StatusCode)

@@ -1,15 +1,12 @@
 import SwiftUI
 
+/// Cully mobile is a remote control: it lists, starts, answers and stops tasks on the machines
+/// where Cully runs (a laptop or a VM) through each machine's webhook. It makes no MCP
+/// connection and runs no local model.
 @main struct CullyMobileApp: App {
-    @StateObject private var model = CullyModel()
-    @Environment(\.scenePhase) private var scenePhase
-
     var body: some Scene {
         WindowGroup {
-            CullyRootView().environmentObject(model).preferredColorScheme(.dark)
-                .onChange(of: scenePhase) { phase in
-                    if phase == .background { model.pause() }
-                }
+            HostView().preferredColorScheme(.dark)
         }
     }
 }

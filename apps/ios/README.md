@@ -1,10 +1,10 @@
 # Cully for iOS
 
-SwiftUI Self-mode developer preview for iOS 16.4+. It uses mcp-mobile 0.1.0, the official Swift MCP SDK, a pinned llama.cpp XCFramework and a user-downloaded Qwen model. Speech transcription is explicitly on-device; languages/devices without support can use typed questions.
+A SwiftUI remote control for the machines where Cully runs, for iOS 16.4+. Add each laptop or VM as a host (its URL and the secret from `cully ui webhook` on that machine). The app lists the host's tasks, opens one to read its events and reply, starts new tasks with the Claude, Codex or Cursor harness, and stops them. It makes no MCP connection, runs no local model and needs no Cully account. See [Manage Cully from your phone](../../docs/ui.md#manage-cully-from-your-phone-webhook) for the webhook it calls.
 
 ## Build
 
-Open `Cully.xcodeproj` in a compatible Xcode. The project is generated from `project.yml`:
+The project is generated from `project.yml`:
 
 ```sh
 brew install xcodegen
@@ -12,16 +12,18 @@ xcodegen generate --spec apps/ios/project.yml
 xcodebuild -project apps/ios/Cully.xcodeproj -scheme Cully -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 ```
 
-Select your development team in Xcode to install on an iPhone. Device trust, Developer Mode and a compatible Xcode/iOS pairing are required. No signing identity or team is stored in source. App Store and TestFlight distribution are not configured.
+To install on an iPhone, sign in to Xcode with an Apple ID, then build with your team and a unique bundle ID from the command line, without changing the repository:
 
-A macOS SwiftUI build can check shared source with `swift build --package-path apps/ios`. `MCP_MOBILE_PATH` optionally points at a local SDK checkout. `CULLY_SKIP_LLAMA=1` is a layout-only compilation option that disables inference; the normal build includes the checksum-pinned Apple runtime. For an already verified local XCFramework, `CULLY_LLAMA_PATH` is a path relative to `apps/ios/Package.swift`.
+```sh
+xcodebuild -project apps/ios/Cully.xcodeproj -scheme Cully -destination 'id=DEVICE_UDID' -allowProvisioningUpdates DEVELOPMENT_TEAM=YOUR_TEAM PRODUCT_BUNDLE_IDENTIFIER=com.example.cully build
+```
 
-## Preview behavior
+Developer Mode and trusting the developer profile (Settings, General, VPN & Device Management) are required on the phone. No signing identity or team is stored in source.
 
-Today, Tasks and Advisor share the Ask Cully composer and microphone. Tasks are local. Setup downloads 469 MiB of pinned weights after confirmation, verifies SHA-256 and excludes model storage from iCloud backup. The current iOS downloader restarts interrupted downloads. Inference is bounded CPU work, canceled on backgrounding; loading a model for each completion favors cleanup over latency in this first preview.
+## Behavior
 
-Browser sign-in uses the official SDK's OAuth authorizer, ASWebAuthenticationSession and device-only Keychain token storage. MCP connections close when the app pauses. Reconnect using the connection sheet; automatic background work is not enabled. The model can request the discovered, private `cully_context` tool; the host enforces read-only Self policy and at most three notes. No write tools or Workspace actions are exposed.
-
-Source/build checks and the Apple inference runtime have been tested on Mac. Physical iPhone sign-in, microphone, Keychain and chat round trips remain device verification work. Device compilation without signing is enforced by Mobile clients CI.
-
-The pinned upstream XCFramework contains iOS arm64 device and macOS slices, with no iOS Simulator slice. CI builds the complete app against the device SDK with signing disabled; use a physical iPhone for installation. A simulator-specific llama.cpp build is future work. This does not affect the standalone mcp-mobile SDK, whose simulator compilation is tested independently.
+- Host URLs and secrets are stored in the device Keychain, usable only while the phone is unlocked and never synced.
+- App Transport Security allows plain `http://` only for local-network addresses (`NSAllowsLocalNetworking`). Use `https://` for any other host.
+- The webhook secret can start, read, reply to and stop tasks. It cannot approve a permission prompt; approve those on the host.
+- A task runs the agent's CLI on the host, which must be installed and signed in there.
+- Physical-iPhone interaction beyond installation has not been verified. The iOS Simulator is not needed, since no inference framework ships with the app.

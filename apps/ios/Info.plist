@@ -31,10 +31,13 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Cully uses the microphone only when you tap it to speak a question.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Cully transcribes your words on your device when supported by your language and iPhone.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Cully connects to your own Cully host on your local network to start tasks.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

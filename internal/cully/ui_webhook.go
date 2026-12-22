@@ -95,8 +95,33 @@ func (s *uiServer) webhookAuth(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// webhookStatus answers GET /webhook/task/{id} with the task's state and its latest activity
-// line, so the caller can follow a task it started. It carries no transcript or settings.
+// webhookSummary is the small view of a task the webhook returns. It leaves out the repo path,
+// worktree, files, tool settings and cost, which stay on the machine.
+func webhookSummary(v uiAgentView) map[string]any {
+	return map[string]any{"id": v.ID, "title": v.Title, "state": v.State, "last": v.Last, "agent": v.Agent,
+		"created": v.Created, "updated": v.Updated, "approvals": len(v.Permissions)}
+}
+
+const (
+	webhookEventTail = 40
+	webhookEventText = 2000
+)
+
+// webhookList answers GET /webhook/tasks with every task, newest first.
+func (s *uiServer) webhookList(w http.ResponseWriter, r *http.Request) {
+	if !s.webhookAuth(w, r) {
+		return
+	}
+	all := s.m.list()
+	out := make([]map[string]any, 0, len(all))
+	for i := len(all) - 1; i >= 0; i-- {
+		out = append(out, webhookSummary(all[i]))
+	}
+	uiJSON(w, http.StatusOK, out)
+}
+
+// webhookStatus answers GET /webhook/task/{id} with the task's summary and its latest events, so
+// the caller can read what the agent said and did. Event text is cut to a bounded length.
 func (s *uiServer) webhookStatus(w http.ResponseWriter, r *http.Request) {
 	if !s.webhookAuth(w, r) {
 		return
@@ -106,8 +131,61 @@ func (s *uiServer) webhookStatus(w http.ResponseWriter, r *http.Request) {
 		uiError(w, http.StatusNotFound, "no such task")
 		return
 	}
-	v := a.snapshot()
-	uiJSON(w, http.StatusOK, map[string]any{"id": v.ID, "title": v.Title, "state": v.State, "last": v.Last})
+	out := webhookSummary(a.snapshot())
+	evs, _, _, _ := a.eventPage(webhookEventTail, 0)
+	list := make([]map[string]any, 0, len(evs))
+	for _, e := range evs {
+		t := []rune(e.Text)
+		if len(t) > webhookEventText {
+			t = append(t[:webhookEventText], '…')
+		}
+		list = append(list, map[string]any{"seq": e.Seq, "kind": e.Kind, "text": string(t), "tool": e.Tool, "failed": e.Failed})
+	}
+	out["events"] = list
+	uiJSON(w, http.StatusOK, out)
+}
+
+// webhookMessage answers POST /webhook/task/{id}/message by sending the text to the task, as the
+// browser UI does. It cannot approve a permission prompt: that stays on the machine.
+func (s *uiServer) webhookMessage(w http.ResponseWriter, r *http.Request) {
+	if !s.webhookAuth(w, r) {
+		return
+	}
+	a, ok := s.m.get(r.PathValue("id"))
+	if !ok {
+		uiError(w, http.StatusNotFound, "no such task")
+		return
+	}
+	var body struct {
+		Text string `json:"text"`
+	}
+	if !uiDecode(w, r, &body) {
+		return
+	}
+	res, err := a.submit(body.Text, "")
+	if err != nil {
+		code := http.StatusConflict
+		if errors.Is(err, errBadMessage) {
+			code = http.StatusBadRequest
+		}
+		uiError(w, code, err.Error())
+		return
+	}
+	uiJSON(w, http.StatusOK, res)
+}
+
+// webhookStop answers POST /webhook/task/{id}/stop.
+func (s *uiServer) webhookStop(w http.ResponseWriter, r *http.Request) {
+	if !s.webhookAuth(w, r) {
+		return
+	}
+	a, ok := s.m.get(r.PathValue("id"))
+	if !ok {
+		uiError(w, http.StatusNotFound, "no such task")
+		return
+	}
+	a.stop()
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // webhookTask starts a task from POST /webhook/task.
