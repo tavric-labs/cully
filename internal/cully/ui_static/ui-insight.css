@@ -354,35 +354,6 @@
   margin-block: var(--sp-4);
 }
 
-@media (max-width: 720px) {
-  #view-dashboard { flex-direction: column; }
-  #view-dashboard .panels {
-    display: flex;
-    width: auto;
-    gap: .3rem;
-    padding: .55rem var(--ins-pad);
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  #view-dashboard .panels a {
-    display: flex;
-    flex: 1;
-    justify-content: center;
-    gap: .3rem;
-    margin: 0;
-    padding: .45rem .25rem;
-    text-align: center;
-  }
-  #view-dashboard .ins-nav-icon { background: transparent; width: 1.5rem; height: 1.5rem; }
-  #view-dashboard .ins-nav-label small { display: none; }
-  #view-dashboard .panelout .stats, #view-dashboard .panelout .kpis {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  }
-  #view-dashboard .panelout .kpis > :nth-child(7):last-child { grid-column: auto; }
-}
-@media (max-width: 380px) {
-  #view-dashboard .panels a { flex-direction: column; }
-}
 #setup.boardwrap { padding: var(--sp-5) var(--page-pad) var(--sp-7); }
 #setup .su { max-width: var(--page-max); padding: 0; }
 #improve .improvebody { max-width: var(--page-max); }
