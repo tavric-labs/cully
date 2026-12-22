@@ -1,29 +1,14 @@
 import { defineConfig } from 'vitepress'
-import { withMermaid } from 'vitepress-plugin-mermaid'
+import { installMermaidFence } from './mermaid-fence.mjs'
 
-export default withMermaid(defineConfig({
+export default defineConfig({
+  markdown: { config: installMermaidFence },
   title: 'Cully',
   description: 'Cully is a solo meta-harness for tasks across coding agents and sessions. Team mode is conditional on adoption and community need.',
   lang: 'en-US',
   appearance: false,
   cleanUrls: true,
   outDir: '../dist/docs',
-  mermaid: {
-    theme: 'base',
-    securityLevel: 'strict',
-    themeVariables: {
-      background: '#ffffff',
-      primaryColor: '#ffffff',
-      primaryTextColor: '#1f2937',
-      primaryBorderColor: '#7eaf88',
-      secondaryColor: '#f7f7f7',
-      secondaryTextColor: '#1f2937',
-      tertiaryColor: '#ffffff',
-      tertiaryTextColor: '#1f2937',
-      lineColor: '#527b5d',
-      fontFamily: 'system-ui, sans-serif'
-    }
-  },
   head: [
     ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
     ['meta', { name: 'theme-color', content: '#ffffff' }],
@@ -121,4 +106,4 @@ export default withMermaid(defineConfig({
       copyright: 'Cully'
     }
   }
-}))
+})

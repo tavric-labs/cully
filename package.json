@@ -5,13 +5,13 @@
     "site:dev": "vitepress dev docs",
     "site:build": "npm run docs:build && npm run website:build",
     "docs:build": "vitepress build docs",
+    "docs:test": "node --test docs/.vitepress/mermaid-fence.test.mjs",
     "website:build": "node site/build.mjs",
     "site:preview": "vitepress preview docs"
   },
   "devDependencies": {
     "mermaid": "^13.0.0",
-    "vitepress": "1.6.4",
-    "vitepress-plugin-mermaid": "^2.0.17"
+    "vitepress": "1.6.4"
   },
   "overrides": {
     "katex": "^0.19.1",
