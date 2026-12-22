@@ -6,11 +6,15 @@ on:
   pull_request:
     paths: ['plugins/**', '.claude-plugin/**', '.cursor-plugin/**', '.agents/**', 'internal/cully/plugins*.go', '.github/workflows/plugins.yml']
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5

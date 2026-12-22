@@ -4,6 +4,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 
@@ -11,19 +14,13 @@ jobs:
   changelog:
     name: Changelog updated
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - name: Require a changelog update in every PR
+      - name: Require a changelog entry under Unreleased
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          result=0
-          git diff --quiet "$BASE_SHA...$HEAD_SHA" -- CHANGELOG.md || result=$?
-          case "$result" in
-            0) echo '::error::Every PR must update CHANGELOG.md under Unreleased.'; exit 1 ;;
-            1) echo 'CHANGELOG.md updated.' ;;
-            *) exit "$result" ;;
-          esac
+        run: python3 scripts/check-changelog.py "$BASE_SHA" "$HEAD_SHA"

@@ -11,6 +11,9 @@ on:
         description: Exercise the published CLI from the matching release without replacing it
         type: boolean
         default: false
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -19,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      CULLY_E2E_REQUIRED: 'true'
       CULLY_E2E_PUBLISHED_CLI: ${{ inputs.published_cli || false }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -46,6 +50,7 @@ jobs:
           --health-cmd "pg_isready -U cully_test -d cully_team_e2e"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
+      CULLY_E2E_REQUIRED: 'true'
       CULLY_E2E_TEAM_DATABASE_URL: postgresql://cully_test:cully_test@127.0.0.1:5432/cully_team_e2e
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
