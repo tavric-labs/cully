@@ -1,6 +1,6 @@
 # Development
 
-Use Go 1.26 or newer. All Cully production entry points build from the root module; upstream Mem0 is deployed separately.
+Use Go 1.27 or newer. All Cully production entry points build from the root module; upstream Mem0 is deployed separately.
 
 Run `make build` from the repository root to download the required Go modules and build `cully`, `cully-data`, `cully-mcp`, and `cully-web` in `./build/`.
 Run `make install` to build and install them in `~/.local/bin`, or set `PREFIX` to use another installation directory.

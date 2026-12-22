@@ -97,7 +97,7 @@ Versions before this command was added can upgrade by rerunning the installer sh
 
 ## Build the CLI from source
 
-If a prebuilt release cannot be downloaded, check GitHub release access or install from source with Go 1.26 or newer:
+If a prebuilt release cannot be downloaded, check GitHub release access or install from source with Go 1.27 or newer:
 
 <InstallCommand template="curl -fsSL https://cully.net/install.sh | sh -s -- --from-source --agent {agent}" />
 

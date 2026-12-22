@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dependency updates: Go 1.27.5 (toolchain and images), Node 26.15.1, Alpine 3.25.1, `actions/checkout` 7.0.1, `setup-node` 7.2.0, `setup-go` 7.1.0, `docker/login-action` 4.8.0, `goreleaser-action` 7.3.0, and the Go modules go-toml 2.4.3, `x/term` 0.49.0, `x/vt` 0.1.2 and `jsonschema-go` 0.4.4. mermaid stays on 11 because `vitepress-plugin-mermaid` accepts only 10 or 11, and `go-sqlite3` stays at 0.19.0 because 0.39 removes `sqlite3.Binary`, which `sqlite-vec-go-bindings` still calls.
+- The changelog check no longer fails Dependabot pull requests, which only change dependency versions.
 - Fixed: text sent to Cully memory from the task UI kept the body of a private key (only the BEGIN line was removed); the whole key block is now removed.
 - Tests: added fuzz targets for the stream, Codex line, apply-plan, transcript-tail, team-file, teammate and mention parsers, generated-secret property tests for the redactors, a migration rollback and closed-store test, data API status-mapping tests, and embed checks for the skills and self-hosted assets. Process-group, absence and paused-queue tests now wait on real conditions, and e2e tests fail instead of skipping when `CULLY_E2E_REQUIRED=true`.
 - Evals: knowledge-update cases can name superseded notes, reports show a stale count, per-mode and per-ability scores, and optional precision and stale gates; the eval run now reports failed cleanup and refuses results it cannot leak-check. `evals.Run` no longer takes the unused run tag.

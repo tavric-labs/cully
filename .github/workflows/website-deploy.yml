@@ -47,7 +47,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test deployment controller
         run: python3 -m unittest discover -s deploy -p 'test_website*.py' -v
       - name: Validate Caddy and Compose configuration
@@ -64,7 +64,7 @@ jobs:
           curl --fail --retry 10 --retry-delay 2 --retry-all-errors -H 'Host: cully.net' http://127.0.0.1:18080/ -o /dev/null
           curl --fail -H 'Host: cully.net' http://127.0.0.1:18080/_deployment.json | python3 -c 'import json,os,sys; assert json.load(sys.stdin)["revision"] == os.environ["GITHUB_SHA"]'
           curl --fail --silent --show-error -H 'Host: cully.net' http://127.0.0.1:18080/install.sh | cmp - install.sh
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           registry: ghcr.io
@@ -87,7 +87,7 @@ jobs:
       DEPLOY_USER: ${{ vars.CULLY_WEB_SSH_USER }}
       DEPLOY_PORT: ${{ vars.CULLY_WEB_SSH_PORT }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Configure deployment identity
         env:
           DEPLOY_KEY: ${{ secrets.CULLY_WEB_SSH_KEY }}
