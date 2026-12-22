@@ -29,6 +29,10 @@ Use its [connector guide](https://github.com/tavric-labs/mcp-auth/blob/main/docs
 for generic OIDC/OAuth provider settings. Additional providers can use that
 connector interface; a new native protocol still needs an MCP Auth implementation.
 
+## Dynamic client registration
+
+The bundled mcp-auth allows open dynamic client registration, because agents such as Claude Code register themselves on first sign-in. Set `CULLY_MCP_AUTH_REGISTRATION=false` in `.env` to turn it off once your clients are registered. The bundled image is `princekrroshan01/mcp-auth-server`, pinned by digest, because no mirror under the project namespace could be verified. Self-hosted Caddy only fronts the `oauth` profile, so keep `CULLY_MCP_AUTH_MODE=oauth` whenever Caddy is enabled.
+
 ## Plug in your mcp-auth configuration
 
 Use `cully setup --all --oauth` with a directory containing your mcp-auth

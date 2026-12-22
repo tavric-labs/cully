@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 func runUIStack(args []string) error {
@@ -33,8 +34,8 @@ func runUIStack(args []string) error {
 		return errors.New("choose one UI stack action; see cully ui stack --help")
 	}
 	if *hostServer {
-		if *prebuilt || *sshAgent {
-			return errors.New("--prebuilt and --ssh-agent apply to Docker stacks")
+		if err := rejectDockerOnlyFlags(flags); err != nil {
+			return err
 		}
 		return runNativeUIStack(flags.Arg(0), *hostUnit)
 	}
@@ -84,6 +85,23 @@ func runUIStack(args []string) error {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("Cully UI stack %s: %w", flags.Arg(0), err)
+	}
+	return nil
+}
+
+// rejectDockerOnlyFlags fails when a flag that only configures the Docker
+// stack was set explicitly together with --host-server, where it would be
+// silently ignored.
+func rejectDockerOnlyFlags(flags *flag.FlagSet) error {
+	var set []string
+	flags.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "file", "env-file", "project", "prebuilt", "ssh-agent":
+			set = append(set, "--"+f.Name)
+		}
+	})
+	if len(set) > 0 {
+		return fmt.Errorf("%s apply to Docker stacks and cannot be used with --host-server", strings.Join(set, ", "))
 	}
 	return nil
 }

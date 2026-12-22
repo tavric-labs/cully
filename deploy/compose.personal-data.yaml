@@ -1,7 +1,7 @@
 # Fresh, isolated personal stack. Existing VM database volumes are never mounted.
 services:
   db:
-    image: postgres:17
+    image: postgres:17.12
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${CULLY_DB_NAME:?set CULLY_DB_NAME}
@@ -15,7 +15,7 @@ services:
       retries: 10
     networks: [private]
   mem0-db:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:1.0.0-pg17
     restart: unless-stopped
     environment:
       POSTGRES_DB: postgres
