@@ -15,7 +15,7 @@ COPY cmd/cully-web ./cmd/cully-web
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /cully-web ./cmd/cully-web
 
-FROM alpine:3.22.8
+FROM alpine:3.25.1
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates && addgroup -S -g 10001 cully && adduser -S -u 10001 -G cully cully && mkdir -p /var/lib/cully-web && chown cully:cully /var/lib/cully-web
 COPY --from=build /src/dist/site /srv/site
 COPY --from=api /cully-web /usr/local/bin/cully-web

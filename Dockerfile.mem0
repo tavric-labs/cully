@@ -1,5 +1,5 @@
 # Build the self-hosted Mem0 REST server from the pinned upstream commit.
-FROM alpine:3.20.10 AS upstream
+FROM alpine:3.25.1 AS upstream
 RUN apk add --no-cache git ca-certificates
 WORKDIR /src
 RUN git init -q && git remote add origin https://github.com/mem0ai/mem0.git && \
