@@ -23,8 +23,23 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      # govulncheck v1.1.4 bundles x/tools v0.29, which panics on Go 1.27 syntax and cannot
+      # type-check the Go 1.27 standard library in source mode. Build it with a current
+      # x/tools and scan the built binaries instead.
+      - name: Build govulncheck
+        run: |
+          mkdir "$RUNNER_TEMP/gvc" && cd "$RUNNER_TEMP/gvc"
+          go mod init gvc
+          printf '//go:build tools\n\npackage gvc\n\nimport _ "golang.org/x/vuln/cmd/govulncheck"\n' > tools.go
+          go get golang.org/x/vuln@v1.1.4 golang.org/x/tools@v0.54.0
+          go mod tidy
+          go build -o "$RUNNER_TEMP/govulncheck" golang.org/x/vuln/cmd/govulncheck
       - name: govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+        run: |
+          for cmd in cully cully-data cully-mcp cully-web; do
+            go build -o "$RUNNER_TEMP/$cmd" "./cmd/$cmd"
+            "$RUNNER_TEMP/govulncheck" -mode=binary "$RUNNER_TEMP/$cmd"
+          done
   npm-audit:
     timeout-minutes: 15
     runs-on: ubuntu-latest
