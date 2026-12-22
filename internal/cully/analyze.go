@@ -476,6 +476,8 @@ func tailEntries(path string, max int) []tEntry {
 }
 
 func redactSecrets(s string) string {
+	// Private-key blocks first: secretRe would otherwise rewrite the BEGIN line and leave the body.
+	s = uiPEMBlock.ReplaceAllString(s, "[redacted]")
 	s = secretRe.ReplaceAllString(s, "$1=[redacted]")
 	return bearerRe.ReplaceAllStringFunc(s, func(m string) string {
 		sub := bearerRe.FindStringSubmatch(m)

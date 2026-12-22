@@ -25,10 +25,12 @@ const (
 	uiTaskIdle       = 30 * time.Minute // a task waiting on you this long is treated as settled
 )
 
-var uiTaskSecretLike = regexp.MustCompile(`(?i)\b(?:password|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*\S{8,}|\bgh[pousr]_[A-Za-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)
+var uiTaskSecretLike = regexp.MustCompile(`(?i)\b(?:password|secret|api[_-]?key|access[_-]?token)(?:\\*["'])?\s*[:=]\s*\S{8,}|\bgh[pousr]_[A-Za-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)
 
 // uiPEMBlock matches a whole private-key block, or the rest of the text when the END line is missing.
 var uiPEMBlock = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)
+
+var uiCleanMarkers = strings.NewReplacer("[removed]", "", "[redacted]", "", "[env line removed]", "")
 
 // uiScrubSecretLike replaces every credential-shaped span of s with repl. Private-key blocks go first, in
 // their own pass, so the assignment pattern (password=, secret:) can never swallow the BEGIN line and
@@ -40,6 +42,8 @@ func uiScrubSecretLike(s, repl string) string {
 // uiHasSecretLike reports whether s still holds anything credential-shaped, including a leftover
 // fragment of a private-key block.
 func uiHasSecretLike(s string) bool {
+	// Text that was already cleaned holds the markers; a marker is not a credential.
+	s = uiCleanMarkers.Replace(s)
 	return uiPEMBlock.MatchString(s) || uiTaskSecretLike.MatchString(s) ||
 		strings.Contains(s, "PRIVATE KEY-----")
 }

@@ -153,3 +153,40 @@ func TestLeftoverKeyFragmentIsRefusedOutbound(t *testing.T) {
 		t.Error("harmless text refused")
 	}
 }
+
+func TestPEMSurvivesNoRedactionOrder(t *testing.T) {
+	body := "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC"
+	pem := "-----BEGIN RSA PRIVATE KEY-----\n" + body + "\n-----END RSA PRIVATE KEY-----"
+	for name, in := range map[string]string{
+		"env line":      "PRIVATE_KEY=" + pem + "\nafter",
+		"secret colon":  "secret: " + pem,
+		"password pair": `password="` + pem + `"`,
+	} {
+		for chain, out := range map[string]string{
+			"uiScrub":       uiScrub(in, nil),
+			"redactSecrets": redactSecrets(in),
+			"detail chain":  uiScrubSecretLike(redactSecrets(in), "[redacted]"),
+		} {
+			if strings.Contains(out, body) || strings.Contains(out, "PRIVATE KEY-----") {
+				t.Errorf("%s via %s: key material survived: %q", name, chain, out)
+			}
+		}
+	}
+}
+
+func TestQuotedCredentialKeysAreCaughtAndCleanTextIsNotRefused(t *testing.T) {
+	for _, in := range []string{
+		`{"password": "hunter2hunter2"}`, `'api_key': 'abcdefgh12345678'`,
+		`{\"secret\":\"abcdefgh12345678\"}`, `access_token = "abcdefgh12345678"`,
+	} {
+		if !uiHasSecretLike(in) {
+			t.Errorf("not detected: %q", in)
+		}
+		if out := uiScrubSecretLike(in, "[removed]"); strings.Contains(out, "hunter2") || strings.Contains(out, "abcdefgh") {
+			t.Errorf("not removed from %q: %q", in, out)
+		}
+		if cleaned := uiScrubSecretLike(in, "[removed]"); uiHasSecretLike(cleaned) {
+			t.Errorf("cleaned text refused: %q", cleaned)
+		}
+	}
+}
