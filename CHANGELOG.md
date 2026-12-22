@@ -5,6 +5,7 @@
 - Added: `cully setup --local --native-memory` makes sessions started without `cully run` load and save local memory, through the session-start hook only.
 - Fixed: local SQLite memory on a network home (NFS, SMB) failed to open with `disk I/O error`; it now detects network filesystems on Linux and macOS, uses a rollback journal there and keeps WAL on local disks. Uninstalling all agents also clears the native-memory opt-in.
 
+- Updated docs diagrams to Mermaid 13 with a local VitePress renderer, replacing the plugin restricted to Mermaid 10 and 11. Invalid diagrams show their source instead of breaking the page.
 - Updated local memory to go-sqlite3 0.39.0 (SQLite 3.55.0) with wasm2go-compatible sqlite-vec bindings; existing memory files and vector indexes stay readable.
 - Dependency updates: Go 1.27.5 (toolchain and images), Node 26.15.1, Alpine 3.25.1, `actions/checkout` 7.0.1, `setup-node` 7.2.0, `setup-go` 7.1.0, `docker/login-action` 4.8.0, `goreleaser-action` 7.3.0, and the Go modules go-toml 2.4.3, `x/term` 0.49.0, `x/vt` 0.1.2 and `jsonschema-go` 0.4.4. mermaid stays on 11 because `vitepress-plugin-mermaid` accepts only 10 or 11, and `go-sqlite3` stays at 0.19.0 because 0.39 removes `sqlite3.Binary`, which `sqlite-vec-go-bindings` still calls.
 - The changelog check no longer fails Dependabot pull requests, which only change dependency versions.

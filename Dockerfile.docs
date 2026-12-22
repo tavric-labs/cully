@@ -3,7 +3,7 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY docs ./docs
-RUN npm run docs:build
+RUN npm run docs:test && npm run docs:build
 ARG REVISION=local
 RUN printf '{"revision":"%s"}\n' "$REVISION" > dist/docs/_deployment.json
 
