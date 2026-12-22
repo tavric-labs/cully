@@ -37,7 +37,7 @@ jobs:
       - name: Build MCP, data and local-model Mem0 images
         run: |
           docker build -f Dockerfile --build-arg VERSION="$RELEASE_TAG" -t "$MCP_IMAGE" .
-          docker build -f Dockerfile.data-api -t "$DATA_IMAGE" .
+          docker build -f Dockerfile.data-api --build-arg VERSION="$RELEASE_TAG" -t "$DATA_IMAGE" .
           docker build -f Dockerfile.mem0 -t "$MEM0_IMAGE" .
       - name: Scan pinned Mem0 image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
