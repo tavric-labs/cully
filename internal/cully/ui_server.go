@@ -108,6 +108,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	static, _ := fs.Sub(uiStaticFS, "ui_static")
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/info", s.api(s.info))
+	mux.HandleFunc("POST /webhook/task", s.webhookTask)
 	mux.Handle("GET /api/interrupted", s.api(s.interruptedGet))
 	s.setupRoutes(mux)
 	s.backfillRoutes(mux)

@@ -126,6 +126,18 @@ Then open `http://localhost:7777/` and enter the access code. To connect without
 
 The agent shows as **needs you** when it has finished a turn and is waiting. Pick **plan only** to let it read and propose without editing.
 
+## Start a task from your phone (webhook)
+
+`cully ui webhook` creates a separate webhook secret (`~/.cully/webhook-token`, mode 0600) and prints it; `--rotate` replaces it. Until you run it, `/webhook/task` does not exist. The secret is not the sign-in code and can only start tasks. It cannot read tasks, memory or settings.
+
+```sh
+curl -X POST https://YOUR-HOST/webhook/task \
+  -H "Authorization: Bearer $(cully ui webhook)" -H "Content-Type: application/json" \
+  -d '{"prompt":"run the tests and summarize failures","repo":"/path/to/repo"}'
+```
+
+The body takes `prompt` (required), `repo`, `title`, `harness` and `mode`. `mode` defaults to read-only `plan`; send `"edit"` only when you want the task to change files. The answer is `{"id","title","mode"}`; open the task in the browser UI to follow it. On an iPhone, build a Shortcut with "Get Contents of URL" (POST, JSON, an `Authorization` header). Reach the host over your HTTPS ingress or a private network such as Tailscale, never plain HTTP over the internet.
+
 ## Sign in to the Cully MCP
 
 The chip at the top right of the header shows the default harness and how it signs in (**Subscription**, **API key** or **CLI login**). Click it to open Preferences, or open Status to see the sign-in modes for Claude Code and Codex together. When you start `cully ui` with a subscription pool and have not chosen a default harness, tasks and background work default to Claude Code. A default you choose explicitly always wins.

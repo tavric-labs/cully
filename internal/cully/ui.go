@@ -22,7 +22,7 @@ import (
 	"time"
 )
 
-const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--mode auto|subscription|api|login] [--token-file FILE] [--memory auto|local|mcp] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code\n       cully ui sync"
+const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--mode auto|subscription|api|login] [--token-file FILE] [--memory auto|local|mcp] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code\n       cully ui webhook [--rotate]\n       cully ui sync"
 
 type uiOptions struct {
 	Addr      string
@@ -209,6 +209,14 @@ func RunUI(w io.Writer, args []string) error {
 			return err
 		}
 		_, err = fmt.Fprintln(w, code)
+		return err
+	}
+	if len(args) > 0 && args[0] == "webhook" {
+		tok, err := runUIWebhook(args[1:])
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(w, tok)
 		return err
 	}
 	if len(args) > 0 && args[0] == "status" {
