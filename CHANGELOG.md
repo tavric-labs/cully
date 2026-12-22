@@ -5,6 +5,10 @@
 - Fixed: the Android app's private-context lookup no longer fails every call (it required an argument its own allow-list rejected), and it now advertises only the arguments it accepts.
 - Browser UI: removed narrow-viewport and touch-only CSS (the UI is desktop-only), restored the keyboard focus ring on the agent rail filter, and the diagram frame now keeps its one-hour cache header instead of being reset to `no-cache`.
 - Docs: Teammates page is linked from the sidebar, docs index and browser UI reference; Privacy now lists the session `.log` and `history.jsonl` files that stay after a session, what `secure_delete` does not cover, and revision retention.
+- Memory writes now also refuse JSON-quoted credentials such as `"api_key": "..."`, AWS access key ids, `sk-` keys, Slack tokens, Bearer tokens and JWTs.
+- `history.jsonl` is created mode 0600 (existing files are tightened). Session logs older than 30 days are deleted at session end, `history.jsonl` is bounded, `cully uninstall --purge-data` removes both, and `docs/privacy.md` describes them.
+- `cully setup --agent NAME` in the interactive wizard now installs into that agent instead of ignoring the flag.
+- Document that a team admin may grant themselves a project role (audited, needed to recover a project), with a test.
 - `make build` and `make install` now stamp the git version into every binary instead of reporting `dev`; `cully-data version` and `cully-web version` were added, and `make check` runs gofmt, vet and race tests as CI does.
 - `cully-data` now refuses to start when the PostgreSQL schema is newer than the binary, instead of serving against tables it does not know.
 - `cully ui stack --host-server` now fails with a clear message off Linux and rejects Docker-only flags (`--file`, `--env-file`, `--project`, `--prebuilt`, `--ssh-agent`) instead of ignoring them.

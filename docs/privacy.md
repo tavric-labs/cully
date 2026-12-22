@@ -62,6 +62,10 @@ Two kinds of local file stay after a session ends. Both are outside the memory d
 
 Pending: automatic retention and a narrower file mode for these two files are not part of Cully yet. This page describes current behavior and will change when they are.
 
+## Session logs and history
+
+Each session writes a log, `~/.cully/<session>.log`, with timestamps, the working directory and a short debrief. Each ended session also adds one line (time, session id, working directory, cost, context use and error counts) to `~/.cully/history.jsonl`. Both files are mode 0600 and hold no transcripts or file contents. Session logs not written to for 30 days are deleted when a session ends. `history.jsonl` keeps its newest 1000 lines once it passes 256 KiB. `cully uninstall --purge-data` removes every session log and `history.jsonl`.
+
 ## Project memory is separate
 
 The journal is local and automatic. Project memory is different: your connected agent chooses what is worth keeping and saves a short summary through its own MCP connection. Hooks do not upload transcripts. See [memory](/memory) for what a saved note contains.
