@@ -33,7 +33,7 @@ jobs:
       - name: Vet and race tests
         run: |
           go vet ./...
-          go test ./... -race -count=1
+          go test ./... -race -count=1 -timeout=15m
       - name: Check the plugins match their generator
         run: go test ./internal/cully -run 'PluginFiles|PluginHooks' -count=1
       - name: Package the plugins

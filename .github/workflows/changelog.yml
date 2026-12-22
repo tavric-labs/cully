@@ -21,8 +21,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Require a changelog entry under Unreleased
+      - name: Require a pending changelog entry or complete release promotion
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 scripts/check-changelog.py "$BASE_SHA" "$HEAD_SHA"
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_check_changelog.py'
+          python3 scripts/check-changelog.py "$BASE_SHA" "$HEAD_SHA"
