@@ -6,10 +6,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
+var nativeUIStackOS = runtime.GOOS
+
 func runNativeUIStack(action, unit string) error {
+	if nativeUIStackOS != "linux" {
+		return fmt.Errorf("--host-server needs a Linux host with systemd user services (this is %s); use the Docker stack without --host-server", nativeUIStackOS)
+	}
 	if strings.ContainsAny(unit, "/\\ \t\n") || strings.HasPrefix(unit, "-") || !strings.HasSuffix(unit, ".service") {
 		return errors.New("--host-unit needs a systemd user service name ending in .service")
 	}
