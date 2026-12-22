@@ -1,0 +1,252 @@
+97e8471e8465d54958cdd62fc63bee8c86d74828
+ scripts/bench-web.sh      | 0
+ scripts/test-ui-docker.sh | 0
+ scripts/verify-release.sh | 0
+ 3 files changed, 0 insertions(+), 0 deletions(-)
+go version go1.27.5 darwin/arm64
+goos: darwin
+goarch: arm64
+pkg: github.com/mcp-runtime/cully/internal/website/benchmarks
+cpu: Apple M4 Pro
+BenchmarkPublishedHandler         	     100	     52960 ns/op	    8890 B/op	      37 allocs/op
+BenchmarkPublishedHandler         	     100	     50319 ns/op	    8889 B/op	      37 allocs/op
+BenchmarkPublishedHandler         	     100	     56212 ns/op	    8889 B/op	      37 allocs/op
+BenchmarkPublishedHandler         	     100	     48709 ns/op	    8889 B/op	      37 allocs/op
+BenchmarkPublishedHandler         	     100	     52470 ns/op	    8889 B/op	      37 allocs/op
+BenchmarkPublishedHandler         	     100	     53262 ns/op	    8889 B/op	      37 allocs/op
+BenchmarkPublishedHandler         	     100	     49122 ns/op	    8889 B/op	      37 allocs/op
+BenchmarkPublishedHandler         	     100	     48119 ns/op	    8889 B/op	      37 allocs/op
+BenchmarkPublishedHandler         	     100	     40763 ns/op	    8889 B/op	      37 allocs/op
+BenchmarkPublishedHandler         	     100	     40068 ns/op	    8889 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     30426 ns/op	    8935 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     31437 ns/op	    8934 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     26704 ns/op	    8925 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     27294 ns/op	    8914 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     30205 ns/op	    8920 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     28790 ns/op	    8924 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     27771 ns/op	    8924 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     28778 ns/op	    8930 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     25065 ns/op	    8914 B/op	      37 allocs/op
+BenchmarkPublishedHandler-4       	     100	     25179 ns/op	    8914 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     22552 ns/op	    9101 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     24716 ns/op	    8983 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     24347 ns/op	    8948 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     24887 ns/op	    8982 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     25274 ns/op	    8948 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     23897 ns/op	    8948 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     23273 ns/op	    8972 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     23745 ns/op	    8954 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     23043 ns/op	    8963 B/op	      37 allocs/op
+BenchmarkPublishedHandler-8       	     100	     23420 ns/op	    8963 B/op	      37 allocs/op
+BenchmarkPhotoHandler404          	     100	      1695 ns/op	    6274 B/op	      23 allocs/op
+BenchmarkPhotoHandler404          	     100	      1157 ns/op	    6273 B/op	      23 allocs/op
+BenchmarkPhotoHandler404          	     100	      1175 ns/op	    6273 B/op	      23 allocs/op
+BenchmarkPhotoHandler404          	     100	      1085 ns/op	    6273 B/op	      23 allocs/op
+BenchmarkPhotoHandler404          	     100	      1001 ns/op	    6273 B/op	      23 allocs/op
+BenchmarkPhotoHandler404          	     100	      1004 ns/op	    6273 B/op	      23 allocs/op
+BenchmarkPhotoHandler404          	     100	      1000 ns/op	    6273 B/op	      23 allocs/op
+BenchmarkPhotoHandler404          	     100	      1029 ns/op	    6273 B/op	      23 allocs/op
+BenchmarkPhotoHandler404          	     100	       979.6 ns/op	    6273 B/op	      23 allocs/op
+BenchmarkPhotoHandler404          	     100	      1023 ns/op	    6273 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       727.5 ns/op	    6284 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       713.8 ns/op	    6284 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       751.2 ns/op	    6280 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       769.2 ns/op	    6283 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       723.3 ns/op	    6283 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       857.5 ns/op	    6283 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       729.6 ns/op	    6283 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       828.8 ns/op	    6283 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       865.8 ns/op	    6283 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-4        	     100	       775.0 ns/op	    6283 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	       876.7 ns/op	    6325 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	       767.1 ns/op	    6293 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	       897.9 ns/op	    6319 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	       958.8 ns/op	    6291 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	       706.7 ns/op	    6343 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	      1423 ns/op	    6317 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	       902.9 ns/op	    6310 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	       888.3 ns/op	    6291 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	       821.7 ns/op	    6291 B/op	      23 allocs/op
+BenchmarkPhotoHandler404-8        	     100	       866.7 ns/op	    6313 B/op	      23 allocs/op
+BenchmarkPhotoHandler             	     100	     20510 ns/op	    7546 B/op	      29 allocs/op
+BenchmarkPhotoHandler             	     100	     27292 ns/op	    7545 B/op	      29 allocs/op
+BenchmarkPhotoHandler             	     100	     20014 ns/op	    7545 B/op	      29 allocs/op
+BenchmarkPhotoHandler             	     100	     22627 ns/op	    7545 B/op	      29 allocs/op
+BenchmarkPhotoHandler             	     100	     19772 ns/op	    7545 B/op	      29 allocs/op
+BenchmarkPhotoHandler             	     100	     24625 ns/op	    7545 B/op	      29 allocs/op
+BenchmarkPhotoHandler             	     100	     32292 ns/op	    7545 B/op	      29 allocs/op
+BenchmarkPhotoHandler             	     100	     20996 ns/op	    7545 B/op	      29 allocs/op
+BenchmarkPhotoHandler             	     100	     29600 ns/op	    7545 B/op	      29 allocs/op
+BenchmarkPhotoHandler             	     100	     21350 ns/op	    7545 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     14362 ns/op	    7552 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     13896 ns/op	    7552 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     17267 ns/op	    7553 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     15326 ns/op	    7552 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     18894 ns/op	    7552 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     16128 ns/op	    7553 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     15820 ns/op	    7552 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     15606 ns/op	    7552 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     13110 ns/op	    7553 B/op	      29 allocs/op
+BenchmarkPhotoHandler-4           	     100	     14942 ns/op	    7552 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     15048 ns/op	    7625 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     14374 ns/op	    7561 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     12917 ns/op	    7562 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     13399 ns/op	    7586 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     12684 ns/op	    7561 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     12662 ns/op	    7580 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     14691 ns/op	    7570 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     13543 ns/op	    7561 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     14060 ns/op	    7561 B/op	      29 allocs/op
+BenchmarkPhotoHandler-8           	     100	     14353 ns/op	    7562 B/op	      29 allocs/op
+BenchmarkInstillationHandler      	     100	     22688 ns/op	   39946 B/op	      37 allocs/op
+BenchmarkInstillationHandler      	     100	     21787 ns/op	   39947 B/op	      37 allocs/op
+BenchmarkInstillationHandler      	     100	     25703 ns/op	   39947 B/op	      37 allocs/op
+BenchmarkInstillationHandler      	     100	     21465 ns/op	   39946 B/op	      37 allocs/op
+BenchmarkInstillationHandler      	     100	     20313 ns/op	   39946 B/op	      37 allocs/op
+BenchmarkInstillationHandler      	     100	     21016 ns/op	   39946 B/op	      37 allocs/op
+BenchmarkInstillationHandler      	     100	     22299 ns/op	   39947 B/op	      37 allocs/op
+BenchmarkInstillationHandler      	     100	     23214 ns/op	   39946 B/op	      37 allocs/op
+BenchmarkInstillationHandler      	     100	     20205 ns/op	   39946 B/op	      37 allocs/op
+BenchmarkInstillationHandler      	     100	     21973 ns/op	   39946 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     15849 ns/op	   39955 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     16247 ns/op	   39956 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     15604 ns/op	   39954 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     15770 ns/op	   39956 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     16383 ns/op	   39956 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     15200 ns/op	   39954 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     14996 ns/op	   39955 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     14280 ns/op	   39957 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     17692 ns/op	   39954 B/op	      37 allocs/op
+BenchmarkInstillationHandler-4    	     100	     15762 ns/op	   39955 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     15218 ns/op	   39972 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     14565 ns/op	   39971 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     13663 ns/op	   40021 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     15156 ns/op	   39979 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     15917 ns/op	   39978 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     14810 ns/op	   39978 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     17910 ns/op	   39980 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     14865 ns/op	   40036 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     14390 ns/op	   39967 B/op	      37 allocs/op
+BenchmarkInstillationHandler-8    	     100	     17140 ns/op	   39979 B/op	      37 allocs/op
+BenchmarkSubmitHandler            	     100	    708301 ns/op	       435.0 request-bytes/op	   34761 B/op	     268 allocs/op
+BenchmarkSubmitHandler            	     100	    926224 ns/op	       435.0 request-bytes/op	   34701 B/op	     268 allocs/op
+BenchmarkSubmitHandler            	     100	   1053244 ns/op	       435.0 request-bytes/op	   34701 B/op	     268 allocs/op
+BenchmarkSubmitHandler            	     100	   1155084 ns/op	       435.0 request-bytes/op	   34700 B/op	     268 allocs/op
+BenchmarkSubmitHandler            	     100	    960627 ns/op	       435.0 request-bytes/op	   34697 B/op	     268 allocs/op
+BenchmarkSubmitHandler            	     100	    962729 ns/op	       435.0 request-bytes/op	   34621 B/op	     268 allocs/op
+BenchmarkSubmitHandler            	     100	   1102888 ns/op	       435.0 request-bytes/op	   34699 B/op	     268 allocs/op
+BenchmarkSubmitHandler            	     100	    985683 ns/op	       435.0 request-bytes/op	   34699 B/op	     268 allocs/op
+BenchmarkSubmitHandler            	     100	   1013262 ns/op	       435.0 request-bytes/op	   34700 B/op	     268 allocs/op
+BenchmarkSubmitHandler            	     100	    933992 ns/op	       435.0 request-bytes/op	   34695 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    898980 ns/op	       435.0 request-bytes/op	   34820 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    887607 ns/op	       435.0 request-bytes/op	   34990 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    942273 ns/op	       435.0 request-bytes/op	   34813 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    994421 ns/op	       435.0 request-bytes/op	   34812 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    885046 ns/op	       435.0 request-bytes/op	   34813 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    886317 ns/op	       435.0 request-bytes/op	   34711 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    884519 ns/op	       435.0 request-bytes/op	   34805 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    862144 ns/op	       435.0 request-bytes/op	   34724 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    848014 ns/op	       435.0 request-bytes/op	   34719 B/op	     268 allocs/op
+BenchmarkSubmitHandler-4          	     100	    837740 ns/op	       435.0 request-bytes/op	   34637 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	    850289 ns/op	       435.0 request-bytes/op	   34844 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	    826112 ns/op	       435.0 request-bytes/op	   34712 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	   1055459 ns/op	       435.0 request-bytes/op	   34767 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	    786235 ns/op	       435.0 request-bytes/op	   34950 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	    823938 ns/op	       435.0 request-bytes/op	   34844 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	    821200 ns/op	       435.0 request-bytes/op	   34840 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	    819871 ns/op	       435.0 request-bytes/op	   34669 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	    807256 ns/op	       435.0 request-bytes/op	   34842 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	    736396 ns/op	       435.0 request-bytes/op	   34849 B/op	     268 allocs/op
+BenchmarkSubmitHandler-8          	     100	    717360 ns/op	       435.0 request-bytes/op	   34842 B/op	     268 allocs/op
+BenchmarkProfileImportHandler     	     100	    357941 ns/op	        52.00 request-bytes/op	   24844 B/op	     231 allocs/op
+BenchmarkProfileImportHandler     	     100	    370596 ns/op	        52.00 request-bytes/op	   24840 B/op	     231 allocs/op
+BenchmarkProfileImportHandler     	     100	    374222 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler     	     100	    370818 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler     	     100	    378821 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler     	     100	    359214 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler     	     100	    536670 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler     	     100	    352139 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler     	     100	    379927 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler     	     100	    356620 ns/op	        52.00 request-bytes/op	   24840 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    356350 ns/op	        52.00 request-bytes/op	   24841 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    349180 ns/op	        52.00 request-bytes/op	   24841 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    341951 ns/op	        52.00 request-bytes/op	   25274 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    358262 ns/op	        52.00 request-bytes/op	   25273 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    341817 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    343549 ns/op	        52.00 request-bytes/op	   25278 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    349188 ns/op	        52.00 request-bytes/op	   25274 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    348169 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    355945 ns/op	        52.00 request-bytes/op	   24839 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-4   	     100	    339755 ns/op	        52.00 request-bytes/op	   25274 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    340603 ns/op	        52.00 request-bytes/op	   25288 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    352775 ns/op	        52.00 request-bytes/op	   25398 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    345265 ns/op	        52.00 request-bytes/op	   25274 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    344202 ns/op	        52.00 request-bytes/op	   25343 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    346740 ns/op	        52.00 request-bytes/op	   25435 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    337720 ns/op	        52.00 request-bytes/op	   24909 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    595000 ns/op	        52.00 request-bytes/op	   25398 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    348890 ns/op	        52.00 request-bytes/op	   24925 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    355043 ns/op	        52.00 request-bytes/op	   25274 B/op	     231 allocs/op
+BenchmarkProfileImportHandler-8   	     100	    350289 ns/op	        52.00 request-bytes/op	   25099 B/op	     231 allocs/op
+BenchmarkServer                   	     100	     45828 ns/op	  138412 B/op	      42 allocs/op
+BenchmarkServer                   	     100	     55156 ns/op	  138360 B/op	      42 allocs/op
+BenchmarkServer                   	     100	     62660 ns/op	  138360 B/op	      42 allocs/op
+BenchmarkServer                   	     100	     52890 ns/op	  138360 B/op	      42 allocs/op
+BenchmarkServer                   	     100	     56763 ns/op	  138360 B/op	      42 allocs/op
+BenchmarkServer                   	     100	     53306 ns/op	  138360 B/op	      42 allocs/op
+BenchmarkServer                   	     100	     53729 ns/op	  138360 B/op	      42 allocs/op
+BenchmarkServer                   	     100	     52125 ns/op	  138360 B/op	      42 allocs/op
+BenchmarkServer                   	     100	     53652 ns/op	  138360 B/op	      42 allocs/op
+BenchmarkServer                   	     100	     52154 ns/op	  138360 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     50957 ns/op	  138386 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     42287 ns/op	  138386 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     40353 ns/op	  138386 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     41952 ns/op	  138386 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     70140 ns/op	  138386 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     40429 ns/op	  138385 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     40147 ns/op	  138385 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     40603 ns/op	  138386 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     40020 ns/op	  138386 B/op	      42 allocs/op
+BenchmarkServer-4                 	     100	     50258 ns/op	  138384 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     46130 ns/op	  138427 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     43032 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     41781 ns/op	  138423 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     47821 ns/op	  138426 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     45108 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     44052 ns/op	  138423 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     48009 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     49174 ns/op	  138423 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     44103 ns/op	  138424 B/op	      42 allocs/op
+BenchmarkServer-8                 	     100	     43788 ns/op	  138424 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     54807 ns/op	  138426 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     56910 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     54100 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     57677 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     53580 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     54158 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     55304 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     52378 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     55533 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServerConcurrency        	     100	     59338 ns/op	  138425 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     37362 ns/op	  138463 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     36741 ns/op	  138455 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     41101 ns/op	  138457 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     55042 ns/op	  138458 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     38125 ns/op	  138460 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     37807 ns/op	  138457 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     36680 ns/op	  138456 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     37650 ns/op	  138455 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     37925 ns/op	  138463 B/op	      42 allocs/op
+BenchmarkServerConcurrency-4      	     100	     37295 ns/op	  138455 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     43862 ns/op	  138638 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     45807 ns/op	  138533 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     41177 ns/op	  138517 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     36738 ns/op	  138497 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     38611 ns/op	  138502 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     43480 ns/op	  138519 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     43300 ns/op	  138539 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     44911 ns/op	  138531 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     42124 ns/op	  138526 B/op	      42 allocs/op
+BenchmarkServerConcurrency-8      	     100	     44027 ns/op	  138521 B/op	      42 allocs/op
+PASS
+ok  	github.com/mcp-runtime/cully/internal/website/benchmarks	5.321s
