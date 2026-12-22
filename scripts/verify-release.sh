@@ -11,7 +11,7 @@ cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 # Verify every downloaded asset and require an exact manifest entry for it.
 found=false
-for asset in cully_*.tar.gz *.zip; do
+for asset in cully*.tar.gz *.zip; do
   [ -f "$asset" ] || continue
   found=true
   expected=$(awk -v name="$asset" '$2 == name {print $1}' checksums.txt)

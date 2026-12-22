@@ -58,5 +58,13 @@ for attempt in {1..60}; do
 done
 if [[ "$ready" != true ]]; then docker logs "$server"; docker logs "$frontend"; exit 1; fi
 CULLY_BROWSER_URL="$url" CULLY_BROWSER_CODE="$code" node tests/browser/smoke.mjs
-# The task's worktree must be created on the mounted workspace by the selected UID.
-test "$(docker exec "$server" sh -c 'find /workspaces -name .git -print | wc -l' | tr -d ' ')" -ge 2
+# Resolve the actual worktree from the API: Cully keeps it on the state mount,
+# while its common Git directory remains in the source workspace mount.
+curl -fsS -H "Authorization: Bearer $code" "$url/api/agents" > "$fixture/tasks.json"
+worktree=$(node -e 'const a=JSON.parse(require("fs").readFileSync(process.argv[1])); if(a.length!==1 || a[0].repo!=="/workspaces/repo" || !a[0].worktree) process.exit(1); console.log(a[0].worktree)' "$fixture/tasks.json")
+case "$worktree" in /state/cully/*) ;; *) echo "Task worktree is outside the state mount: $worktree" >&2; exit 1;; esac
+common=$(docker exec "$server" git -C "$worktree" rev-parse --git-common-dir)
+[[ "$common" = /workspaces/repo/.git ]] || { echo "Unexpected common Git directory: $common" >&2; exit 1; }
+owner=$(docker exec "$server" stat -c %u "$worktree")
+[[ "$owner" = "$(id -u)" ]] || { echo "Worktree owner $owner differs from the selected UID" >&2; exit 1; }
+echo 'PASS: selected UID owns a state-mounted worktree linked to the source workspace'
