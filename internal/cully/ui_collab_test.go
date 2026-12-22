@@ -70,7 +70,7 @@ func TestConflictAlertsCanBeDisabled(t *testing.T) {
 	a2, _ := m.start(uiStartRequest{Repo: repo, Prompt: "two"})
 	uiWaitState(t, a2, "waiting")
 	time.Sleep(500 * time.Millisecond)
-	if uiNotes(a1, "") != 0 || uiNotes(a2, "") != 0 {
+	if uiNotes(a1, "also edited") != 0 || uiNotes(a2, "also edited") != 0 {
 		t.Fatal("alerts sent although disabled")
 	}
 }
@@ -194,7 +194,7 @@ func TestPlanModeAgentsAreLeftOutOfConflictAlerts(t *testing.T) {
 	a2, _ := m.start(uiStartRequest{Repo: repo, Title: "Planner", Prompt: "two", Mode: "plan"})
 	uiWaitState(t, a2, "waiting")
 	time.Sleep(500 * time.Millisecond)
-	if uiNotes(a1, "") != 0 || uiNotes(a2, "") != 0 {
-		t.Fatalf("a read-only agent took part in a conflict alert: %d, %d", uiNotes(a1, ""), uiNotes(a2, ""))
+	if uiNotes(a1, "also edited") != 0 || uiNotes(a2, "also edited") != 0 {
+		t.Fatalf("a read-only agent took part in a conflict alert: %d, %d", uiNotes(a1, "also edited"), uiNotes(a2, "also edited"))
 	}
 }

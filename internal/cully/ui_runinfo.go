@@ -13,11 +13,12 @@ type uiRunInfo struct {
 	Interface   string   `json:"interface"`  // how Cully talks to it
 	Permission  string   `json:"permission"` // its permission mode
 	Model       string   `json:"model"`
-	Groups      []string `json:"groups"`  // tool groups allowed, in words
-	Allowed     []string `json:"allowed"` // tool names allowed
-	Blocked     []string `json:"blocked"` // tool names always refused
-	Asks        []string `json:"asks"`    // calls that stop and ask you first (a card in the task window)
-	McpMode     string   `json:"mcpMode"` // all or chosen
+	Groups      []string `json:"groups"`            // tool groups allowed, in words
+	Allowed     []string `json:"allowed"`           // tool names allowed
+	Blocked     []string `json:"blocked"`           // tool names always refused
+	Asks        []string `json:"asks"`              // calls that stop and ask you first (a card in the task window)
+	Sandbox     string   `json:"sandbox,omitempty"` // OS sandbox for commands: on, off or unsupported
+	McpMode     string   `json:"mcpMode"`           // all or chosen
 	McpChosen   []string `json:"mcpChosen,omitempty"`
 	Isolation   string   `json:"isolation"` // worktree or in place
 	Resume      string   `json:"resume,omitempty"`
