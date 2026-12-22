@@ -5,6 +5,7 @@
 ## 0.43.0
 
 - Release maintenance: changelog checks now accept promoting every pending entry into a new version while preserving prior release history.
+- Test maintenance: local checks, CI and releases allow fifteen minutes per race-test package; the runtime suite can exceed Go's default ten-minute timeout on macOS.
 
 - Added: `cully setup --local --native-memory` makes sessions started without `cully run` load and save local memory, through the session-start hook only.
 - Fixed: local SQLite memory on a network home (NFS, SMB) failed to open with `disk I/O error`; it now detects network filesystems on Linux and macOS, uses a rollback journal there and keeps WAL on local disks. Uninstalling all agents also clears the native-memory opt-in.

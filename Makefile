@@ -20,4 +20,4 @@ install: build
 check:
 	test -z "$$(gofmt -l cmd internal migrations skills tests)"
 	go vet ./...
-	go test ./... -race -count=1
+	go test ./... -race -count=1 -timeout=15m
