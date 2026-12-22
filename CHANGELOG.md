@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.43.1
+
 - Release verification: checksum manifests now cover archives and plugin ZIPs and carry Sigstore bundles; service images are signed by immutable digest. Installation and CLI updates verify the exact GitHub release workflow identity with Cosign, with explicit overrides for older unsigned releases.
 - Retrieval evals now include 42 cases, at least five per ability and mode, hard distractors and a default semantic recall/precision/isolation gate. The runner waits for every seeded note to index before scoring each query once and bounds cleanup after cancellation.
 - Legacy UI imports retain every source file when a later database write fails, so earlier files are available for retry too.
