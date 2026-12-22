@@ -53,6 +53,10 @@ With this set, the journal still records the kind of tool and whether it passed.
 
 In self mode, project memory is one SQLite file on your machine, `~/.cully/memory.db` (mode 0600). Nothing leaves it. Cully runs no embedding model: if your coding agent supplies an embedding with a note or a query, the vector is stored beside the note and used only for recall in that file. Deleting a record overwrites its freed pages (SQLite `secure_delete`) and truncates the write-ahead log. Cully keeps the newest 20 saved versions of each record, so older edited text is dropped as new edits arrive. Free space is not returned to the file system until you run `VACUUM`. `cully uninstall --purge-data` deletes the file. The UI's saves to it (agents, task and session links) follow the same limits as hosted sync: settings and one-line summaries, never a transcript, a file's contents, an absolute path or a secret.
 
+## Session logs and history
+
+Each session writes a log, `~/.cully/<session>.log`, with timestamps, the working directory and a short debrief. Each ended session also adds one line (time, session id, working directory, cost, context use and error counts) to `~/.cully/history.jsonl`. Both files are mode 0600 and hold no transcripts or file contents. Session logs not written to for 30 days are deleted when a session ends. `history.jsonl` keeps its newest 1000 lines once it passes 256 KiB. `cully uninstall --purge-data` removes every session log and `history.jsonl`.
+
 ## Project memory is separate
 
 The journal is local and automatic. Project memory is different: your connected agent chooses what is worth keeping and saves a short summary through its own MCP connection. Hooks do not upload transcripts. See [memory](/memory) for what a saved note contains.

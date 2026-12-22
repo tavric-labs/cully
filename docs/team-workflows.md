@@ -51,7 +51,7 @@ Run the current `cully-data migrate` (workspace tables arrive in migration 006) 
 4. Admins create projects with `project_create`, `team_id`, `name` and HTTPS `repository`. Its UUID is the identity; its creator becomes a maintainer.
 5. A team admin or project maintainer grants project access with `project_member`, `team_id`, `project_id`, `principal` and `role`: `maintainer`, `member`, `viewer` or `remove`.
 
-Viewers read; members create/work on tasks; maintainers approve and adopt playbooks. Team admins manage membership, but need an explicit project role for content reads. `team_member` with `role: "remove"` removes project grants too, and is rejected when that person is the sole maintainer of any project. Subsequent server access is denied; previously exported information cannot be recalled.
+Viewers read; members create/work on tasks; maintainers approve and adopt playbooks. Team admins manage membership, but need an explicit project role for content reads. An admin may grant themselves that role, for example to recover a project whose maintainers left; the grant is recorded in the audit log. `team_member` with `role: "remove"` removes project grants too, and is rejected when that person is the sole maintainer of any project. Subsequent server access is denied; previously exported information cannot be recalled.
 
 ## Workspace actions
 
