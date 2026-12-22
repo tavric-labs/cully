@@ -1,9 +1,10 @@
 PREFIX ?= $(HOME)/.local
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//')
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//' | tr -cd 'A-Za-z0-9._+-')
 ifeq ($(VERSION),)
 VERSION := dev
 endif
-LDFLAGS := -X main.version=$(VERSION)
+export VERSION
+LDFLAGS := -X main.version=$$VERSION
 
 .PHONY: build install check
 
