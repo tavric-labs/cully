@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: text sent to Cully memory from the task UI kept the body of a private key (only the BEGIN line was removed); the whole key block is now removed.
+- Tests: added fuzz targets for the stream, Codex line, apply-plan, transcript-tail, team-file, teammate and mention parsers, generated-secret property tests for the redactors, a migration rollback and closed-store test, data API status-mapping tests, and embed checks for the skills and self-hosted assets. Process-group, absence and paused-queue tests now wait on real conditions, and e2e tests fail instead of skipping when `CULLY_E2E_REQUIRED=true`.
+- Evals: knowledge-update cases can name superseded notes, reports show a stale count, per-mode and per-ability scores, and optional precision and stale gates; the eval run now reports failed cleanup and refuses results it cannot leak-check. `evals.Run` no longer takes the unused run tag.
+- Benchmarks: the website benchmarks use `dist/site` when it is built, check status in read loops, and `BenchmarkServer` no longer fails on a stale page marker; the load and benchmark notes no longer cite a missing revision.
 - Setup and uninstall now back up agent config privately (0600, bounded to 5 copies), keep a user's own /cully command, remove empty hooks.json files and the staged Cursor AppArmor profile.
 - Fixed: `cully uninstall` now removes agent and MCP configuration before stopping Docker, and reports a Docker failure last instead of aborting early.
 - Handoff now reports when git fails or times out instead of claiming a clean tree, and shows changed file names unquoted and sanitized.

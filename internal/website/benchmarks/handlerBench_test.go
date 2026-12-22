@@ -30,6 +30,10 @@ func BenchmarkPublishedHandler(b *testing.B) {
 		for p.Next() {
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
+			if rr.Code != http.StatusOK {
+				b.Errorf("failed with status %d", rr.Code)
+				return
+			}
 		}
 	})
 }
@@ -47,6 +51,10 @@ func BenchmarkPhotoHandler404(b *testing.B) {
 		for p.Next() {
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
+			if rr.Code != http.StatusNotFound {
+				b.Errorf("failed with status %d", rr.Code)
+				return
+			}
 		}
 	})
 }
@@ -93,6 +101,10 @@ func BenchmarkInstillationHandler(b *testing.B) {
 		for p.Next() {
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
+			if rr.Code != http.StatusOK {
+				b.Errorf("failed with status %d", rr.Code)
+				return
+			}
 		}
 	})
 }
@@ -173,8 +185,15 @@ func setupBenchmarkFixture(b *testing.B) benchmarkFixture {
 	}
 	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(sourceFile), "../../.."))
 	siteDir := b.TempDir()
+	// The server ships the built site (node site/build.mjs writes dist/site). Use it when it exists, so the
+	// benchmark measures the page that is served; otherwise fall back to the unbuilt source page.
+	indexSource := filepath.Join(repoRoot, "dist", "site", "index.html")
+	if _, err := os.Stat(indexSource); err != nil {
+		indexSource = filepath.Join(repoRoot, "site", "index.html")
+		b.Log("dist/site/index.html not built; benchmarking the unbuilt site/index.html (run `node site/build.mjs` first)")
+	}
 	for _, file := range []struct{ source, target string }{
-		{filepath.Join(repoRoot, "site", "index.html"), filepath.Join(siteDir, "index.html")},
+		{indexSource, filepath.Join(siteDir, "index.html")},
 		{filepath.Join(repoRoot, "site", "testimonials.json"), filepath.Join(siteDir, "testimonials.json")},
 		{filepath.Join(repoRoot, "install.sh"), filepath.Join(siteDir, "install.sh")},
 	} {

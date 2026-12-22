@@ -196,7 +196,7 @@ func TestSkipTickWhileRunningAndRunLimitCounts(t *testing.T) {
 		t.Fatalf("history = %+v", jobHistory("slow"))
 	}
 	checkScheduledJobs(now.Add(5 * time.Hour)) // the limit of one run is reached
-	time.Sleep(200 * time.Millisecond)
+	waitJobsIdle(t)                            // a started job is in flight from startJob on, so idle means none was started
 	if st := readJobStates()["slow"]; st.Runs != 1 || st.Running {
 		t.Fatalf("a job past its run limit started again: %+v", st)
 	}
@@ -221,7 +221,7 @@ func TestPauseAndResumeKeepTheJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkScheduledJobs(now.Add(3 * time.Hour))
-	time.Sleep(100 * time.Millisecond)
+	waitJobsIdle(t)
 	if len(jobHistory("p")) != 0 {
 		t.Fatal("a paused job ran")
 	}

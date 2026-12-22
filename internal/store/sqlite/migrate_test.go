@@ -3,7 +3,9 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/mcp-runtime/cully/internal/memory"
@@ -145,5 +147,66 @@ func TestCaptureReplacesTheVectorAndRecordsProvenance(t *testing.T) {
 	}
 	if err := s.db.QueryRow(`SELECT count(*) FROM entry_revisions`).Scan(&n); err != nil || n != 2 {
 		t.Fatalf("revisions = %d %v", n, err)
+	}
+}
+
+// A step that fails part-way must leave the file as it was: no half-applied
+// columns and an unchanged schema_version, so the next open can retry.
+func TestFailedMigrationStepRollsBackCompletely(t *testing.T) {
+	path := v1Fixture(t)
+	db, err := sql.Open("sqlite3", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Step 2 adds dedupe_key first and area third; a pre-existing area makes it fail after dedupe_key was added.
+	if _, err := db.Exec(`ALTER TABLE entries ADD COLUMN area TEXT`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	if s, err := Open(path); err == nil {
+		s.Close()
+		t.Fatal("a migration that cannot apply opened without error")
+	} else if !strings.Contains(err.Error(), "migration 2") {
+		t.Fatalf("error does not name the failing step: %v", err)
+	}
+
+	db, err = sql.Open("sqlite3", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if v, err := readSchemaVersion(context.Background(), db); err != nil || v != 1 {
+		t.Fatalf("schema_version after a failed step = %d %v, want 1", v, err)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('entries') WHERE name='dedupe_key'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("a half-applied step left dedupe_key behind (count %d, err %v)", n, err)
+	}
+	if err := db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE name='entry_revisions'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("a half-applied step left entry_revisions behind (count %d, err %v)", n, err)
+	}
+
+	// Removing the cause lets the same file migrate cleanly.
+	if _, err := db.Exec(`ALTER TABLE entries DROP COLUMN area`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatalf("retry after fixing the cause: %v", err)
+	}
+	s.Close()
+}
+
+func TestClosedStoreReportsUnavailable(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "closed.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	_, err = s.Execute(context.Background(), "owner-a", memory.Request{Operation: "search", Search: &memory.SearchInput{Query: "anything"}})
+	if !errors.Is(err, memory.ErrUnavailable) {
+		t.Fatalf("a closed store returned %v, want ErrUnavailable", err)
 	}
 }

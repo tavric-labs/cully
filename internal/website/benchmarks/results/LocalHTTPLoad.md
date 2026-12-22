@@ -2,8 +2,11 @@
 
 Captured 2026-10-14 on macOS 26, Apple M4 Pro. The server was the locally built
 `cmd/cully-web` binary using `dist/site`, produced by `node site/build.mjs` (the
-same build step used by `Dockerfile.website`), from patch revision `513a901`,
-with a fresh temporary data directory. Both routes returned HTTP 200 before
+same build step used by `Dockerfile.website`), with a fresh temporary data directory.
+The original note cited revision `513a901`, which is not in the repository history.
+The closest reachable revision is `822e8bf0` (the commit that added these benchmarks
+on the same day); treat the numbers as measured on or near it. The `ab` version was
+not recorded, so re-runs must record the output of `ab -V` next to the results. Both routes returned HTTP 200 before
 load was run.
 
 ```sh

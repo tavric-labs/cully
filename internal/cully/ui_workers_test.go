@@ -588,6 +588,12 @@ func TestDaemonAdvisorTakesNoJobsWhilePausedAndDropsOldOnes(t *testing.T) {
 	past := time.Now().Add(-2 * time.Hour)
 	_ = os.Chtimes(old, past, past)
 	daemonWorkers().SetBackgroundPaused(true)
+	t.Cleanup(func() {
+		daemonWorkers().SetBackgroundPaused(false)
+		workerBlockedCache.Lock()
+		workerBlockedCache.at = nil
+		workerBlockedCache.Unlock()
+	})
 	workerBlockedCache.Lock()
 	workerBlockedCache.at = nil
 	workerBlockedCache.Unlock()
@@ -598,10 +604,11 @@ func TestDaemonAdvisorTakesNoJobsWhilePausedAndDropsOldOnes(t *testing.T) {
 		defer close(done)
 		runAdvisorQueue(ctx, time.Millisecond, func(context.Context, string, string, string) { atomic.AddInt32(&started, 1) })
 	}()
-	time.Sleep(60 * time.Millisecond)
+	// The stale job is dropped by a queue pass, so its removal proves a pass ran while paused.
+	uiWaitFor(t, "a queue pass to drop the stale job", func() bool { _, err := os.Stat(old); return err != nil })
 	cancel()
 	awaitQueueStop(t, done)
-	if started != 0 {
+	if atomic.LoadInt32(&started) != 0 {
 		t.Fatal("the daemon advisor ran while background work was paused")
 	}
 	if _, err := os.Stat(old); err == nil {

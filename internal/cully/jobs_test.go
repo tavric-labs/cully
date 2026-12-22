@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -216,10 +217,9 @@ func TestStartJobKillsTheWholeProcessGroupOnTimeout(t *testing.T) {
 	home := jobsHome(t)
 	marker := filepath.Join(home, "child-survived")
 	j := testJob()
-	j.Command = []string{"/bin/sh", "-c", "(sleep 1; touch " + marker + ") & wait"}
-	old := jobKillGrace
-	jobKillGrace = 200 * time.Millisecond
-	defer func() { jobKillGrace = old }()
+	pidFile := marker + ".pid"
+	j.Command = []string{"/bin/sh", "-c", "sleep 60 & echo $! > " + pidFile + "; wait"}
+	setJobKillGrace(t, 200*time.Millisecond)
 	j.timeoutOverride = 500 * time.Millisecond
 	done, err := startJob(j, time.Now(), false, nil)
 	if err != nil {
@@ -229,10 +229,7 @@ func TestStartJobKillsTheWholeProcessGroupOnTimeout(t *testing.T) {
 	if !r.TimedOut {
 		t.Fatalf("result = %+v, want timed out", r)
 	}
-	time.Sleep(1400 * time.Millisecond)
-	if _, err := os.Stat(marker); err == nil {
-		t.Fatal("a grandchild outlived the timeout; the process group was not killed")
-	}
+	waitPIDGone(t, pidFile, "a grandchild outlived the timeout; the process group was not killed")
 	if st := readJobStates()[j.Name]; st.Running || !st.LastSuccess.IsZero() || st.LastExit == 0 {
 		t.Fatalf("state = %+v", st)
 	}
@@ -352,7 +349,7 @@ func TestCheckScheduledJobsWaitsForTheFirstSlotThenRunsOnce(t *testing.T) {
 	waitState(t, "nightly-audit", func(s *jobState) bool { return !s.Running && !s.LastSuccess.IsZero() })
 	moveJobsClock(&clock, jobAt("02", "22:40"))
 	checkScheduledJobs(clock) // already succeeded this slot
-	time.Sleep(300 * time.Millisecond)
+	waitJobsIdle(t)
 	data, _ := os.ReadFile(marker)
 	if got := strings.Count(string(data), "x"); got != 1 {
 		t.Fatalf("job ran %d times, want 1", got)
@@ -367,7 +364,7 @@ func TestCheckScheduledJobsRunsNothingFromAnUnsafeConfig(t *testing.T) {
 	setJobsClock(t, &clock)
 	checkScheduledJobs(clock)
 	checkScheduledJobs(clock)
-	time.Sleep(200 * time.Millisecond)
+	waitJobsIdle(t)
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("ran a job from a group/other-writable jobs.json")
 	}
@@ -380,10 +377,9 @@ func TestStartJobKillsDescendantsThatIgnoreSIGTERM(t *testing.T) {
 	home := jobsHome(t)
 	marker := filepath.Join(home, "stubborn-survived")
 	j := testJob()
-	j.Command = []string{"/bin/sh", "-c", "(trap '' TERM; sleep 1; touch " + marker + ") & wait"}
-	old := jobKillGrace
-	jobKillGrace = 300 * time.Millisecond
-	defer func() { jobKillGrace = old }()
+	pidFile := marker + ".pid"
+	j.Command = []string{"/bin/sh", "-c", "(trap '' TERM; sleep 60) & echo $! > " + pidFile + "; wait"}
+	setJobKillGrace(t, 300*time.Millisecond)
 	j.timeoutOverride = 500 * time.Millisecond
 	done, err := startJob(j, time.Now(), false, nil)
 	if err != nil {
@@ -392,10 +388,7 @@ func TestStartJobKillsDescendantsThatIgnoreSIGTERM(t *testing.T) {
 	if r := waitJob(t, done); !r.TimedOut {
 		t.Fatalf("result = %+v", r)
 	}
-	time.Sleep(1400 * time.Millisecond)
-	if _, err := os.Stat(marker); err == nil {
-		t.Fatal("a descendant that ignores SIGTERM survived the timeout")
-	}
+	waitPIDGone(t, pidFile, "a descendant that ignores SIGTERM survived the timeout")
 }
 
 func TestReconcileGivesAFreshClaimAGracePeriod(t *testing.T) {
@@ -751,5 +744,56 @@ func TestRunIDIsSharedByEnvLogAndHistory(t *testing.T) {
 	log, _ := os.ReadFile(jobLogFile("ids"))
 	if !strings.Contains(string(log), "(run "+h[0].RunID+")") {
 		t.Fatalf("log header lacks the run id: %q", log)
+	}
+}
+
+// setJobKillGrace shortens the SIGTERM-to-SIGKILL grace and restores it when
+// the test and its job workers are finished.
+func setJobKillGrace(t *testing.T, d time.Duration) {
+	t.Helper()
+	old := jobKillGrace
+	jobKillGrace = d
+	t.Cleanup(func() { waitJobsIdle(t); jobKillGrace = old })
+}
+
+// waitJobsIdle waits until no job worker is running, so an absence check
+// looks at the final state rather than racing a worker that has just started.
+func waitJobsIdle(t *testing.T) {
+	t.Helper()
+	uiWaitFor(t, "job workers to finish", func() bool {
+		busy := false
+		jobInflight.Range(func(_, _ any) bool { busy = true; return false })
+		return !busy
+	})
+}
+
+// waitPIDGone reads a pid the job recorded and waits for that process to be
+// gone (ESRCH, or a zombie that nothing has reaped yet).
+func waitPIDGone(t *testing.T, pidFile, msg string) {
+	t.Helper()
+	var pid int
+	uiWaitFor(t, "the job to record a pid in "+pidFile, func() bool {
+		b, err := os.ReadFile(pidFile)
+		if err != nil {
+			return false
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(string(b)))
+		pid = n
+		return err == nil && n > 0
+	})
+	gone := func() bool {
+		if err := syscall.Kill(pid, 0); err != nil {
+			return errors.Is(err, syscall.ESRCH)
+		}
+		st, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+		return err == nil && bytes.Contains(st, []byte(") Z "))
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for !gone() {
+		if time.Now().After(deadline) {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+			t.Fatal(msg)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
