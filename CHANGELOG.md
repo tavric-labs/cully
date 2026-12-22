@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Build with Go 1.26.12 (`go.mod` toolchain and the Cully, data API and UI images) to pick up fixes for 19 Go standard-library vulnerabilities (`net/http`, `crypto/tls`, `crypto/x509`, `html/template` and others) that the new `govulncheck` check reports against 1.26.8, and update the docs tooling's lockfile for a high-severity DOMPurify advisory. The `npm audit` check fails only on high or critical findings that have a fix; one with no fix yet (`vite`, reached through the docs tooling's dev server) is listed but does not block.
+- Build with Go 1.26.12 (`go.mod` toolchain and the Cully, data API and UI images) to pick up fixes for 19 Go standard-library vulnerabilities (`net/http`, `crypto/tls`, `crypto/x509`, `html/template` and others) that the new `govulncheck` check reports against 1.26.8, and fix every `npm audit` finding in the docs tooling (DOMPurify, KaTeX, Vite) with package overrides so `npm audit --audit-level=high` passes again.
 - Security: eval command checks no longer inherit server credentials, MCP app HTTP connections no longer follow redirects or use plain http to remote hosts, and a world-readable UI token file now triggers a warning.
 - Claude tasks now run Bash inside Claude Code's OS sandbox where the host supports it, and ask before every Bash command where it does not; the sandbox state shows in run info and the capability matrix.
 - Bash risk rating now catches `git -C x push`, absolute-path commands such as `/usr/bin/ssh` and `/bin/rm -rf`, and wrapped commands as high risk.

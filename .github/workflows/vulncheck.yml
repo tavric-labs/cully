@@ -31,15 +31,4 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
-      # Fail on a high or critical finding that has a fix. One with no fix yet (today: vite, reached only
-      # through the docs tooling's dev server) is printed but cannot be acted on, so it does not block every PR.
-      - name: npm audit
-        run: |
-          npm audit --json > audit.json || true
-          node -e '
-          const v = Object.entries(require("./audit.json").vulnerabilities || {}).filter(([, x]) => ["high", "critical"].includes(x.severity));
-          const fixable = v.filter(([, x]) => x.fixAvailable), open = v.filter(([, x]) => !x.fixAvailable);
-          for (const [n, x] of fixable) console.log("fix available: " + x.severity + " " + n);
-          for (const [n, x] of open) console.log("no fix yet (not failing): " + x.severity + " " + n);
-          process.exit(fixable.length ? 1 : 0);
-          '
+      - run: npm audit --audit-level=high
