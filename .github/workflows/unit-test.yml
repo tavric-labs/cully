@@ -31,7 +31,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Keep native macOS coverage on an explicit Intel image. The moving
+        # arm64 pool can cancel jobs before assigning a runner during shortages.
+        os: [ubuntu-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

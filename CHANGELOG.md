@@ -12,6 +12,8 @@
 - Website benchmarks require built assets, create fresh requests, validate every response and measure complete isolated write lifecycles without per-operation timer toggling. CI runs every benchmark once; the sampling script uses CPU counts 1, 4 and 8 with ten samples.
 - Base and deployment images, including CI PostgreSQL services, now use verified immutable registry digests.
 
+- CI maintenance: synthetic macOS PTY checks use the explicit macOS 26 Intel runner, retaining every test while avoiding the ARM runner capacity queue.
+
 ## 0.43.0
 
 - Release maintenance: changelog checks now accept promoting every pending entry into a new version while preserving prior release history.
