@@ -1,5 +1,5 @@
 ---
-title: Teammates: read-only AI roles
+title: "Teammates: read-only AI roles"
 description: Role-based, read-only AI teammates that watch a session, speak rarely and can be discussed with by text or voice.
 ---
 
