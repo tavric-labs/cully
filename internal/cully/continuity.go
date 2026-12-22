@@ -107,7 +107,8 @@ func RunContinuityHook(agent, event string, r io.Reader, w io.Writer) {
 	if foreignHarness(agent) {
 		return // another harness's hook running inside this wrapped session
 	}
-	if !wrappedSessionActive() {
+	native := !wrappedSessionActive()
+	if native && (event != "start" || !nativeMemoryEnabled()) {
 		return
 	}
 	if os.Getenv("MODEL_HINT_GUARD") != "" {
@@ -121,10 +122,10 @@ func RunContinuityHook(agent, event string, r io.Reader, w io.Writer) {
 	if len(data) != 0 && json.Unmarshal(data, &in) != nil {
 		return
 	}
-	if event == "start" && (agent == "claude" || agent == "cursor") {
+	if !native && event == "start" && (agent == "claude" || agent == "cursor") {
 		startUsageSession(agent, fallback(in.ConversationID, in.SessionID))
 	}
-	if agent == "cursor" {
+	if !native && agent == "cursor" {
 		recordCursorUsage(data)
 	}
 	var out any
@@ -141,7 +142,9 @@ func RunContinuityHook(agent, event string, r io.Reader, w io.Writer) {
 		case "claude":
 			out = map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "SessionStart", "additionalContext": startPrompt}}
 		case "codex":
-			bindPane(in.Cwd, in.SessionID)
+			if !native {
+				bindPane(in.Cwd, in.SessionID)
+			}
 			out = map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "SessionStart", "additionalContext": startPrompt}}
 		case "cursor":
 			out = map[string]any{"additional_context": startPrompt}

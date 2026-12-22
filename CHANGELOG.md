@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added: `cully setup --local --native-memory` makes sessions started without `cully run` load and save local memory, through the session-start hook only.
+- Fixed: local SQLite memory on a network home (NFS, SMB) failed to open with `disk I/O error`; it now uses a rollback journal there and keeps WAL on local disks.
+
 - Setup and uninstall now back up agent config privately (0600, bounded to 5 copies), keep a user's own /cully command, remove empty hooks.json files and the staged Cursor AppArmor profile.
 - Fixed: `cully uninstall` now removes agent and MCP configuration before stopping Docker, and reports a Docker failure last instead of aborting early.
 - Handoff now reports when git fails or times out instead of claiming a clean tree, and shows changed file names unquoted and sanitized.
