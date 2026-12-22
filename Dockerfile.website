@@ -1,4 +1,4 @@
-FROM node:24-alpine AS build
+FROM node:24.24.0-alpine AS build
 WORKDIR /src
 COPY site ./site
 COPY install.sh ./install.sh
@@ -6,15 +6,16 @@ RUN node site/build.mjs
 ARG REVISION=local
 RUN printf '{"revision":"%s"}\n' "$REVISION" > dist/site/_deployment.json
 
-FROM golang:1.26-alpine AS api
+FROM golang:1.26.8-alpine AS api
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY internal/website ./internal/website
 COPY cmd/cully-web ./cmd/cully-web
-RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /cully-web ./cmd/cully-web
+ARG VERSION=dev
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /cully-web ./cmd/cully-web
 
-FROM alpine:3.22
+FROM alpine:3.22.8
 RUN apk add --no-cache ca-certificates && addgroup -S -g 10001 cully && adduser -S -u 10001 -G cully cully && mkdir -p /var/lib/cully-web && chown cully:cully /var/lib/cully-web
 COPY --from=build /src/dist/site /srv/site
 COPY --from=api /cully-web /usr/local/bin/cully-web

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `make build` and `make install` now stamp the git version into every binary instead of reporting `dev`; `cully-data version` and `cully-web version` were added, and `make check` runs gofmt, vet and race tests as CI does.
+- `cully-data` now refuses to start when the PostgreSQL schema is newer than the binary, instead of serving against tables it does not know.
+- `cully ui stack --host-server` now fails with a clear message off Linux and rejects Docker-only flags (`--file`, `--env-file`, `--project`, `--prebuilt`, `--ssh-agent`) instead of ignoring them.
+- The Mem0 image now runs as a non-root user (UID 10001) with a fixed model cache path. An existing `mem0-history` volume is root-owned: run `docker compose run --rm --user root --entrypoint chown mem0 -R 10001:10001 /app/history` once before upgrading.
+- Base and deploy images are pinned to specific version tags (PostgreSQL 17.12, pgvector 1.0.0-pg17, Caddy 2.11.9, nginx 1.30.9, Go 1.26.8 for the website, and others); distroless and the bundled mcp-auth image are pinned by digest. `CULLY_MCP_AUTH_REGISTRATION=false` turns off open dynamic client registration in the bundled mcp-auth.
 - Setup and uninstall now back up agent config privately (0600, bounded to 5 copies), keep a user's own /cully command, remove empty hooks.json files and the staged Cursor AppArmor profile.
 - Fixed: `cully uninstall` now removes agent and MCP configuration before stopping Docker, and reports a Docker failure last instead of aborting early.
 - Handoff now reports when git fails or times out instead of claiming a clean tree, and shows changed file names unquoted and sanitized.
