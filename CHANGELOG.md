@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Memory writes now also refuse JSON-quoted credentials such as `"api_key": "..."`, AWS access key ids, `sk-` keys, Slack tokens, Bearer tokens and JWTs.
+- `history.jsonl` is created mode 0600 (existing files are tightened). Session logs older than 30 days are deleted at session end, `history.jsonl` is bounded, `cully uninstall --purge-data` removes both, and `docs/privacy.md` describes them.
+- `cully setup --agent NAME` in the interactive wizard now installs into that agent instead of ignoring the flag.
+- Document that a team admin may grant themselves a project role (audited, needed to recover a project), with a test.
 - Setup and uninstall now back up agent config privately (0600, bounded to 5 copies), keep a user's own /cully command, remove empty hooks.json files and the staged Cursor AppArmor profile.
 - Fixed: `cully uninstall` now removes agent and MCP configuration before stopping Docker, and reports a Docker failure last instead of aborting early.
 - Handoff now reports when git fails or times out instead of claiming a clean tree, and shows changed file names unquoted and sanitized.

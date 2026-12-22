@@ -409,9 +409,15 @@ func runSetupWizard(args []string) error {
 	fs.BoolVar(&o.NoInterview, "no-interview", false, "")
 	fs.BoolVar(&o.Yes, "yes", false, "")
 	fs.StringVar(&o.AnswersFile, "answers", "", "")
-	fs.String("agent", "", "")
+	agent := fs.String("agent", "", "")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if a := *agent; a != "" {
+		if a != "claude" && a != "codex" && a != "cursor" && a != "all" {
+			return fmt.Errorf("--agent must be claude, codex, cursor or all")
+		}
+		o.Install = func(endpoint string) error { return cully.InstallAgentsOnly(endpoint, a) }
 	}
 	o.In, o.Out, o.Index = os.Stdin, os.Stdout, true
 	if cwd, err := os.Getwd(); err == nil {

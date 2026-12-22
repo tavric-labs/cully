@@ -165,3 +165,29 @@ func TestTextRejectsNULAndInvalidUTF8(t *testing.T) {
 		}
 	}
 }
+
+func TestTextRejectsCredentialShapes(t *testing.T) {
+	bad := map[string]string{
+		"json key":      `{"api_key": "abcdefgh12345678"}`,
+		"json password": `{"password":"hunter2hunter2"}`,
+		"single quoted": `secret: 'abcdefgh12345678'`,
+		"aws key id":    "key AKIAABCDEFGHIJKLMNOP here",
+		"aws temp":      "ASIAABCDEFGHIJKLMNOP",
+		"sk token":      "use sk-abcdefghijklmnopqrstuvwx",
+		"slack":         "xoxb-1234567890-abcdefghij",
+		"bearer":        "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345",
+		"jwt":           "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk",
+	}
+	for name, v := range bad {
+		s := v
+		if err := text(&s, true); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: accepted %q (%v)", name, v, err)
+		}
+	}
+	for _, v := range []string{"rotate the api key next week", "the bearer of bad news", "password policy doc", "task-list skill", "sk-short"} {
+		s := v
+		if err := text(&s, true); err != nil {
+			t.Errorf("rejected harmless %q: %v", v, err)
+		}
+	}
+}
