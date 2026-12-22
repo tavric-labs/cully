@@ -136,7 +136,7 @@ curl -X POST https://YOUR-HOST/webhook/task \
   -d '{"prompt":"run the tests and summarize failures","repo":"/path/to/repo"}'
 ```
 
-The body takes `prompt` (required), `repo`, `title`, `harness` and `mode`. `mode` defaults to read-only `plan`; send `"edit"` only when you want the task to change files. The answer is `{"id","title","mode"}`; open the task in the browser UI to follow it. On an iPhone, build a Shortcut with "Get Contents of URL" (POST, JSON, an `Authorization` header). Reach the host over your HTTPS ingress or a private network such as Tailscale, never plain HTTP over the internet.
+The body takes `prompt` (required), `repo`, `title`, `harness` and `mode`. `mode` defaults to read-only `plan`; send `"edit"` only when you want the task to change files. The answer is `{"id","title","mode"}`. `GET /webhook/task/ID` with the same secret returns `{"id","title","state","last"}` (state is preparing, working, waiting, done, failed or stopped), which the iOS app's Run tab polls. Run the webhook on the machine that has `claude` or `codex` installed; a task fails there if neither is. On an iPhone, build a Shortcut with "Get Contents of URL" (POST, JSON, an `Authorization` header). Reach the host over your HTTPS ingress or a private network such as Tailscale, never plain HTTP over the internet.
 
 ## Sign in to the Cully MCP
 

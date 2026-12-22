@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -35,6 +36,22 @@ func TestWebhookTask(t *testing.T) {
 	res := post("Bearer "+tok, map[string]string{"prompt": "summarize the repo", "repo": repo})
 	if res.StatusCode != 201 {
 		t.Fatalf("valid request = %d", res.StatusCode)
+	}
+	get := func(auth, id string) *http.Response {
+		return uiDo(t, "GET", srv.URL+"/webhook/task/"+id, nil, func(r *http.Request) { r.Header.Set("Authorization", auth) })
+	}
+	var started struct {
+		ID string `json:"id"`
+	}
+	_ = json.NewDecoder(res.Body).Decode(&started)
+	if r := get("Bearer "+uiTestToken, started.ID); r.StatusCode != 401 {
+		t.Fatalf("status with UI code = %d, want 401", r.StatusCode)
+	}
+	if r := get("Bearer "+tok, "nope"); r.StatusCode != 404 {
+		t.Fatalf("unknown task = %d, want 404", r.StatusCode)
+	}
+	if r := get("Bearer "+tok, started.ID); r.StatusCode != 200 {
+		t.Fatalf("status = %d, want 200", r.StatusCode)
 	}
 	if res := post("Bearer "+tok, map[string]string{"prompt": "x", "mode": "root"}); res.StatusCode != 400 {
 		t.Fatalf("bad mode = %d, want 400", res.StatusCode)

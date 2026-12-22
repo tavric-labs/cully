@@ -1,7 +1,7 @@
 import SwiftUI
 
-private enum CullyTab: String, CaseIterable { case today = "Today", tasks = "Tasks", advisor = "Advisor"
-    var icon: String { switch self { case .today: "sun.max"; case .tasks: "checkmark.circle"; case .advisor: "sparkle" } }
+private enum CullyTab: String, CaseIterable { case today = "Today", tasks = "Tasks", advisor = "Advisor", host = "Run"
+    var icon: String { switch self { case .today: "sun.max"; case .tasks: "checkmark.circle"; case .advisor: "sparkle"; case .host: "terminal" } }
 }
 private enum Theme {
     static let background = Color(red: 15/255, green: 27/255, blue: 23/255)
@@ -40,6 +40,7 @@ struct CullyRootView: View {
                 today.tag(CullyTab.today).tabItem { Label("Today", systemImage: CullyTab.today.icon) }
                 tasks.tag(CullyTab.tasks).tabItem { Label("Tasks", systemImage: CullyTab.tasks.icon) }
                 advisor.tag(CullyTab.advisor).tabItem { Label("Advisor", systemImage: CullyTab.advisor.icon) }
+                HostView().tag(CullyTab.host).tabItem { Label("Run", systemImage: CullyTab.host.icon) }
             }.tint(Theme.gold)
             HStack(spacing: 12) {
                 TextField("Ask Cully…", text: $question).textFieldStyle(.roundedBorder).onSubmit { ask() }

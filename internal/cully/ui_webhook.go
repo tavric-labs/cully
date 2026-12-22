@@ -72,16 +72,16 @@ func runUIWebhook(args []string) (string, error) {
 	return createWebhookToken(rotate)
 }
 
-// webhookTask starts a task from POST /webhook/task. The secret is read on each request, so
-// enabling or rotating it needs no restart; with no secret file the endpoint does not exist.
-func (s *uiServer) webhookTask(w http.ResponseWriter, r *http.Request) {
+// webhookAuth checks the webhook secret, read on each request so enabling or rotating it
+// needs no restart. With no secret file the endpoints do not exist.
+func (s *uiServer) webhookAuth(w http.ResponseWriter, r *http.Request) bool {
 	want := loadWebhookToken()
 	if want == "" {
 		http.NotFound(w, r)
-		return
+		return false
 	}
 	if !s.limiter.Check(w, r) {
-		return
+		return false
 	}
 	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
@@ -89,9 +89,32 @@ func (s *uiServer) webhookTask(w http.ResponseWriter, r *http.Request) {
 			s.limiter.Reject(r)
 		}
 		uiError(w, http.StatusUnauthorized, "send the Cully webhook secret as a Bearer token")
-		return
+		return false
 	}
 	s.limiter.Accept(r)
+	return true
+}
+
+// webhookStatus answers GET /webhook/task/{id} with the task's state and its latest activity
+// line, so the caller can follow a task it started. It carries no transcript or settings.
+func (s *uiServer) webhookStatus(w http.ResponseWriter, r *http.Request) {
+	if !s.webhookAuth(w, r) {
+		return
+	}
+	a, ok := s.m.get(r.PathValue("id"))
+	if !ok {
+		uiError(w, http.StatusNotFound, "no such task")
+		return
+	}
+	v := a.snapshot()
+	uiJSON(w, http.StatusOK, map[string]any{"id": v.ID, "title": v.Title, "state": v.State, "last": v.Last})
+}
+
+// webhookTask starts a task from POST /webhook/task.
+func (s *uiServer) webhookTask(w http.ResponseWriter, r *http.Request) {
+	if !s.webhookAuth(w, r) {
+		return
+	}
 	if s.askIfPaused(w, r) {
 		return
 	}
