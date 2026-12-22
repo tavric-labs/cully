@@ -92,9 +92,15 @@ func Data(command string) error {
 	}
 	checkCtx, stop := context.WithTimeout(ctx, 10*time.Second)
 	defer stop()
-	var schemaReady bool
-	if err = pool.QueryRow(checkCtx, "SELECT EXISTS(SELECT 1 FROM cully_schema_versions WHERE version=$1)", migrations.RequiredVersion).Scan(&schemaReady); err != nil || !schemaReady {
-		return fmt.Errorf("Cully schema is missing or behind (need version %d); run cully-data migrate", migrations.RequiredVersion)
+	var newest *int
+	if err = pool.QueryRow(checkCtx, "SELECT max(version) FROM cully_schema_versions").Scan(&newest); err != nil {
+		return schemaVersionError(0, migrations.RequiredVersion)
+	}
+	if newest == nil {
+		return schemaVersionError(0, migrations.RequiredVersion)
+	}
+	if err := schemaVersionError(*newest, migrations.RequiredVersion); err != nil {
+		return err
 	}
 	store := &postgres.Store{Pool: pool}
 	if s.Mem0URL != "" || s.Mem0APIKey != "" {
@@ -136,6 +142,19 @@ func Health() error {
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("not ready")
+	}
+	return nil
+}
+
+// schemaVersionError compares the newest applied schema version with the one
+// this binary needs. It refuses a database that is behind or newer, because a
+// newer schema may have changed tables this binary still writes to.
+func schemaVersionError(newest, required int) error {
+	switch {
+	case newest < required:
+		return fmt.Errorf("Cully schema is missing or behind (need version %d); run cully-data migrate", required)
+	case newest > required:
+		return fmt.Errorf("Cully database schema (version %d) is newer than this binary supports (version %d); upgrade cully-data", newest, required)
 	}
 	return nil
 }

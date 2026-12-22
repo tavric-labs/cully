@@ -28,7 +28,7 @@ services:
       test: [CMD, /cully-release/cully-server, ui, status]
 
   cully-ui:
-    image: ${CULLY_UI_FRONTEND_RUNTIME:-gcr.io/distroless/static-debian12:latest}
+    image: ${CULLY_UI_FRONTEND_RUNTIME:-gcr.io/distroless/static-debian12:latest@sha256:d75cdd72874d4790092fcb1b058493ecf6bb5bf2b2b897045b00ff01d91843f2}
     user: "${CULLY_UI_UID:-1000}:${CULLY_UI_GID:-1000}"
     entrypoint: ["/cully-release/cully-frontend", "ui", "frontend"]
     volumes:
