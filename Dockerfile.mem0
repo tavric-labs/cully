@@ -10,8 +10,11 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY --from=upstream /src/server/ ./
 COPY deploy/patch_mem0_server.py /tmp/patch_mem0_server.py
+# fastembed 0.7.4 caps pillow below 12, which has critical advisories; it only uses pillow for image
+# models, so the text model used here runs on the patched release.
 RUN python /tmp/patch_mem0_server.py /app/main.py && \
     pip install --no-cache-dir -r requirements.txt fastembed==0.7.4 && \
+    pip install --no-cache-dir 'pillow>=13.0.0' && \
     python -c 'from fastembed import TextEmbedding; TextEmbedding(model_name="BAAI/bge-small-en-v1.5")' && \
     rm /tmp/patch_mem0_server.py
 ENV PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1
