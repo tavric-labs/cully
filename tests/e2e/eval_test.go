@@ -40,10 +40,7 @@ func TestRetrievalEvalSessionsMatchMemoryContract(t *testing.T) {
 // embedding model, so it is reported and gated only when
 // CULLY_EVAL_SEMANTIC_MIN names a minimum recall (for example 0.5).
 func TestRetrievalEval(t *testing.T) {
-	endpoint := os.Getenv("CULLY_E2E_MCP_URL")
-	if endpoint == "" {
-		t.Skip("CULLY_E2E_MCP_URL not set")
-	}
+	endpoint := requireEnv(t, "CULLY_E2E_MCP_URL")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	store, err := evals.Connect(ctx, endpoint)
@@ -57,7 +54,7 @@ func TestRetrievalEval(t *testing.T) {
 	}
 	// Fresh session references keep earlier or concurrent runs out of the scores.
 	primary, other := retrievalEvalSessions()
-	report, err := evals.Run(ctx, store, ds, primary, other, primary, 5)
+	report, err := evals.Run(ctx, store, ds, primary, other, 5)
 	if err != nil {
 		t.Fatal(err)
 	}

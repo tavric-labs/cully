@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: text sent to Cully memory from the task UI kept the body of a private key (only the BEGIN line was removed); the whole key block is now removed.
+- Tests: added fuzz targets for the stream, Codex line, apply-plan, transcript-tail, team-file, teammate and mention parsers, generated-secret property tests for the redactors, a migration rollback and closed-store test, data API status-mapping tests, and embed checks for the skills and self-hosted assets. Process-group, absence and paused-queue tests now wait on real conditions, and e2e tests fail instead of skipping when `CULLY_E2E_REQUIRED=true`.
+- Evals: knowledge-update cases can name superseded notes, reports show a stale count, per-mode and per-ability scores, and optional precision and stale gates; the eval run now reports failed cleanup and refuses results it cannot leak-check. `evals.Run` no longer takes the unused run tag.
+- Benchmarks: the website benchmarks use `dist/site` when it is built, check status in read loops, and `BenchmarkServer` no longer fails on a stale page marker; the load and benchmark notes no longer cite a missing revision.
 - Fixed: the Android app's private-context lookup no longer fails every call (it required an argument its own allow-list rejected), and it now advertises only the arguments it accepts.
 - Browser UI: removed narrow-viewport and touch-only CSS (the UI is desktop-only), restored the keyboard focus ring on the agent rail filter, and the diagram frame now keeps its one-hour cache header instead of being reset to `no-cache`.
 - Docs: Teammates page is linked from the sidebar, docs index and browser UI reference; Privacy now lists the session `.log` and `history.jsonl` files that stay after a session, what `secure_delete` does not cover, and revision retention.

@@ -12,6 +12,11 @@ Command:
 go test ./internal/website/benchmarks -run '^$' -bench . -benchmem -benchtime=100x -count=3 -cpu=1
 ```
 
+This run used `-cpu=1`, so `RunParallel` ran on one worker and the numbers say nothing
+about scaling. Treat them as single-core handler cost. For a comparison, run with
+`-cpu=1,4,8 -count=10` before and after a change and compare with
+`benchstat old.txt new.txt`; three samples are too few for a significance claim.
+
 | Benchmark | ns/op (three samples) | B/op | allocs/op |
 |---|---:|---:|---:|
 | PublishedHandler | 57660, 35885, 34115 | 3956 | 30 |
