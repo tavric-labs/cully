@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: the Android app's private-context lookup no longer fails every call (it required an argument its own allow-list rejected), and it now advertises only the arguments it accepts.
+- Browser UI: removed narrow-viewport and touch-only CSS (the UI is desktop-only), restored the keyboard focus ring on the agent rail filter, and the diagram frame now keeps its one-hour cache header instead of being reset to `no-cache`.
+- Docs: Teammates page is linked from the sidebar, docs index and browser UI reference; Privacy now lists the session `.log` and `history.jsonl` files that stay after a session, what `secure_delete` does not cover, and revision retention.
 - Setup and uninstall now back up agent config privately (0600, bounded to 5 copies), keep a user's own /cully command, remove empty hooks.json files and the staged Cursor AppArmor profile.
 - Fixed: `cully uninstall` now removes agent and MCP configuration before stopping Docker, and reports a Docker failure last instead of aborting early.
 - Handoff now reports when git fails or times out instead of claiming a clean tree, and shows changed file names unquoted and sanitized.

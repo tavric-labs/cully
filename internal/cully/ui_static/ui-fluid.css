@@ -265,38 +265,3 @@
   .tasks-page .tact .btn { min-height: var(--d-ctl); }
   .tasks-page .task-action.btn.ghost { width: 36px; }
 }
-
-@media (max-width: 900px) {
-  .top {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 4px 8px;
-    padding-block: 6px;
-  }
-  .top .meta { grid-column: 2; grid-row: 1; gap: 4px; }
-  .top #nav { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; scrollbar-width: none; }
-  .top #nav > a { flex: none; height: 34px; padding-inline: 9px; }
-  .top .statuspop { position: fixed; right: var(--workspace-gutter); top: 48px; width: min(340px, calc(100vw - 2 * var(--workspace-gutter))); }
-}
-
-@media (max-width: 700px) {
-  #view-agents { flex-direction: column; }
-  #view-agents .compact-rail-toggle { display: inline-flex; flex: none; align-self: flex-start; margin: 8px var(--workspace-gutter); }
-  #view-agents .rail { display: none; width: 100% !important; border-right: 0; border-block: 1px solid var(--line); }
-  #view-agents.compact-rail-open .rail { display: flex; max-height: min(40dvh, 300px); }
-  #view-agents .agent-stage .ahead .railtoggle { display: none; }
-  #view-agents .agent-stage .sub2 { padding-inline-start: 24px; }
-  #view-agents .home-bg .home { padding: 24px var(--workspace-gutter) 32px; }
-  #view-agents .hero-composer .howpick .pickpop { max-width: calc(100vw - 2 * var(--workspace-gutter) - 24px); }
-}
-
-@media (max-width: 520px) {
-  .top .cmdk-btn { min-width: 34px; width: 34px; padding: 0; justify-content: center; }
-  .top .cmdk-btn::before { margin: 0; }
-  .top .cmdk-btn :is(span, kbd) { display: none; }
-}
-
-@media (max-width: 385px) {
-  .top .brand span, .top .statusbtn .slbl, .top .inboxbtn .lbl { display: none; }
-  #board .tphead { flex-wrap: wrap; }
-}

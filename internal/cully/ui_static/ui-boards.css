@@ -80,9 +80,6 @@
 @media (max-width: 1050px) {
   #board .tbody > .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 580px) {
-  #board .tbody > .cols { grid-template-columns: minmax(0, 1fr); }
-}
 html #board .bcol { gap: 0; }
 #board .bcol.queued { --lane: var(--st-queue); } #board .bcol.working { --lane: var(--st-work); }
 #board .bcol.waiting { --lane: var(--st-wait); }

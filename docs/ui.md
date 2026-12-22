@@ -187,6 +187,10 @@ Task chat links to individual messages and shows a summary of longer conversatio
 - Past 30 messages, **Summary so far** at the top of the chat shows what was asked, where it stands, files changed, the last check and whether the agent is waiting on a question, all from the task's recorded data.
 - Replies with more than six headings get a sticky **Sections** list and a **Next section** button. Code blocks get Wrap and Collapse, and tables get Copy CSV.
 
+## Teammates
+
+The **Team** page in the top bar lists your teammates: read-only AI roles (review, security, docs, release) that watch a session, speak rarely and answer when you ask by text or voice. They only receive and return text. See [Teammates](/teammates) for the definition format, budgets and limits.
+
 ## Advisor and Scout
 
 Insights has an **Advisor** and a **Scout** section.

@@ -24,6 +24,7 @@ A [task](/tasks) is the work you want finished. A session is one agent run. Cull
 | Decide between one machine and many | [One machine or many?](/choose-a-mode) |
 | Finish setup in the browser UI | [Set up Cully](/setup) |
 | Audit instructions, skills, hooks and memory setup | [Audit your harness](/harness) |
+| Add read-only AI roles that review a session and answer questions | [Teammates](/teammates) |
 | Inspect lookup overhead and recent output | [Measure token impact](/token-impact) |
 | Read your own work on a phone | [Mobile developer preview](/mobile) |
 | Update an existing CLI or add workflow context | [Installation and updates](/installation) |

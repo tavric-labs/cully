@@ -56,3 +56,20 @@ func TestUIBearerSchemeCaseInsensitive(t *testing.T) {
 		}
 	}
 }
+
+// The embedded diagram frame must reach the browser with its cacheable header, and other assets must stay revalidated.
+func TestUIDiagramFrameServedCacheable(t *testing.T) {
+	srv, _, _ := uiTestServer(t, false)
+	for path, want := range map[string]string{"/diagram/frame.html": uiDiagramCacheControl, "/diagram/frame.js": uiDiagramCacheControl, "/": "no-cache"} {
+		res := uiDo(t, "GET", srv.URL+path, nil, func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+uiTestToken) })
+		if res.StatusCode != 200 {
+			t.Fatalf("%s: status %d", path, res.StatusCode)
+		}
+		if got := res.Header.Get("Cache-Control"); got != want {
+			t.Fatalf("%s Cache-Control = %q, want %q", path, got, want)
+		}
+		if got := res.Header.Get("X-Frame-Options"); path != "/" && got != "SAMEORIGIN" {
+			t.Fatalf("%s X-Frame-Options = %q", path, got)
+		}
+	}
+}
