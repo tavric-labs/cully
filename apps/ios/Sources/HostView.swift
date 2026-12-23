@@ -197,14 +197,11 @@ enum HostError: Error {
     var text: String { if case .message(let m) = self { return m }; return "" }
 }
 
-private func stateColor(_ s: String) -> Color {
-    switch s { case "working", "preparing": .orange; case "done": .green; case "failed": .red; case "waiting": .blue; default: .gray }
-}
-
 struct HostView: View {
     @StateObject private var store = HostStore()
     @State private var showNew = false
     @State private var showSettings = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -225,17 +222,13 @@ struct HostView: View {
                         Button("Add the webhook") { showSettings = true }.buttonStyle(.borderedProminent)
                     }.padding(30)
                 } else {
-                    List {
-                        if !store.error.isEmpty { Text(store.error).font(.footnote).foregroundStyle(.red) }
-                        if store.tasks.isEmpty && store.error.isEmpty { Text(store.loading ? "Loading…" : "No tasks yet. Tap + to send one.").foregroundStyle(.secondary) }
-                        ForEach(store.tasks) { t in
-                            NavigationLink(value: t) { TaskRow(task: t) }
-                        }
-                    }.refreshable { await store.refresh() }
+                    taskList
                 }
             }
             .navigationTitle(store.current?.name.isEmpty == false ? store.current!.name : "Tasks")
-            .navigationDestination(for: HostTask.self) { TaskDetailView(store: store, task: $0) }
+            .navigationDestination(for: HostTask.self) { t in
+                TaskDetailScreen(task: t, mode: TaskModeLedger.mode(for: t.id), actions: .live(store: store, taskID: t.id))
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { showSettings = true } label: { Image(systemName: "server.rack") }.accessibilityLabel("Webhook settings") }
                 ToolbarItem(placement: .topBarTrailing) { Button { showNew = true } label: { Image(systemName: "plus") }.disabled(!store.configured).accessibilityLabel("New task") }
@@ -249,98 +242,38 @@ struct HostView: View {
         }
         .sheet(isPresented: $showNew) { NewTaskView(store: store) }
         .sheet(isPresented: $showSettings) { HostSettingsView(store: store) }
-    }
-}
-
-private struct TaskRow: View {
-    let task: HostTask
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Circle().fill(stateColor(task.state)).frame(width: 8, height: 8)
-                Text(task.title).font(.headline).lineLimit(1)
-                Spacer()
-                Text(task.state).font(.caption).foregroundStyle(.secondary)
-            }
-            if let last = task.last, !last.isEmpty { Text(last).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
-            HStack(spacing: 8) {
-                if let h = task.host, !h.isEmpty { Label(h, systemImage: "desktopcomputer").font(.caption2).foregroundStyle(.secondary) }
-                if let a = task.agent, !a.isEmpty { Text(a).font(.caption2).padding(.horizontal, 6).padding(.vertical, 2).background(.quaternary, in: Capsule()) }
-                if let n = task.approvals, n > 0 { Label("\(n) waiting on your machine", systemImage: "hand.raised").font(.caption2).foregroundStyle(.orange) }
-            }
-        }.padding(.vertical, 2)
-    }
-}
-
-private struct TaskDetailView: View {
-    @ObservedObject var store: HostStore
-    let task: HostTask
-    @State private var detail: HostDetail?
-    @State private var reply = ""
-    @State private var note = ""
-    @State private var sending = false
-
-    private var current: HostTask { detail?.task ?? task }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ScrollViewReader { proxy in
-                List {
-                    if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(.red) }
-                    if current.approvals ?? 0 > 0 { Label("The agent is waiting for approval. Approve it on the machine that runs the task.", systemImage: "hand.raised").font(.footnote).foregroundStyle(.orange) }
-                    ForEach(detail?.events ?? []) { e in EventRow(event: e).id(e.seq) }
-                }.listStyle(.plain)
-                .onChange(of: detail?.events.last?.seq) { last in if let last { proxy.scrollTo(last, anchor: .bottom) } }
-            }
-            HStack(spacing: 10) {
-                TextField("Reply to this task…", text: $reply, axis: .vertical).lineLimit(1...4).textFieldStyle(.roundedBorder)
-                Button { Task { await send() } } label: { Image(systemName: "arrow.up.circle.fill").font(.title2) }
-                    .disabled(sending || reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityLabel("Send reply")
-            }.padding(10)
-        }
-        .navigationTitle(current.title).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if current.running { Button("Stop", role: .destructive) { Task { do { try await store.stop(task.id); await load() } catch { note = (error as? HostError)?.text ?? error.localizedDescription } } } }
-                else { Text(current.state).font(.caption).foregroundStyle(stateColor(current.state)) }
-            }
-        }
-        .task {
-            while !Task.isCancelled {
-                await load()
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-            }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active, store.configured { Task { await store.refresh() } }
         }
     }
 
-    private func load() async {
-        do { detail = try await store.detail(task.id); note = "" }
-        catch { note = (error as? HostError)?.text ?? error.localizedDescription }
-    }
-
-    private func send() async {
-        let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        sending = true; defer { sending = false }
-        do { try await store.reply(task.id, text: text); reply = ""; await load() }
-        catch { note = (error as? HostError)?.text ?? error.localizedDescription }
-    }
-}
-
-private struct EventRow: View {
-    let event: HostEvent
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.caption2.weight(.semibold)).foregroundStyle(event.failed == true ? .red : .secondary)
-            if let t = event.text, !t.isEmpty { Text(t).font(.footnote).textSelection(.enabled) }
-        }.padding(.vertical, 2)
-    }
-    private var label: String {
-        switch event.kind {
-        case "user": "You"
-        case "assistant", "text": "Agent"
-        case "tool_use", "tool": "Tool" + ((event.tool ?? "").isEmpty ? "" : ": \(event.tool!)")
-        default: event.kind
+    @ViewBuilder private var taskList: some View {
+        if store.loading && store.tasks.isEmpty && store.error.isEmpty {
+            TaskListSkeleton()
+        } else if store.tasks.isEmpty && store.error.isEmpty {
+            EmptyStateView(systemImage: "tray", title: "No tasks yet", message: "Tap + to send one to your machines.")
+        } else {
+            List {
+                if !store.error.isEmpty {
+                    Section {
+                        ErrorBanner(message: store.error, onRetry: { Task { await store.refresh() } })
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                ForEach(TaskOrdering.sorted(store.tasks)) { t in
+                    NavigationLink(value: t) { TaskRow(task: t, mode: TaskModeLedger.mode(for: t.id)) }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if TaskPhase(task: t).isActive {
+                                Button("Stop", role: .destructive) {
+                                    Task { try? await store.stop(t.id); await store.refresh() }
+                                }
+                            }
+                        }
+                }
+            }
+            .listStyle(.plain)
+            .refreshable { await store.refresh() }
         }
     }
 }
@@ -358,12 +291,12 @@ private struct NewTaskView: View {
         NavigationStack {
             Form {
                 Section("What should Cully do?") { TextField("Describe the task", text: $prompt, axis: .vertical).lineLimit(3...8) }
-                Section("Run with") {
+                Section {
                     Picker("Agent", selection: $harness) {
                         Text("Default agent").tag(""); Text("Claude").tag("claude"); Text("Codex").tag("codex"); Text("Cursor").tag("cursor")
                     }
-                    Toggle("Allow edits (default is read-only plan)", isOn: $edit)
-                }
+                    Toggle("Can edit files", isOn: $edit)
+                } header: { Text("Run with") } footer: { Text("Off = Plan only (read-only). Approvals happen on your machine.") }
                 if !error.isEmpty { Section { Text(error).font(.footnote).foregroundStyle(.red) } }
             }
             .navigationTitle("New task").navigationBarTitleDisplayMode(.inline)
@@ -378,7 +311,11 @@ private struct NewTaskView: View {
 
     private func go() async {
         busy = true; defer { busy = false }
-        do { _ = try await store.start(prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines), harness: harness, edit: edit); await store.refresh(); dismiss() }
+        do {
+            let id = try await store.start(prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines), harness: harness, edit: edit)
+            if !id.isEmpty { TaskModeLedger.record(taskID: id, mode: edit ? .edit : .plan) }
+            await store.refresh(); dismiss()
+        }
         catch { self.error = (error as? HostError)?.text ?? error.localizedDescription }
     }
 }

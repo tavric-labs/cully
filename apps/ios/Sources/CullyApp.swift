@@ -6,7 +6,7 @@ import SwiftUI
 @main struct CullyMobileApp: App {
     var body: some Scene {
         WindowGroup {
-            HostView().preferredColorScheme(.dark)
+            HostView()
         }
     }
 }

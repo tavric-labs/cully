@@ -29,3 +29,21 @@ Developer Mode and trusting the developer profile (Settings, General, VPN & Devi
 - The webhook secret can start, read, reply to and stop tasks. It cannot approve a permission prompt; approve those on the host.
 - A task runs the agent's CLI on the host, which must be installed and signed in there.
 - Physical-iPhone interaction beyond installation has not been verified. The iOS Simulator is not needed, since no inference framework ships with the app.
+
+## Task screen
+
+The task detail screen lives in `Sources/Task/`:
+
+- `TaskDetailScreen.swift`: the screen itself; scrolling, jump-to-latest and haptics.
+- `TaskHeader.swift`: title, harness, machine and status.
+- `TaskRow.swift`: a task's row in the list.
+- `TaskEvents.swift`: groups raw host events into messages, tool runs and plans.
+- `ResponseCard.swift`: an agent reply.
+- `MarkdownParser.swift`, `MarkdownView.swift`: parse and render Markdown.
+- `CodeBlockView.swift`: code blocks with copy.
+- `ToolTimeline.swift`: the expandable list of tool calls.
+- `PlanCard.swift`: plan checklist.
+- `ComposerBar.swift`: reply field, send and stop.
+- `StateViews.swift`: loading, empty and error states.
+- `Theme.swift`, `Motion.swift`: colors, type and Reduce Motion-aware animation.
+- `SampleData.swift`: preview fixtures.
