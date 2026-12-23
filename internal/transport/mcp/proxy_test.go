@@ -43,8 +43,8 @@ func TestProxyForwardsEveryToolAndTheToken(t *testing.T) {
 	}
 	defer cs.Close()
 	tools, err := cs.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != len(toolRegistrations()) {
-		t.Fatalf("proxy offers %d tools, want %d (%v)", len(tools.Tools), len(toolRegistrations()), err)
+	if err != nil || len(tools.Tools) != localToolCount() {
+		t.Fatalf("proxy offers %d tools, want %d (%v)", len(tools.Tools), localToolCount(), err)
 	}
 	if res := callJSON(t, cs, ctx, "cully_log", map[string]any{"summary": "saved through the proxy", "assistant": "claude"}, nil); res.IsError {
 		t.Fatalf("log through the proxy failed: %+v", res)

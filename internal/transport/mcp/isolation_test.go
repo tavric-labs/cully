@@ -291,8 +291,13 @@ func TestEveryToolResultMatchesItsOutputSchema(t *testing.T) {
 		return 0
 	}
 	slices.SortStableFunc(tools.Tools, func(a, b *sdk.Tool) int { return order(a.Name) - order(b.Name) })
-	if len(tools.Tools) != len(toolRegistrations()) {
-		t.Fatalf("listed %d tools, registered %d", len(tools.Tools), len(toolRegistrations()))
+	if want := localToolCount(); len(tools.Tools) != want {
+		t.Fatalf("listed %d tools, want the %d that work on the local store", len(tools.Tools), want)
+	}
+	for _, tool := range tools.Tools {
+		if unsupported[tool.Name] || strings.HasPrefix(tool.Name, "cully_ui_") {
+			t.Errorf("%s is listed although it cannot work on the local store", tool.Name)
+		}
 	}
 	for _, tool := range tools.Tools {
 		t.Run(tool.Name, func(t *testing.T) {
@@ -343,4 +348,16 @@ func TestEveryToolResultMatchesItsOutputSchema(t *testing.T) {
 			validate("result", res.StructuredContent)
 		})
 	}
+}
+
+// localToolCount is the number of tools a local (SQLite, no sign-in) server offers: every tool except the team
+// workspace, the signed-in UI rows and the optimization plans, which need the hosted service.
+func localToolCount() int {
+	n := 0
+	for _, t := range toolRegistrations() {
+		if toolAvailable(t.name, memory.Service{Store: &sqlite.Store{}}, AuthConfig{Mode: "none"}) {
+			n++
+		}
+	}
+	return n
 }

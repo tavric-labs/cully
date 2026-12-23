@@ -223,7 +223,11 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 // NewServer builds the MCP server with every Cully tool registered. The streamable HTTP handler and the stdio
 // entry point serve this same server, so local and hosted modes expose identical tools.
 func NewServer(service memory.Service, cfg AuthConfig, version string) *sdk.Server {
-	server := sdk.NewServer(&sdk.Implementation{Name: "Cully", Version: version}, &sdk.ServerOptions{Instructions: "Cully provides Solo for one local owner and IC for signed-in individual contributors using shared infrastructure. Both keep memory private to its authenticated owner. Existing Team workspace tools manage explicitly authorized projects, tasks, checkpoints, review and published lessons. Private memory remains separate; never infer sharing from a note or session. At the start of substantive work, use cully_context with a focused task query and an opaque session_ref when known to get a few concise prior-work previews. Use semantic mode when text search misses, and cully_get only for a record whose full details matter. Before finishing substantive work, use cully_log to save one concise task summary with approach, outcome, issues or missed steps, and next steps. Include the opaque session_ref and native agent_session_id supplied by an installed Cully hook when available so the conversation can be resumed. When the user accepts a task, call cully_session with that session_ref and the task name. Avoid duplicate records, raw transcripts and credentials. Search before answering history questions. Remember personal context when the user asks. Local session controls use the cully CLI."})
+	teamNote := ""
+	if cfg.Mode == "oauth" { // the team workspace tools are offered only to a signed-in identity
+		teamNote = " Existing Team workspace tools manage explicitly authorized projects, tasks, checkpoints, review and published lessons. Private memory remains separate; never infer sharing from a note or session."
+	}
+	server := sdk.NewServer(&sdk.Implementation{Name: "Cully", Version: version}, &sdk.ServerOptions{Instructions: "Cully provides Solo for one local owner and IC for signed-in individual contributors using shared infrastructure. Both keep memory private to its authenticated owner." + teamNote + " At the start of substantive work, use cully_context with a focused task query and an opaque session_ref when known to get a few concise prior-work previews. Use semantic mode when text search misses, and cully_get only for a record whose full details matter. Before finishing substantive work, use cully_log to save one concise task summary with approach, outcome, issues or missed steps, and next steps. Include the opaque session_ref and native agent_session_id supplied by an installed Cully hook when available so the conversation can be resumed. When the user accepts a task, call cully_session with that session_ref and the task name. Avoid duplicate records, raw transcripts and credentials. Search before answering history questions. Remember personal context when the user asks. Local session controls use the cully CLI."})
 	identity := func(ctx context.Context, write bool) (string, error) {
 		if cfg.Mode == "none" {
 			return cfg.Owner, nil
@@ -242,6 +246,9 @@ func NewServer(service memory.Service, cfg AuthConfig, version string) *sdk.Serv
 		return ti.UserID, nil
 	}
 	for _, t := range toolRegistrationsFor(cfg) {
+		if !toolAvailable(t.name, service, cfg) {
+			continue // listed only where it can work, so an agent never calls a tool that always refuses
+		}
 		toolIdentity := identity
 		if strings.HasPrefix(t.name, "cully_ui_") && cfg.Mode != "oauth" {
 			toolIdentity = func(context.Context, bool) (string, error) { return "", memory.ErrForbidden }
@@ -261,6 +268,27 @@ func NewServer(service memory.Service, cfg AuthConfig, version string) *sdk.Serv
 		t.register(t, server, service, toolIdentity)
 	}
 	return server
+}
+
+// toolOperation is the memory operation behind a tool whose availability depends on the store.
+var toolOperation = map[string]string{
+	"cully_workspace_read": "workspace", "cully_workspace_write": "workspace",
+	"cully_optimization_save": "optimization_save", "cully_optimizations": "optimization_list", "cully_optimization_decide": "optimization_decide",
+}
+
+// toolAvailable reports whether a tool can work here. The team workspace and the private UI rows need a signed-in
+// (OAuth) identity, so a local or token server has no use for them; and a store may not support an operation at all
+// (the local SQLite store has no optimization plans).
+func toolAvailable(name string, service memory.Service, cfg AuthConfig) bool {
+	if (strings.HasPrefix(name, "cully_workspace_") || strings.HasPrefix(name, "cully_ui_")) && cfg.Mode != "oauth" {
+		return false
+	}
+	if op, ok := toolOperation[name]; ok {
+		if s, ok := service.Store.(interface{ Supports(string) bool }); ok && !s.Supports(op) {
+			return false
+		}
+	}
+	return true
 }
 
 // ServeStdio serves the tools over stdin/stdout for one local owner (no sign-in: the process runs as that person).

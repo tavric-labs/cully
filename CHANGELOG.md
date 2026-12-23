@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: the local Cully MCP server (SQLite, no sign-in) no longer lists eight tools that can only refuse there: the team workspace tools (`cully_workspace_read`, `cully_workspace_write`), the signed-in UI rows (`cully_ui_read`, `cully_ui_write`, `cully_ui_review`) and the optimization plans (`cully_optimization_save`, `cully_optimizations`, `cully_optimization_decide`). An agent in Solo mode used to try them and get "insufficient permission" or "needs the hosted Cully service". The server instructions mention the team workspace only on a signed-in server. A signed-in (OAuth) server lists everything as before. If a Cully UI is running, `cully mcp serve` forwards to it, so restart the UI after updating to see the shorter list.
+
 ## 0.44.2
 
 - Added: a message sent from the phone to a stopped task, or one left over from before a restart, now resumes it where it stopped, in the same folder and mode, as Resume does in the browser. The phone keeps one id for the task across resumes, so it is listed once. The iOS stopped footer says a reply resumes it.
