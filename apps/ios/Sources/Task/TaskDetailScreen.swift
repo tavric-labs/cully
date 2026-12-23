@@ -372,6 +372,10 @@ struct TaskDetailScreen: View {
                 ApprovalBanner(machine: machine, count: approvals, wantsToRun: wantsToRun)
                     .padding(.top, Theme.Space.itemGap)
             }
+        case .yourTurn:
+            StatusFooter(symbol: "arrowshape.turn.up.left.fill", text: "Your turn. Reply below to continue.", tint: .indigo,
+                         accessibility: "Waiting for your reply", bounce: 0)
+                .padding(.top, Theme.Space.itemGap)
         case .done:
             StatusFooter(symbol: "checkmark.circle.fill", text: "Finished", tint: .green,
                          accessibility: "Task finished", bounce: finishedBounce)

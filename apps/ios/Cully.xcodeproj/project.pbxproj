@@ -25,6 +25,7 @@
 		C7D3DC6CFB0F40CB4E7A79C9 /* TaskRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D4B49BF3EBD747F20D9775A /* TaskRow.swift */; };
 		D097B4E8E919EC7EBDFAD778 /* ToolTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEDA289FD09E69FC1972D1B2 /* ToolTimeline.swift */; };
 		DB11EAF1570FDD3E2DC8DDB4 /* HostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A81506ADB687D1ACE379416 /* HostView.swift */; };
+		E98FA088FB2F83EA87DAD85F /* TaskListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DEE5B2EFCBFC5BE59480465 /* TaskListView.swift */; };
 		EE0D5FB3327F053182BBD7A7 /* PlanCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 090ECD13856985A00D57C6EF /* PlanCard.swift */; };
 		F346FF0DB0B241792D03D25B /* TaskDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2A60191A9A13EF36572647E /* TaskDetailScreen.swift */; };
 /* End PBXBuildFile section */
@@ -33,6 +34,7 @@
 		090ECD13856985A00D57C6EF /* PlanCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanCard.swift; sourceTree = "<group>"; };
 		0C98354D4E8B241A67A946BE /* ComposerBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerBar.swift; sourceTree = "<group>"; };
 		1C20C8B908F2A19D44F494BC /* SampleData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleData.swift; sourceTree = "<group>"; };
+		1DEE5B2EFCBFC5BE59480465 /* TaskListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskListView.swift; sourceTree = "<group>"; };
 		39435892E75DE9076143B684 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4A81506ADB687D1ACE379416 /* HostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostView.swift; sourceTree = "<group>"; };
 		633F328F2032ED2998A43E72 /* ResponseCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponseCard.swift; sourceTree = "<group>"; };
@@ -87,6 +89,7 @@
 				B2A60191A9A13EF36572647E /* TaskDetailScreen.swift */,
 				B87DFCB7B65848E859598E84 /* TaskEvents.swift */,
 				E47B9DFF77AFD669D5F829FF /* TaskHeader.swift */,
+				1DEE5B2EFCBFC5BE59480465 /* TaskListView.swift */,
 				6D4B49BF3EBD747F20D9775A /* TaskRow.swift */,
 				F259CA6DF19478E7BB136841 /* Theme.swift */,
 				FEDA289FD09E69FC1972D1B2 /* ToolTimeline.swift */,
@@ -191,6 +194,7 @@
 				F346FF0DB0B241792D03D25B /* TaskDetailScreen.swift in Sources */,
 				7AC944B3F13D092E7926BDC1 /* TaskEvents.swift in Sources */,
 				4B70D02CE1EFF9466BBC666B /* TaskHeader.swift in Sources */,
+				E98FA088FB2F83EA87DAD85F /* TaskListView.swift in Sources */,
 				C7D3DC6CFB0F40CB4E7A79C9 /* TaskRow.swift in Sources */,
 				03083A39CC633A7CAA1A050B /* Theme.swift in Sources */,
 				D097B4E8E919EC7EBDFAD778 /* ToolTimeline.swift in Sources */,

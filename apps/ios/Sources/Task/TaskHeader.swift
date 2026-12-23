@@ -65,6 +65,14 @@ struct TaskHeader: View {
                             StopButton(onStop: onStop)
                         }
                     }
+                    // Too narrow for the time as well: keep the pill and Stop on one row.
+                    HStack(spacing: Theme.Space.s) {
+                        pill
+                        Spacer(minLength: Theme.Space.s)
+                        if phase.isActive {
+                            StopButton(onStop: onStop)
+                        }
+                    }
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {
                         pill
                         if phase.isActive {

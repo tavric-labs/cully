@@ -203,6 +203,12 @@ struct HostDetail: Decodable {
     }
 
     func reply(_ id: String, text: String) async throws { _ = try await send(try await request("/webhook/task/\(id)/message", method: "POST", body: ["text": text])) }
+    /// The machines subscribed to the webhook, when it is a relay; a plain webhook has none to list.
+    fileprivate func machines() async -> [HostMachine]? {
+        guard let data = try? await send(try await request("/webhook/hosts")) else { return nil }
+        return try? Self.decoder.decode([HostMachine].self, from: data)
+    }
+
     /// Allows (once) or denies one waiting tool call. An allow names the hash of what was shown.
     func decide(_ id: String, permission: String, allow: Bool, hash: String) async throws {
         var body: [String: Any] = ["decision": allow ? "allow" : "deny"]
@@ -221,7 +227,10 @@ struct HostView: View {
     @StateObject private var store = HostStore()
     @State private var showNew = false
     @State private var showSettings = false
+    @AppStorage("cully.hiddenTasks") private var hiddenRaw = ""
     @Environment(\.scenePhase) private var scenePhase
+
+    private var hidden: Set<String> { Set(hiddenRaw.split(separator: ",").map(String.init)) }
 
     var body: some View {
         NavigationStack {
@@ -273,70 +282,103 @@ struct HostView: View {
         } else if store.tasks.isEmpty && store.error.isEmpty {
             EmptyStateView(systemImage: "tray", title: "No tasks yet", message: "Tap + to send one to your machines.")
         } else {
-            List {
-                if !store.error.isEmpty {
-                    Section {
-                        ErrorBanner(message: store.error, onRetry: { Task { await store.refresh() } })
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                    }
-                }
-                ForEach(TaskOrdering.sorted(store.tasks)) { t in
-                    NavigationLink(value: t) { TaskRow(task: t, mode: TaskModeLedger.mode(for: t.id)) }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if TaskPhase(task: t).isActive {
-                                Button("Stop", role: .destructive) {
-                                    Task { try? await store.stop(t.id); await store.refresh() }
-                                }
-                            }
-                        }
-                }
-            }
-            .listStyle(.plain)
-            .refreshable { await store.refresh() }
+            TaskListView(
+                tasks: store.tasks, error: store.error, hidden: hidden,
+                onRefresh: { await store.refresh() },
+                onStop: { t in try? await store.stop(t.id); await store.refresh() },
+                onHide: { ids in hiddenRaw = Array(hidden.union(ids)).sorted().joined(separator: ",") },
+                onShowHidden: { hiddenRaw = "" }
+            )
         }
     }
 }
 
+private struct HostMachine: Decodable, Identifiable { let name: String; let online: Bool; var id: String { name } }
+
 private struct NewTaskView: View {
     @ObservedObject var store: HostStore
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
     @State private var prompt = ""
     @State private var harness = ""
     @State private var edit = false
     @State private var busy = false
     @State private var error = ""
+    @State private var machines: [HostMachine]? = nil
+
+    private static let quickStarts: [(String, String)] = [
+        ("Explain this repo", "Explain how this repository is organised and where to start reading."),
+        ("Find bugs", "Review the recent changes for bugs and risky code. List what you find, most serious first."),
+        ("Run the tests", "Run the test suite and summarise any failures with their likely cause."),
+        ("Plan a change", "Plan the change below. Do not edit anything yet:\n"),
+    ]
+
+    private var trimmed: String { prompt.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var machineLine: (text: String, symbol: String, tint: Color)? {
+        guard let machines else { return nil }
+        let online = machines.filter(\.online).map(\.name)
+        if machines.isEmpty { return nil }
+        if online.isEmpty { return ("No machine is online. Your task waits until one reconnects.", "moon.zzz.fill", .orange) }
+        return ("Runs on \(online.count == 1 ? online[0] : "one of \(online.joined(separator: ", "))")", "desktopcomputer", .green)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("What should Cully do?") { TextField("Describe the task", text: $prompt, axis: .vertical).lineLimit(3...8) }
                 Section {
+                    TextField("What should Cully do?", text: $prompt, axis: .vertical).lineLimit(4...10).focused($focused)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(Self.quickStarts, id: \.0) { item in
+                                Button(item.0) { prompt = item.1; focused = true }
+                                    .font(.footnote.weight(.medium))
+                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                    .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                } header: { Text("Task") } footer: {
+                    if let line = machineLine {
+                        Label(line.text, systemImage: line.symbol).font(.footnote).foregroundStyle(line.tint)
+                    }
+                }
+                Section {
+                    Picker("Mode", selection: $edit) {
+                        Text("Plan only").tag(false)
+                        Text("Can edit files").tag(true)
+                    }.pickerStyle(.segmented)
                     Picker("Agent", selection: $harness) {
                         Text("Default agent").tag(""); Text("Claude").tag("claude"); Text("Codex").tag("codex"); Text("Cursor").tag("cursor")
                     }
-                    Toggle("Can edit files", isOn: $edit)
-                } header: { Text("Run with") } footer: { Text("Off = Plan only (read-only). Approvals happen on your machine.") }
+                } header: { Text("Run with") } footer: {
+                    Text(edit ? "It may change files on the machine. Risky steps ask you here first, and you can allow or deny each one."
+                              : "It reads and plans without changing anything. You approve the plan here before it starts.")
+                }
                 if !error.isEmpty { Section { Text(error).font(.footnote).foregroundStyle(.red) } }
             }
             .navigationTitle("New task").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(busy ? "Sending…" : "Send") { Task { await go() } }.disabled(busy || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button(busy ? "Sending…" : "Send") { Task { await go() } }.fontWeight(.semibold).disabled(busy || trimmed.isEmpty)
                 }
             }
+            .task { focused = true; machines = await store.machines() }
         }
     }
 
     private func go() async {
         busy = true; defer { busy = false }
+        error = ""
         do {
-            let id = try await store.start(prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines), harness: harness, edit: edit)
+            let id = try await store.start(prompt: trimmed, harness: harness, edit: edit)
             if !id.isEmpty { TaskModeLedger.record(taskID: id, mode: edit ? .edit : .plan) }
+            Haptics.success()
             await store.refresh(); dismiss()
         }
-        catch { self.error = (error as? HostError)?.text ?? error.localizedDescription }
+        catch { self.error = (error as? HostError)?.text ?? error.localizedDescription; Haptics.error() }
     }
 }
 
@@ -428,3 +470,11 @@ private struct HostEditView: View {
         }
     }
 }
+
+#if DEBUG
+/// Lets a debug build open the New task screen directly (`-cullyScenario new`).
+struct DebugNewTaskScreen: View {
+    @StateObject private var store = HostStore()
+    var body: some View { NewTaskView(store: store) }
+}
+#endif

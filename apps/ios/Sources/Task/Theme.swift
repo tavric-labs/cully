@@ -67,6 +67,7 @@ enum Theme {
         switch phase {
         case .working: return .blue
         case .needsApproval: return .orange
+        case .yourTurn: return .indigo
         case .done: return .green
         case .failed: return .red
         case .stopped, .other: return .gray
@@ -110,7 +111,7 @@ enum Theme {
 // MARK: - Task phase
 
 enum TaskPhase: Hashable, Sendable {
-    case working, needsApproval, done, failed, stopped, other(String)
+    case working, needsApproval, yourTurn, done, failed, stopped, other(String)
 
     /// The only place task state strings are interpreted.
     init(task: HostTask) {
@@ -119,7 +120,9 @@ enum TaskPhase: Hashable, Sendable {
             return
         }
         switch task.state.lowercased() {
-        case "waiting": self = .needsApproval
+        // Cully reports "waiting" when the agent has finished its turn and waits for your next message;
+        // a call waiting for a decision is counted in `approvals` instead.
+        case "waiting": self = .yourTurn
         case "preparing", "working": self = .working
         case "done": self = .done
         case "failed": self = .failed
@@ -132,6 +135,7 @@ enum TaskPhase: Hashable, Sendable {
         switch self {
         case .working: return "Working"
         case .needsApproval: return "Waiting for approval"
+        case .yourTurn: return "Your turn"
         case .done: return "Done"
         case .failed: return "Failed"
         case .stopped: return "Stopped"
@@ -145,6 +149,7 @@ enum TaskPhase: Hashable, Sendable {
         switch self {
         case .working: return "arrow.triangle.2.circlepath"
         case .needsApproval: return "hand.raised.fill"
+        case .yourTurn: return "arrowshape.turn.up.left.fill"
         case .done: return "checkmark.circle.fill"
         case .failed: return "exclamationmark.triangle.fill"
         case .stopped: return "stop.circle.fill"
@@ -170,11 +175,12 @@ enum TaskPhase: Hashable, Sendable {
     var sortRank: Int {
         switch self {
         case .needsApproval: return 0
-        case .working: return 1
-        case .failed: return 2
-        case .done: return 3
-        case .stopped: return 4
-        case .other: return 5
+        case .yourTurn: return 1
+        case .working: return 2
+        case .failed: return 3
+        case .done: return 4
+        case .stopped: return 5
+        case .other: return 6
         }
     }
 }

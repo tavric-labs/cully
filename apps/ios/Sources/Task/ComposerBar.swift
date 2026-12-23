@@ -40,6 +40,7 @@ struct ComposerBar: View {
     private var placeholder: String {
         switch phase {
         case .working, .needsApproval: return "Queue a follow-up…"
+        case .yourTurn: return "Reply to continue…"
         case .done: return "Ask a follow-up…"
         case .failed: return "Tell the agent how to proceed…"
         case .stopped: return "Continue this task…"
