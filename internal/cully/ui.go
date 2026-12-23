@@ -17,24 +17,28 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
 )
 
-const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--mode auto|subscription|api|login] [--token-file FILE] [--memory auto|local|mcp] [--mcp-url URL] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code\n       cully ui webhook [--rotate]\n       cully ui sync"
+const uiUsage = "usage: cully ui [--addr HOST:PORT] [--repo DIR]... [--agent claude|codex|cursor]... [--mode auto|subscription|api|login] [--token-file FILE] [--memory auto|local|mcp] [--mcp-url URL] [--relay URL [--relay-name NAME] [--relay-token-file FILE]] [--max-agents N] [--tls-cert FILE --tls-key FILE] [--quiet]\n       cully ui url\n       cully ui status\n       cully ui code\n       cully ui webhook [--rotate]\n       cully ui sync"
 
 type uiOptions struct {
-	Addr      string
-	Repos     []string
-	Tokens    string
-	Mode      string
-	Memory    string
-	MaxAgents int
-	TLSCert   string
-	TLSKey    string
-	Quiet     bool
-	MCPURL    string // a hosted Cully MCP to use instead of the embedded local service
+	Addr           string
+	Repos          []string
+	Tokens         string
+	Mode           string
+	Memory         string
+	MaxAgents      int
+	TLSCert        string
+	TLSKey         string
+	Quiet          bool
+	MCPURL         string // a hosted Cully MCP to use instead of the embedded local service
+	Relay          string // a relay to take app commands from (https URL)
+	RelayTokenFile string // file holding the relay's host secret
+	RelayName      string // the name this machine uses on the relay
 
 	NoConflictAlerts bool
 	Agents           []string // agents you launch Cully with; the UI focuses on these
@@ -71,6 +75,9 @@ func parseUIFlags(args []string) (uiOptions, error) {
 	fs.Var(&agents, "agent", "an agent you launch Cully with: claude, codex or cursor (repeatable; the UI focuses on these)")
 	fs.BoolVar(&o.NoConflictAlerts, "no-conflict-alerts", false, "do not warn agents when two of them edit the same file")
 	fs.StringVar(&o.MCPURL, "mcp-url", os.Getenv("CULLY_MCP_URL"), "use this hosted Cully MCP (PostgreSQL and Mem0 elsewhere) instead of the embedded local service")
+	fs.StringVar(&o.Relay, "relay", "", "connect out to this Cully relay (cully relay) and run the commands the phone app sends it")
+	fs.StringVar(&o.RelayTokenFile, "relay-token-file", filepath.Join(cullyDir(), "relay-host-token"), "file holding the relay's host secret (from cully relay token host)")
+	fs.StringVar(&o.RelayName, "relay-name", "", "the name this machine uses on the relay (default: its host name)")
 	fs.BoolVar(&o.Quiet, "quiet", false, "do not print the sign-in link (another command shows it)")
 	if err := fs.Parse(args); err != nil {
 		return o, fmt.Errorf("%v\n%s", err, uiUsage)
@@ -245,6 +252,11 @@ func RunUI(w io.Writer, args []string) error {
 			return fmt.Errorf("--mcp-url: %w", err)
 		}
 	}
+	if o.Relay != "" {
+		if err := setupMCPURLOK(o.Relay); err != nil { // https, or http only to this machine
+			return fmt.Errorf("--relay: %w", err)
+		}
+	}
 	if o.Memory != "auto" {
 		os.Setenv("CULLY_MEMORY", o.Memory) // the flag wins over the environment
 	}
@@ -342,6 +354,23 @@ func RunUI(w io.Writer, args []string) error {
 		go m.followIndexer(ctx)
 	}
 	go m.prewarmAPI() // the first page load finds the heavy answers built
+	if o.Relay != "" {
+		b, err := os.ReadFile(o.RelayTokenFile)
+		tok := strings.TrimSpace(string(b))
+		if err != nil || len(tok) < 32 {
+			return fmt.Errorf("--relay needs the relay's host secret in %s (cully relay token host, run where the relay runs)", o.RelayTokenFile)
+		}
+		name := o.RelayName
+		if name == "" {
+			name, _ = os.Hostname()
+		}
+		name = strings.Trim(regexp.MustCompile(`[^A-Za-z0-9._-]+`).ReplaceAllString(name, "-"), "-.")
+		if !relayHostName.MatchString(name) {
+			return fmt.Errorf("--relay-name must be letters, digits, . _ - (up to 40); got %q", name)
+		}
+		fmt.Fprintf(w, "relay: taking app commands from %s as %s\n", o.Relay, name)
+		go runRelayClient(ctx, m, o.Relay, tok, name, func(f string, a ...any) { fmt.Fprintf(os.Stderr, f+"\n", a...) })
+	}
 	go func() {
 		<-ctx.Done()
 		m.stopAll()

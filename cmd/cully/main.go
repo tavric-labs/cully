@@ -294,6 +294,8 @@ func run(args []string) error {
 			return runUIStack(args[2:])
 		}
 		return cully.RunUI(os.Stdout, args[1:])
+	case "relay":
+		return cully.RunRelay(os.Stdout, args[1:])
 	case "curator":
 		return cully.RunCurator(os.Stdout, args[1:])
 	case "memory":

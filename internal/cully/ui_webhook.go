@@ -16,11 +16,10 @@ import (
 // can only start a task: it cannot read tasks, memory or settings. Tasks it starts are
 // read-only planning tasks unless the caller asks for "edit" explicitly.
 
-func uiWebhookTokenPath() string { return filepath.Join(cullyDir(), "webhook-token") }
-
-// loadWebhookToken returns the webhook secret, or "" when the webhook was never enabled.
-func loadWebhookToken() string {
-	b, err := os.ReadFile(uiWebhookTokenPath())
+// loadTokenFile returns a secret kept in a private file under the Cully state directory, or ""
+// when it was never created or is too short.
+func loadTokenFile(name string) string {
+	b, err := os.ReadFile(filepath.Join(cullyDir(), name))
 	if err != nil {
 		return ""
 	}
@@ -30,9 +29,9 @@ func loadWebhookToken() string {
 	return ""
 }
 
-// createWebhookToken enables the webhook, or rotates its secret when rotate is true.
-func createWebhookToken(rotate bool) (string, error) {
-	if tok := loadWebhookToken(); tok != "" && !rotate {
+// createTokenFile creates the named secret (mode 0600), or replaces it when rotate is true.
+func createTokenFile(name string, rotate bool) (string, error) {
+	if tok := loadTokenFile(name); tok != "" && !rotate {
 		return tok, nil
 	}
 	raw := make([]byte, 32)
@@ -40,8 +39,8 @@ func createWebhookToken(rotate bool) (string, error) {
 		return "", err
 	}
 	tok := hex.EncodeToString(raw)
-	path := uiWebhookTokenPath()
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".webhook-token-*")
+	path := filepath.Join(cullyDir(), name)
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+name+"-*")
 	if err != nil {
 		return "", err
 	}
@@ -58,6 +57,12 @@ func createWebhookToken(rotate bool) (string, error) {
 	}
 	return tok, nil
 }
+
+// loadWebhookToken returns the webhook secret, or "" when the webhook was never enabled.
+func loadWebhookToken() string { return loadTokenFile("webhook-token") }
+
+// createWebhookToken enables the webhook, or rotates its secret when rotate is true.
+func createWebhookToken(rotate bool) (string, error) { return createTokenFile("webhook-token", rotate) }
 
 // runUIWebhook implements `cully ui webhook [--rotate]`.
 func runUIWebhook(args []string) (string, error) {
@@ -107,31 +112,43 @@ const (
 	webhookEventText = 2000
 )
 
-// webhookList answers GET /webhook/tasks with every task, newest first.
-func (s *uiServer) webhookList(w http.ResponseWriter, r *http.Request) {
-	if !s.webhookAuth(w, r) {
-		return
+// webhookStartReq is the body that starts a task, from the webhook or from a relay command.
+type webhookStartReq struct {
+	Prompt  string `json:"prompt"`
+	Repo    string `json:"repo"`
+	Title   string `json:"title"`
+	Harness string `json:"harness"`
+	Mode    string `json:"mode"`
+}
+
+// errWebhookNoTask reports a task id this machine does not have.
+var errWebhookNoTask = errors.New("no such task")
+
+// webhookStart starts a read-only planning task unless the request asks for "edit".
+func (m *uiManager) webhookStart(req webhookStartReq) (id, title, mode string, err error) {
+	if req.Mode == "" {
+		req.Mode = "plan"
 	}
-	all := s.m.list()
+	a, err := m.start(uiStartRequest{Prompt: req.Prompt, Repo: req.Repo, Title: req.Title, Harness: req.Harness, Mode: req.Mode})
+	if err != nil {
+		return "", "", "", err
+	}
+	v := a.snapshot()
+	return v.ID, v.Title, req.Mode, nil
+}
+
+// webhookList returns every task, newest first.
+func (m *uiManager) webhookList() []map[string]any {
+	all := m.list()
 	out := make([]map[string]any, 0, len(all))
 	for i := len(all) - 1; i >= 0; i-- {
 		out = append(out, webhookSummary(all[i]))
 	}
-	uiJSON(w, http.StatusOK, out)
+	return out
 }
 
-// webhookStatus answers GET /webhook/task/{id} with the task's summary and its latest events, so
-// the caller can read what the agent said and did. Event text is cut to a bounded length.
-func (s *uiServer) webhookStatus(w http.ResponseWriter, r *http.Request) {
-	if !s.webhookAuth(w, r) {
-		return
-	}
-	a, ok := s.m.get(r.PathValue("id"))
-	if !ok {
-		uiError(w, http.StatusNotFound, "no such task")
-		return
-	}
-	out := webhookSummary(a.snapshot())
+// webhookEvents is a task's latest events, each cut to a bounded length.
+func webhookEvents(a *uiAgent) []map[string]any {
 	evs, _, _, _ := a.eventPage(webhookEventTail, 0)
 	list := make([]map[string]any, 0, len(evs))
 	for _, e := range evs {
@@ -141,19 +158,63 @@ func (s *uiServer) webhookStatus(w http.ResponseWriter, r *http.Request) {
 		}
 		list = append(list, map[string]any{"seq": e.Seq, "kind": e.Kind, "text": string(t), "tool": e.Tool, "failed": e.Failed})
 	}
-	out["events"] = list
-	uiJSON(w, http.StatusOK, out)
+	return list
 }
 
-// webhookMessage answers POST /webhook/task/{id}/message by sending the text to the task, as the
-// browser UI does. It cannot approve a permission prompt: that stays on the machine.
-func (s *uiServer) webhookMessage(w http.ResponseWriter, r *http.Request) {
+// webhookDetail is one task's summary plus its latest events.
+func (m *uiManager) webhookDetail(id string) (map[string]any, error) {
+	a, ok := m.get(id)
+	if !ok {
+		return nil, errWebhookNoTask
+	}
+	out := webhookSummary(a.snapshot())
+	out["events"] = webhookEvents(a)
+	return out, nil
+}
+
+// webhookMessage sends text to a task, as the browser does. It cannot approve a permission prompt.
+func (m *uiManager) webhookMessage(id, text string) (any, error) {
+	a, ok := m.get(id)
+	if !ok {
+		return nil, errWebhookNoTask
+	}
+	return a.submit(text, "")
+}
+
+// webhookStop stops a task.
+func (m *uiManager) webhookStop(id string) error {
+	a, ok := m.get(id)
+	if !ok {
+		return errWebhookNoTask
+	}
+	a.stop()
+	return nil
+}
+
+// webhookList answers GET /webhook/tasks with every task, newest first.
+func (s *uiServer) webhookList(w http.ResponseWriter, r *http.Request) {
 	if !s.webhookAuth(w, r) {
 		return
 	}
-	a, ok := s.m.get(r.PathValue("id"))
-	if !ok {
-		uiError(w, http.StatusNotFound, "no such task")
+	uiJSON(w, http.StatusOK, s.m.webhookList())
+}
+
+// webhookStatus answers GET /webhook/task/{id} with the task's summary and its latest events.
+func (s *uiServer) webhookStatus(w http.ResponseWriter, r *http.Request) {
+	if !s.webhookAuth(w, r) {
+		return
+	}
+	out, err := s.m.webhookDetail(r.PathValue("id"))
+	if err != nil {
+		uiError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	uiJSON(w, http.StatusOK, out)
+}
+
+// webhookMessage answers POST /webhook/task/{id}/message.
+func (s *uiServer) webhookMessage(w http.ResponseWriter, r *http.Request) {
+	if !s.webhookAuth(w, r) {
 		return
 	}
 	var body struct {
@@ -162,10 +223,13 @@ func (s *uiServer) webhookMessage(w http.ResponseWriter, r *http.Request) {
 	if !uiDecode(w, r, &body) {
 		return
 	}
-	res, err := a.submit(body.Text, "")
+	res, err := s.m.webhookMessage(r.PathValue("id"), body.Text)
 	if err != nil {
 		code := http.StatusConflict
-		if errors.Is(err, errBadMessage) {
+		switch {
+		case errors.Is(err, errWebhookNoTask):
+			code = http.StatusNotFound
+		case errors.Is(err, errBadMessage):
 			code = http.StatusBadRequest
 		}
 		uiError(w, code, err.Error())
@@ -179,12 +243,10 @@ func (s *uiServer) webhookStop(w http.ResponseWriter, r *http.Request) {
 	if !s.webhookAuth(w, r) {
 		return
 	}
-	a, ok := s.m.get(r.PathValue("id"))
-	if !ok {
-		uiError(w, http.StatusNotFound, "no such task")
+	if err := s.m.webhookStop(r.PathValue("id")); err != nil {
+		uiError(w, http.StatusNotFound, err.Error())
 		return
 	}
-	a.stop()
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -196,24 +258,14 @@ func (s *uiServer) webhookTask(w http.ResponseWriter, r *http.Request) {
 	if s.askIfPaused(w, r) {
 		return
 	}
-	var req struct {
-		Prompt  string `json:"prompt"`
-		Repo    string `json:"repo"`
-		Title   string `json:"title"`
-		Harness string `json:"harness"`
-		Mode    string `json:"mode"`
-	}
+	var req webhookStartReq
 	if !uiDecode(w, r, &req) {
 		return
 	}
-	if req.Mode == "" {
-		req.Mode = "plan"
-	}
-	a, err := s.m.start(uiStartRequest{Prompt: req.Prompt, Repo: req.Repo, Title: req.Title, Harness: req.Harness, Mode: req.Mode})
+	id, title, mode, err := s.m.webhookStart(req)
 	if err != nil {
 		uiError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	v := a.snapshot()
-	uiJSON(w, http.StatusCreated, map[string]any{"id": v.ID, "title": v.Title, "mode": req.Mode})
+	uiJSON(w, http.StatusCreated, map[string]any{"id": id, "title": title, "mode": mode})
 }

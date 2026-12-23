@@ -148,6 +148,24 @@ curl -X POST https://YOUR-HOST/webhook/task \
 
 A task runs the agent's own CLI on the host, as the user that runs `cully ui`. That CLI (`claude`, `codex` or `cursor-agent`) must be installed and signed in there, or the task ends `failed` with the reason. The iOS app is a remote control for this: add each laptop or VM as a host (URL and secret, kept in the device Keychain), then list, open, reply to, start and stop its tasks. It makes no MCP connection. The browser UI and `/mcp` are not exposed by these endpoints, but `cully ui` serves them on the same listener, so bind it to loopback and put HTTPS in front, or use a private network. Plain `http://` sends the secret unencrypted; the app allows it only for local-network addresses.
 
+### Reach machines you cannot open a port on (relay)
+
+A direct webhook needs the phone to reach the machine. A relay reverses that: run `cully relay` on a machine with a public HTTPS address (a VM behind Caddy or another TLS proxy), and each laptop or VM that runs Cully connects **out** to it. The phone talks only to the relay, so the machines need no open port, tunnel or VPN, and commands wait while a machine is offline.
+
+```sh
+# on the relay machine (bind to loopback and put HTTPS in front)
+cully relay --addr 127.0.0.1:7800
+cully relay token app      # the secret the phone app uses
+cully relay token host     # the secret machines use; put it in a file on each machine
+
+# on each machine that runs Cully (laptop, VM)
+cully ui --relay https://relay.example.com --relay-name laptop --relay-token-file ~/.cully/relay-host-token
+```
+
+The relay accepts the same `/webhook/` requests as a direct host, plus `GET /webhook/hosts`. The phone app knows only the relay's URL and secret, not which machines subscribe: the relay picks an online machine with the fewest commands waiting for a new task. A script can name one with `"host": "NAME"` in the start request. Task ids are `machine~id`, and the task list covers every machine. Each machine keeps a long request open, so a command reaches it as soon as the phone posts it. Commands not collected within `--command-ttl` (15 minutes) are dropped, so a machine that wakes up later does not run old work; a command delivered but not acknowledged within a minute is offered again, and the machine runs it only once.
+
+Things to know: the relay stores task summaries and the latest events of every machine in memory, so only run it on a machine you trust, and it forgets its queue on restart. All machines share one host secret, so a machine holding it can read the commands queued for the others. Rotate either secret with `cully relay token app|host --rotate`; machines then need the new host secret and a restart. Agents still run on the machine that owns the task, with its own CLI logins.
+
 ## Sign in to the Cully MCP
 
 The chip at the top right of the header shows the default harness and how it signs in (**Subscription**, **API key** or **CLI login**). Click it to open Preferences, or open Status to see the sign-in modes for Claude Code and Codex together. When you start `cully ui` with a subscription pool and have not chosen a default harness, tasks and background work default to Claude Code. A default you choose explicitly always wins.

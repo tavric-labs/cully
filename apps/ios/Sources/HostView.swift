@@ -36,6 +36,7 @@ struct HostTask: Identifiable, Decodable, Hashable {
     let state: String
     let last: String?
     let agent: String?
+    let host: String?
     let updated: Date?
     let approvals: Int?
     var running: Bool { state == "preparing" || state == "working" }
@@ -57,17 +58,32 @@ struct HostDetail: Decodable {
 
 /// Talks to the Cully host's webhook. Every call carries the secret; nothing else is sent.
 @MainActor final class HostStore: ObservableObject {
-    @Published var profiles: [HostProfile] = HostStore.loadProfiles()
-    @Published var selectedID = HostKeychain.read("selected")
+    @Published var profiles: [HostProfile]
+    @Published var selectedID: String
     @Published var tasks: [HostTask] = []
     @Published var error = ""
     @Published var loading = false
+
+    init() {
+        var p = HostStore.loadProfiles()
+        var sel = HostKeychain.read("selected")
+        // A build can carry a default host URL (xcodebuild CULLY_DEFAULT_HOST_URL=...). It is selected
+        // until you add its secret; the URL is not a secret, and no secret is ever built in.
+        if let d = Bundle.main.object(forInfoDictionaryKey: "CullyDefaultHostURL") as? String, !d.isEmpty,
+           !p.contains(where: { $0.url == d }) {
+            let n = HostProfile(name: "Cully", url: d, secret: "")
+            p.insert(n, at: 0)
+            sel = n.id
+        }
+        profiles = p
+        selectedID = sel
+    }
 
     private static func loadProfiles() -> [HostProfile] {
         if let d = HostKeychain.read("profiles").data(using: .utf8), let p = try? JSONDecoder().decode([HostProfile].self, from: d), !p.isEmpty { return p }
         // An earlier build kept a single host; carry it over.
         let url = HostKeychain.read("url"), secret = HostKeychain.read("secret")
-        return url.isEmpty && secret.isEmpty ? [] : [HostProfile(name: "My Cully host", url: url, secret: secret)]
+        return url.isEmpty && secret.isEmpty ? [] : [HostProfile(name: "My Cully webhook", url: url, secret: secret)]
     }
 
     var current: HostProfile? { profiles.first { $0.id == selectedID } ?? profiles.first }
@@ -97,8 +113,8 @@ struct HostDetail: Decodable {
     }()
 
     private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) throws -> URLRequest {
-        guard configured else { throw HostError.message("Add a host and its webhook secret in Hosts.") }
-        guard var c = URLComponents(string: url), c.host != nil else { throw HostError.message("The host URL is not valid, e.g. http://192.168.1.5:7799") }
+        guard configured else { throw HostError.message("Add the webhook URL and its secret in Webhook settings.") }
+        guard var c = URLComponents(string: url), c.host != nil else { throw HostError.message("The host URL is not valid, e.g. https://webhook.example.com") }
         c.path = path
         guard let u = c.url else { throw HostError.message("The host URL is not valid.") }
         var r = URLRequest(url: u, timeoutInterval: 20)
@@ -111,11 +127,11 @@ struct HostDetail: Decodable {
     private func send(_ r: URLRequest) async throws -> Data {
         let data: Data, resp: URLResponse
         do { (data, resp) = try await URLSession.shared.data(for: r) }
-        catch { throw HostError.message("Could not reach the host: \(error.localizedDescription)") }
+        catch { throw HostError.message("Could not reach the webhook: \(error.localizedDescription)") }
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
             let msg = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? String ?? String(data: data, encoding: .utf8) ?? ""
-            throw HostError.message(code == 401 ? "The host rejected the webhook secret." : "Host answered \(code): \(msg)")
+            throw HostError.message(code == 401 ? "The webhook rejected the secret." : "Host answered \(code): \(msg)")
         }
         return data
     }
@@ -167,24 +183,24 @@ struct HostView: View {
                 if !store.configured {
                     VStack(spacing: 14) {
                         Image(systemName: "network").font(.largeTitle)
-                        Text("Connect to a Cully host").font(.headline)
-                        Text("Run `cully ui webhook` on the machine where Cully runs, then enter its URL and secret.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        Button("Add a host") { showSettings = true }.buttonStyle(.borderedProminent)
+                        Text("Connect to your Cully webhook").font(.headline)
+                        Text("Enter your webhook URL and its secret. Cully on your machines picks up what you send.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Button("Add the webhook") { showSettings = true }.buttonStyle(.borderedProminent)
                     }.padding(30)
                 } else {
                     List {
                         if !store.error.isEmpty { Text(store.error).font(.footnote).foregroundStyle(.red) }
-                        if store.tasks.isEmpty && store.error.isEmpty { Text(store.loading ? "Loading…" : "No tasks on this host yet. Tap + to start one.").foregroundStyle(.secondary) }
+                        if store.tasks.isEmpty && store.error.isEmpty { Text(store.loading ? "Loading…" : "No tasks yet. Tap + to send one.").foregroundStyle(.secondary) }
                         ForEach(store.tasks) { t in
                             NavigationLink(value: t) { TaskRow(task: t) }
                         }
                     }.refreshable { await store.refresh() }
                 }
             }
-            .navigationTitle(store.current?.name.isEmpty == false ? store.current!.name : "Host tasks")
+            .navigationTitle(store.current?.name.isEmpty == false ? store.current!.name : "Tasks")
             .navigationDestination(for: HostTask.self) { TaskDetailView(store: store, task: $0) }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { showSettings = true } label: { Image(systemName: "server.rack") }.accessibilityLabel("Hosts") }
+                ToolbarItem(placement: .topBarLeading) { Button { showSettings = true } label: { Image(systemName: "server.rack") }.accessibilityLabel("Webhook settings") }
                 ToolbarItem(placement: .topBarTrailing) { Button { showNew = true } label: { Image(systemName: "plus") }.disabled(!store.configured).accessibilityLabel("New task") }
             }
             .task(id: store.configured) {
@@ -211,8 +227,9 @@ private struct TaskRow: View {
             }
             if let last = task.last, !last.isEmpty { Text(last).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
             HStack(spacing: 8) {
+                if let h = task.host, !h.isEmpty { Label(h, systemImage: "desktopcomputer").font(.caption2).foregroundStyle(.secondary) }
                 if let a = task.agent, !a.isEmpty { Text(a).font(.caption2).padding(.horizontal, 6).padding(.vertical, 2).background(.quaternary, in: Capsule()) }
-                if let n = task.approvals, n > 0 { Label("\(n) waiting on the host", systemImage: "hand.raised").font(.caption2).foregroundStyle(.orange) }
+                if let n = task.approvals, n > 0 { Label("\(n) waiting on your machine", systemImage: "hand.raised").font(.caption2).foregroundStyle(.orange) }
             }
         }.padding(.vertical, 2)
     }
@@ -233,7 +250,7 @@ private struct TaskDetailView: View {
             ScrollViewReader { proxy in
                 List {
                     if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(.red) }
-                    if current.approvals ?? 0 > 0 { Label("The agent is waiting for approval. Approve it on the host machine.", systemImage: "hand.raised").font(.footnote).foregroundStyle(.orange) }
+                    if current.approvals ?? 0 > 0 { Label("The agent is waiting for approval. Approve it on the machine that runs the task.", systemImage: "hand.raised").font(.footnote).foregroundStyle(.orange) }
                     ForEach(detail?.events ?? []) { e in EventRow(event: e).id(e.seq) }
                 }.listStyle(.plain)
                 .onChange(of: detail?.events.last?.seq) { last in if let last { proxy.scrollTo(last, anchor: .bottom) } }
@@ -306,7 +323,7 @@ private struct NewTaskView: View {
                 Section("What should Cully do?") { TextField("Describe the task", text: $prompt, axis: .vertical).lineLimit(3...8) }
                 Section("Run with") {
                     Picker("Agent", selection: $harness) {
-                        Text("Host default").tag(""); Text("Claude").tag("claude"); Text("Codex").tag("codex"); Text("Cursor").tag("cursor")
+                        Text("Default agent").tag(""); Text("Claude").tag("claude"); Text("Codex").tag("codex"); Text("Cursor").tag("cursor")
                     }
                     Toggle("Allow edits (default is read-only plan)", isOn: $edit)
                 }
@@ -337,14 +354,15 @@ private struct HostSettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Your Cully hosts") {
-                    if store.profiles.isEmpty { Text("Add the laptop or VM where Cully runs.").foregroundStyle(.secondary) }
+                Section("Webhooks") {
+                    if store.profiles.isEmpty { Text("Add your webhook URL and secret.").foregroundStyle(.secondary) }
                     ForEach(store.profiles) { p in
                         Button {
+                            if p.secret.isEmpty { editing = p; return }
                             store.select(p.id); dismiss(); Task { await store.refresh() }
                         } label: {
                             HStack {
-                                VStack(alignment: .leading) { Text(p.name.isEmpty ? p.url : p.name).foregroundStyle(.primary); Text(p.url).font(.caption).foregroundStyle(.secondary) }
+                                VStack(alignment: .leading) { Text(p.name.isEmpty ? p.url : p.name).foregroundStyle(.primary); Text(p.secret.isEmpty ? "\(p.url) · tap to add the secret" : p.url).font(.caption).foregroundStyle(.secondary) }
                                 Spacer()
                                 if p.id == store.current?.id { Image(systemName: "checkmark") }
                             }
@@ -352,12 +370,12 @@ private struct HostSettingsView: View {
                         .swipeActions { Button("Edit") { editing = p }.tint(.blue); Button("Delete", role: .destructive) { store.profiles.removeAll { $0.id == p.id }; store.save() } }
                     }
                 }
-                Section { Text("Each host has its own webhook secret (`cully ui webhook` on that machine). Secrets stay in this device's Keychain. A secret lets this app start, read, reply to and stop tasks on that host. Swipe a host to edit or delete it.").font(.footnote).foregroundStyle(.secondary) }
+                Section { Text("The app only knows the webhook: it sends tasks there and reads their state back. Whichever of your machines is subscribed to it runs them. The secret stays in this device's Keychain and lets this app start, read, reply to and stop tasks. Swipe an entry to edit or delete it.").font(.footnote).foregroundStyle(.secondary) }
             }
-            .navigationTitle("Hosts").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Webhook").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) { Button { editing = HostProfile() } label: { Image(systemName: "plus") }.accessibilityLabel("Add host") }
+                ToolbarItem(placement: .primaryAction) { Button { editing = HostProfile() } label: { Image(systemName: "plus") }.accessibilityLabel("Add webhook") }
             }
             .sheet(item: $editing) { p in HostEditView(store: store, profile: p) }
         }
@@ -374,12 +392,12 @@ private struct HostEditView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name (e.g. Laptop, devbox3)", text: $profile.name)
-                TextField("http://192.168.1.5:7799", text: $profile.url).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                TextField("Name", text: $profile.name)
+                TextField("https://webhook.example.com", text: $profile.url).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                 SecureField("Webhook secret", text: $profile.secret).textInputAutocapitalization(.never).autocorrectionDisabled()
                 if !valid { Text("Both the URL and the secret are required.").font(.footnote).foregroundStyle(.secondary) }
             }
-            .navigationTitle(profile.name.isEmpty ? "New host" : profile.name).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(profile.name.isEmpty ? "New webhook" : profile.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

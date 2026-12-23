@@ -8,6 +8,7 @@ settings:
     SWIFT_VERSION: '6.0'
     MARKETING_VERSION: '0.15.0'
     CURRENT_PROJECT_VERSION: '7'
+    CULLY_DEFAULT_HOST_URL: ''
 targets:
   Cully:
     type: application
@@ -26,6 +27,7 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Cully
+        CullyDefaultHostURL: $(CULLY_DEFAULT_HOST_URL)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocalNetworkUsageDescription: Cully connects to your own Cully host on your local network to start tasks.
