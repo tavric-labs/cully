@@ -134,16 +134,28 @@ func (m *uiManager) webhookStart(req webhookStartReq) (id, title, mode string, e
 	if err != nil {
 		return "", "", "", err
 	}
+	uiDB().put(webhookTaskNS, a.taskID(), true) // the phone lists only what it started
 	v := a.snapshot()
 	return v.ID, v.Title, req.Mode, nil
 }
 
-// webhookList returns every task, newest first.
+// webhookTaskNS records which tasks were started through the webhook (or the relay, which uses it). The webhook
+// and the phone list only those, not tasks started in the browser or from a terminal on the same machine.
+const webhookTaskNS = "webhooktask"
+
+func webhookStarted(taskID string) bool {
+	var on bool
+	return uiDB().get(webhookTaskNS, taskID, &on) && on
+}
+
+// webhookList returns the tasks started through the webhook, newest first.
 func (m *uiManager) webhookList() []map[string]any {
 	all := m.list()
 	out := make([]map[string]any, 0, len(all))
 	for i := len(all) - 1; i >= 0; i-- {
-		out = append(out, webhookSummary(all[i]))
+		if a, ok := m.get(all[i].ID); ok && webhookStarted(a.taskID()) {
+			out = append(out, webhookSummary(all[i]))
+		}
 	}
 	for _, r := range m.webhookSaved() {
 		out = append(out, webhookSavedSummary(r))
@@ -156,7 +168,7 @@ func (m *uiManager) webhookList() []map[string]any {
 func (m *uiManager) webhookSaved() []uiTaskRecord {
 	var out []uiTaskRecord
 	for _, r := range m.taskList("") {
-		if r.Live == "" {
+		if r.Live == "" && webhookStarted(r.ID) {
 			if _, running := m.get(r.ID); !running {
 				out = append(out, r)
 			}
@@ -191,6 +203,9 @@ func webhookEvents(a *uiAgent) []map[string]any {
 // webhookDetail is one task's summary plus its latest events.
 func (m *uiManager) webhookDetail(id string) (map[string]any, error) {
 	a, ok := m.get(id)
+	if ok && !webhookStarted(a.taskID()) {
+		return nil, errWebhookNoTask
+	}
 	if !ok {
 		for _, r := range m.webhookSaved() {
 			if r.ID == id {

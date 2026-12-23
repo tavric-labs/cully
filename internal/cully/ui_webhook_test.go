@@ -166,6 +166,16 @@ func TestWebhookListsTasksSavedBeforeARestart(t *testing.T) {
 	repo := t.TempDir()
 	now := time.Now().UTC()
 	uiDB().put("task", "oldtask1", uiTaskRecord{ID: "oldtask1", Title: "How many VMs", Repo: repo, State: uiStopped, Stop: "restart", Created: now.Add(-time.Hour), Updated: now.Add(-time.Minute), Last: "I checked three hosts"})
+	uiDB().put("task", "browser1", uiTaskRecord{ID: "browser1", Title: "Started in the browser", Repo: repo, State: uiStopped, Created: now.Add(-time.Hour), Updated: now.Add(-time.Minute)})
+	uiDB().put(webhookTaskNS, "oldtask1", true)
+	for _, task := range m.webhookList() {
+		if task["id"] == "browser1" {
+			t.Fatalf("a task not started through the webhook is listed: %v", task)
+		}
+	}
+	if _, err := m.webhookDetail("browser1"); err == nil {
+		t.Fatal("a task not started through the webhook has a detail")
+	}
 	var found map[string]any
 	for _, task := range m.webhookList() {
 		if task["id"] == "oldtask1" {
