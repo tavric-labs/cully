@@ -178,7 +178,7 @@ func uiWriteAskSettings(dir string, asks []string, sandbox bool) string {
 		cfg["permissions"] = map[string]any{"ask": asks}
 	}
 	if sandbox {
-		cfg["sandbox"] = map[string]any{"enabled": true, "autoAllowBashIfSandboxed": false, "allowUnsandboxedCommands": false}
+		cfg["sandbox"] = map[string]any{"enabled": true, "autoAllowBashIfSandboxed": false, "allowUnsandboxedCommands": true}
 	}
 	b, err := json.Marshal(cfg)
 	if err != nil {
