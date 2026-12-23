@@ -1,6 +1,7 @@
 package cully
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -180,5 +181,37 @@ func TestWorkspaceToolsAskByDefaultAndAreOptInGroups(t *testing.T) {
 	}
 	if plan, _ := m.toolPolicy(true); !has(plan, read) || has(plan, write) {
 		t.Fatalf("plan-only tasks: read should be allowed and write never: %s", plan)
+	}
+}
+
+func TestSoloModeHidesAndBlocksTheTeamWorkspaceTools(t *testing.T) {
+	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	const read, write = "mcp__cully__cully_workspace_read", "mcp__cully__cully_workspace_write"
+	has := func(list, tool string) bool { return strings.Contains(","+list+",", ","+tool+",") }
+	setEmbeddedMemory(func(context.Context, string, string) error { return nil })
+	t.Cleanup(func() { setEmbeddedMemory(nil) })
+	// Even with the groups switched on, Solo mode blocks them, so the model never sees them.
+	if err := m.setToolPolicy(uiPolicyInput{Presets: map[string]bool{"workspace-read": true, "workspace-write": true}}); err != nil {
+		t.Fatal(err)
+	}
+	allowed, denied := m.toolPolicy(false)
+	if has(allowed, read) || has(allowed, write) || !has(denied, read) || !has(denied, write) {
+		t.Fatalf("solo mode: allowed=%s denied=%s", allowed, denied)
+	}
+	for _, p := range m.toolsView().Presets {
+		if strings.HasPrefix(p.ID, "workspace-") {
+			t.Fatalf("settings offers %s in solo mode", p.ID)
+		}
+	}
+	// With a team server (no embedded memory) the groups are offered again.
+	setEmbeddedMemory(nil)
+	offered := 0
+	for _, p := range m.toolsView().Presets {
+		if strings.HasPrefix(p.ID, "workspace-") {
+			offered++
+		}
+	}
+	if offered != 2 {
+		t.Fatalf("team mode offers %d workspace groups, want 2", offered)
 	}
 }
