@@ -107,6 +107,7 @@ func TestWebhookPermission(t *testing.T) {
 	m.mu.Lock()
 	m.agents["t1"] = a
 	m.mu.Unlock()
+	uiDB().put(webhookTaskNS, "t1", true)
 	sock := filepath.Join(a.perm.dir, "p.sock")
 
 	ans := uiAskSocket(t, sock, "Bash", `{"command":"go test ./...","description":"run tests"}`)
@@ -194,5 +195,39 @@ func TestWebhookListsTasksSavedBeforeARestart(t *testing.T) {
 	}
 	if _, err := m.webhookDetail("nope"); err == nil {
 		t.Fatal("an unknown task was found")
+	}
+}
+
+func TestAMessageResumesATaskSavedBeforeARestart(t *testing.T) {
+	t.Setenv("CULLY_STATE_DIR", t.TempDir())
+	m, _, repo := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	now := time.Now().UTC()
+	uiDB().put("task", "phone001", uiTaskRecord{ID: "phone001", Title: "Check the VMs", Repo: repo, State: uiStopped, Stop: "restart", Mode: "plan", Created: now.Add(-time.Hour), Updated: now.Add(-time.Minute), Last: "I listed three hosts", Prompt: "check the vms"})
+	uiDB().put(webhookTaskNS, "phone001", true)
+	if _, err := m.webhookMessage("phone001", " "); err == nil {
+		t.Fatal("an empty message resumed the task")
+	}
+	if _, err := m.webhookMessage("browser-only", "hello"); err == nil {
+		t.Fatal("a task not started through the webhook was resumed")
+	}
+	if _, err := m.webhookMessage("phone001", "carry on with the second host"); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	a, ok := m.webhookAgent("phone001")
+	if !ok {
+		t.Fatal("the resumed task has no run")
+	}
+	uiWaitFor(t, "the resumed task to run", func() bool { return a.snapshot().State != uiStopped })
+	count := 0
+	for _, task := range m.webhookList() {
+		if task["id"] == "phone001" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("the resumed task is listed %d times, want once", count)
+	}
+	if d, err := m.webhookDetail("phone001"); err != nil || d["id"] != "phone001" {
+		t.Fatalf("detail after resume: %v %v", d["id"], err)
 	}
 }
