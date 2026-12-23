@@ -12,9 +12,6 @@ import (
 	"strings"
 
 	cullyskill "github.com/mcp-runtime/cully/skills/cully"
-	cullysessionsskill "github.com/mcp-runtime/cully/skills/cully-sessions"
-	cullysetupskill "github.com/mcp-runtime/cully/skills/cully-setup"
-	starterskills "github.com/mcp-runtime/cully/skills/starter"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -114,7 +111,8 @@ func installMemorySkill(target string) error {
 		return err
 	}
 	if !setupRulesLinked() { // rules the user approved in setup stay linked
-		removeWorkflowLink(filepath.Join(dir, "skills", "dev-workflow-rules"))
+		removeWorkflowLink(filepath.Join(dir, "skills", workflowSkillName))
+		removeWorkflowLink(filepath.Join(dir, "skills", legacyWorkflowSkillName))
 	}
 	path := runtimeSkillPath(target)
 	wrote, err := writeLinkedSkill(path, "cully", cullyskill.Content)
@@ -125,30 +123,10 @@ func installMemorySkill(target string) error {
 		fmt.Printf("Preserved user-owned Cully skill -> %s\n", path)
 	}
 	reportSkillLocation(os.Stdout, target, path)
-	// The setup skill: how an agent installs, checks or repairs Cully's memory stack.
-	setupPath := setupSkillPath(target)
-	if wroteSetup, err := writeLinkedSkill(setupPath, "cully-setup", cullysetupskill.Content); err != nil {
-		return err
-	} else if !wroteSetup {
-		fmt.Printf("Preserved user-owned Cully setup skill -> %s\n", setupPath)
-	}
-	// The sessions skill: how an agent reads Claude, Codex and Cursor sessions and what to capture from them.
-	sessionsPath := sessionsSkillPath(target)
-	if wroteSessions, err := writeLinkedSkill(sessionsPath, "cully-sessions", cullysessionsskill.Content); err != nil {
-		return err
-	} else if !wroteSessions {
-		fmt.Printf("Preserved user-owned Cully sessions skill -> %s\n", sessionsPath)
-	}
-	// Starter skills: spec, verify, handoff and repo map. Each is short, and a copy you edited is left alone.
-	for _, name := range starterskills.Names {
-		body, _ := starterskills.Content(name)
-		p := starterSkillPath(target, name)
-		if wrote, err := writeLinkedSkill(p, name, body); err != nil {
-			return err
-		} else if !wrote {
-			fmt.Printf("Preserved user-owned skill -> %s\n", p)
-		}
-	}
+	// Setup installs two skills: cully (this one, which also covers setup, sessions and working practice) and the
+	// user's private dev-workflow. Skills earlier releases installed separately are retired here.
+	removeRetiredSkills(target)
+	migrateWorkflowSkill(os.Stdout)
 	linkWorkflowSkill(os.Stdout, dir)
 	return nil
 }
@@ -375,43 +353,45 @@ func removeManagedMemorySkill(target string) error {
 	default:
 		return fmt.Errorf("unknown skill target %q", target)
 	}
-	for _, p := range []string{runtimeSkillPath(target), setupSkillPath(target), sessionsSkillPath(target)} {
-		removeDanglingLink(p)
-	}
-	for _, name := range starterskills.Names {
-		removeDanglingLink(starterSkillPath(target, name))
-	}
+	removeDanglingLink(runtimeSkillPath(target))
+	removeRetiredSkills(target)
 	if err := removeCullySkillIfUnchanged(filepath.Join(configDir, "skills", "cully", "SKILL.md")); err != nil {
 		return err
-	}
-	if err := removeFileIfUnchanged(setupSkillPath(target), cullysetupskill.Content); err != nil {
-		return err
-	}
-	if err := removeFileIfUnchanged(sessionsSkillPath(target), cullysessionsskill.Content); err != nil {
-		return err
-	}
-	for _, name := range starterskills.Names {
-		body, _ := starterskills.Content(name)
-		if err := removeFileIfUnchanged(starterSkillPath(target, name), body); err != nil {
-			return err
-		}
 	}
 	return removeCullySkillIfUnchanged(runtimeSkillPath(target))
 }
 
-// setupSkillPath is where the setup skill lives, beside the main Cully skill.
-func setupSkillPath(agent string) string {
-	return filepath.Join(runtimeAgentDir(agent), "skills", "cully-setup", "SKILL.md")
-}
+// retiredSkills are skills earlier releases installed beside cully. Their guidance now lives in the cully skill.
+var retiredSkills = []string{"cully-setup", "cully-sessions", "cully-spec", "cully-verify", "cully-handoff", "cully-repo-map"}
 
-// starterSkillPath is where one starter skill lives for a harness.
-func starterSkillPath(agent, name string) string {
-	return filepath.Join(runtimeAgentDir(agent), "skills", name, "SKILL.md")
-}
-
-// sessionsSkillPath is where the sessions skill lives, beside the main Cully skill.
-func sessionsSkillPath(agent string) string {
-	return filepath.Join(runtimeAgentDir(agent), "skills", "cully-sessions", "SKILL.md")
+// removeRetiredSkills removes the harness's link or copy of each retired skill, and the shared source under
+// ~/.cully/skills, but only what Cully wrote (it carries the managed marker). A copy the user wrote is left alone.
+func removeRetiredSkills(target string) {
+	for _, name := range retiredSkills {
+		link := filepath.Join(runtimeAgentDir(target), "skills", name)
+		path := filepath.Join(link, "SKILL.md")
+		if st, err := os.Lstat(link); err == nil && st.Mode()&os.ModeSymlink != 0 {
+			if src := managedSkillSource(name); src != "" {
+				if want, e1 := filepath.EvalSymlinks(filepath.Dir(src)); e1 == nil {
+					if got, e2 := filepath.EvalSymlinks(link); e2 == nil && got == want {
+						_ = os.Remove(link)
+						continue
+					}
+				}
+			}
+			removeDanglingLink(link)
+			continue
+		}
+		_ = removeOwnedFile(path, managedSkillMarker)
+		_ = os.Remove(link) // only when empty
+	}
+	for _, name := range retiredSkills {
+		if src := managedSkillSource(name); src != "" {
+			if removeOwnedFile(src, managedSkillMarker) == nil {
+				_ = os.Remove(filepath.Dir(src))
+			}
+		}
+	}
 }
 
 func removeFileIfUnchanged(path, want string) error {

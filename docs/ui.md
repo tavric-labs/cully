@@ -356,7 +356,7 @@ Turn on **Keep going until checked** when you start an agent and, after each tur
 
 ## Setting up Cully's memory with a skill
 
-Cully installs a second skill, `cully-setup`, beside the main one for Claude Code, Codex and Cursor. Ask your agent to "set up Cully's memory" (or to fix "Cully MCP needs sign-in") and it follows a runbook: choose between the full local stack (`cully setup --all`: PostgreSQL, Mem0 with its pgvector database, the data API and the MCP server in Docker), an existing remote server (`cully setup --mcp-url URL`, with `--oauth` when it uses OAuth, or a header token), or staying in local mode; check Docker and the CLI read-only first; run setup; then verify by calling a memory tool, listing the containers and watching the UI header change from "Local mode (SQLite)" to connected. The skill never prints a credential and never purges data or volumes without being asked.
+The `cully` skill, installed for Claude Code, Codex and Cursor, also covers setup. Ask your agent to "set up Cully's memory" (or to fix "Cully MCP needs sign-in") and it follows a runbook: choose between the full local stack (`cully setup --all`: PostgreSQL, Mem0 with its pgvector database, the data API and the MCP server in Docker), an existing remote server (`cully setup --mcp-url URL`, with `--oauth` when it uses OAuth, or a header token), or staying in local mode; check Docker and the CLI read-only first; run setup; then verify by calling a memory tool, listing the containers and watching the UI header change from "Local mode (SQLite)" to connected. The skill never prints a credential and never purges data or volumes without being asked.
 
 ## Supervising, not just forwarding
 
@@ -521,7 +521,7 @@ Each task has a panel down the left side: what it is doing, how full its context
 
 ## Workflow rules and reviewing agents
 
-**Workflow rules** keeps one skill, `dev-workflow-rules`, that tells every harness how you work: the projects you are on, the harnesses you use, habits that help and things to avoid. About once a day, when several new sessions have been named, Cully drafts an update from your sessions and shows exactly what would change as a diff. Nothing is written until you press **Approve and save**; then it is written to the skills folder of each harness that has one (Claude, Codex, and Cursor if it has a skills folder), and the file it replaces is kept beside it as `SKILL.md.prev`. A draft with a secret in it, or without a proper skill header, is refused. While a draft waits, the Insights badge, the Overview and a browser notification ask you to review it. The page can only notify while it is open.
+**Workflow rules** keeps one skill, `dev-workflow`, that tells every harness how you work: the projects you are on, the harnesses you use, habits that help and things to avoid. About once a day, when several new sessions have been named, Cully drafts an update from your sessions and shows exactly what would change as a diff. Nothing is written until you press **Approve and save**; then it is written to the skills folder of each harness that has one (Claude, Codex, and Cursor if it has a skills folder), and the file it replaces is kept beside it as `SKILL.md.prev`. A draft with a secret in it, or without a proper skill header, is refused. While a draft waits, the Insights badge, the Overview and a browser notification ask you to review it. The page can only notify while it is open.
 
 **Reviewing agents.** When you start a task with *Keep going until checked*, you can ask up to two of your approved agents to review the finished work. A reviewer is read only, sees the task's goal and change and may read the task's worktree, and ends with `VERDICT: ok` or `VERDICT: concerns`. Concerns are sent back into the task as a message and count as a round; if there are none the task finishes.
 
@@ -715,7 +715,7 @@ The evidence for each recipe, and what Cully chose not to build, is on [the rese
 
 ## Skills and ready-made agents from setup
 
-Setup installs these skills for each harness it links: `cully-sessions` (where Claude, Codex and Cursor keep sessions, how to read them and what to capture), `cully-spec`, `cully-verify`, `cully-handoff` and `cully-repo-map`. Each is short on purpose. A copy you edit is left alone, and uninstall removes only the ones you did not change.
+Setup installs two skills for each harness it links: `cully` and your private `dev-workflow`. The `cully` skill also holds how to read Claude, Codex and Cursor sessions and what to capture, and four short working practices: spec first, verify before done, hand off at a milestone and keep a repo map. Earlier releases installed these as separate skills (`cully-setup`, `cully-sessions`, `cully-spec`, `cully-verify`, `cully-handoff`, `cully-repo-map`); setup removes the copies Cully wrote and leaves any you wrote. A `cully` copy you edit is left alone.
 
 The Setup page also offers ready-made agents (Independent reviewer, Handoff keeper, Loop breaker) and a nightly checks job before Cully has any history to learn from. Each card links to its sources. Nothing is created until you review and approve it.
 

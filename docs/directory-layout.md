@@ -50,8 +50,8 @@ Task worktrees stay under `<claude config>/ui-worktrees/`. Everything in `~/.cul
 
 | Skill | Source | Installed to | Method |
 | --- | --- | --- | --- |
-| Workflow rules (`dev-workflow-rules`) | `~/.cully/skills/dev-workflow-rules/` | `<agent>/.cully-runtime/skills/dev-workflow-rules` | Symlink, shared by all agents; the `cully` skill tells the agent to read it |
-| Cully, `cully-setup`, `cully-sessions` and the starter skills | Written once to `~/.cully/skills/<name>/SKILL.md` from the text embedded in the binary (canonical text in `skills/` in the repository), marked `<!-- cully:skill:managed -->` | `<agent>/.cully-runtime/skills/<name>/SKILL.md` | Symlink to the source; a plain copy where symlinks are unavailable |
+| Workflow rules (`dev-workflow`) | `~/.cully/skills/dev-workflow/` | `<agent>/.cully-runtime/skills/dev-workflow` | Symlink, shared by all agents; the `cully` skill tells the agent to read it |
+| Cully (setup, sessions and working practice included) | Written once to `~/.cully/skills/<name>/SKILL.md` from the text embedded in the binary (canonical text in `skills/` in the repository), marked `<!-- cully:skill:managed -->` | `<agent>/.cully-runtime/skills/<name>/SKILL.md` | Symlink to the source; a plain copy where symlinks are unavailable |
 | Your own skills | You | `<agent>/skills/<name>/` or a repository's `.claude/skills`, `.codex/skills`, `.cursor` folder | Untouched |
 
 Runtime skills are linked into `.cully-runtime`, not the agent's native `skills` folder, so they load only in sessions started with `cully run` and native agent sessions stay unchanged. Setup replaces only what Cully wrote: a skill file or source you wrote or edited without the marker is left alone, and editing a skill through its link edits the shared source for every agent. Uninstall removes an agent's links when the source still matches the shipped text and leaves `~/.cully/skills` in place for other agents. Setups from earlier versions, which wrote plain copies, are converted to links on the next `cully setup`.

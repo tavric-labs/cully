@@ -22,17 +22,101 @@ var workflowTemplate embed.FS
 
 var skillHintComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 
+// The user's private workflow skill. Earlier releases called it dev-workflow-rules.
+const (
+	workflowSkillName       = "dev-workflow"
+	legacyWorkflowSkillName = "dev-workflow-rules"
+)
+
 func workflowSkillPath() string {
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".cully", "skills", "dev-workflow-rules", "SKILL.md")
+	return filepath.Join(home, ".cully", "skills", workflowSkillName, "SKILL.md")
+}
+
+func legacyWorkflowSkillDir() string {
+	return filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(workflowSkillPath()))), "skills", legacyWorkflowSkillName)
+}
+
+var workflowNameLine = regexp.MustCompile(`(?m)^name:[ \t]*` + legacyWorkflowSkillName + `[ \t]*$`)
+
+// MigrateWorkflowSkill is migrateWorkflowSkill for the CLI, run once per launch; it prints only when it changes something.
+func MigrateWorkflowSkill(w io.Writer) { migrateWorkflowSkill(w) }
+
+// migrateWorkflowSkill moves a dev-workflow-rules skill from an earlier release to dev-workflow without losing
+// anything: the folder (SKILL.md, references/) is renamed, the name line in its header is updated, and the links
+// Cully made in each harness are replaced. It does nothing when there is nothing to migrate, and never replaces a
+// dev-workflow skill that already exists.
+func migrateWorkflowSkill(w io.Writer) {
+	oldDir, newDir := legacyWorkflowSkillDir(), filepath.Dir(workflowSkillPath())
+	legacyLinks := func(h setupHarnessHome) []string {
+		return []string{
+			filepath.Join(h.Dir, ".cully-runtime", "skills", legacyWorkflowSkillName),
+			filepath.Join(h.Dir, "skills", legacyWorkflowSkillName),
+		}
+	}
+	found := false
+	if _, err := os.Lstat(oldDir); err == nil {
+		found = true
+	}
+	for _, h := range setupHarnessHomes() {
+		for _, link := range legacyLinks(h) {
+			if _, err := os.Lstat(link); err == nil {
+				found = true
+			}
+		}
+	}
+	if !found {
+		return // nothing from an earlier release
+	}
+	if st, err := os.Lstat(oldDir); err == nil && st.IsDir() {
+		if _, err := os.Lstat(newDir); err == nil {
+			fmt.Fprintf(w, "Both %s and %s exist; left %s alone. Merge them by hand when you like.\n", newDir, oldDir, oldDir)
+		} else if err := os.Rename(oldDir, newDir); err != nil {
+			fmt.Fprintf(w, "Could not rename your workflow skill to %s: %v\n", newDir, err)
+			return
+		} else {
+			if b, err := os.ReadFile(workflowSkillPath()); err == nil && workflowNameLine.Match(b) {
+				_ = os.WriteFile(workflowSkillPath(), workflowNameLine.ReplaceAll(b, []byte("name: "+workflowSkillName)), 0o600)
+			}
+			fmt.Fprintf(w, "Renamed your workflow skill to dev-workflow: %s\n", newDir)
+		}
+	}
+	// Retire links earlier releases made: symlinks to either folder, or a copy Cully marked.
+	for _, h := range setupHarnessHomes() {
+		for _, link := range legacyLinks(h) {
+			st, err := os.Lstat(link)
+			if err != nil {
+				continue
+			}
+			if st.Mode()&os.ModeSymlink != 0 {
+				if target, err := os.Readlink(link); err == nil && (target == oldDir || target == newDir) {
+					_ = os.Remove(link)
+				}
+			} else if setupIsLinkedCopy(filepath.Join(link, "SKILL.md")) {
+				_ = os.RemoveAll(link)
+			}
+		}
+	}
+	if setupRulesLinked() {
+		if b, err := os.ReadFile(workflowSkillPath()); err == nil {
+			for _, h := range setupHarnessHomes() {
+				if codingAgentInstalled(h.ID) {
+					_, _ = setupLinkRules(h, string(b))
+				}
+			}
+		}
+	}
+	linkWorkflowSkill(io.Discard, ConfigDir(), CodexConfigDir(), CursorConfigDir())
 }
 
 func workflowSkillCandidates() []string {
-	paths := []string{workflowSkillPath()}
+	paths := []string{workflowSkillPath(), filepath.Join(legacyWorkflowSkillDir(), "SKILL.md")}
 	for _, dir := range []string{ConfigDir(), CodexConfigDir(), CursorConfigDir()} {
-		paths = append(paths,
-			filepath.Join(dir, "skills", "dev-workflow-rules", "SKILL.md"),
-			filepath.Join(dir, ".cully-runtime", "skills", "dev-workflow-rules", "SKILL.md"))
+		for _, name := range []string{workflowSkillName, legacyWorkflowSkillName} {
+			paths = append(paths,
+				filepath.Join(dir, "skills", name, "SKILL.md"),
+				filepath.Join(dir, ".cully-runtime", "skills", name, "SKILL.md"))
+		}
 	}
 	return paths
 }
@@ -56,6 +140,7 @@ func MaybeWorkflowOnboarding(input, output *os.File) error {
 	if !term.IsTerminal(int(input.Fd())) || !term.IsTerminal(int(output.Fd())) {
 		return nil
 	}
+	migrateWorkflowSkill(io.Discard)
 	if existingWorkflowSkill() != "" {
 		return nil
 	}
@@ -65,7 +150,7 @@ func MaybeWorkflowOnboarding(input, output *os.File) error {
 	return RunWorkflowOnboarding(input, output, nil)
 }
 
-// RunWorkflowOnboarding installs a starter dev-workflow-rules skill with hint
+// RunWorkflowOnboarding installs a starter dev-workflow skill with hint
 // comments and reference files instead of interviewing the user: nothing is
 // asked or collected, so users fill it in later with whatever they know.
 // Existing skills are never replaced.
@@ -77,18 +162,19 @@ func RunWorkflowOnboarding(_ io.Reader, w io.Writer, args []string) error {
 		if args[0] == "--skip" {
 			return saveWorkflowChoice("skipped\n")
 		}
-		fmt.Fprintln(w, "Usage: cully workflow [--skip]\nInstall a starter private dev-workflow-rules skill for you to fill in. Existing skills are preserved.")
+		fmt.Fprintln(w, "Usage: cully workflow [--skip]\nInstall a starter private dev-workflow skill for you to fill in. Existing skills are preserved.")
 		return nil
 	}
+	migrateWorkflowSkill(w)
 	if path := existingWorkflowSkill(); path != "" {
-		fmt.Fprintf(w, "Using your existing dev-workflow-rules skill: %s\nEdit it directly to update your workflow.\n", path)
+		fmt.Fprintf(w, "Using your existing dev-workflow skill: %s\nEdit it directly to update your workflow.\n", path)
 		return nil
 	}
 	path := workflowSkillPath()
 	if err := installWorkflowTemplate(filepath.Dir(path)); err != nil {
 		return err
 	}
-	fmt.Fprintln(w, "Help Cully understand your work with an optional dev-workflow-rules skill.")
+	fmt.Fprintln(w, "Help Cully understand your work with an optional dev-workflow skill.")
 	fmt.Fprintf(w, "Installed a starter skill: %s\n", path)
 	fmt.Fprintln(w, "Open it and fill in what you know now (responsibilities, codebases, workflow, infrastructure, access boundaries, advice preferences). Hint comments explain each section; details can go in its references/ files.")
 	fmt.Fprintln(w, "Keep passwords, tokens, private keys and sensitive connection strings out.")
@@ -139,7 +225,7 @@ func linkWorkflowSkill(w io.Writer, dirs ...string) {
 		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 			continue
 		}
-		link := filepath.Join(dir, ".cully-runtime", "skills", "dev-workflow-rules")
+		link := filepath.Join(dir, ".cully-runtime", "skills", workflowSkillName)
 		if err := os.MkdirAll(filepath.Dir(link), 0700); err != nil {
 			fmt.Fprintf(w, "Could not link skill in %s: %v\n", dir, err)
 			continue

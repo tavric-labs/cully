@@ -74,7 +74,7 @@ func TestLinkedSkillKeepsUserOwnedFiles(t *testing.T) {
 		t.Fatalf("user-owned skill was replaced: %q", b)
 	}
 	// A user-edited source is never overwritten either.
-	src := filepath.Join(home, ".cully", "skills", "cully-setup", "SKILL.md")
+	src := filepath.Join(home, ".cully", "skills", "cully", "SKILL.md")
 	if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const uiGoodRules = "---\nname: dev-workflow-rules\ndescription: How this person works; read it at the start of repository work.\n---\n# How I work\n- Run the tests before saying done.\n- Projects: app (a web service).\n"
+const uiGoodRules = "---\nname: dev-workflow\ndescription: How this person works; read it at the start of repository work.\n---\n# How I work\n- Run the tests before saying done.\n- Projects: app (a web service).\n"
 
 func uiRulesFixture(t *testing.T) (*uiManager, string) {
 	m, repo, _ := uiIndexManager(t)
@@ -20,7 +20,7 @@ func uiRulesFixture(t *testing.T) (*uiManager, string) {
 	}
 	asked := ""
 	m.cfg.Advisor = func(_ string, _ string, _ bool, prompt string) (string, error) {
-		if strings.Contains(prompt, "dev-workflow-rules") && strings.Contains(prompt, "CURRENT FILE") {
+		if strings.Contains(prompt, "dev-workflow") && strings.Contains(prompt, "CURRENT FILE") {
 			asked = prompt
 			return "<<<FILE\n" + uiGoodRules + "FILE>>>\nCHANGES:\n- Added a rule about tests\n- Listed the app project\n", nil
 		}
@@ -100,7 +100,7 @@ func TestRulesAreDraftedFromSessionsShownAsADiffAndOnlyWrittenAfterApproval(t *t
 }
 
 func TestRulesDraftsWithSecretsOrABadHeaderAreRefusedAndDismissedOnesStayDismissed(t *testing.T) {
-	for _, bad := range []string{"no header", "---\nname: other\ndescription: x\n---\nbody", "---\nname: dev-workflow-rules\ndescription: x\n---\napi_key: sk-abcdefghijklmnopqrstuvwxyz", "---\nname: dev-workflow-rules\ndescription: x\n---\n" + strings.Repeat("a", uiRulesMax)} {
+	for _, bad := range []string{"no header", "---\nname: other\ndescription: x\n---\nbody", "---\nname: dev-workflow\ndescription: x\n---\napi_key: sk-abcdefghijklmnopqrstuvwxyz", "---\nname: dev-workflow\ndescription: x\n---\n" + strings.Repeat("a", uiRulesMax)} {
 		if err := uiValidRules(bad); err == nil {
 			t.Errorf("accepted %.40q", bad)
 		}

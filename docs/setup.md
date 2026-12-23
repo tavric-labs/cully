@@ -81,7 +81,7 @@ Setup preserves unrelated agent settings and refuses to overwrite a different `c
 
 ## Where things live
 
-The rules skill has a single source, `~/.cully/skills/dev-workflow-rules/SKILL.md`. Setup links it into the skills folder of each harness you use: `~/.claude/skills`, `~/.codex/skills` and Cursor's skills folder. Edit the one file and every harness sees the change.
+The rules skill has a single source, `~/.cully/skills/dev-workflow/SKILL.md`. Setup links it into the skills folder of each harness you use: `~/.claude/skills`, `~/.codex/skills` and Cursor's skills folder. Edit the one file and every harness sees the change.
 
 ## Approval and rollback
 
