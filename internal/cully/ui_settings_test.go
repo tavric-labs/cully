@@ -162,3 +162,23 @@ func TestPermissionsPageOffersTheConnectedToolChoiceAndLibraryInsights(t *testin
 		}
 	}
 }
+
+// The team workspace tools are never pre-allowed: by default a task asks before each call, so a phone can
+// approve it. Turning a group on allows it up front, and the write group is never offered to plan-only tasks.
+func TestWorkspaceToolsAskByDefaultAndAreOptInGroups(t *testing.T) {
+	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	const read, write = "mcp__cully__cully_workspace_read", "mcp__cully__cully_workspace_write"
+	has := func(list, tool string) bool { return strings.Contains(","+list+",", ","+tool+",") }
+	if allowed, _ := m.toolPolicy(false); has(allowed, read) || has(allowed, write) {
+		t.Fatalf("workspace tools are allowed without asking by default: %s", allowed)
+	}
+	if err := m.setToolPolicy(uiPolicyInput{Presets: map[string]bool{"workspace-read": true, "workspace-write": true}}); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, _ := m.toolPolicy(false); !has(allowed, read) || !has(allowed, write) {
+		t.Fatalf("turned-on groups are not allowed: %s", allowed)
+	}
+	if plan, _ := m.toolPolicy(true); !has(plan, read) || has(plan, write) {
+		t.Fatalf("plan-only tasks: read should be allowed and write never: %s", plan)
+	}
+}

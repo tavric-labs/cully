@@ -34,6 +34,8 @@ var uiToolPresets = []uiToolPreset{
 	{ID: "commands", Label: "Run commands", Description: "Run shell commands, such as tests. The blocked commands still apply.", Tools: []string{"Bash"}, Default: true},
 	{ID: "memory-read", Label: "Cully memory: read", Description: "Look up what Cully already knows about the project.", Tools: strings.Split(uiCullyReadTools, ","), Default: true},
 	{ID: "memory-save", Label: "Cully memory: save summaries", Description: "Let the agent save a short summary of its work. Never offered to plan-only agents.", Tools: strings.Split(uiCullyWriteTools, ","), Default: true, NotInPlan: true},
+	{ID: "workspace-read", Label: "Cully team workspace: read", Description: "Read team projects, the board, inbox and lessons. Off by default, so each read asks you first.", Tools: []string{"mcp__cully__cully_workspace_read"}},
+	{ID: "workspace-write", Label: "Cully team workspace: change", Description: "Create and update team tasks, checkpoints and members without asking. Never offered to plan-only agents. Off by default, so each change asks you first.", Tools: []string{"mcp__cully__cully_workspace_write"}, NotInPlan: true},
 	{ID: "web", Label: "Web search and fetch", Description: "Search the web and read pages. Off unless you turn it on.", Tools: []string{"WebSearch", "WebFetch"}},
 }
 

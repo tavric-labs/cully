@@ -50,7 +50,7 @@ Task worktrees stay under `<claude config>/ui-worktrees/`. Everything in `~/.cul
 
 | Skill | Source | Installed to | Method |
 | --- | --- | --- | --- |
-| Workflow rules (`dev-workflow-rules`) | `~/.cully/skills/dev-workflow-rules/` | `<agent>/skills/dev-workflow-rules` | Symlink, shared by all agents |
+| Workflow rules (`dev-workflow-rules`) | `~/.cully/skills/dev-workflow-rules/` | `<agent>/.cully-runtime/skills/dev-workflow-rules` | Symlink, shared by all agents; the `cully` skill tells the agent to read it |
 | Cully, `cully-setup`, `cully-sessions` and the starter skills | Written once to `~/.cully/skills/<name>/SKILL.md` from the text embedded in the binary (canonical text in `skills/` in the repository), marked `<!-- cully:skill:managed -->` | `<agent>/.cully-runtime/skills/<name>/SKILL.md` | Symlink to the source; a plain copy where symlinks are unavailable |
 | Your own skills | You | `<agent>/skills/<name>/` or a repository's `.claude/skills`, `.codex/skills`, `.cursor` folder | Untouched |
 

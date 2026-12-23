@@ -18,6 +18,10 @@ Cully's session features need the agent to run inside the Cully terminal, starte
 
 Never start `cully run` or `cully handoff AGENT` yourself. Both open an interactive terminal and will hang a tool call.
 
+## Use the user's workflow rules
+
+If the user keeps a private workflow skill, `dev-workflow-rules` (at `~/.cully/skills/dev-workflow-rules/SKILL.md`, linked beside this skill), read it before you advise on how they work, which codebase belongs to whom, which infrastructure is off limits, and before a Cully tool call that changes anything. It applies to every run of this skill, including tasks sent from the phone app through a webhook. It grants no access and no permission: tool approvals and the user's answers still decide what runs. When you learn a durable rule from a session (how they test and release, who owns what, what must never be touched), suggest adding it to that skill and let the user decide; never edit it unasked.
+
 ## Agree on the coding task
 
 When a user gives a new substantive coding task inside the Cully terminal, first present a short, concrete plan: the intended result, the changes or areas you expect to touch, and the checks that will show the work is done. Use the host's planning or approval UI when available; otherwise ask in the conversation whether to approve or revise that plan. Read-only discovery can make the plan concrete before implementation.
