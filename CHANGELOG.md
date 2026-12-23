@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.44.1
+
 - Fixed: after Cully restarted, the phone's task list was empty and every older task answered "no such task", because the webhook and relay listed only tasks running in the current process. They now include saved tasks from before the restart, read-only, with a note that the full history is in the browser UI.
 
 ## 0.44.0
