@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added: a message sent from the phone to a stopped task, or one left over from before a restart, now resumes it where it stopped, in the same folder and mode, as Resume does in the browser. The phone keeps one id for the task across resumes, so it is listed once. The iOS stopped footer says a reply resumes it.
+
+- Changed: the webhook, and so the phone app, now lists only tasks that were started through the webhook or relay, not tasks started in the browser or from a terminal on the same machine. Tasks already started from the phone before this change are not marked and drop off the list.
+
 ## 0.44.1
 
 - Fixed: after Cully restarted, the phone's task list was empty and every older task answered "no such task", because the webhook and relay listed only tasks running in the current process. They now include saved tasks from before the restart, read-only, with a note that the full history is in the browser UI.

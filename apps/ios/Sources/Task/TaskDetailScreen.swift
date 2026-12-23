@@ -381,8 +381,8 @@ struct TaskDetailScreen: View {
                          accessibility: "Task finished", bounce: finishedBounce)
                 .padding(.top, Theme.Space.itemGap)
         case .stopped:
-            StatusFooter(symbol: "stop.circle.fill", text: "Stopped", tint: .gray,
-                         accessibility: "Task stopped", bounce: 0)
+            StatusFooter(symbol: "stop.circle.fill", text: "Stopped. Reply below to resume it where it left off.", tint: .gray,
+                         accessibility: "Task stopped. Reply to resume it", bounce: 0)
                 .padding(.top, Theme.Space.itemGap)
         case .failed:
             if !transcript.hasFailureItem {

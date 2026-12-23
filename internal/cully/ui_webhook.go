@@ -134,16 +134,58 @@ func (m *uiManager) webhookStart(req webhookStartReq) (id, title, mode string, e
 	if err != nil {
 		return "", "", "", err
 	}
+	uiDB().put(webhookTaskNS, a.taskID(), true) // the phone lists only what it started
 	v := a.snapshot()
 	return v.ID, v.Title, req.Mode, nil
 }
 
-// webhookList returns every task, newest first.
+// webhookTaskNS records which tasks were started through the webhook (or the relay, which uses it). The webhook
+// and the phone list only those, not tasks started in the browser or from a terminal on the same machine.
+const webhookTaskNS = "webhooktask"
+
+func webhookStarted(taskID string) bool {
+	var on bool
+	return uiDB().get(webhookTaskNS, taskID, &on) && on
+}
+
+// webhookAgent is the newest run of a task started through the webhook, found by task id. A task that is resumed
+// after a stop or a restart is a new run under the same task id, so the phone keeps one id for it.
+func (m *uiManager) webhookAgent(id string) (*uiAgent, bool) {
+	if !webhookStarted(id) {
+		return nil, false
+	}
+	m.mu.Lock()
+	ids := append([]string(nil), m.order...)
+	m.mu.Unlock()
+	for i := len(ids) - 1; i >= 0; i-- {
+		if a, ok := m.get(ids[i]); ok && a.taskID() == id {
+			return a, true
+		}
+	}
+	if a, ok := m.get(id); ok && a.taskID() == id {
+		return a, true
+	}
+	return nil, false
+}
+
+// webhookList returns the tasks started through the webhook, newest first, one per task.
 func (m *uiManager) webhookList() []map[string]any {
 	all := m.list()
 	out := make([]map[string]any, 0, len(all))
-	for i := len(all) - 1; i >= 0; i-- {
-		out = append(out, webhookSummary(all[i]))
+	seen := map[string]bool{}
+	for _, v := range all { // newest first
+		a, ok := m.get(v.ID)
+		if !ok {
+			continue
+		}
+		id := a.taskID()
+		if seen[id] || !webhookStarted(id) {
+			continue
+		}
+		seen[id] = true
+		sum := webhookSummary(v)
+		sum["id"] = id
+		out = append(out, sum)
 	}
 	for _, r := range m.webhookSaved() {
 		out = append(out, webhookSavedSummary(r))
@@ -156,8 +198,8 @@ func (m *uiManager) webhookList() []map[string]any {
 func (m *uiManager) webhookSaved() []uiTaskRecord {
 	var out []uiTaskRecord
 	for _, r := range m.taskList("") {
-		if r.Live == "" {
-			if _, running := m.get(r.ID); !running {
+		if r.Live == "" && webhookStarted(r.ID) {
+			if _, running := m.webhookAgent(r.ID); !running {
 				out = append(out, r)
 			}
 		}
@@ -190,13 +232,13 @@ func webhookEvents(a *uiAgent) []map[string]any {
 
 // webhookDetail is one task's summary plus its latest events.
 func (m *uiManager) webhookDetail(id string) (map[string]any, error) {
-	a, ok := m.get(id)
+	a, ok := m.webhookAgent(id)
 	if !ok {
 		for _, r := range m.webhookSaved() {
 			if r.ID == id {
 				out := webhookSavedSummary(r)
 				out["events"] = []map[string]any{{"seq": 1, "kind": "note", "tool": "", "failed": false,
-					"text": "This task ran before the last restart of Cully on this machine. Its full history is in the Cully browser UI; send a message there to continue it."}}
+					"text": "This task ran before the last restart of Cully on this machine. Reply to resume it where it stopped; its full history is in the Cully browser UI."}}
 				out["permissions"] = []map[string]any{}
 				return out, nil
 			}
@@ -204,6 +246,7 @@ func (m *uiManager) webhookDetail(id string) (map[string]any, error) {
 		return nil, errWebhookNoTask
 	}
 	out := webhookSummary(a.snapshot())
+	out["id"] = id
 	out["events"] = webhookEvents(a)
 	out["permissions"] = webhookPermissions(a)
 	return out, nil
@@ -244,7 +287,7 @@ func (m *uiManager) webhookPermission(id, pid, decision, hash string) error {
 	if decision != "allow" && decision != "deny" {
 		return errors.New(`decision must be "allow" or "deny"`)
 	}
-	a, ok := m.get(id)
+	a, ok := m.webhookAgent(id)
 	if !ok {
 		return errWebhookNoTask
 	}
@@ -253,16 +296,27 @@ func (m *uiManager) webhookPermission(id, pid, decision, hash string) error {
 
 // webhookMessage sends text to a task, as the browser does. Approving a permission prompt is webhookPermission.
 func (m *uiManager) webhookMessage(id, text string) (any, error) {
-	a, ok := m.get(id)
-	if !ok {
-		return nil, errWebhookNoTask
+	a, ok := m.webhookAgent(id)
+	if !ok || a.snapshot().State == uiStopped {
+		// Stopped, or left over from before a restart: a message resumes the task where it stopped, as Resume does
+		// in the browser, in the folder and mode it ran in.
+		if !webhookStarted(id) {
+			return nil, errWebhookNoTask
+		}
+		if strings.TrimSpace(text) == "" {
+			return nil, errors.New("send a message to resume this task")
+		}
+		if _, err := m.taskContinue(id, text); err != nil {
+			return nil, err
+		}
+		return map[string]any{"status": "resumed"}, nil
 	}
 	return a.submit(text, "")
 }
 
 // webhookStop stops a task.
 func (m *uiManager) webhookStop(id string) error {
-	a, ok := m.get(id)
+	a, ok := m.webhookAgent(id)
 	if !ok {
 		return errWebhookNoTask
 	}
