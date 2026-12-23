@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -182,7 +183,21 @@ func webhookPermissions(a *uiAgent) []map[string]any {
 		if len(in) > 1500 {
 			in = append(in[:1500], '…')
 		}
-		out = append(out, map[string]any{"id": p.ID, "tool": p.Tool, "summary": p.Summary, "input": string(in), "hash": p.Hash,
+		summary := p.Summary
+		if p.Tool == "ExitPlanMode" {
+			// The plan is the thing being approved: show its text, not the JSON it arrived in.
+			var plan struct {
+				Plan string `json:"plan"`
+			}
+			if json.Unmarshal([]byte(p.Input), &plan) == nil && strings.TrimSpace(plan.Plan) != "" {
+				text := []rune(strings.TrimSpace(plan.Plan))
+				if len(text) > 1500 {
+					text = append(text[:1500], '…')
+				}
+				summary, in = string(text), text
+			}
+		}
+		out = append(out, map[string]any{"id": p.ID, "tool": p.Tool, "summary": summary, "input": string(in), "hash": p.Hash,
 			"risk": p.Risk, "riskWhy": p.RiskWhy, "expires": p.Expires})
 	}
 	return out

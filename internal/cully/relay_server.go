@@ -485,6 +485,10 @@ func (s *relayServer) appDetail(w http.ResponseWriter, r *http.Request) {
 				if ev, ok := d["events"]; ok {
 					out["events"] = ev
 				}
+				// The tool calls the task is waiting on, so the app can offer Allow and Deny.
+				if perms, ok := d["permissions"]; ok {
+					out["permissions"] = perms
+				}
 			}
 			uiJSON(w, http.StatusOK, out)
 			return

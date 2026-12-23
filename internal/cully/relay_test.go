@@ -326,3 +326,28 @@ func TestRelayPermissionRoute(t *testing.T) {
 		t.Fatalf("allow = %d %s, want 202", code, b)
 	}
 }
+
+// What a machine pushes about a task's waiting tool calls reaches the app unchanged, so the app can show
+// Allow and Deny; a regression here left the phone saying "approve on the laptop" with no buttons.
+func TestRelayDetailCarriesPermissions(t *testing.T) {
+	rg := newRelayRig(t)
+	push := map[string]any{
+		"tasks": []map[string]any{{"id": "t1", "title": "x", "state": "working", "approvals": 1}},
+		"details": map[string]any{"t1": map[string]any{
+			"events":      []map[string]any{{"seq": 1, "kind": "user", "text": "hi"}},
+			"permissions": []map[string]any{{"id": "p1", "tool": "Bash", "summary": "rm -rf build", "hash": "h1", "risk": "high"}},
+		}},
+	}
+	if code, b := rg.do("PUT", "/relay/state?host=laptop", rg.hos, push); code != 204 {
+		t.Fatalf("push = %d %s", code, b)
+	}
+	code, b := rg.do("GET", "/webhook/task/laptop~t1", rg.app, nil)
+	var got struct {
+		Permissions []struct {
+			ID, Tool, Hash, Risk string
+		}
+	}
+	if code != 200 || json.Unmarshal(b, &got) != nil || len(got.Permissions) != 1 || got.Permissions[0].ID != "p1" || got.Permissions[0].Hash != "h1" || got.Permissions[0].Risk != "high" {
+		t.Fatalf("detail = %d %s", code, b)
+	}
+}

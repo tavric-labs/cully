@@ -142,3 +142,19 @@ func TestWebhookPermission(t *testing.T) {
 		t.Fatalf("deny answer = %v", v)
 	}
 }
+
+// A plan approval reaches the phone as the plan's text, not as the JSON it arrived in.
+func TestWebhookPermissionsShowThePlanAsText(t *testing.T) {
+	m, _, _ := uiIndexManager(t)
+	a := &uiAgent{id: "t1", tokens: m.cfg.Tokens, notify: make(chan struct{}), done: make(chan struct{})}
+	if a.startPermServer() == "" {
+		t.Fatal("the permission socket could not be made")
+	}
+	t.Cleanup(a.stopPermServer)
+	_ = uiAskSocket(t, filepath.Join(a.perm.dir, "p.sock"), "ExitPlanMode", `{"plan":"# Plan\n\n1. Add a line"}`)
+	uiWaitPending(t, a, 1)
+	got := webhookPermissions(a)
+	if len(got) != 1 || got[0]["tool"] != "ExitPlanMode" || got[0]["summary"] != "# Plan\n\n1. Add a line" || strings.Contains(got[0]["input"].(string), `"plan"`) {
+		t.Fatalf("plan approval = %+v", got)
+	}
+}

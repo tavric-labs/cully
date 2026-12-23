@@ -12,6 +12,7 @@ struct ApprovalCard: View {
     @State private var expanded = false
     @State private var confirmHighRisk = false
 
+    private var isPlan: Bool { permission.tool == "ExitPlanMode" }
     private var risk: String { (permission.risk ?? "").lowercased() }
     private var isHigh: Bool { risk == "high" }
     private var tint: Color { isHigh ? .red : (risk == "medium" ? .orange : .green) }
@@ -68,10 +69,10 @@ struct ApprovalCard: View {
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text("\(permission.tool) wants to run")
+                Text(isPlan ? "Plan ready for approval" : "\(permission.tool) wants to run")
                     .font(Theme.Typo.headline)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(riskLabel)
+                Text(isPlan ? "Approve to let the agent start" : riskLabel)
                     .font(Theme.Typo.chip)
                     .foregroundStyle(tint)
             }
@@ -83,7 +84,7 @@ struct ApprovalCard: View {
     private var command: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             Text(expanded ? fullInput : shownText)
-                .font(Theme.Typo.codeSmall)
+                .font(isPlan ? Theme.Typo.secondary : Theme.Typo.codeSmall)
                 .foregroundStyle(.primary)
                 .lineLimit(expanded ? nil : Theme.Limits.compact)
                 .textSelection(.enabled)
@@ -109,31 +110,31 @@ struct ApprovalCard: View {
                 Haptics.warning()
                 onDecide(false)
             } label: {
-                Label("Deny", systemImage: "xmark")
+                Label(isPlan ? "Keep planning" : "Deny", systemImage: isPlan ? "pencil" : "xmark")
                     .font(Theme.Typo.secondary.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.bordered)
             .tint(.red)
-            .accessibilityHint("Refuses this call")
+            .accessibilityHint(isPlan ? "Sends the agent back to planning" : "Refuses this call")
 
             Button {
                 if isHigh { confirmHighRisk = true } else { Haptics.success(); onDecide(true) }
             } label: {
-                Label("Allow once", systemImage: "checkmark")
+                Label(isPlan ? "Approve plan" : "Allow once", systemImage: "checkmark")
                     .font(Theme.Typo.secondary.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
             .tint(isHigh ? .red : .green)
-            .accessibilityHint("Allows this single call only")
+            .accessibilityHint(isPlan ? "Lets the agent carry out the plan" : "Allows this single call only")
         }
     }
 
     private func waiting(_ decision: String) -> some View {
         HStack(spacing: Theme.Space.s) {
             ProgressView()
-            Text(decision == "allow" ? "Allow sent. Waiting for \(Theme.machineLabel(machine))…" : "Deny sent. Waiting for \(Theme.machineLabel(machine))…")
+            Text("\(decision == "allow" ? "Approval" : "Answer") sent. Waiting for \(Theme.machineLabel(machine))…")
                 .font(Theme.Typo.secondary)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
