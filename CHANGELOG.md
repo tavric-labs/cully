@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: after Cully restarted, the phone's task list was empty and every older task answered "no such task", because the webhook and relay listed only tasks running in the current process. They now include saved tasks from before the restart, read-only, with a note that the full history is in the browser UI.
+
 ## 0.44.0
 
 - Added: the iOS task screen is redesigned. Agent replies render as Markdown (headings, lists, tables, code blocks with copy), tool calls group into an expandable timeline, plans show as a checklist card, and the composer grows with its text. A jump-to-latest button appears when you scroll away from new events, with haptics for send, stop and completion; it follows Dynamic Type, VoiceOver and Reduce Motion.

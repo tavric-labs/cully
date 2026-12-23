@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestWebhookTask(t *testing.T) {
@@ -156,5 +157,32 @@ func TestWebhookPermissionsShowThePlanAsText(t *testing.T) {
 	got := webhookPermissions(a)
 	if len(got) != 1 || got[0]["tool"] != "ExitPlanMode" || got[0]["summary"] != "# Plan\n\n1. Add a line" || strings.Contains(got[0]["input"].(string), `"plan"`) {
 		t.Fatalf("plan approval = %+v", got)
+	}
+}
+
+func TestWebhookListsTasksSavedBeforeARestart(t *testing.T) {
+	t.Setenv("CULLY_STATE_DIR", t.TempDir())
+	m, _, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	repo := t.TempDir()
+	now := time.Now().UTC()
+	uiDB().put("task", "oldtask1", uiTaskRecord{ID: "oldtask1", Title: "How many VMs", Repo: repo, State: uiStopped, Stop: "restart", Created: now.Add(-time.Hour), Updated: now.Add(-time.Minute), Last: "I checked three hosts"})
+	var found map[string]any
+	for _, task := range m.webhookList() {
+		if task["id"] == "oldtask1" {
+			found = task
+		}
+	}
+	if found == nil || found["title"] != "How many VMs" || found["state"] != uiStopped {
+		t.Fatalf("a saved task is missing from the list: %v", found)
+	}
+	d, err := m.webhookDetail("oldtask1")
+	if err != nil {
+		t.Fatalf("a saved task answers no such task: %v", err)
+	}
+	if ev, _ := d["events"].([]map[string]any); len(ev) != 1 || !strings.Contains(ev[0]["text"].(string), "before the last restart") {
+		t.Fatalf("detail events = %v", d["events"])
+	}
+	if _, err := m.webhookDetail("nope"); err == nil {
+		t.Fatal("an unknown task was found")
 	}
 }
