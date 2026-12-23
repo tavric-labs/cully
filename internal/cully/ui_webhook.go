@@ -169,10 +169,39 @@ func (m *uiManager) webhookDetail(id string) (map[string]any, error) {
 	}
 	out := webhookSummary(a.snapshot())
 	out["events"] = webhookEvents(a)
+	out["permissions"] = webhookPermissions(a)
 	return out, nil
 }
 
-// webhookMessage sends text to a task, as the browser does. It cannot approve a permission prompt.
+// webhookPermissions are the tool calls a task is waiting on, for the phone to show. The input is cut,
+// and the hash lets an allow name exactly what was shown.
+func webhookPermissions(a *uiAgent) []map[string]any {
+	out := []map[string]any{}
+	for _, p := range a.pendingPermissions() {
+		in := []rune(p.Input)
+		if len(in) > 1500 {
+			in = append(in[:1500], '…')
+		}
+		out = append(out, map[string]any{"id": p.ID, "tool": p.Tool, "summary": p.Summary, "input": string(in), "hash": p.Hash,
+			"risk": p.Risk, "riskWhy": p.RiskWhy, "expires": p.Expires})
+	}
+	return out
+}
+
+// webhookPermission answers one waiting tool call. Only a single allow or a deny is possible from here:
+// "allow for the rest of the task" stays a decision made at the machine.
+func (m *uiManager) webhookPermission(id, pid, decision, hash string) error {
+	if decision != "allow" && decision != "deny" {
+		return errors.New(`decision must be "allow" or "deny"`)
+	}
+	a, ok := m.get(id)
+	if !ok {
+		return errWebhookNoTask
+	}
+	return a.decidePermission(pid, decision, hash)
+}
+
+// webhookMessage sends text to a task, as the browser does. Approving a permission prompt is webhookPermission.
 func (m *uiManager) webhookMessage(id, text string) (any, error) {
 	a, ok := m.get(id)
 	if !ok {
@@ -245,6 +274,29 @@ func (s *uiServer) webhookStop(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.m.webhookStop(r.PathValue("id")); err != nil {
 		uiError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// webhookPermission answers POST /webhook/task/{id}/permission/{pid} with {"decision": "allow"|"deny", "hash": "..."}.
+func (s *uiServer) webhookPermission(w http.ResponseWriter, r *http.Request) {
+	if !s.webhookAuth(w, r) {
+		return
+	}
+	var body struct {
+		Decision string `json:"decision"`
+		Hash     string `json:"hash"`
+	}
+	if !uiDecode(w, r, &body) {
+		return
+	}
+	if err := s.m.webhookPermission(r.PathValue("id"), r.PathValue("pid"), body.Decision, body.Hash); err != nil {
+		code := http.StatusBadRequest
+		if errors.Is(err, errWebhookNoTask) {
+			code = http.StatusNotFound
+		}
+		uiError(w, code, err.Error())
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

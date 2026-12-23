@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		01168EA31A7C990E9BD4579C /* ApprovalCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DC2F3031A45A4E98E88A57 /* ApprovalCard.swift */; };
 		02E60913A31125A31714901F /* ComposerBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C98354D4E8B241A67A946BE /* ComposerBar.swift */; };
 		03083A39CC633A7CAA1A050B /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F259CA6DF19478E7BB136841 /* Theme.swift */; };
 		42229F1FE399909925BF894B /* MarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDB3F6281B1C69A14033FFEB /* MarkdownView.swift */; };
@@ -42,6 +43,7 @@
 		8ED153C4D0CA6F2A6B7CE3D5 /* MarkdownParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownParser.swift; sourceTree = "<group>"; };
 		9D95DC0C718196701768BB2F /* StateViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateViews.swift; sourceTree = "<group>"; };
 		A0A600A2B16EE8893B57D197 /* Cully.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Cully.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1DC2F3031A45A4E98E88A57 /* ApprovalCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalCard.swift; sourceTree = "<group>"; };
 		B2A60191A9A13EF36572647E /* TaskDetailScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDetailScreen.swift; sourceTree = "<group>"; };
 		B87DFCB7B65848E859598E84 /* TaskEvents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskEvents.swift; sourceTree = "<group>"; };
 		C6FA6878967A6DE2A1E54CA8 /* SignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignIn.swift; sourceTree = "<group>"; };
@@ -72,6 +74,7 @@
 		C18DA9809C0402C65589AC78 /* Task */ = {
 			isa = PBXGroup;
 			children = (
+				B1DC2F3031A45A4E98E88A57 /* ApprovalCard.swift */,
 				8258F6415733D5D62D691343 /* CodeBlockView.swift */,
 				0C98354D4E8B241A67A946BE /* ComposerBar.swift */,
 				8ED153C4D0CA6F2A6B7CE3D5 /* MarkdownParser.swift */,
@@ -172,6 +175,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				01168EA31A7C990E9BD4579C /* ApprovalCard.swift in Sources */,
 				948726477AD894780C61459E /* CodeBlockView.swift in Sources */,
 				02E60913A31125A31714901F /* ComposerBar.swift in Sources */,
 				824E999541498436166ED806 /* CullyApp.swift in Sources */,

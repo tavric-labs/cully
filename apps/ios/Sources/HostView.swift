@@ -54,9 +54,22 @@ struct HostEvent: Identifiable, Decodable, Hashable {
     var id: Int { seq }
 }
 
+/// A tool call a task is waiting on. `hash` names exactly what was shown, and an allow must send it back.
+struct HostPermission: Identifiable, Decodable, Hashable {
+    let id: String
+    let tool: String
+    let summary: String?
+    let input: String?
+    let hash: String
+    let risk: String?
+    let riskWhy: String?
+    let expires: Date?
+}
+
 struct HostDetail: Decodable {
     let task: HostTask
     let events: [HostEvent]
+    var permissions: [HostPermission]? = nil
 }
 
 /// Talks to the Cully host's webhook. Every call carries the secret; nothing else is sent.
@@ -177,8 +190,9 @@ struct HostDetail: Decodable {
     func detail(_ id: String) async throws -> HostDetail {
         let data = try await send(try await request("/webhook/task/" + id))
         let task = try Self.decoder.decode(HostTask.self, from: data)
-        struct E: Decodable { let events: [HostEvent] }
-        return HostDetail(task: task, events: try Self.decoder.decode(E.self, from: data).events)
+        struct E: Decodable { let events: [HostEvent]; let permissions: [HostPermission]? }
+        let extra = try Self.decoder.decode(E.self, from: data)
+        return HostDetail(task: task, events: extra.events, permissions: extra.permissions)
     }
 
     func start(prompt: String, harness: String, edit: Bool) async throws -> String {
@@ -189,6 +203,12 @@ struct HostDetail: Decodable {
     }
 
     func reply(_ id: String, text: String) async throws { _ = try await send(try await request("/webhook/task/\(id)/message", method: "POST", body: ["text": text])) }
+    /// Allows (once) or denies one waiting tool call. An allow names the hash of what was shown.
+    func decide(_ id: String, permission: String, allow: Bool, hash: String) async throws {
+        var body: [String: Any] = ["decision": allow ? "allow" : "deny"]
+        if allow { body["hash"] = hash }
+        _ = try await send(try await request("/webhook/task/\(id)/permission/\(permission)", method: "POST", body: body))
+    }
     func stop(_ id: String) async throws { _ = try await send(try await request("/webhook/task/\(id)/stop", method: "POST")) }
 }
 
@@ -324,6 +344,15 @@ private struct HostSettingsView: View {
     @ObservedObject var store: HostStore
     @Environment(\.dismiss) private var dismiss
     @State private var editing: HostProfile?
+    @State private var removing: HostProfile?
+
+    private func remove(_ p: HostProfile) {
+        // Signing out first clears the saved tokens when this is the webhook you are signed in to.
+        if p.id == store.current?.id && store.signedIn { store.signOut() }
+        store.profiles.removeAll { $0.id == p.id }
+        store.save()
+        if store.current == nil { store.tasks = [] }
+    }
 
     var body: some View {
         NavigationStack {
@@ -341,18 +370,28 @@ private struct HostSettingsView: View {
                                 if p.id == store.current?.id { Image(systemName: "checkmark") }
                             }
                         }
-                        .swipeActions { Button("Edit") { editing = p }.tint(.blue); Button("Delete", role: .destructive) { store.profiles.removeAll { $0.id == p.id }; store.save() } }
+                        .swipeActions { Button("Edit") { editing = p }.tint(.blue); Button("Remove", role: .destructive) { removing = p } }
+                        .contextMenu {
+                            Button { editing = p } label: { Label("Edit", systemImage: "pencil") }
+                            Button(role: .destructive) { removing = p } label: { Label("Remove", systemImage: "trash") }
+                        }
                     }
+                    .onDelete { offsets in if let i = offsets.first, store.profiles.indices.contains(i) { removing = store.profiles[i] } }
                 }
                 if store.signedIn { Section { Button("Sign out", role: .destructive) { store.signOut() } } }
-                Section { Text("The app only knows the webhook: it sends tasks there and reads their state back. Whichever of your machines is subscribed to it runs them. The secret stays in this device's Keychain and lets this app start, read, reply to and stop tasks. Swipe an entry to edit or delete it.").font(.footnote).foregroundStyle(.secondary) }
+                Section { Text("The app only knows the webhook: it sends tasks there and reads their state back. Whichever of your machines is subscribed to it runs them. The secret stays in this device's Keychain and lets this app start, read, reply to and stop tasks. Tap Edit, swipe an entry or press and hold it to edit or remove a webhook you no longer use.").font(.footnote).foregroundStyle(.secondary) }
             }
             .navigationTitle("Webhook").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .navigationBarLeading) { if !store.profiles.isEmpty { EditButton() } }
                 ToolbarItem(placement: .primaryAction) { Button { editing = HostProfile() } label: { Image(systemName: "plus") }.accessibilityLabel("Add webhook") }
             }
             .sheet(item: $editing) { p in HostEditView(store: store, profile: p) }
+            .confirmationDialog(removing.map { "Remove \($0.name.isEmpty ? $0.url : $0.name)?" } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+                Button("Remove webhook", role: .destructive) { if let p = removing { remove(p) }; removing = nil }
+                Button("Cancel", role: .cancel) { removing = nil }
+            } message: { Text("Its saved secret or sign-in is deleted from this device. The webhook itself is not touched.") }
         }
     }
 }

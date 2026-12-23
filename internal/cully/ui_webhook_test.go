@@ -2,7 +2,9 @@ package cully
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -89,5 +91,54 @@ func TestWebhookTask(t *testing.T) {
 	}
 	if res := post("Bearer "+tok, map[string]string{"prompt": "x"}); res.StatusCode != 401 {
 		t.Fatalf("old secret after rotate = %d, want 401", res.StatusCode)
+	}
+}
+
+// A phone can allow or deny one waiting tool call, never "allow for the rest of the task", and an allow
+// must quote the hash of what it was shown.
+func TestWebhookPermission(t *testing.T) {
+	m, _, _ := uiIndexManager(t)
+	a := &uiAgent{id: "t1", tokens: m.cfg.Tokens, notify: make(chan struct{}), done: make(chan struct{})}
+	if a.startPermServer() == "" {
+		t.Fatal("the permission socket could not be made")
+	}
+	t.Cleanup(a.stopPermServer)
+	m.mu.Lock()
+	m.agents["t1"] = a
+	m.mu.Unlock()
+	sock := filepath.Join(a.perm.dir, "p.sock")
+
+	ans := uiAskSocket(t, sock, "Bash", `{"command":"go test ./...","description":"run tests"}`)
+	pend := uiWaitPending(t, a, 1)
+	shown := webhookPermissions(a)
+	if len(shown) != 1 || shown[0]["id"] != pend[0].ID || shown[0]["hash"] != pend[0].Hash || shown[0]["tool"] != "Bash" {
+		t.Fatalf("shown to the phone: %+v", shown)
+	}
+	if err := m.webhookPermission("t1", pend[0].ID, "allow_always", pend[0].Hash); err == nil {
+		t.Fatal("the phone must not grant allow-for-the-task")
+	}
+	if err := m.webhookPermission("t1", pend[0].ID, "allow", "not-the-hash"); err == nil {
+		t.Fatal("an allow for something other than what was shown was accepted")
+	}
+	if err := m.webhookPermission("nope", pend[0].ID, "deny", ""); !errors.Is(err, errWebhookNoTask) {
+		t.Fatalf("unknown task = %v", err)
+	}
+	if err := m.webhookPermission("t1", pend[0].ID, "allow", pend[0].Hash); err != nil {
+		t.Fatal(err)
+	}
+	if v := <-ans; v["behavior"] != "allow" {
+		t.Fatalf("answer = %v", v)
+	}
+	if got := webhookPermissions(a); len(got) != 0 {
+		t.Fatalf("still shown after the answer: %+v", got)
+	}
+
+	ans = uiAskSocket(t, sock, "Bash", `{"command":"rm -rf build","description":"clean"}`)
+	pend = uiWaitPending(t, a, 1)
+	if err := m.webhookPermission("t1", pend[0].ID, "deny", ""); err != nil {
+		t.Fatal(err)
+	}
+	if v := <-ans; v["behavior"] != "deny" {
+		t.Fatalf("deny answer = %v", v)
 	}
 }

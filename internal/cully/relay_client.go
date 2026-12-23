@@ -165,6 +165,12 @@ func (c *relayClient) run(ctx context.Context, cmd relayCommand) {
 			if err := c.m.webhookStop(cmd.TaskID); err != nil {
 				r.err = err.Error()
 			}
+		case "permission":
+			if cmd.Perm == nil {
+				r.err = "empty permission command"
+			} else if err := c.m.webhookPermission(cmd.TaskID, cmd.Perm.ID, cmd.Perm.Decision, cmd.Perm.Hash); err != nil {
+				r.err = err.Error()
+			}
 		default:
 			r.err = "unknown command " + cmd.Type
 		}

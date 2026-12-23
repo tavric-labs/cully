@@ -262,6 +262,12 @@ enum SampleData {
         Transcript(events: events(scenario), taskRunning: TaskPhase(task: task(scenario)).isActive)
     }
 
+    static let permissions: [HostPermission] = [
+        HostPermission(id: "p1", tool: "Bash", summary: "rm -rf build/ && make all", input: "{\"command\":\"rm -rf build/ && make all\",\"description\":\"Clean and rebuild\"}",
+                       hash: "h1", risk: "high", riskWhy: "Deletes files recursively.", expires: nil),
+        HostPermission(id: "p2", tool: "Edit", summary: "Sources/Sync/Queue.swift", input: nil, hash: "h2", risk: "low", riskWhy: nil, expires: nil),
+    ]
+
     // MARK: Fake actions
 
     @MainActor private final class Counter { var calls = 0 }
@@ -278,7 +284,7 @@ enum SampleData {
                 all.append(HostEvent(seq: seq, kind: "text",
                                      text: "Streaming update number \(counter.calls) arrives while you watch.",
                                      tool: "", failed: nil))
-                return HostDetail(task: sample, events: all)
+                return HostDetail(task: sample, events: all, permissions: scenario == .waitingApproval ? permissions : nil)
             },
             reply: { _ in try await Task.sleep(nanoseconds: 300_000_000) },
             stop: { try await Task.sleep(nanoseconds: 300_000_000) }

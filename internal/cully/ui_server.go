@@ -113,6 +113,7 @@ func newUIServer(m *uiManager, token string, loopback bool) http.Handler {
 	mux.HandleFunc("GET /webhook/task/{id}", s.webhookStatus)
 	mux.HandleFunc("POST /webhook/task/{id}/message", s.webhookMessage)
 	mux.HandleFunc("POST /webhook/task/{id}/stop", s.webhookStop)
+	mux.HandleFunc("POST /webhook/task/{id}/permission/{pid}", s.webhookPermission)
 	mux.Handle("GET /api/interrupted", s.api(s.interruptedGet))
 	s.setupRoutes(mux)
 	s.backfillRoutes(mux)

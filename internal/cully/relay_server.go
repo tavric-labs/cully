@@ -48,13 +48,21 @@ const (
 
 var relayHostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$`)
 
+// relayPerm is the phone's answer to one waiting tool call.
+type relayPerm struct {
+	ID       string `json:"id"`
+	Decision string `json:"decision"` // allow or deny, one call at a time
+	Hash     string `json:"hash,omitempty"`
+}
+
 // relayCommand is one request from the app, waiting for a machine.
 type relayCommand struct {
 	ID     string           `json:"id"`
-	Type   string           `json:"type"` // start, message or stop
+	Type   string           `json:"type"` // start, message, stop or permission
 	TaskID string           `json:"taskId,omitempty"`
 	Start  *webhookStartReq `json:"start,omitempty"`
 	Text   string           `json:"text,omitempty"`
+	Perm   *relayPerm       `json:"perm,omitempty"`
 
 	title    string
 	created  time.Time
@@ -112,6 +120,7 @@ func (s *relayServer) handler() http.Handler {
 	mux.HandleFunc("GET /webhook/task/{id}", s.appDetail)
 	mux.HandleFunc("POST /webhook/task/{id}/message", s.appMessage)
 	mux.HandleFunc("POST /webhook/task/{id}/stop", s.appStop)
+	mux.HandleFunc("POST /webhook/task/{id}/permission/{pid}", s.appPermission)
 	mux.HandleFunc("GET /webhook/hosts", s.appHosts)
 	mux.HandleFunc("GET /relay/commands", s.hostCommands)
 	mux.HandleFunc("POST /relay/commands/{id}/done", s.hostDone)
@@ -542,6 +551,25 @@ func (s *relayServer) appMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.enqueueForTask(w, r, &relayCommand{Type: "message", Text: body.Text})
+}
+
+func (s *relayServer) appPermission(w http.ResponseWriter, r *http.Request) {
+	if !s.appAuth(w, r) {
+		return
+	}
+	var body struct {
+		Decision string `json:"decision"`
+		Hash     string `json:"hash"`
+	}
+	if !uiDecode(w, r, &body) {
+		return
+	}
+	pid := r.PathValue("pid")
+	if pid == "" || len(pid) > 128 || (body.Decision != "allow" && body.Decision != "deny") || (body.Decision == "allow" && (body.Hash == "" || len(body.Hash) > 128)) {
+		uiError(w, http.StatusBadRequest, `send {"decision":"allow"|"deny"} and, to allow, the "hash" you were shown`)
+		return
+	}
+	s.enqueueForTask(w, r, &relayCommand{Type: "permission", Perm: &relayPerm{ID: pid, Decision: body.Decision, Hash: body.Hash}})
 }
 
 func (s *relayServer) appStop(w http.ResponseWriter, r *http.Request) {

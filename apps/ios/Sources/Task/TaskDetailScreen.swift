@@ -8,12 +8,14 @@ struct TaskDetailActions {
     var load: @MainActor () async throws -> HostDetail
     var reply: @MainActor (String) async throws -> Void
     var stop: @MainActor () async throws -> Void
+    var decide: @MainActor (_ permission: String, _ allow: Bool, _ hash: String) async throws -> Void = { _, _, _ in }
 
     static func live(store: HostStore, taskID: String) -> TaskDetailActions {
         TaskDetailActions(
             load: { try await store.detail(taskID) },
             reply: { try await store.reply(taskID, text: $0) },
-            stop: { try await store.stop(taskID) }
+            stop: { try await store.stop(taskID) },
+            decide: { try await store.decide(taskID, permission: $0, allow: $1, hash: $2) }
         )
     }
 }
@@ -71,6 +73,8 @@ struct TaskDetailScreen: View {
     @State private var failedPolls = 0
     @State private var lastLoadedAt: Date?
     @State private var actionError: String?
+    @State private var permissions: [HostPermission] = []
+    @State private var sentDecisions: [String: String] = [:]
     @State private var loadedOnce = false
     @State private var didInitialScroll = false
     @State private var expanded: [String: Bool] = [:]
@@ -354,7 +358,17 @@ struct TaskDetailScreen: View {
                     .padding(.top, Theme.Space.itemGap)
             }
         case .needsApproval:
-            if !showsBanner {
+            if !permissions.isEmpty {
+                VStack(spacing: Theme.Space.s) {
+                    ForEach(permissions) { permission in
+                        ApprovalCard(permission: permission, machine: machine, sent: sentDecisions[permission.id]) { allow in
+                            Task { await decide(permission, allow: allow) }
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
+                }
+                .padding(.top, Theme.Space.itemGap)
+            } else if !showsBanner {
                 ApprovalBanner(machine: machine, count: approvals, wantsToRun: wantsToRun)
                     .padding(.top, Theme.Space.itemGap)
             }
@@ -422,6 +436,9 @@ struct TaskDetailScreen: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Theme.Space.l)
         .padding(.bottom, Theme.Space.xs)
+        // Opaque, so transcript text scrolling under the strip never shows through the pills.
+        .background(Theme.Surface.canvas)
+        .overlay(alignment: .bottom) { Theme.Surface.hairline.frame(height: 1.0 / 3.0) }
     }
 
     /// At accessibility sizes the pinned strip drops the relative time to stay short.
@@ -564,6 +581,10 @@ struct TaskDetailScreen: View {
     private func apply(_ detail: HostDetail) {
         failedPolls = 0
         lastLoadedAt = Date()
+        let waiting = detail.permissions ?? []
+        if waiting != permissions { permissions = waiting }
+        let live = Set(waiting.map(\.id))
+        if sentDecisions.contains(where: { !live.contains($0.key) }) { sentDecisions = sentDecisions.filter { live.contains($0.key) } }
 
         let newTask = detail.task
         let newPhase = TaskPhase(task: newTask)
@@ -623,6 +644,21 @@ struct TaskDetailScreen: View {
         }
         await load()
         return true
+    }
+
+    /// Sends one allow or deny. The card shows "sent" until the machine has answered and the call leaves the list.
+    private func decide(_ permission: HostPermission, allow: Bool) async {
+        guard sentDecisions[permission.id] == nil else { return }
+        sentDecisions[permission.id] = allow ? "allow" : "deny"
+        actionError = nil
+        do {
+            try await actions.decide(permission.id, allow, permission.hash)
+        } catch {
+            sentDecisions[permission.id] = nil
+            actionError = Self.sanitised(error)
+            return
+        }
+        await load()
     }
 
     private func stopTask() async {

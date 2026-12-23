@@ -279,7 +279,9 @@ private struct FractionWidthLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let sub = subviews.first else { return }
-        let size = sub.sizeThatFits(ProposedViewSize(width: bounds.width * fraction, height: bounds.height))
+        // `bounds` is already the size sizeThatFits returned (the fraction is applied there once); applying it
+        // again here wrapped the text narrower than the row was measured for, so the next row overlapped it.
+        let size = sub.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
         sub.place(at: CGPoint(x: bounds.maxX - size.width, y: bounds.minY), anchor: .topLeading,
                   proposal: ProposedViewSize(width: size.width, height: size.height))
     }

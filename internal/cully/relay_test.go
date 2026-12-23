@@ -277,3 +277,52 @@ func TestRelayRedeliversAnUnacknowledgedCommandOnce(t *testing.T) {
 		t.Fatalf("a command offered twice made %d tasks, want 1", n)
 	}
 }
+
+// The app's answer to a waiting tool call is checked at the relay and queued for the machine; a bad
+// decision or an allow without the shown hash never reaches it.
+func TestRelayPermissionRoute(t *testing.T) {
+	rg := newRelayRig(t)
+	m, repo, _ := uiTestManager(t, uiWriteScript(t, fakeClaude), "tok-aaa1")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go runRelayClient(ctx, m, rg.srv.URL, rg.hos, "laptop", t.Logf)
+	relayEventually(t, "the machine to connect", func() bool {
+		code, b := rg.do("GET", "/webhook/hosts", rg.app, nil)
+		return code == 200 && strings.Contains(string(b), `"online":true`)
+	})
+	code, b := rg.do("POST", "/webhook/task", rg.app, map[string]string{"prompt": "hi", "repo": repo})
+	var started struct{ ID string }
+	if code != 201 || json.Unmarshal(b, &started) != nil {
+		t.Fatalf("start = %d %s", code, b)
+	}
+	var id string
+	relayEventually(t, "the task to appear", func() bool {
+		for _, task := range rg.list() {
+			if task["state"] != "queued" {
+				id, _ = task["id"].(string)
+				return id != "" && id != started.ID
+			}
+		}
+		return false
+	})
+	path := "/webhook/task/" + id + "/permission/p1"
+	for name, body := range map[string]map[string]string{
+		"always":     {"decision": "allow_always", "hash": "h"},
+		"no hash":    {"decision": "allow"},
+		"empty":      {},
+		"odd choice": {"decision": "maybe"},
+	} {
+		if code, b := rg.do("POST", path, rg.app, body); code != 400 {
+			t.Fatalf("%s = %d %s, want 400", name, code, b)
+		}
+	}
+	if code, _ := rg.do("POST", path, "", map[string]string{"decision": "deny"}); code != 401 {
+		t.Fatalf("no token = %d, want 401", code)
+	}
+	if code, b := rg.do("POST", path, rg.app, map[string]string{"decision": "deny"}); code != 202 {
+		t.Fatalf("deny = %d %s, want 202", code, b)
+	}
+	if code, b := rg.do("POST", path, rg.app, map[string]string{"decision": "allow", "hash": "abc"}); code != 202 {
+		t.Fatalf("allow = %d %s, want 202", code, b)
+	}
+}
