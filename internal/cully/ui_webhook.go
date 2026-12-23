@@ -145,7 +145,33 @@ func (m *uiManager) webhookList() []map[string]any {
 	for i := len(all) - 1; i >= 0; i-- {
 		out = append(out, webhookSummary(all[i]))
 	}
+	for _, r := range m.webhookSaved() {
+		out = append(out, webhookSavedSummary(r))
+	}
 	return out
+}
+
+// webhookSaved are the tasks this server only knows from their saved record, such as everything that ran before
+// the last restart. Without them the phone's list goes empty and every older task answers "no such task".
+func (m *uiManager) webhookSaved() []uiTaskRecord {
+	var out []uiTaskRecord
+	for _, r := range m.taskList("") {
+		if r.Live == "" {
+			if _, running := m.get(r.ID); !running {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+func webhookSavedSummary(r uiTaskRecord) map[string]any {
+	agent := r.Harness
+	if agent == "" {
+		agent = "claude"
+	}
+	return map[string]any{"id": r.ID, "title": r.Title, "state": r.State, "last": r.Last, "agent": agent,
+		"created": r.Created, "updated": r.Updated, "approvals": 0}
 }
 
 // webhookEvents is a task's latest events, each cut to a bounded length.
@@ -166,6 +192,15 @@ func webhookEvents(a *uiAgent) []map[string]any {
 func (m *uiManager) webhookDetail(id string) (map[string]any, error) {
 	a, ok := m.get(id)
 	if !ok {
+		for _, r := range m.webhookSaved() {
+			if r.ID == id {
+				out := webhookSavedSummary(r)
+				out["events"] = []map[string]any{{"seq": 1, "kind": "note", "tool": "", "failed": false,
+					"text": "This task ran before the last restart of Cully on this machine. Its full history is in the Cully browser UI; send a message there to continue it."}}
+				out["permissions"] = []map[string]any{}
+				return out, nil
+			}
+		}
 		return nil, errWebhookNoTask
 	}
 	out := webhookSummary(a.snapshot())
