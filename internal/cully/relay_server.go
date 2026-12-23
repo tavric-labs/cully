@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os/signal"
@@ -21,7 +22,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mcp-runtime/cully/internal/identity"
 	"github.com/mcp-runtime/cully/internal/transport/authlimit"
+	"github.com/modelcontextprotocol/go-sdk/auth"
 )
 
 // The relay runs on a machine with a public HTTPS address, such as a VM. It runs no agent. The
@@ -73,7 +76,20 @@ type relayHost struct {
 	seen    time.Time
 }
 
+// relayOAuth makes the app endpoints accept a signed access token from an OAuth authorization
+// server (the mcp-auth server in front of Keycloak) instead of the app secret. The token must name
+// this relay as its audience, and its subject must be on the allow-list: logging in to the
+// identity provider is not enough on its own.
+type relayOAuth struct {
+	verify   auth.TokenVerifier
+	issuer   string
+	resource string
+	allow    map[string]bool
+	scopes   bool // require tools:read / tools:write; off for a plain OIDC provider such as Keycloak
+}
+
 type relayServer struct {
+	oauth   *relayOAuth
 	mu      sync.Mutex
 	now     func() time.Time
 	ttl     time.Duration // a command not collected within this long is dropped
@@ -90,6 +106,7 @@ func newRelayServer(ttl time.Duration) *relayServer {
 
 func (s *relayServer) handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource", s.protectedResource)
 	mux.HandleFunc("POST /webhook/task", s.appStart)
 	mux.HandleFunc("GET /webhook/tasks", s.appList)
 	mux.HandleFunc("GET /webhook/task/{id}", s.appDetail)
@@ -125,8 +142,62 @@ func (s *relayServer) auth(w http.ResponseWriter, r *http.Request, tokenName str
 	return true
 }
 
+// protectedResource tells a client which authorization server to log in with.
+func (s *relayServer) protectedResource(w http.ResponseWriter, r *http.Request) {
+	if s.oauth == nil {
+		http.NotFound(w, r)
+		return
+	}
+	uiJSON(w, http.StatusOK, map[string]any{"resource": s.oauth.resource, "authorization_servers": []string{s.oauth.issuer},
+		"scopes_supported": []string{"tools:read", "tools:write"}, "bearer_methods_supported": []string{"header"}})
+}
+
+// appAuth admits the phone app: with OAuth configured, a valid token for an allowed subject whose
+// scope covers the request (tools:write to change anything, tools:read or tools:write to read);
+// otherwise the app secret.
 func (s *relayServer) appAuth(w http.ResponseWriter, r *http.Request) bool {
-	return s.auth(w, r, "relay-app-token")
+	if s.oauth == nil {
+		return s.auth(w, r, "relay-app-token")
+	}
+	if !s.limiter.Check(w, r) {
+		return false
+	}
+	challenge := `Bearer resource_metadata="` + s.oauth.resource + `/.well-known/oauth-protected-resource"`
+	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || got == "" {
+		w.Header().Set("WWW-Authenticate", challenge)
+		uiError(w, http.StatusUnauthorized, "sign in to Cully")
+		return false
+	}
+	info, err := s.oauth.verify(r.Context(), got, r)
+	if err != nil {
+		s.limiter.Reject(r)
+		w.Header().Set("WWW-Authenticate", challenge+`, error="invalid_token"`)
+		uiError(w, http.StatusUnauthorized, "the access token is not valid for this relay")
+		return false
+	}
+	if !s.oauth.allow[info.UserID] {
+		s.limiter.Reject(r)
+		log.Printf("cully relay: refused account %q; to allow it add --allow-subject %q", info.UserID, info.UserID)
+		uiError(w, http.StatusForbidden, "this account is not allowed to use this relay")
+		return false
+	}
+	write := r.Method != http.MethodGet
+	has := map[string]bool{}
+	for _, sc := range info.Scopes {
+		has[sc] = true
+	}
+	if s.oauth.scopes && !has["tools:write"] && (write || !has["tools:read"]) {
+		need := "tools:read"
+		if write {
+			need = "tools:write"
+		}
+		w.Header().Set("WWW-Authenticate", challenge+`, error="insufficient_scope", scope="`+need+`"`)
+		uiError(w, http.StatusForbidden, "the access token needs the "+need+" scope")
+		return false
+	}
+	s.limiter.Accept(r)
+	return true
 }
 
 func (s *relayServer) hostAuth(w http.ResponseWriter, r *http.Request) bool {
@@ -606,7 +677,7 @@ func (s *relayServer) hostState(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-const relayUsage = "usage: cully relay [--addr HOST:PORT] [--command-ttl DURATION]\n       cully relay token app|host [--rotate]"
+const relayUsage = "usage: cully relay [--addr HOST:PORT] [--command-ttl DURATION] [--oauth-issuer URL --oauth-resource URL [--oauth-jwks URL] [--oauth-scopes=false] --allow-subject SUB]...\n       cully relay token app|host [--rotate]"
 
 // RunRelay implements `cully relay`: the relay server, and the command that prints its secrets.
 func RunRelay(w io.Writer, args []string) error {
@@ -633,10 +704,41 @@ func RunRelay(w io.Writer, args []string) error {
 	fs.SetOutput(io.Discard)
 	addr := fs.String("addr", "127.0.0.1:7800", "listen address; put HTTPS in front of it")
 	ttl := fs.Duration("command-ttl", 15*time.Minute, "drop a command the host has not collected within this long")
+	issuer := fs.String("oauth-issuer", "", "accept OAuth access tokens from this authorization server (mcp-auth) instead of the app secret")
+	resource := fs.String("oauth-resource", "", "this relay's public URL, the audience its tokens must name")
+	jwks := fs.String("oauth-jwks", "", "the issuer's JWKS URL (default: ISSUER/.well-known/jwks.json)")
+	scopes := fs.Bool("oauth-scopes", true, "require the tools:read and tools:write scopes (mcp-auth); use --oauth-scopes=false for a plain OIDC provider such as Keycloak, where the audience and the allow-list are the check")
+	var allow uiAgentFlag
+	fs.Var(&allow, "allow-subject", "an account (token subject) allowed to use the relay (repeatable; required with --oauth-issuer)")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return fmt.Errorf("%v\n%s", err, relayUsage)
 	}
-	for _, n := range []string{"relay-app-token", "relay-host-token"} {
+	rs := newRelayServer(*ttl)
+	tokens := []string{"relay-host-token"}
+	if *issuer != "" {
+		if *resource == "" || len(allow) == 0 {
+			return errors.New("--oauth-issuer needs --oauth-resource and at least one --allow-subject: without an allow-list anyone who can log in to the identity provider could use the relay")
+		}
+		if !strings.HasPrefix(*issuer, "https://") || !(strings.HasPrefix(*resource, "https://") || strings.HasPrefix(*resource, "http://127.0.0.1") || strings.HasPrefix(*resource, "http://localhost")) {
+			return errors.New("--oauth-issuer must be https, and --oauth-resource https (or loopback for a test)")
+		}
+		jwksURL := *jwks
+		if jwksURL == "" {
+			jwksURL = strings.TrimRight(*issuer, "/") + "/.well-known/jwks.json"
+		}
+		verify, err := identity.NewVerifier(context.Background(), *issuer, strings.TrimRight(*resource, "/"), jwksURL)
+		if err != nil {
+			return err
+		}
+		subjects := map[string]bool{}
+		for _, a := range allow {
+			subjects[a] = true
+		}
+		rs.oauth = &relayOAuth{verify: verify, issuer: *issuer, resource: strings.TrimRight(*resource, "/"), allow: subjects, scopes: *scopes}
+	} else {
+		tokens = append(tokens, "relay-app-token")
+	}
+	for _, n := range tokens {
 		if _, err := createTokenFile(n, false); err != nil {
 			return err
 		}
@@ -645,7 +747,7 @@ func RunRelay(w io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	srv := &http.Server{Handler: newRelayServer(*ttl).handler(), ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 90 * time.Second}
+	srv := &http.Server{Handler: rs.handler(), ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 90 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	go func() {

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		44950F39F4F2E18C478A8C75 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 39435892E75DE9076143B684 /* Assets.xcassets */; };
 		824E999541498436166ED806 /* CullyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8648CCB99B106BE3C1EFE7BB /* CullyApp.swift */; };
+		85BCE188CF8884FEB8A0588F /* SignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6FA6878967A6DE2A1E54CA8 /* SignIn.swift */; };
 		DB11EAF1570FDD3E2DC8DDB4 /* HostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A81506ADB687D1ACE379416 /* HostView.swift */; };
 /* End PBXBuildFile section */
 
@@ -17,6 +18,7 @@
 		4A81506ADB687D1ACE379416 /* HostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostView.swift; sourceTree = "<group>"; };
 		8648CCB99B106BE3C1EFE7BB /* CullyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CullyApp.swift; sourceTree = "<group>"; };
 		A0A600A2B16EE8893B57D197 /* Cully.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Cully.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C6FA6878967A6DE2A1E54CA8 /* SignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignIn.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -42,6 +44,7 @@
 			children = (
 				8648CCB99B106BE3C1EFE7BB /* CullyApp.swift */,
 				4A81506ADB687D1ACE379416 /* HostView.swift */,
+				C6FA6878967A6DE2A1E54CA8 /* SignIn.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -118,6 +121,7 @@
 			files = (
 				824E999541498436166ED806 /* CullyApp.swift in Sources */,
 				DB11EAF1570FDD3E2DC8DDB4 /* HostView.swift in Sources */,
+				85BCE188CF8884FEB8A0588F /* SignIn.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -159,6 +163,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				CULLY_DEFAULT_HOST_URL = "";
+				CULLY_OAUTH_CLIENT_ID = "";
 				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -261,6 +266,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				CULLY_DEFAULT_HOST_URL = "";
+				CULLY_OAUTH_CLIENT_ID = "";
 				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;

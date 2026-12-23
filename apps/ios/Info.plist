@@ -22,6 +22,8 @@
 	<string>1</string>
 	<key>CullyDefaultHostURL</key>
 	<string>$(CULLY_DEFAULT_HOST_URL)</string>
+	<key>CullyOAuthClientID</key>
+	<string>$(CULLY_OAUTH_CLIENT_ID)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

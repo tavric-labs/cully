@@ -28,6 +28,9 @@ struct HostProfile: Codable, Identifiable, Hashable {
     var name = ""
     var url = ""
     var secret = ""
+    /// Log in with the Cully account in the browser instead of a secret. Optional so older saved entries still decode.
+    var useSignIn: Bool? = nil
+    var signInMode: Bool { useSignIn == true }
 }
 
 struct HostTask: Identifiable, Decodable, Hashable {
@@ -71,12 +74,13 @@ struct HostDetail: Decodable {
         // until you add its secret; the URL is not a secret, and no secret is ever built in.
         if let d = Bundle.main.object(forInfoDictionaryKey: "CullyDefaultHostURL") as? String, !d.isEmpty,
            !p.contains(where: { $0.url == d }) {
-            let n = HostProfile(name: "Cully", url: d, secret: "")
+            let n = HostProfile(name: "Cully", url: d, secret: "", useSignIn: true)
             p.insert(n, at: 0)
             sel = n.id
         }
         profiles = p
         selectedID = sel
+        refreshSignedIn()
     }
 
     private static func loadProfiles() -> [HostProfile] {
@@ -89,9 +93,34 @@ struct HostDetail: Decodable {
     var current: HostProfile? { profiles.first { $0.id == selectedID } ?? profiles.first }
     var url: String { current?.url.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
     var secret: String { current?.secret.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
-    var configured: Bool { !url.isEmpty && !secret.isEmpty }
+    @Published var signedIn = false
+    var signInMode: Bool { current?.signInMode ?? false }
+    var configured: Bool { !url.isEmpty && (signInMode || !secret.isEmpty) }
+    var needsSignIn: Bool { configured && signInMode && !signedIn }
 
-    func select(_ id: String) { selectedID = id; HostKeychain.write("selected", id); tasks = []; error = "" }
+    func refreshSignedIn() { signedIn = current.flatMap { OAuthStore.session($0.id) } != nil }
+
+    func signIn() async {
+        guard let p = current else { return }
+        do {
+            OAuthStore.save(p.id, try await CullyOAuth.signIn(webhook: p.url.trimmingCharacters(in: .whitespacesAndNewlines)))
+            signedIn = true; error = ""
+            await refresh()
+        } catch { self.error = (error as? HostError)?.text ?? error.localizedDescription }
+    }
+
+    func signOut() { if let p = current { OAuthStore.save(p.id, nil) }; signedIn = false; tasks = [] }
+
+    private func accessToken() async throws -> String {
+        guard let p = current, var s = OAuthStore.session(p.id) else { signedIn = false; throw HostError.message("Sign in to continue.") }
+        if s.expires.timeIntervalSinceNow < 60 {
+            do { s = try await CullyOAuth.refresh(s); OAuthStore.save(p.id, s) }
+            catch { OAuthStore.save(p.id, nil); signedIn = false; throw HostError.message("Your sign-in expired. Sign in again.") }
+        }
+        return s.access
+    }
+
+    func select(_ id: String) { selectedID = id; HostKeychain.write("selected", id); tasks = []; error = ""; refreshSignedIn() }
 
     func save() {
         if let d = try? JSONEncoder().encode(profiles) { HostKeychain.write("profiles", String(data: d, encoding: .utf8) ?? "") }
@@ -112,14 +141,14 @@ struct HostDetail: Decodable {
         return d
     }()
 
-    private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) throws -> URLRequest {
+    private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) async throws -> URLRequest {
         guard configured else { throw HostError.message("Add the webhook URL and its secret in Webhook settings.") }
         guard var c = URLComponents(string: url), c.host != nil else { throw HostError.message("The host URL is not valid, e.g. https://webhook.example.com") }
         c.path = path
         guard let u = c.url else { throw HostError.message("The host URL is not valid.") }
         var r = URLRequest(url: u, timeoutInterval: 20)
         r.httpMethod = method
-        r.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization")
+        r.setValue("Bearer " + (signInMode ? try await accessToken() : secret), forHTTPHeaderField: "Authorization")
         if let body { r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.httpBody = try JSONSerialization.data(withJSONObject: body) }
         return r
     }
@@ -131,22 +160,22 @@ struct HostDetail: Decodable {
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
             let msg = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? String ?? String(data: data, encoding: .utf8) ?? ""
-            throw HostError.message(code == 401 ? "The webhook rejected the secret." : "Host answered \(code): \(msg)")
+            throw HostError.message(code == 401 ? (signInMode ? "Sign in again." : "The webhook rejected the secret.") : "Host answered \(code): \(msg)")
         }
         return data
     }
 
     func refresh() async {
-        guard configured else { tasks = []; return }
+        guard configured, !needsSignIn else { tasks = []; return }
         loading = true; defer { loading = false }
         do {
-            tasks = try Self.decoder.decode([HostTask].self, from: try await send(try request("/webhook/tasks")))
+            tasks = try Self.decoder.decode([HostTask].self, from: try await send(try await request("/webhook/tasks")))
             error = ""
         } catch { self.error = (error as? HostError)?.text ?? error.localizedDescription }
     }
 
     func detail(_ id: String) async throws -> HostDetail {
-        let data = try await send(try request("/webhook/task/" + id))
+        let data = try await send(try await request("/webhook/task/" + id))
         let task = try Self.decoder.decode(HostTask.self, from: data)
         struct E: Decodable { let events: [HostEvent] }
         return HostDetail(task: task, events: try Self.decoder.decode(E.self, from: data).events)
@@ -155,12 +184,12 @@ struct HostDetail: Decodable {
     func start(prompt: String, harness: String, edit: Bool) async throws -> String {
         var body: [String: Any] = ["prompt": prompt, "mode": edit ? "edit" : "plan"]
         if !harness.isEmpty { body["harness"] = harness }
-        let data = try await send(try request("/webhook/task", method: "POST", body: body))
+        let data = try await send(try await request("/webhook/task", method: "POST", body: body))
         return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["id"] as? String ?? ""
     }
 
-    func reply(_ id: String, text: String) async throws { _ = try await send(try request("/webhook/task/\(id)/message", method: "POST", body: ["text": text])) }
-    func stop(_ id: String) async throws { _ = try await send(try request("/webhook/task/\(id)/stop", method: "POST")) }
+    func reply(_ id: String, text: String) async throws { _ = try await send(try await request("/webhook/task/\(id)/message", method: "POST", body: ["text": text])) }
+    func stop(_ id: String) async throws { _ = try await send(try await request("/webhook/task/\(id)/stop", method: "POST")) }
 }
 
 enum HostError: Error {
@@ -180,7 +209,15 @@ struct HostView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if !store.configured {
+                if store.needsSignIn {
+                    VStack(spacing: 14) {
+                        Image(systemName: "person.crop.circle.badge.checkmark").font(.largeTitle)
+                        Text("Sign in to Cully").font(.headline)
+                        Text("Log in with your Cully account in the browser. The app stores only a short-lived token, never your password.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        if !store.error.isEmpty { Text(store.error).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
+                        Button("Sign in") { Task { await store.signIn() } }.buttonStyle(.borderedProminent)
+                    }.padding(30)
+                } else if !store.configured {
                     VStack(spacing: 14) {
                         Image(systemName: "network").font(.largeTitle)
                         Text("Connect to your Cully webhook").font(.headline)
@@ -358,11 +395,11 @@ private struct HostSettingsView: View {
                     if store.profiles.isEmpty { Text("Add your webhook URL and secret.").foregroundStyle(.secondary) }
                     ForEach(store.profiles) { p in
                         Button {
-                            if p.secret.isEmpty { editing = p; return }
+                            if p.secret.isEmpty && !p.signInMode { editing = p; return }
                             store.select(p.id); dismiss(); Task { await store.refresh() }
                         } label: {
                             HStack {
-                                VStack(alignment: .leading) { Text(p.name.isEmpty ? p.url : p.name).foregroundStyle(.primary); Text(p.secret.isEmpty ? "\(p.url) · tap to add the secret" : p.url).font(.caption).foregroundStyle(.secondary) }
+                                VStack(alignment: .leading) { Text(p.name.isEmpty ? p.url : p.name).foregroundStyle(.primary); Text(p.secret.isEmpty && !p.signInMode ? "\(p.url) · tap to add the secret" : p.url).font(.caption).foregroundStyle(.secondary) }
                                 Spacer()
                                 if p.id == store.current?.id { Image(systemName: "checkmark") }
                             }
@@ -370,6 +407,7 @@ private struct HostSettingsView: View {
                         .swipeActions { Button("Edit") { editing = p }.tint(.blue); Button("Delete", role: .destructive) { store.profiles.removeAll { $0.id == p.id }; store.save() } }
                     }
                 }
+                if store.signedIn { Section { Button("Sign out", role: .destructive) { store.signOut() } } }
                 Section { Text("The app only knows the webhook: it sends tasks there and reads their state back. Whichever of your machines is subscribed to it runs them. The secret stays in this device's Keychain and lets this app start, read, reply to and stop tasks. Swipe an entry to edit or delete it.").font(.footnote).foregroundStyle(.secondary) }
             }
             .navigationTitle("Webhook").navigationBarTitleDisplayMode(.inline)
@@ -387,15 +425,18 @@ private struct HostEditView: View {
     @State var profile: HostProfile
     @Environment(\.dismiss) private var dismiss
 
-    private var valid: Bool { !profile.url.trimmingCharacters(in: .whitespaces).isEmpty && !profile.secret.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var valid: Bool { !profile.url.trimmingCharacters(in: .whitespaces).isEmpty && (profile.signInMode || !profile.secret.trimmingCharacters(in: .whitespaces).isEmpty) }
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("Name", text: $profile.name)
                 TextField("https://webhook.example.com", text: $profile.url).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                SecureField("Webhook secret", text: $profile.secret).textInputAutocapitalization(.never).autocorrectionDisabled()
-                if !valid { Text("Both the URL and the secret are required.").font(.footnote).foregroundStyle(.secondary) }
+                Toggle("Sign in with my Cully account", isOn: Binding(get: { profile.signInMode }, set: { profile.useSignIn = $0 }))
+                if !profile.signInMode {
+                    SecureField("Webhook secret", text: $profile.secret).textInputAutocapitalization(.never).autocorrectionDisabled()
+                }
+                if !valid { Text(profile.signInMode ? "The URL is required." : "Both the URL and the secret are required.").font(.footnote).foregroundStyle(.secondary) }
             }
             .navigationTitle(profile.name.isEmpty ? "New webhook" : profile.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -404,7 +445,7 @@ private struct HostEditView: View {
                     Button("Save") {
                         if let i = store.profiles.firstIndex(where: { $0.id == profile.id }) { store.profiles[i] = profile } else { store.profiles.append(profile) }
                         if store.current == nil || store.selectedID.isEmpty { store.selectedID = profile.id }
-                        store.save(); dismiss(); Task { await store.refresh() }
+                        store.save(); store.refreshSignedIn(); dismiss(); Task { await store.refresh() }
                     }.disabled(!valid)
                 }
             }

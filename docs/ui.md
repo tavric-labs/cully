@@ -164,6 +164,21 @@ cully ui --relay https://relay.example.com --relay-name laptop --relay-token-fil
 
 The relay accepts the same `/webhook/` requests as a direct host, plus `GET /webhook/hosts`. The phone app knows only the relay's URL and secret, not which machines subscribe: the relay picks an online machine with the fewest commands waiting for a new task. A script can name one with `"host": "NAME"` in the start request. Task ids are `machine~id`, and the task list covers every machine. Each machine keeps a long request open, so a command reaches it as soon as the phone posts it. Commands not collected within `--command-ttl` (15 minutes) are dropped, so a machine that wakes up later does not run old work; a command delivered but not acknowledged within a minute is offered again, and the machine runs it only once.
 
+**Sign in with your Cully account instead of a secret.** Start the relay with an OAuth authorization server (the `mcp-auth` server in front of Keycloak) and the phone app logs in through the browser:
+
+```sh
+cully relay --addr 127.0.0.1:7800 \
+  --oauth-issuer https://auth.example.com/mcp-auth \
+  --oauth-resource https://relay.example.com \
+  --allow-subject YOUR-ACCOUNT-ID
+```
+
+The app endpoints then accept only a signed access token whose audience is `--oauth-resource`, whose subject is in the allow-list, and whose scope is `tools:write` (to start, reply or stop) or `tools:read` (to read). The old app secret is no longer accepted and no app secret file is created. The allow-list is required: anyone who can log in to the identity provider's realm otherwise could use the relay. A refused login is logged with the account id to copy into `--allow-subject`. The relay publishes `/.well-known/oauth-protected-resource`, which tells the app which server to log in with. Machines still use the host secret, because a laptop or VM has no browser.
+
+You can also log in to Keycloak (or any OpenID provider) directly, without `mcp-auth`: use its realm as `--oauth-issuer`, give its keys with `--oauth-jwks https://KEYCLOAK/realms/REALM/protocol/openid-connect/certs`, and pass `--oauth-scopes=false`, because such tokens carry no `tools:` scopes and the audience plus the allow-list are the check. In Keycloak, create a public client with PKCE (S256) and the redirect URI `net.cully.mobile:/oauth`, and add an Audience mapper that puts the relay's URL in the access token's `aud`. Build the app with that client's id (`CULLY_OAUTH_CLIENT_ID`), because Keycloak normally refuses anonymous client registration.
+
+With `mcp-auth` the authorization server must also know the relay as a resource: add its public URL to `MCP_AUTH_RESOURCES` in `mcp-auth`, which issues tokens only for the resources it was told about, and make sure registration is enabled so the app can register itself. In the app, add the relay URL and turn on "Sign in with my Cully account"; it opens the login page in the system browser, registers itself with PKCE, and keeps only short-lived tokens in the device Keychain.
+
 Things to know: the relay stores task summaries and the latest events of every machine in memory, so only run it on a machine you trust, and it forgets its queue on restart. All machines share one host secret, so a machine holding it can read the commands queued for the others. Rotate either secret with `cully relay token app|host --rotate`; machines then need the new host secret and a restart. Agents still run on the machine that owns the task, with its own CLI logins.
 
 ## Sign in to the Cully MCP
