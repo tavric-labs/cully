@@ -23,7 +23,7 @@ catalog = {'format': 'agent-skills', 'name': metadata['name'], 'description': me
            'profile': entry, 'source': 'skills/cully/SKILL.md',
            'sha256': {name: hashlib.sha256(value.encode()).hexdigest() for name,value in files.items()}}
 files['catalog.json'] = json.dumps(catalog, indent=2) + '\n'
-for target in [ROOT / 'apps/android/android/assets/skills/cully', ROOT / 'apps/ios/Sources/Skills/cully']:
+for target in [ROOT / 'apps/android/android/assets/skills/cully']:
     for name, value in files.items():
         output = target / name
         if args.check:

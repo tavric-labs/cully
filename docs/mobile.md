@@ -5,7 +5,7 @@ description: The Android and iOS developer preview for dated work briefs, privat
 
 # Cully Self on mobile
 
-Cully Self is an Android and iOS **developer preview** for returning to your own work: a dated Today brief, local personal tasks, an Advisor and an Ask Cully composer with explicit microphone capture. It uses private personal Cully notes as evidence.
+Cully Self is an Android **developer preview** (the iOS app is a [remote control for your Cully hosts](/ui#manage-cully-from-your-phone-webhook), with no local model) for returning to your own work: a dated Today brief, local personal tasks, an Advisor and an Ask Cully composer with explicit microphone capture. It uses private personal Cully notes as evidence.
 
 The preview is built from source. App Store, TestFlight and Play Store distribution are not configured. Start with the [mobile source and build guide](https://github.com/tavric-labs/cully/tree/main/apps).
 
@@ -37,6 +37,6 @@ The local model can request at most two read-only lookups per question, with at 
 | Platform | Preview requirement | Evidence and remaining checks |
 | --- | --- | --- |
 | Android | arm64 Android 9+; development build | Compilation, packaging and selected synthetic device checks exist. Interactive browser sign-in, complete first-run downloads and voice quality still need verification. |
-| iOS | iOS 16.4+; Xcode signing for your device | Shared source/runtime checks and unsigned device compilation exist. Physical iPhone sign-in, Keychain, microphone and full chat round trips remain unverified. The pinned inference framework has no iOS Simulator slice. |
+| iOS | iOS 16.4+; Xcode signing for your device | A remote control, not Cully Self: it lists, starts, answers and stops tasks on your Cully hosts through their webhook, with no local model or MCP connection. Unsigned device compilation exists. Physical-iPhone use beyond installation is unverified. |
 
 See the [Android build guide](https://github.com/tavric-labs/cully/blob/main/apps/android/README.md), [iOS build guide](https://github.com/tavric-labs/cully/blob/main/apps/ios/README.md) and dated [verification record](https://github.com/tavric-labs/cully/blob/main/apps/VERIFICATION.md). Source compilation does not establish production retrieval quality or model accuracy. The [mobile product direction](/mobile-product-direction) describes later work separately.

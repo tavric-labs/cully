@@ -103,3 +103,35 @@ func TestValidOwner(t *testing.T) {
 		}
 	}
 }
+
+// Keycloak publishes "x5c" as an array and lists an encryption key beside the signing key; the verifier
+// must still read the signing key.
+func TestVerifierReadsKeycloakStyleJWKS(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := base64.RawURLEncoding.EncodeToString(key.PublicKey.N.Bytes())
+	jwks := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]any{
+			{"kid": "enc", "kty": "RSA", "alg": "RSA-OAEP", "use": "enc", "n": n, "e": "AQAB", "x5c": []string{"AAAA"}},
+			{"kid": "sig", "kty": "RSA", "alg": "RS256", "use": "sig", "n": n, "e": "AQAB", "x5c": []string{"AAAA"}, "x5t": "x"},
+		}})
+	}))
+	defer jwks.Close()
+	verify, err := NewVerifier(context.Background(), "https://kc.example/realms/r", "https://hook.example", jwks.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{"iss": "https://kc.example/realms/r", "aud": []string{"https://hook.example", "account"},
+		"sub": "user-1", "exp": time.Now().Add(time.Hour).Unix()})
+	token.Header["kid"] = "sig"
+	raw, err := token.SignedString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := verify(context.Background(), raw, &http.Request{})
+	if err != nil || info.UserID != "user-1" {
+		t.Fatalf("keycloak-style token: info=%+v err=%v", info, err)
+	}
+}

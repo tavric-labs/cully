@@ -3,36 +3,20 @@ options:
   bundleIdPrefix: net.cully
   deploymentTarget:
     iOS: '16.4'
-packages:
-  MCPMobile:
-    url: https://github.com/tavric-labs/mcp-mobile.git
-    exactVersion: 0.1.0
-  CullyNative:
-    path: .
 settings:
   base:
     SWIFT_VERSION: '6.0'
     MARKETING_VERSION: '0.15.0'
     CURRENT_PROJECT_VERSION: '7'
+    CULLY_DEFAULT_HOST_URL: ''
+    CULLY_OAUTH_CLIENT_ID: ''
 targets:
   Cully:
     type: application
     platform: iOS
     sources:
       - path: Sources
-        excludes: [Brand, Skills, Models]
-      - path: Sources/Brand
-        type: folder
-      - path: Sources/Skills
-        type: folder
-      - path: Sources/Models
-        type: folder
       - path: Assets.xcassets
-    dependencies:
-      - package: MCPMobile
-        product: MCPMobile
-      - package: CullyNative
-        product: CullyEngine
     settings:
       base:
         SUPPORTED_PLATFORMS: iphoneos
@@ -44,13 +28,13 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Cully
+        CullyDefaultHostURL: $(CULLY_DEFAULT_HOST_URL)
+        CullyOAuthClientID: $(CULLY_OAUTH_CLIENT_ID)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSMicrophoneUsageDescription: Cully uses the microphone only when you tap it to speak a question.
-        NSSpeechRecognitionUsageDescription: Cully transcribes your words on your device when supported by your language and iPhone.
-        CFBundleURLTypes:
-          - CFBundleURLName: Cully sign-in
-            CFBundleURLSchemes: [dev.cully.mobile]
+        NSLocalNetworkUsageDescription: Cully connects to your own Cully host on your local network to start tasks.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
 schemes:
   Cully:
     build:

@@ -1489,10 +1489,22 @@
         return p.summary ? h('details', { class: 'perm-raw' }, h('summary', {}, 'Show everything it sent'), h('p', { class: 'faint small' }, lead), h('pre', { class: 'permcmd' }, raw))
           : h('div', { class: 'perm-raw-open' }, h('p', { class: 'faint small' }, lead), h('pre', { class: 'permcmd' }, raw));
       })(),
-      h('div', { class: 'dlg-keys' },
-        h('button', { class: 'btn small', onclick: () => answer(p, 'allow') }, icon('check'), 'Allow once', i === 0 ? kb('y') : null),
-        p.risk === 'high' ? null : h('button', { class: 'btn ghost small', title: 'Allow this exact call again without asking, for the rest of this task', onclick: () => answer(p, 'allow_always') }, 'Allow for this task'),
-        h('button', { class: 'btn ghost small', onclick: () => answer(p, 'deny') }, 'Deny', i === 0 ? kb('n') : null, i === 0 ? kb('Esc') : null)))));
+      // Three plain choices, each saying what it does. Allow once is the default; "for this task" never
+      // appears for a high-risk call, and the card says why instead of leaving a gap.
+      h('div', { class: 'dlg-keys perm-choices', role: 'group', 'aria-label': 'Your answer' },
+        h('button', { class: 'perm-choice allow', onclick: () => answer(p, 'allow') },
+          h('span', { class: 'pc-head' }, icon('check'), h('b', {}, 'Allow once'), i === 0 ? kb('y') : null),
+          h('span', { class: 'pc-sub' }, 'Only this call, exactly as shown above.')),
+        p.risk === 'high'
+          ? h('div', { class: 'perm-choice off', 'aria-disabled': 'true' },
+            h('span', { class: 'pc-head' }, icon('lock'), h('b', {}, 'Allow for this task')),
+            h('span', { class: 'pc-sub' }, 'Not offered for a high-risk call. It is allowed one at a time.'))
+          : h('button', { class: 'perm-choice always', title: 'Allow this exact call again without asking, for the rest of this task', onclick: () => answer(p, 'allow_always') },
+            h('span', { class: 'pc-head' }, icon('check'), h('b', {}, 'Allow for this task')),
+            h('span', { class: 'pc-sub' }, 'The same call will not ask again until the task ends.')),
+        h('button', { class: 'perm-choice deny', onclick: () => answer(p, 'deny') },
+          h('span', { class: 'pc-head' }, icon('x'), h('b', {}, 'Deny'), i === 0 ? kb('n') : null, i === 0 ? kb('Esc') : null),
+          h('span', { class: 'pc-sub' }, 'Refuse it. The task carries on and can try another way.'))))));
   }
   // Single-key answers for the first question waiting, only when you are not typing in a field.
   function installPermKeys() {

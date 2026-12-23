@@ -18,23 +18,19 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLName</key>
-			<string>Cully sign-in</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>dev.cully.mobile</string>
-			</array>
-		</dict>
-	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Cully uses the microphone only when you tap it to speak a question.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Cully transcribes your words on your device when supported by your language and iPhone.</string>
+	<key>CullyDefaultHostURL</key>
+	<string>$(CULLY_DEFAULT_HOST_URL)</string>
+	<key>CullyOAuthClientID</key>
+	<string>$(CULLY_OAUTH_CLIENT_ID)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Cully connects to your own Cully host on your local network to start tasks.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

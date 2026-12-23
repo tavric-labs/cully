@@ -487,6 +487,7 @@ var workerTickerAllowList = map[string]struct {
 	"memory_cmd.go":       {1, "progress line of a backfill you started in the terminal (foreground, not background work)"},
 	"pane.go":             {1, "terminal frame redraw (interactive, not background work)"},
 	"ui_cursor_runner.go": {1, "polls a running Cursor task (a task you started, not background work)"},
+	"relay_client.go":     {1, "mirrors this machine's task list to the relay you passed with --relay (an opt-in flag; no model calls, and the commands it runs are ones you sent from the app)"},
 }
 
 func TestEveryPeriodicLoopIsRegisteredOrExplained(t *testing.T) {

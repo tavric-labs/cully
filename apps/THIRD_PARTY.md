@@ -10,6 +10,5 @@ Cully source remains Apache-2.0; see the root LICENSE and NOTICE. Its mobile cli
 | Whisper tiny Q5_1 weights | https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1 | MIT / upstream model license |
 | Cully icon | https://cully.net/favicon.svg | Existing Cully brand asset, used unchanged |
 
-Apple runtime ZIP SHA-256: `1c4e5dccf8114c8cbff3280440fa7eef5d58a28745ed6e7f5d73bde335f61c5b`.
 Android runtime archive SHA-256: `ebfa0cc03882064d461fae68ac5c9d7e8554be18d35c6ebb7cf63c9f3e563c36`.
 Model sizes, pinned URLs and SHA-256 digests are in `models.json`, copied identically into both apps. Neither weights nor OAuth credentials are bundled in source or APKs. Preserve upstream copyright/license notices when rebuilding native dependencies. Bundled license texts live in each app's Brand/ThirdParty resources.

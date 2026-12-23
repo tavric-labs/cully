@@ -2,7 +2,11 @@
 package identity
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"sort"
 	"strings"
@@ -21,7 +25,8 @@ func ValidOwner(s string) bool {
 }
 
 func NewVerifier(_ context.Context, issuer, resource, jwksURL string) (auth.TokenVerifier, error) {
-	verifier := &mcpauth.JWTVerifier{Issuer: issuer, Audience: resource, JWKSURL: jwksURL}
+	verifier := &mcpauth.JWTVerifier{Issuer: issuer, Audience: resource, JWKSURL: jwksURL,
+		HTTPClient: &http.Client{Timeout: 10 * time.Second, Transport: jwksStrings{http.DefaultTransport}}}
 	return func(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
 		claims, err := verifier.VerifyContext(ctx, token)
 		if err != nil || !ValidOwner(claims.Subject) {
@@ -67,4 +72,47 @@ func Verifier(key jwt.Keyfunc, issuer, resource string) auth.TokenVerifier {
 		}
 		return &auth.TokenInfo{UserID: subject, Expiration: expiration.Time, Scopes: scopes}, nil
 	}
+}
+
+// jwksStrings keeps only the string-valued fields of each key in a JWKS response. The mcp-auth client
+// decodes every key as map[string]string, so a provider that publishes an array field such as Keycloak's
+// "x5c" would make every token fail; the fields it needs (kty, kid, use, alg, n, e) are all strings.
+type jwksStrings struct{ next http.RoundTripper }
+
+func (t jwksStrings) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := t.next.RoundTrip(r)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		return resp, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+	var in struct {
+		Keys []map[string]any `json:"keys"`
+	}
+	if err := json.Unmarshal(body, &in); err != nil {
+		return nil, fmt.Errorf("JWKS JSON: %w", err)
+	}
+	out := struct {
+		Keys []map[string]string `json:"keys"`
+	}{Keys: []map[string]string{}}
+	for _, key := range in.Keys {
+		kept := map[string]string{}
+		for name, value := range key {
+			if text, ok := value.(string); ok {
+				kept[name] = text
+			}
+		}
+		out.Keys = append(out.Keys, kept)
+	}
+	rewritten, err := json.Marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body = io.NopCloser(bytes.NewReader(rewritten))
+	resp.ContentLength = int64(len(rewritten))
+	resp.Header.Del("Content-Length")
+	return resp, nil
 }
