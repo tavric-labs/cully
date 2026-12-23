@@ -1232,3 +1232,21 @@ html[data-density="compact"] #view-agents .agent-stage .msg .md-table th, html[d
 #view-agents .agent-stage .tres .tlabel { display: inline-block; margin-right: 8px; padding: 0 6px; border: 1px solid var(--line2); border-radius: var(--r-pill); font-family: var(--sans, inherit); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); background: var(--surface2); vertical-align: baseline; }
 #view-agents .agent-stage .tres.f[data-origin="tool"] { border-left-color: var(--red); }
 .tres.f .tlabel { color: var(--red); border-color: var(--red); }
+
+/* Approval card: three plain choices, each saying what it does. */
+.agent-stage .dlg-keys.perm-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; padding: 12px; }
+.perm-choice { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; min-height: var(--target); padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r-m); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.perm-choice .pc-head { display: flex; align-items: center; gap: 8px; width: 100%; }
+.perm-choice .pc-head b { font-weight: 600; }
+.perm-choice .pc-head kbd { margin-left: auto; }
+.perm-choice .pc-sub { color: var(--soft); font-size: var(--t-s); line-height: 1.4; }
+.perm-choice:hover { background: var(--surface2); transform: translateY(-1px); }
+.perm-choice:focus-visible { outline: 2px solid var(--forest-hi); outline-offset: 2px; }
+.perm-choice.allow { border-color: var(--forest-hi); box-shadow: inset 3px 0 0 var(--forest-hi); }
+.perm-choice.always { border-color: var(--line2); }
+.perm-choice.deny { border-color: var(--risk-high); }
+.perm-choice.deny .pc-head { color: var(--risk-high); }
+.perm-choice.off { border-style: dashed; opacity: .65; cursor: default; }
+.perm-choice.off:hover { background: var(--surface); transform: none; }
+.permcard.risk-b-high .perm-choice.allow { border-color: var(--risk-high); box-shadow: inset 3px 0 0 var(--risk-high); }
+@media (prefers-reduced-motion: reduce) { .perm-choice { transition: none; } .perm-choice:hover { transform: none; } }
