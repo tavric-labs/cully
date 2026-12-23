@@ -10,8 +10,8 @@ import (
 )
 
 // Writing and linking the rules. The single source of truth is
-// ~/.cully/skills/dev-workflow-rules/SKILL.md. Each installed harness gets
-// skills/dev-workflow-rules pointing at that folder: a symlink when the
+// ~/.cully/skills/dev-workflow/SKILL.md. Each installed harness gets
+// skills/dev-workflow pointing at that folder: a symlink when the
 // filesystem allows it, otherwise a copy carrying a header comment that says
 // where it came from. A real folder the user wrote is never overwritten: it is
 // moved to ~/.cully/backups/skills first.

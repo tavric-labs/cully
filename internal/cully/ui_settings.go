@@ -26,6 +26,7 @@ type uiToolPreset struct {
 	Tools                  []string
 	Default                bool
 	NotInPlan              bool // left out for plan-only agents
+	TeamOnly               bool // needs a Cully team server; not offered, and blocked, in Solo mode
 }
 
 var uiToolPresets = []uiToolPreset{
@@ -34,6 +35,8 @@ var uiToolPresets = []uiToolPreset{
 	{ID: "commands", Label: "Run commands", Description: "Run shell commands, such as tests. The blocked commands still apply.", Tools: []string{"Bash"}, Default: true},
 	{ID: "memory-read", Label: "Cully memory: read", Description: "Look up what Cully already knows about the project.", Tools: strings.Split(uiCullyReadTools, ","), Default: true},
 	{ID: "memory-save", Label: "Cully memory: save summaries", Description: "Let the agent save a short summary of its work. Never offered to plan-only agents.", Tools: strings.Split(uiCullyWriteTools, ","), Default: true, NotInPlan: true},
+	{ID: "workspace-read", Label: "Cully team workspace: read", Description: "Read team projects, the board, inbox and lessons. Off by default, so each read asks you first.", Tools: []string{"mcp__cully__cully_workspace_read"}, TeamOnly: true},
+	{ID: "workspace-write", Label: "Cully team workspace: change", Description: "Create and update team tasks, checkpoints and members without asking. Never offered to plan-only agents. Off by default, so each change asks you first.", Tools: []string{"mcp__cully__cully_workspace_write"}, NotInPlan: true, TeamOnly: true},
 	{ID: "web", Label: "Web search and fetch", Description: "Search the web and read pages. Off unless you turn it on.", Tools: []string{"WebSearch", "WebFetch"}},
 }
 
@@ -131,8 +134,13 @@ func (m *uiManager) toolPolicyAsk(plan bool, groups map[string]bool, canAsk bool
 	m.policyMu.Lock()
 	defer m.policyMu.Unlock()
 	m.loadPolicyLocked()
-	var tools []string
+	var tools, teamOnly []string
+	solo := uiSoloMode()
 	for _, pr := range uiToolPresets {
+		if pr.TeamOnly && solo {
+			teamOnly = append(teamOnly, pr.Tools...)
+			continue
+		}
 		on := m.policy.presetOn(pr)
 		if groups != nil {
 			on = groups[pr.ID]
@@ -161,12 +169,17 @@ func (m *uiManager) toolPolicyAsk(plan bool, groups map[string]bool, canAsk bool
 		}
 		list = keep
 	}
+	list = append(list, teamOnly...) // never shown to the model in Solo mode, so it cannot call a tool with nothing behind it
 	return strings.Join(uiDedupe(tools), ","), strings.Join(list, ","), ask
 }
 
+// uiSoloMode reports that Cully is using its own embedded local memory, not a team server. The team workspace
+// tools (projects, board, inbox, lessons) have nothing to talk to there.
+func uiSoloMode() bool { return embeddedMemory() != nil }
+
 // uiWriteAskSettings writes the ask rules as a settings file for --settings, private to this task.
 // With sandbox set, it also switches on Claude Code's OS sandbox for Bash: commands run confined to the
-// task's folder, and the escape hatch that retries a command outside the sandbox is closed.
+// task's folder, and a command that needs more than the sandbox allows can be retried outside it, but only through an approval card.
 func uiWriteAskSettings(dir string, asks []string, sandbox bool) string {
 	if len(asks) == 0 && !sandbox {
 		return ""
@@ -176,7 +189,7 @@ func uiWriteAskSettings(dir string, asks []string, sandbox bool) string {
 		cfg["permissions"] = map[string]any{"ask": asks}
 	}
 	if sandbox {
-		cfg["sandbox"] = map[string]any{"enabled": true, "autoAllowBashIfSandboxed": false, "allowUnsandboxedCommands": false}
+		cfg["sandbox"] = map[string]any{"enabled": true, "autoAllowBashIfSandboxed": false, "allowUnsandboxedCommands": true}
 	}
 	b, err := json.Marshal(cfg)
 	if err != nil {
@@ -283,6 +296,9 @@ func (m *uiManager) toolsView() uiToolsView {
 	m.policyMu.Unlock()
 	v := uiToolsView{Presets: []uiToolPresetView{}, Allow: append([]string{}, p.Allow...), DefaultDeny: uiSplitTools(uiDeniedTools), AskRisky: p.askRisky(), SilenceMinutes: p.SilenceMinutes}
 	for _, pr := range uiToolPresets {
+		if pr.TeamOnly && uiSoloMode() {
+			continue
+		}
 		v.Presets = append(v.Presets, uiToolPresetView{ID: pr.ID, Label: pr.Label, Description: pr.Description, Tools: pr.Tools, On: p.presetOn(pr), NotInPlan: pr.NotInPlan})
 	}
 	v.Mcp.Available = uiMCPNames()

@@ -261,9 +261,9 @@ say 'Then verify: command -v cully; cully version'
 say 'If a different version still appears, run type -a cully to check other paths, aliases, or functions.'
 say "Expected binary: $BIN_DIR/cully; expected version: $new_ver"
 say 'Only ~/.local/bin/cully contains the installed binary; agent symlinks use that same version on every upgrade.'
-# Install a starter dev-workflow-rules skill with hint comments for you to fill
+# Install a starter dev-workflow skill with hint comments for you to fill
 # in. An existing skill is never replaced; this asks nothing and is best effort.
-"$BIN_DIR/cully" workflow </dev/null || say 'Could not install the starter dev-workflow-rules skill; run cully workflow later.'
+"$BIN_DIR/cully" workflow </dev/null || say 'Could not install the starter dev-workflow skill; run cully workflow later.'
 if [ -n "$mcp_url" ]; then
   set -- setup --mcp-url "$mcp_url"
   [ -z "$agent" ] || set -- "$@" --agent "$agent"
@@ -303,4 +303,4 @@ feature_row 'Update' 'cully update [--check]' 'Updates this machine to the lates
 feature_rule
 say 'Run cully help for every command; docs: https://docs.cully.net'
 
-say "Next: fill in your dev-workflow-rules skill so Cully and your agents understand your work: $HOME/.cully/skills/dev-workflow-rules/SKILL.md (linked into your agents' skills directories; hint comments inside explain each section)."
+say "Next: fill in your dev-workflow skill so Cully and your agents understand your work: $HOME/.cully/skills/dev-workflow/SKILL.md (linked into your agents' skills directories; hint comments inside explain each section)."

@@ -5,79 +5,65 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	starterskills "github.com/mcp-runtime/cully/skills/starter"
 )
 
-func TestTheSetupSkillIsInstalledBesideTheMainSkillAndRemovedWhenUnchanged(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // state lives under HOME/.cully
-	cfg := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
-	if err := installMemorySkill("claude"); err != nil {
-		t.Fatal(err)
-	}
-	p := setupSkillPath("claude")
-	if filepath.Base(filepath.Dir(p)) != "cully-setup" {
-		t.Fatalf("path = %s", p)
-	}
-	b, err := os.ReadFile(p)
-	if err != nil || !strings.Contains(string(b), "name: cully-setup") || !strings.Contains(string(b), "<!-- cully:skill:managed -->") {
-		t.Fatalf("the setup skill was not installed: %v %q", err, b)
-	}
-	for _, bad := range []string{"cat ~/.cully", "--local", "docker system prune\n"} {
-		if strings.Contains(string(b), bad+"`") {
-			t.Errorf("the skill tells the agent to %q", bad)
-		}
-	}
-	// A skill the user edited is left alone on removal; an unchanged one is removed.
-	if err := os.WriteFile(p, append(b, []byte("\nmy note\n")...), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_ = removeManagedMemorySkill("claude")
-	if _, err := os.Stat(p); err != nil {
-		t.Fatal("an edited setup skill was removed")
-	}
-	_ = os.WriteFile(p, b, 0o644)
-	_ = removeManagedMemorySkill("claude")
-	if _, err := os.Stat(p); err == nil {
-		t.Fatal("an unchanged setup skill was left behind")
-	}
-}
-
-func TestSetupInstallsTheSessionsAndStarterSkillsAndUninstallRemovesThem(t *testing.T) {
+func TestSetupInstallsOnlyTheCullySkillAndRetiresTheOthers(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
-	if err := installMemorySkill("claude"); err != nil {
-		t.Fatal(err)
-	}
-	want := append([]string{"cully-sessions"}, starterskills.Names...)
-	for _, name := range want {
-		p := filepath.Join(runtimeAgentDir("claude"), "skills", name, "SKILL.md")
-		b, err := os.ReadFile(p)
-		if err != nil || !strings.Contains(string(b), "cully:skill:managed") {
-			t.Fatalf("%s not installed: %v", name, err)
+	// An earlier release installed these beside cully, each a link to one source under ~/.cully/skills.
+	for _, name := range retiredSkills {
+		src := filepath.Join(home, ".cully", "skills", name, "SKILL.md")
+		if _, err := writeOwnedFile(src, managedSkillMarker, "old "+name+"\n"+managedSkillMarker+"\n"); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(runtimeAgentDir("claude"), "skills", name)
+		if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Dir(src), link); err != nil {
+			t.Fatal(err)
 		}
 	}
-	// A skill the user edited is theirs: setup leaves it, and uninstall does not delete it.
-	edited := filepath.Join(runtimeAgentDir("claude"), "skills", "cully-spec", "SKILL.md")
-	if err := os.WriteFile(edited, []byte("---\nname: cully-spec\n---\nmy own version\n"), 0o644); err != nil {
+	// A copy the user wrote under a retired name is theirs.
+	mine := filepath.Join(runtimeAgentDir("codex"), "skills", "cully-spec", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(mine), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(mine, []byte("---\nname: cully-spec\n---\nmy own version\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := installMemorySkill("claude"); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(edited); !strings.Contains(string(b), "my own version") {
-		t.Fatalf("setup overwrote an edited skill: %s", b)
+	if err := installMemorySkill("codex"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(runtimeSkillPath("claude"))
+	if err != nil || !strings.Contains(string(b), "name: cully") || !strings.Contains(string(b), "<!-- cully:skill:managed -->") {
+		t.Fatalf("the cully skill was not installed: %v", err)
+	}
+	for _, name := range retiredSkills {
+		if _, err := os.Lstat(filepath.Join(runtimeAgentDir("claude"), "skills", name)); !os.IsNotExist(err) {
+			t.Errorf("retired skill %s is still installed: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Join(home, ".cully", "skills", name)); !os.IsNotExist(err) {
+			t.Errorf("retired skill source %s is still on disk: %v", name, err)
+		}
+	}
+	if got, _ := os.ReadFile(mine); !strings.Contains(string(got), "my own version") {
+		t.Fatalf("a skill the user wrote was removed: %q", got)
+	}
+	// Exactly one skill is installed for the harness.
+	entries, _ := os.ReadDir(filepath.Join(runtimeAgentDir("claude"), "skills"))
+	if len(entries) != 1 || entries[0].Name() != "cully" {
+		t.Fatalf("skills installed for claude = %v, want only cully", entries)
 	}
 	if err := removeManagedMemorySkill("claude"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(runtimeAgentDir("claude"), "skills", "cully-verify", "SKILL.md")); !os.IsNotExist(err) {
-		t.Fatalf("an untouched skill was left behind: %v", err)
-	}
-	if _, err := os.Stat(edited); err != nil {
-		t.Fatalf("uninstall deleted a skill the user edited: %v", err)
+	if _, err := os.Lstat(runtimeSkillPath("claude")); !os.IsNotExist(err) {
+		t.Fatalf("uninstall left the cully skill: %v", err)
 	}
 }
 

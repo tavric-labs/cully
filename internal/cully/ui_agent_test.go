@@ -511,7 +511,7 @@ func uiSandboxSettingsFor(t *testing.T, avail bool) (map[string]any, *uiAgent) {
 func TestClaudeTaskGetsOSSandboxSettings(t *testing.T) {
 	cfg, a := uiSandboxSettingsFor(t, true)
 	sb, _ := cfg["sandbox"].(map[string]any)
-	if sb["enabled"] != true || sb["allowUnsandboxedCommands"] != false {
+	if sb["enabled"] != true || sb["autoAllowBashIfSandboxed"] != false || sb["allowUnsandboxedCommands"] != true {
 		t.Fatalf("sandbox settings = %v", cfg)
 	}
 	if a.snapshot().Run.Sandbox != "on" {
@@ -534,5 +534,19 @@ func TestClaudeTaskAsksForEveryBashWithoutSandbox(t *testing.T) {
 	}
 	if got := a.snapshot().Run.Sandbox; got != "unsupported" {
 		t.Errorf("run info sandbox = %q", got)
+	}
+}
+
+func TestOutsideTheSandboxIsLabelledAndNeverRatedLow(t *testing.T) {
+	in := json.RawMessage(`{"command":"ssh -o BatchMode=yes host true","dangerouslyDisableSandbox":true}`)
+	if got := uiPermSummary("Bash", in); !strings.HasPrefix(got, "[outside the sandbox] ssh") {
+		t.Fatalf("summary = %q", got)
+	}
+	ls := json.RawMessage(`{"command":"ls ~/.ssh","dangerouslyDisableSandbox":true}`)
+	if risk, why := uiToolRisk("Bash", ls, ""); risk != uiRiskMedium || !strings.Contains(why, "outside the sandbox") {
+		t.Fatalf("risk = %s %q", risk, why)
+	}
+	if risk, _ := uiToolRisk("Bash", json.RawMessage(`{"command":"ls"}`), ""); risk != uiRiskLow {
+		t.Fatalf("a sandboxed read became %s", risk)
 	}
 }

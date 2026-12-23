@@ -120,7 +120,7 @@ func TestSetupInterviewIsPrefilledFromRepoFactsAndRulesFile(t *testing.T) {
 func TestSetupProposalKeepsUserTextAndSkippedAnswersProduceNothing(t *testing.T) {
 	m, _ := setupFixture(t)
 	e := newSetupEngine(m)
-	user := "---\nname: dev-workflow-rules\ndescription: Mine.\n---\n# My notes\nKeep this line.\n"
+	user := "---\nname: dev-workflow\ndescription: Mine.\n---\n# My notes\nKeep this line.\n"
 	if err := os.MkdirAll(filepath.Dir(workflowSkillPath()), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestSetupApproveWritesSourceLinksHarnessesAndRollsBack(t *testing.T) {
 	m, _ := setupFixture(t)
 	e := newSetupEngine(m)
 	res := approveWith(t, e, map[string]*string{"test_cmd": strp("make test")})
-	if !res.OK || res.Path != workflowSkillPath() || !strings.HasSuffix(res.Path, filepath.Join(".cully", "skills", "dev-workflow-rules", "SKILL.md")) {
+	if !res.OK || res.Path != workflowSkillPath() || !strings.HasSuffix(res.Path, filepath.Join(".cully", "skills", "dev-workflow", "SKILL.md")) {
 		t.Fatalf("res = %+v", res)
 	}
 	if got := strings.Join(res.Linked, ","); got != "claude,codex,cursor" {

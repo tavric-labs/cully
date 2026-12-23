@@ -34,7 +34,7 @@ A software factory is a setup where people state the intent and the checks and a
 | Scenarios are held back from the builder, like a holdout set, so the agent cannot write to the test | StrongDM (practice). Critics ask who can trust code that agents both build and test (Stanford Law commentary), so this is a design choice, not a proven result. | Your scenarios are never sent to the agent. A reviewer holds them and says only what is missing. |
 | Verification before done, by something other than the builder | Anthropic's planner, generator and evaluator split (vendor); MAST (paper) | The keep-going loop judges the work against your scenarios; an approved agent named "Independent reviewer" reviews the finished work. |
 | Specify, plan, implement, validate, in small tasks | Spec-Driven Development (arXiv 2602.00180, a practitioner guide); Qodo and Thoughtworks write-ups (practice) | The brief asks for exactly that order and one commit per task. |
-| The repository is the system of record; the agent map is short | OpenAI, *Harness engineering* (vendor) | The `cully-repo-map` skill keeps the map under about 100 lines and points to docs. |
+| The repository is the system of record; the agent map is short | OpenAI, *Harness engineering* (vendor) | The repo-map practice in the `cully` skill keeps the map under about 100 lines and points to docs. |
 | Humans review traces and outcomes, not every line | Factory and OpenAI (vendor) | The task page shows the graph and every tool call with its parameters. |
 
 **What the factory sources do not show.** Almost none of this is independent evidence. StrongDM, Factory and OpenAI describe their own systems; the "no human reads the code" part drew the most scepticism and Cully does not adopt it: you still approve the result. Spec drift (the spec and the code parting ways) and instruction bloat are named failure modes of spec-driven work, which is why the skills are short and say to update the spec with the code.
@@ -71,7 +71,7 @@ Before an agent is proposed it must rest on at least three distinct sessions on 
 
 ## What ships with setup
 
-- **Skills** installed for Claude, Codex and Cursor: `cully` (memory), `cully-setup`, `cully-sessions` (how to read each harness's sessions and what to capture), `cully-spec`, `cully-verify`, `cully-handoff`, `cully-repo-map`. A copy you edit is never overwritten or removed.
+- **Skills** installed for Claude, Codex and Cursor: `cully` (memory, setup, how to read each harness's sessions and what to capture, and the spec, verify, handoff and repo-map practices) and your private `dev-workflow`. A copy you edit is never overwritten or removed.
 - **Ready-made agents**, offered before there is any history, each read only where it can be: Independent reviewer, Handoff keeper, Loop breaker.
 - **A ready-made background job**: the folder's own test command at a quiet hour, which uses no tokens.
 - Each card shows its sources. Nothing is created until you review and approve it.
@@ -87,7 +87,7 @@ Say this plainly so no one mistakes a number for a finding:
 
 ## Where each harness keeps sessions
 
-Claude Code documents its own location and retention (30 days by default, then deleted at startup; check `cleanupPeriodDays`). Codex and Cursor layouts are not documented by their vendors; they come from users' reports and from Cully's own scanners, so they can change. See the `cully-sessions` skill for the paths and what each file does and does not record.
+Claude Code documents its own location and retention (30 days by default, then deleted at startup; check `cleanupPeriodDays`). Codex and Cursor layouts are not documented by their vendors; they come from users' reports and from Cully's own scanners, so they can change. See the session section of the `cully` skill for the paths and what each file does and does not record.
 
 ## Sources
 

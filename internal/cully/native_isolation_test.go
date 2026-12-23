@@ -47,7 +47,7 @@ func TestSetupLeavesDirectNativeSessionsUntouched(t *testing.T) {
 		t.Error("setup registered a status line")
 	}
 	for _, dir := range []string{".claude", ".codex", ".cursor"} {
-		for _, name := range []string{"cully", "dev-workflow-rules"} {
+		for _, name := range []string{"cully", "dev-workflow", "dev-workflow-rules"} {
 			if _, err := os.Lstat(filepath.Join(home, dir, "skills", name)); !os.IsNotExist(err) {
 				t.Errorf("%s/skills/%s is visible to native sessions: %v", dir, name, err)
 			}

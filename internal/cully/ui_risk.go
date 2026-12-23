@@ -173,7 +173,14 @@ func uiToolRisk(tool string, input json.RawMessage, worktree string) (string, st
 	}
 	switch tool {
 	case "Bash":
-		return uiBashRisk(str("command"))
+		risk, why := uiBashRisk(str("command"))
+		if uiOutsideSandbox(input) && risk == uiRiskLow {
+			// The sandbox is what made a read-only command safe; outside it the command has the account's full reach.
+			risk, why = uiRiskMedium, "runs outside the sandbox with this account's full access"
+		} else if uiOutsideSandbox(input) {
+			why += "; runs outside the sandbox"
+		}
+		return risk, why
 	case "Read", "Glob", "Grep", "NotebookRead":
 		if p := str("file_path", "path", "pattern"); uiRiskSecret.MatchString(p) {
 			return uiRiskMedium, "may read a secret"

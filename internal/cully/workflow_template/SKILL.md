@@ -1,5 +1,5 @@
 ---
-name: dev-workflow-rules
+name: dev-workflow
 description: User workflow, codebase responsibilities and infrastructure boundaries for relevant development and operations advice.
 ---
 

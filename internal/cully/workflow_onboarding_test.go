@@ -33,7 +33,7 @@ func TestWorkflowOnboardingInstallsStarterWithoutAsking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"name: dev-workflow-rules", "do not grant tool access", "## Infrastructure", "<!--"} {
+	for _, want := range []string{"name: dev-workflow", "do not grant tool access", "## Infrastructure", "<!--"} {
 		if !strings.Contains(string(data), want) {
 			t.Fatalf("starter missing %q", want)
 		}
@@ -44,7 +44,7 @@ func TestWorkflowOnboardingInstallsStarterWithoutAsking(t *testing.T) {
 			t.Fatalf("reference %s: %v", ref, err)
 		}
 	}
-	if _, err := os.ReadFile(filepath.Join(CodexConfigDir(), ".cully-runtime", "skills", "dev-workflow-rules", "SKILL.md")); err != nil {
+	if _, err := os.ReadFile(filepath.Join(CodexConfigDir(), ".cully-runtime", "skills", "dev-workflow", "SKILL.md")); err != nil {
 		t.Fatalf("agent link: %v", err)
 	}
 	if state, _ := os.ReadFile(workflowOnboardingState()); string(state) != "created\n" {
@@ -55,7 +55,7 @@ func TestWorkflowOnboardingInstallsStarterWithoutAsking(t *testing.T) {
 		t.Fatalf("hint comments must not reach the advisor: %q", context)
 	}
 	// Running again, or after the user edits, never overwrites their skill.
-	edited := []byte("---\nname: dev-workflow-rules\n---\nstaging-vm is read only\n")
+	edited := []byte("---\nname: dev-workflow\n---\nstaging-vm is read only\n")
 	if err := os.WriteFile(workflowSkillPath(), edited, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestWorkflowOnboardingInstallsStarterWithoutAsking(t *testing.T) {
 	if err := installMemorySkill("cursor"); err != nil {
 		t.Fatal(err)
 	}
-	late, err := os.ReadFile(filepath.Join(CursorConfigDir(), ".cully-runtime", "skills", "dev-workflow-rules", "SKILL.md"))
+	late, err := os.ReadFile(filepath.Join(CursorConfigDir(), ".cully-runtime", "skills", "dev-workflow", "SKILL.md"))
 	if err != nil || string(late) != string(edited) {
 		t.Fatalf("late agent integration missed workflow skill: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestWorkflowSkipAndNonInteractive(t *testing.T) {
 
 func TestWorkflowExistingSkillAndBoundedRedactedContext(t *testing.T) {
 	isolateWorkflow(t)
-	path := filepath.Join(CodexConfigDir(), ".cully-runtime", "skills", "dev-workflow-rules", "SKILL.md")
+	path := filepath.Join(CodexConfigDir(), ".cully-runtime", "skills", "dev-workflow", "SKILL.md")
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestWorkflowExistingSkillAndBoundedRedactedContext(t *testing.T) {
 func TestWorkflowContextCutsAtALineAndKeepsRecentLessons(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	dir := filepath.Join(home, ".cully", "skills", "dev-workflow-rules")
+	dir := filepath.Join(home, ".cully", "skills", "dev-workflow")
 	if err := os.MkdirAll(filepath.Join(dir, "references"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestWorkflowContextCutsAtALineAndKeepsRecentLessons(t *testing.T) {
 func TestWorkflowContextWithoutLessonsFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	dir := filepath.Join(home, ".cully", "skills", "dev-workflow-rules")
+	dir := filepath.Join(home, ".cully", "skills", "dev-workflow")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -179,5 +179,78 @@ func TestWorkflowContextWithoutLessonsFile(t *testing.T) {
 	got := workflowAdvisorContext()
 	if !strings.Contains(got, "small") || strings.Contains(got, "RECENT LESSONS") || strings.Contains(got, "Cut here") {
 		t.Fatalf("unexpected context: %s", got)
+	}
+}
+
+func TestWorkflowRulesFromAnEarlierReleaseMoveToDevWorkflowWithoutLoss(t *testing.T) {
+	isolateWorkflow(t)
+	home, _ := os.UserHomeDir()
+	old := filepath.Join(home, ".cully", "skills", "dev-workflow-rules")
+	if err := os.MkdirAll(filepath.Join(old, "references"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mine := "---\nname: dev-workflow-rules\ndescription: How I work.\n---\nstaging-vm is read only\n"
+	if err := os.WriteFile(filepath.Join(old, "SKILL.md"), []byte(mine), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "references", "lessons.md"), []byte("lesson one\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(CodexConfigDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	oldLink := filepath.Join(CodexConfigDir(), ".cully-runtime", "skills", "dev-workflow-rules")
+	if err := os.MkdirAll(filepath.Dir(oldLink), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(old, oldLink); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	migrateWorkflowSkill(&out)
+	got, err := os.ReadFile(workflowSkillPath())
+	if err != nil {
+		t.Fatalf("the skill did not move: %v", err)
+	}
+	if want := strings.Replace(mine, "name: dev-workflow-rules", "name: dev-workflow", 1); string(got) != want {
+		t.Fatalf("content changed beyond the name line:\n%s", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(workflowSkillPath()), "references", "lessons.md")); string(b) != "lesson one\n" {
+		t.Fatalf("references were lost: %q", b)
+	}
+	if _, err := os.Lstat(old); !os.IsNotExist(err) {
+		t.Fatalf("the old folder is still there: %v", err)
+	}
+	if _, err := os.Lstat(oldLink); !os.IsNotExist(err) {
+		t.Fatalf("the old link is still there: %v", err)
+	}
+	if _, err := os.ReadFile(filepath.Join(CodexConfigDir(), ".cully-runtime", "skills", "dev-workflow", "SKILL.md")); err != nil {
+		t.Fatalf("the new link does not resolve: %v", err)
+	}
+	// Running it again changes nothing.
+	out.Reset()
+	migrateWorkflowSkill(&out)
+	if out.Len() != 0 {
+		t.Fatalf("a second run printed %q", out.String())
+	}
+}
+
+func TestWorkflowMigrationNeverReplacesAnExistingDevWorkflow(t *testing.T) {
+	isolateWorkflow(t)
+	home, _ := os.UserHomeDir()
+	for dir, text := range map[string]string{"dev-workflow": "new notes\n", "dev-workflow-rules": "old notes\n"} {
+		p := filepath.Join(home, ".cully", "skills", dir, "SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	migrateWorkflowSkill(&bytes.Buffer{})
+	for dir, text := range map[string]string{"dev-workflow": "new notes\n", "dev-workflow-rules": "old notes\n"} {
+		if b, _ := os.ReadFile(filepath.Join(home, ".cully", "skills", dir, "SKILL.md")); string(b) != text {
+			t.Fatalf("%s changed: %q", dir, b)
+		}
 	}
 }

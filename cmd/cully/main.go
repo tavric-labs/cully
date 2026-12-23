@@ -55,7 +55,7 @@ Usage:
   cully uninstall [--purge-data]           Stop local stack and remove managed agent setup
   cully uninstall [claude|codex|cursor|all] Remove one or all agent integrations
   cully update [--check] [--version TAG]   Update this machine's CLI and running advisor
-  cully workflow [--skip]                Install starter dev-workflow-rules skill
+  cully workflow [--skip]                Install starter dev-workflow skill
   cully harness [--cwd DIR]               Audit instructions, guardrails, memory, skills and hooks
   cully curator [--once]                  Keep sessions named and tasks titled in the background, with no browser open
   cully memory backfill [--run] [--cap N] Capture memory from past analysed sessions (dry run unless --run)
@@ -200,6 +200,7 @@ func run(args []string) error {
 			}
 		}
 	}
+	cully.MigrateWorkflowSkill(os.Stderr) // dev-workflow-rules from an earlier release becomes dev-workflow
 	if onboard {
 		if err := cully.MaybeWorkflowOnboarding(os.Stdin, os.Stdout); err != nil {
 			return err

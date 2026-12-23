@@ -11,7 +11,7 @@ test -f "$codex_dir/.cully-runtime/skills/cully/SKILL.md"
 for dir in "$claude_dir" "$codex_dir" "$cursor_dir"; do
   [[ -d "$dir" ]] || continue
   test ! -e "$dir/skills/cully"
-  test ! -e "$dir/skills/dev-workflow-rules"
+  test ! -e "$dir/skills/dev-workflow"
   [[ ! -d "$dir/.cully-runtime" ]] || test -f "$dir/.cully-runtime/skills/cully/SKILL.md"
 done
 test ! -e "$codex_dir/AGENTS.md"

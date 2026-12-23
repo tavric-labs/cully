@@ -178,7 +178,7 @@ func TestTeammatePromptOmitsWorkflowContextButAdvisorKeepsIt(t *testing.T) {
 	t.Setenv("PATH", root)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	skill := filepath.Join(home, ".cully", "skills", "dev-workflow-rules")
+	skill := filepath.Join(home, ".cully", "skills", "dev-workflow")
 	if err := os.MkdirAll(skill, 0700); err != nil {
 		t.Fatal(err)
 	}

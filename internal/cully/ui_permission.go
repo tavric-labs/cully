@@ -88,6 +88,15 @@ func uiPermKey(tool string, input json.RawMessage) string {
 	return tool + "\x00" + string(input)
 }
 
+// uiOutsideSandbox reports that Claude asked to run a Bash command outside its OS sandbox, which the sandbox
+// would otherwise block (the network, ssh, files outside the task). The user decides, call by call.
+func uiOutsideSandbox(input json.RawMessage) bool {
+	var m struct {
+		Off bool `json:"dangerouslyDisableSandbox"`
+	}
+	return json.Unmarshal(input, &m) == nil && m.Off
+}
+
 // uiPermSummary says in one line what a tool call would do.
 func uiPermSummary(tool string, input json.RawMessage) string {
 	var m map[string]any
@@ -102,6 +111,9 @@ func uiPermSummary(tool string, input json.RawMessage) string {
 	}
 	switch tool {
 	case "Bash":
+		if uiOutsideSandbox(input) {
+			return "[outside the sandbox] " + pick("command")
+		}
 		return pick("command")
 	case "Write", "Edit", "MultiEdit", "NotebookEdit", "Read":
 		return pick("file_path", "notebook_path", "path")

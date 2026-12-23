@@ -59,7 +59,7 @@ Cully's product focus is a solo meta-harness. This page separates working Solo f
 | Model-backed advisor analysis | Partial | Uses the agent's own CLI in a headless run. Needs that CLI and its Cully MCP connection. |
 | Clickable advisor in the terminal | Shipped | Click the panel, or `Ctrl+]` / `F6`. |
 | Project workflow hint | Shipped | After three earlier sessions with edits where checks usually followed, it warns when the current session has unchecked edits. |
-| Private workflow profile | Shipped | Optional `dev-workflow-rules` skill. The installer adds a starter with hint comments and example reference files; bounded redacted context (hint comments removed) goes to the configured advisor model. |
+| Private workflow profile | Shipped | Optional `dev-workflow` skill. The installer adds a starter with hint comments and example reference files; bounded redacted context (hint comments removed) goes to the configured advisor model. |
 | Token-spend evidence rule | Shipped | Advisor prompt requires measured figures; generated advice still needs review. |
 | [Advisory guardrails](/guardrails) | Shipped | On-track check-ins, whole-file-read and repeated-failure nudges, and an automatic advisor request budget. Advice only; never blocks a call. |
 | Guardrails that block or approve actions | Planned | |
