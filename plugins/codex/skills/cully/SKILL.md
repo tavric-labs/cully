@@ -16,7 +16,23 @@ For authorized team work, read `whoami`, `projects`, `board`, `inbox`, `task_get
 
 Cully's session features need the agent to run inside the Cully terminal, started by the user with `cully run claude`, `cully run codex`, `cully run cursor` or `cully run AGENT`. There the user sees a health bar and an advisor panel, and Cully records the session journal. Outside it, memory and the CLI commands below still work, but there is no journal for the current session.
 
-Never start `cully run` or `cully handoff AGENT` yourself. Both open an interactive terminal and will hang a tool call.
+Never start interactive `cully run` or `cully handoff AGENT` yourself. Both open an interactive terminal and will hang a tool call.
+
+### Repair a skipped integration
+
+`cully enable agents --agent all` repairs Claude, Codex and Cursor skills and
+hooks while preserving MCP choices. Use `cully enable memory --agent all
+--mcp-url URL --oauth` for an explicitly selected hosted MCP, or `--local` for
+local stdio memory. Conflicting connections are preserved. `cully enable
+native-memory --agent all` explicitly adds memory guidance to native sessions;
+`cully enable advisor` starts or checks only the advisor daemon. These commands
+do not repeat the setup interview. Restart affected agents and finish MCP
+authentication there; configuration alone does not prove working recall or save.
+
+Headless coding sessions through `cully run` also activate memory guidance;
+utility commands do not. If the user explicitly requests a headless coding
+agent, use its print/exec mode through Cully, preserve its hooks and MCP setup,
+and monitor completion. Do not launch an interactive terminal from a tool call.
 
 ## Use the user's workflow rules
 

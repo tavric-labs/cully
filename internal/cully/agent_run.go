@@ -10,7 +10,8 @@ import (
 )
 
 // RunAgent adds a panel only to interactive coding sessions. Utility commands
-// and redirected streams retain the native CLI arguments, environment and IO.
+// and redirected streams retain the native CLI arguments and IO. Coding
+// invocations still activate the skill/memory hooks when no panel is present.
 func RunAgent(name string, args []string, input, output, stderr *os.File) error {
 	return RunAgentOptions(name, args, input, output, stderr, false)
 }
@@ -29,17 +30,29 @@ func RunAgentOptions(name string, args []string, input, output, stderr *os.File,
 		return agentRunResult(RunPaneOptions(name, args, input, output, sidebar))
 	}
 	cmd := exec.Command(agent.Binary, args...)
+	if _, known := lookupAgentSpec(agent.Name); known && !agentCommandUtility(agent.Name, args, false) {
+		cmd.Env = append(os.Environ(), "CULLY_RUN_ACTIVE=1", "CULLY_AGENT="+agent.Name)
+	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, output, stderr
 	return agentRunResult(runAgentCommand(cmd))
 }
 
 func agentUtilityCommand(agent string, args []string) bool {
+	return agentCommandUtility(agent, args, true)
+}
+
+// Headless coding sessions skip the terminal panel but still need continuity.
+// Actual utilities (login, models, help, MCP configuration) remain passthrough.
+func agentCommandUtility(agent string, args []string, headlessIsUtility bool) bool {
 	// Routing only: the original argv always goes intact to the executable.
 	valueFlags := map[string]bool{}
 	commands := ""
 	switch agent {
 	case "codex":
 		commands = "agents exec e review login logout mcp mcp-server plugin app app-server remote-control completion update doctor sandbox debug apply a queue archive delete migrate-rollouts unarchive cloud exec-server features help"
+		if !headlessIsUtility {
+			commands = strings.Replace(commands, " exec e review ", " ", 1)
+		}
 		for _, flag := range strings.Fields("-c --config -m --model -p --profile -s --sandbox -a --ask-for-approval -C --cd --add-dir -i --image --enable --disable --local-provider --remote --remote-auth-token-env") {
 			valueFlags[flag] = true
 		}
@@ -50,7 +63,10 @@ func agentUtilityCommand(agent string, args []string) bool {
 		}
 	case "cursor":
 		commands = "login logout status about update upgrade install mcp models agent help"
-		for _, flag := range strings.Fields("--model --output-format --workspace --resume") {
+		if !headlessIsUtility {
+			commands = strings.Replace(commands, " agent ", " ", 1)
+		}
+		for _, flag := range strings.Fields("--model --output-format --workspace --resume --mode --add-dir --sandbox --api-key --api-key-file --endpoint --header --plugin-dir") {
 			valueFlags[flag] = true
 		}
 	}
@@ -60,11 +76,18 @@ func agentUtilityCommand(agent string, args []string) bool {
 		switch arg {
 		case "--":
 			return utility // subsequent values are a prompt
-		case "--help", "-h", "--version", "-V", "--no-alt-screen":
+		case "--help", "-h", "--version", "-V":
 			return true
-		case "--print", "-p":
-			if agent == "claude" || agent == "cursor" {
+		case "--no-alt-screen":
+			if headlessIsUtility {
 				return true
+			}
+		case "--print", "-p":
+			if headlessIsUtility && (agent == "claude" || agent == "cursor") {
+				return true
+			}
+			if agent == "claude" || agent == "cursor" {
+				firstPosition = false
 			}
 		}
 		if valueFlags[arg] {
