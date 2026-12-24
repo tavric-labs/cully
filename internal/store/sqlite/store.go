@@ -138,6 +138,16 @@ func (s *Store) checkVec() error {
 	return nil
 }
 
+// Supports reports whether this store can run an operation. The local SQLite store has no team workspace and no
+// optimization plans; those need the hosted service, so the MCP server leaves their tools out.
+func (s *Store) Supports(op string) bool {
+	switch op {
+	case "workspace", "optimization_save", "optimization_list", "optimization_decide":
+		return false
+	}
+	return true
+}
+
 func (s *Store) Close() error { return s.db.Close() }
 
 var errUnsupported = errors.New("this needs the hosted Cully service")
