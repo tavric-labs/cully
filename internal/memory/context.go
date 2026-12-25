@@ -1,4 +1,4 @@
-package mcp
+package memory
 
 import (
 	"context"
@@ -6,12 +6,10 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/mcp-runtime/cully/internal/memory"
 )
 
 // ContextInput requests a small, task-oriented preview of owned records. The
-// underlying search/recent request still passes through memory.Service so its
+// underlying search/recent request still passes through Service so its
 // validation and owner scoping are identical to the full MCP tools.
 type ContextInput struct {
 	Query      string  `json:"query,omitempty" jsonschema:"focused task query; omit in recent mode"`
@@ -59,9 +57,10 @@ type ContextResult struct {
 	Truncated bool `json:"truncated,omitempty"`
 }
 
-func compactContext(ctx context.Context, service memory.Service, owner string, in ContextInput) (ContextResult, error) {
-	if in.MaxTokens < 0 || in.MaxTokens > memory.MaxTokensLimit {
-		return ContextResult{}, fmt.Errorf("%w: max_tokens must be between 0 and %d", memory.ErrInvalid, memory.MaxTokensLimit)
+// Context returns bounded previews of the owner’s recent or matching memory.
+func (service Service) Context(ctx context.Context, owner string, in ContextInput) (ContextResult, error) {
+	if in.MaxTokens < 0 || in.MaxTokens > MaxTokensLimit {
+		return ContextResult{}, fmt.Errorf("%w: max_tokens must be between 0 and %d", ErrInvalid, MaxTokensLimit)
 	}
 	limit := in.Limit
 	if limit <= 0 {
@@ -78,24 +77,24 @@ func compactContext(ctx context.Context, service memory.Service, owner string, i
 			mode = "recent"
 		}
 	}
-	var request memory.Request
+	var request Request
 	switch mode {
 	case "recent":
 		if strings.TrimSpace(in.Query) != "" {
-			return ContextResult{}, fmt.Errorf("%w: recent mode does not use query", memory.ErrInvalid)
+			return ContextResult{}, fmt.Errorf("%w: recent mode does not use query", ErrInvalid)
 		}
-		request = memory.Request{Operation: "recent", Recent: &memory.RecentInput{SessionRef: in.SessionRef, Since: in.Since, Until: in.Until, Limit: limit + 1, Kind: in.Kind, Area: in.Area, Project: in.Project, Status: in.Status}}
+		request = Request{Operation: "recent", Recent: &RecentInput{SessionRef: in.SessionRef, Since: in.Since, Until: in.Until, Limit: limit + 1, Kind: in.Kind, Area: in.Area, Project: in.Project, Status: in.Status}}
 	case "text", "semantic":
 		if in.Since != "" || in.Until != "" {
-			return ContextResult{}, fmt.Errorf("%w: time windows require recent mode", memory.ErrInvalid)
+			return ContextResult{}, fmt.Errorf("%w: time windows require recent mode", ErrInvalid)
 		}
 		operation := "search"
 		if mode == "semantic" {
 			operation = "recall"
 		}
-		request = memory.Request{Operation: operation, Search: &memory.SearchInput{Query: in.Query, SessionRef: in.SessionRef, Limit: limit + 1, Kind: in.Kind, Area: in.Area, Project: in.Project, Status: in.Status}}
+		request = Request{Operation: operation, Search: &SearchInput{Query: in.Query, SessionRef: in.SessionRef, Limit: limit + 1, Kind: in.Kind, Area: in.Area, Project: in.Project, Status: in.Status}}
 	default:
-		return ContextResult{}, fmt.Errorf("%w: mode must be text, semantic, or recent", memory.ErrInvalid)
+		return ContextResult{}, fmt.Errorf("%w: mode must be text, semantic, or recent", ErrInvalid)
 	}
 	result, err := service.Execute(ctx, owner, request)
 	if err != nil {
@@ -103,7 +102,7 @@ func compactContext(ctx context.Context, service memory.Service, owner string, i
 	}
 	// Refuse mixed-version deployments whose private data API ignores window fields.
 	if (in.Since != "" && result.Since != in.Since) || (in.Until != "" && result.Until != in.Until) {
-		return ContextResult{}, fmt.Errorf("%w: recent store does not support the requested time window", memory.ErrUnavailable)
+		return ContextResult{}, fmt.Errorf("%w: recent store does not support the requested time window", ErrUnavailable)
 	}
 	out := ContextResult{Since: result.Since, Until: result.Until, Source: mode, Notes: make([]ContextNote, 0, limit), HasMore: len(result.Entries) > limit}
 	for i, entry := range result.Entries {
@@ -148,9 +147,9 @@ func preview(s string, max int) string {
 func (n ContextNote) tokens() int {
 	b, err := json.Marshal(n)
 	if err != nil {
-		return memory.EstimateTokens(n.Summary)
+		return EstimateTokens(n.Summary)
 	}
-	return memory.EstimateTokens(string(b))
+	return EstimateTokens(string(b))
 }
 
 // limitTokens keeps whole notes while their text fits; the first note is kept and shortened if it alone is too long.
@@ -171,14 +170,14 @@ func (r *ContextResult) limitTokens(max int) {
 				budget = 8
 			}
 			r.Notes[0].Summary = preview(r.Notes[0].Summary, budget*4)
-			left := budget - memory.EstimateTokens(r.Notes[0].Summary)
+			left := budget - EstimateTokens(r.Notes[0].Summary)
 			for _, f := range []*string{&r.Notes[0].Approach, &r.Notes[0].Outcome, &r.Notes[0].Issue, &r.Notes[0].Learning, &r.Notes[0].NextSteps} {
 				if left <= 0 {
 					*f = ""
 					continue
 				}
 				*f = preview(*f, left*4)
-				left -= memory.EstimateTokens(*f)
+				left -= EstimateTokens(*f)
 			}
 			r.Notes = r.Notes[:1]
 		} else {

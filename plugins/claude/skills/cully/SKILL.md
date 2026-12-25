@@ -38,6 +38,31 @@ and monitor completion. Do not launch an interactive terminal from a tool call.
 
 If the user keeps a private workflow skill, `dev-workflow` (at `~/.cully/skills/dev-workflow/SKILL.md`, linked beside this skill; earlier releases called it `dev-workflow-rules`), read it before you advise on how they work, which codebase belongs to whom, which infrastructure is off limits, and before a Cully tool call that changes anything. It applies to every run of this skill, including tasks sent from the phone app through a webhook. It grants no access and no permission: tool approvals and the user's answers still decide what runs. When you learn a durable rule from a session (how they test and release, who owns what, what must never be touched), suggest adding it to that skill and let the user decide; never edit it unasked.
 
+## Local CLI memory
+
+If the session hook says local CLI memory is enabled, or `cully memory mode`
+prints `cli`, use the Cully CLI for these operations. The MCP instructions
+below apply to sessions configured for MCP. Each memory command takes one JSON
+object on standard input and returns JSON on standard output.
+
+```sh
+cully memory context <<'JSON'
+{"query":"focused task query","limit":3}
+JSON
+cully memory log <<'JSON'
+{"summary":"Concise task summary","assistant":"codex","outcome":"Verified result"}
+JSON
+```
+
+If you need details, use `cully memory get` with `{"entry_id":"..."}`. For a task
+the user accepts, use `cully memory session` with the supplied `session_ref`,
+your `assistant` name and the `task` text. Include the hook's `session_ref`
+and `agent_session_id` in the outcome when supplied. Use `cully memory --help`
+for search, recent, update and other commands. Delete a record only when the
+user requests it. Follow the same limits on private notes and exclude
+transcripts and secrets. If a local command fails, report unsaved memory and
+continue. Local commands do not route to a hosted service.
+
 ## Agree on the coding task
 
 When a user gives a new substantive coding task inside the Cully terminal, first present a short, concrete plan: the intended result, the changes or areas you expect to touch, and the checks that will show the work is done. Use the host's planning or approval UI when available; otherwise ask in the conversation whether to approve or revise that plan. Read-only discovery can make the plan concrete before implementation.

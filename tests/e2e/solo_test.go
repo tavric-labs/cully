@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/mcp-runtime/cully/internal/memory"
-	cullymcp "github.com/mcp-runtime/cully/internal/transport/mcp"
 	"github.com/mcp-runtime/cully/internal/workspace"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -118,7 +117,7 @@ func TestSolo(t *testing.T) {
 	if !found(call("cully_recent", memory.RecentInput{Limit: 20}).Entries) {
 		t.Fatal("recent records did not include the written record")
 	}
-	preview, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "cully_context", Arguments: cullymcp.ContextInput{Mode: "recent"}})
+	preview, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "cully_context", Arguments: memory.ContextInput{Mode: "recent"}})
 	if err != nil || preview.IsError {
 		t.Fatalf("context preview failed: %v, %+v", err, preview)
 	}
@@ -126,7 +125,7 @@ func TestSolo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var contextResult cullymcp.ContextResult
+	var contextResult memory.ContextResult
 	if err := json.Unmarshal(previewJSON, &contextResult); err != nil || len(contextResult.Notes) == 0 || contextResult.Notes[0].ID != logged.ID {
 		t.Fatalf("context preview did not include the written record: %+v, %v", contextResult, err)
 	}

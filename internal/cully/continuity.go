@@ -19,6 +19,10 @@ const continuityStart = "Cully: For the first substantive task and when the proj
 
 const continuityFinish = "Cully check: If this turn produced substantive work, a reusable blocker, or a decision, call cully_log through your connected MCP identity. Save one concise task, project (from GitHub remote when known), approach, outcome, issue or missed step, and next step. Set assistant and personal/company section from context; ask only if unclear. Skip a duplicate already saved. Never save transcripts or secrets. If MCP fails, say the shared note was not saved. Then give your normal final response."
 
+const continuityCLIStart = "Cully local CLI memory is enabled. Run cully memory context with one focused JSON query on stdin (limit 3) before substantive work. Use cully memory get for needed details. Before finishing, use cully memory log with a concise summary and assistant, plus useful approach, outcome, issue and next_steps fields. Use cully memory session for accepted task links. Run cully memory --help for the available commands. Use the local CLI for Cully operations in this session. Never send transcripts or secrets. If the command fails, continue and report unsaved memory."
+
+const continuityCLIFinish = "Cully check: Save one concise outcome for substantive work through cully memory log with a JSON object on stdin. Skip trivial or duplicate notes. Never include transcripts or secrets. Report unsaved memory if the command fails."
+
 var substantiveResponse = regexp.MustCompile(`(?i)\b(implement(?:ed)?|fix(?:ed)?|chang(?:e|ed)|add(?:ed)?|remov(?:e|ed)|refactor(?:ed)?|test(?:ed|s)?|deploy(?:ed)?|publish(?:ed)?|document(?:ed)?|decid(?:e|ed)|block(?:ed|er)?|discover(?:ed)?|learn(?:ed|t)|investigat(?:e|ed)|resolv(?:e|ed)|updat(?:e|ed))\b`)
 
 type continuityHookInput struct {
@@ -65,11 +69,20 @@ func continuityNativeSessionID(agent string, in continuityHookInput) string {
 }
 
 func continuityPrompt(base, agent string, in continuityHookInput) string {
+	refField, idField := "cully_log.session_ref", "cully_log.agent_session_id"
+	if LocalMemoryCLIEnabled() {
+		refField, idField = "session_ref in cully memory log", "agent_session_id"
+		if base == continuityFinish {
+			base = continuityCLIFinish
+		} else {
+			base = continuityCLIStart
+		}
+	}
 	base = "Cully session active. Before substantive work, read and follow the Cully skill at " + runtimeSkillPath(agent) + ". " + base
 	if ref := continuitySessionRef(agent, in); ref != "" {
-		prompt := base + " For this session, set cully_log.session_ref to " + ref
+		prompt := base + " For this session, set " + refField + " to " + ref
 		if id := continuityNativeSessionID(agent, in); id != "" {
-			prompt += " and cully_log.agent_session_id to " + id + ". The native ID lets the user resume this coding-agent session"
+			prompt += " and " + idField + " to " + id + ". The native ID lets the user resume this coding-agent session"
 		}
 		return prompt + ". The opaque reference groups its notes."
 	}

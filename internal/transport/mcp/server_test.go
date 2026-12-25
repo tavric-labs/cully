@@ -75,7 +75,7 @@ func TestMCPToPrivateAPI(t *testing.T) {
 			t.Fatalf("scope not enforced: %s %+v", token, result)
 		}
 		if token == "reader" {
-			contextResult, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "cully_context", Arguments: ContextInput{Mode: "recent"}})
+			contextResult, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "cully_context", Arguments: memory.ContextInput{Mode: "recent"}})
 			if err != nil || contextResult.IsError {
 				t.Fatalf("read-scoped context failed: %v %+v", err, contextResult)
 			}

@@ -7,6 +7,39 @@ description: Install Cully, start cully ui and finish setup from the browser or 
 
 Cully is a solo meta-harness around your coding agents. Setup connects memory, configures your agents and lets you review one shared workflow-rules skill. Start with the browser or the terminal wizard; both use the same mode and rules engine. Local memory, a Docker stack and a hosted MCP are deployment choices for your own work, not different Solo and Team products.
 
+## Use local CLI memory without MCP
+
+Where your organization permits local CLI tools, enable this mode for Claude
+Code, Codex, and Cursor with the setup command below. Omit `--native-memory`
+if you only want guidance in sessions started through `cully run`.
+
+```bash
+cully setup --local --no-mcp --agent all --native-memory
+```
+
+For an existing installation, run `cully enable memory --local --no-mcp --agent all`.
+Existing memory stays in the same private SQLite database. Setup removes a
+matching Cully stdio registration from each selected agent. If setup finds a
+different Cully registration, review and remove it in the agent's settings
+before retrying. Review project-level or plugin-provided registrations separately.
+
+Restart the agents, then run `cully memory mode` to confirm it prints `cli`.
+Use one JSON object on stdin for each memory operation. For example:
+
+```bash
+printf '%s\n' '{"query":"release checks","limit":3}' | cully memory context
+printf '%s\n' '{"summary":"Verified release checklist","assistant":"codex"}' | cully memory log
+```
+
+`cully memory --help` lists commands for reading, editing, and deleting records,
+linking accepted tasks, and inspecting local storage. The commands open SQLite
+directly and work without a running server, network access, or a Cully sign-in.
+This preference controls Cully's agent memory guidance. Existing browser UI
+services, third-party MCP servers, and organization policies are managed
+separately. Hosted memory and team workspace tools require their existing
+connection. Run `cully setup --local` to switch back to local stdio MCP.
+
+
 ## 1. Install and start
 
 Install the CLI as described in the [quickstart](/quickstart), then start the browser UI:

@@ -175,3 +175,22 @@ func TestActsPerStateAreCappedKeepingTheFirstAndTheLatest(t *testing.T) {
 		t.Errorf("first and latest must survive: %v ... %v", n.Acts[0].L, n.Acts[len(n.Acts)-1].L)
 	}
 }
+
+func TestGraphSnapshotKeepsOriginalToolResult(t *testing.T) {
+	g, _ := testGraph()
+	g.visit(uiPhWorking, nil, "started", uiGraphNote{}, nil)
+	g.act(uiGraphAct{K: "tool", L: "Read"}, false)
+	g.visit(uiPhTool, nil, "tool-started", uiGraphNote{Tool: "Read"}, nil)
+	before := g.copy()
+
+	g.act(uiGraphAct{Ok: "ok", R: "finished"}, true)
+
+	got := before.Nodes[len(before.Nodes)-1].Acts[0]
+	if got.Ok != "" || got.R != "" {
+		t.Fatalf("live tool result changed an earlier snapshot: %+v", got)
+	}
+	after := g.copy()
+	if got := after.Nodes[len(after.Nodes)-1].Acts[0]; got.Ok != "ok" || got.R != "finished" {
+		t.Fatalf("result missing from the next snapshot: %+v", got)
+	}
+}

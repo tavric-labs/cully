@@ -3,6 +3,7 @@ package cully
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -297,7 +298,12 @@ func closeOpenAtRestart(nodes []uiGraphNode, at time.Time) {
 func (g *uiGraph) copy() uiTaskGraph {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return uiTaskGraph{Seq: g.g.Seq, Nodes: append([]uiGraphNode(nil), g.g.Nodes...)}
+	nodes := append([]uiGraphNode(nil), g.g.Nodes...)
+	for i := range nodes {
+		nodes[i].Acts = slices.Clone(nodes[i].Acts)
+		nodes[i].Tags = slices.Clone(nodes[i].Tags)
+	}
+	return uiTaskGraph{Seq: g.g.Seq, Nodes: nodes}
 }
 
 // uiGraphKeep says whether a node must survive merging. Only plain working and tool steps are folded away;

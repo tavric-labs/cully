@@ -41,7 +41,7 @@ const allHelp = `Cully — the harness runtime for coding agents and software pr
 
 Usage:
   cully setup                            Guided setup in a terminal: agents, mode, workflow rules, suggestions
-  cully setup --local [--agent AGENT]    One machine: install integrations, no servers, no MCP registration
+  cully setup --local [--agent AGENT]    One machine: install integrations and configure local stdio MCP
   cully setup ... [--no-interview] [--answers FILE] [--yes]
                                          Skip or script the workflow rules questions
   cully setup --all [--agent claude|codex|cursor|all] [--oauth]
@@ -50,6 +50,8 @@ Usage:
                                          Use an existing server; set up integrations and advisor
   cully setup --terminal-only [--skip-terminal-test]
                                          Install zsh/Oh My Zsh, select a Nerd Font and verify the terminal
+  cully setup --local --no-mcp [--agent AGENT] [--native-memory]
+                                         Use local CLI memory without registering a Cully MCP
   cully setup --cursor-sandbox           Prepare a user-local Cursor AppArmor profile for administrator review
   cully enable agents|memory|native-memory|advisor [options]
                                          Enable skipped integrations, memory, or advisor; see cully enable --help
@@ -61,6 +63,7 @@ Usage:
   cully workflow [--skip]                Install starter dev-workflow skill
   cully harness [--cwd DIR]               Audit instructions, guardrails, memory, skills and hooks
   cully curator [--once]                  Keep sessions named and tasks titled in the background, with no browser open
+  cully memory --help                   Read and manage local SQLite memory from the CLI
   cully memory backfill [--run] [--cap N] Capture memory from past analysed sessions (dry run unless --run)
   cully status [directory]                Show session and agent status
   cully rescue [--cwd DIR] [--agent claude|codex|cursor] [--no-ai]
@@ -469,6 +472,13 @@ func runSetupFlow(options setupOptions) error {
 		if options.target != "" {
 			targets = append(targets, options.target)
 		}
+		if options.noMCP {
+			if err := cully.InstallLocalMemoryCLI(options.nativeMemory, targets...); err != nil {
+				return err
+			}
+			fmt.Println("Local CLI memory configured. Restart your coding agents and use cully memory --help.")
+			return nil
+		}
 		exe, err := os.Executable()
 		if err != nil {
 			return fmt.Errorf("find the cully program to register its local MCP: %w", err)
@@ -479,7 +489,7 @@ func runSetupFlow(options setupOptions) error {
 				return fmt.Errorf("record the native memory choice: %w", err)
 			}
 		}
-		return cully.InstallAgentsOnly(cully.StdioEndpoint(exe), targets...)
+		return cully.InstallMemoryMCP(cully.StdioEndpoint(exe), false, targets...)
 	}
 	if options.endpoint != "" {
 		fmt.Println("Setting up Cully with an existing MCP server")
@@ -526,6 +536,7 @@ type setupOptions struct {
 	auth                           mcpAuthOptions
 	all, local, yes, noInterview   bool
 	nativeMemory                   *bool
+	noMCP                          bool
 	answers                        string
 }
 
@@ -543,6 +554,7 @@ func parseSetup(args []string) (setupOptions, error) {
 	fs.BoolVar(&options.terminalOnly, "terminal-only", false, "install the required zsh/Oh My Zsh and font setup without services or agents")
 	fs.BoolVar(&options.cursorSandboxOnly, "cursor-sandbox", false, "prepare a user-local Cursor AppArmor profile; an administrator must review and load it")
 	fs.BoolVar(&options.local, "local", false, "one machine: install the agent integrations and keep everything local: agents start `cully mcp serve` over stdio, memory in one SQLite file, no servers")
+	fs.BoolVar(&options.noMCP, "no-mcp", false, "with --local: use direct SQLite memory commands instead of registering a Cully MCP")
 	nativeMemory := fs.Bool("native-memory", false, "with --local: also tell sessions started without `cully run` to load and save memory")
 	fs.BoolVar(&options.yes, "yes", false, "approve the proposed dev-workflow rules without asking")
 	fs.BoolVar(&options.noInterview, "no-interview", false, "skip the dev-workflow rules questions")
@@ -560,6 +572,9 @@ func parseSetup(args []string) (setupOptions, error) {
 	}
 	if (*all && options.endpoint != "") || (options.local && (*all || options.endpoint != "")) {
 		return setupOptions{}, fmt.Errorf("choose one of --all for a local stack, --mcp-url for a deployed stack, or --local for one machine")
+	}
+	if flagSet(fs, "no-mcp") && (!options.local || options.oauth) {
+		return setupOptions{}, fmt.Errorf("--no-mcp needs --local and cannot be combined with --oauth")
 	}
 	if flagSet(fs, "native-memory") && !options.local {
 		return setupOptions{}, fmt.Errorf("--native-memory needs --local")

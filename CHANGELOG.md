@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.45.0
+
 - `cully enable agents|memory|native-memory|advisor` enables skipped setup
   components without repeating the workflow interview, preserves conflicting
   MCP connections, and distinguishes installed configuration from verified
@@ -9,6 +11,10 @@
   now activate Cully skill and memory guidance without adding a terminal panel.
 
 - Fixed: the local Cully MCP server (SQLite, no sign-in) no longer lists eight tools that can only refuse there: the team workspace tools (`cully_workspace_read`, `cully_workspace_write`), the signed-in UI rows (`cully_ui_read`, `cully_ui_write`, `cully_ui_review`) and the optimization plans (`cully_optimization_save`, `cully_optimizations`, `cully_optimization_decide`). An agent in Solo mode used to try them and get "insufficient permission" or "needs the hosted Cully service". The server instructions mention the team workspace only on a signed-in server. A signed-in (OAuth) server lists everything as before. If a Cully UI is running, `cully mcp serve` forwards to it, so restart the UI after updating to see the shorter list.
+
+- Added: `cully setup --local --no-mcp` and `cully enable memory --local --no-mcp` let Claude Code, Codex, and Cursor use direct CLI memory commands with the existing local SQLite database. Agents can recall, save, edit, and link notes without a Cully MCP connection.
+
+- Fixed: saving a task graph now snapshots tool results independently of live task updates.
 
 ## 0.44.2
 

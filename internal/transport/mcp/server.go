@@ -180,12 +180,12 @@ func toolRegistrationsFor(cfg AuthConfig) []toolRegistration {
 			add(server, service, identity, t.name, t.description, t.write, func(v memory.RecentInput) memory.Request { return memory.Request{Operation: "recent", Recent: &v} })
 		}},
 		{name: "cully_context", description: "Get up to five concise, owner-scoped prior-work previews for a task. Filter by opaque session_ref when known. Use text or semantic mode with a query, or recent mode without one. Optional filters kind, area, project and status narrow results and max_tokens caps the returned text. Recent mode accepts optional since (inclusive) and until (exclusive) RFC3339 timestamps. Results include timestamp, session links and has_more; previews are not complete activity. Fetch full details with cully_get only when needed.", register: func(t toolRegistration, server *sdk.Server, service memory.Service, identity func(context.Context, bool) (string, error)) {
-			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, input ContextInput) (*sdk.CallToolResult, ContextResult, error) {
+			sdk.AddTool(server, &sdk.Tool{Name: t.name, Description: t.description, Annotations: toolAnnotations(t.name, false)}, func(ctx context.Context, _ *sdk.CallToolRequest, input memory.ContextInput) (*sdk.CallToolResult, memory.ContextResult, error) {
 				owner, err := identity(ctx, false)
 				if err != nil {
-					return nil, ContextResult{}, err
+					return nil, memory.ContextResult{}, err
 				}
-				out, err := compactContext(ctx, service, owner, input)
+				out, err := service.Context(ctx, owner, input)
 				return nil, out, err
 			})
 		}},

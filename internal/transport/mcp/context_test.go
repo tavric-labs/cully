@@ -37,7 +37,7 @@ func TestCompactContextBoundsAndOwner(t *testing.T) {
 			Summary: long, Approach: &long, Outcome: &long, Issue: &long, Learning: &long, NextSteps: &long, SessionRef: &ref, AgentSessionID: &agentID,
 		})
 	}
-	out, err := compactContext(context.Background(), memory.Service{Store: store}, "owner-a", ContextInput{Query: "memory", SessionRef: &ref})
+	out, err := (memory.Service{Store: store}).Context(context.Background(), "owner-a", memory.ContextInput{Query: "memory", SessionRef: &ref})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,14 +62,14 @@ func TestCompactContextUsesSharedValidation(t *testing.T) {
 	store := &contextStore{}
 	service := memory.Service{Store: store}
 	badRef := "native-session-id"
-	for _, input := range []ContextInput{
+	for _, input := range []memory.ContextInput{
 		{Mode: "semantic"},
 		{Mode: "text", Query: "  "},
 		{Mode: "recent", Query: "oauth"},
 		{Mode: "recent", SessionRef: &badRef},
 		{Mode: "bogus"},
 	} {
-		if _, err := compactContext(context.Background(), service, "owner-a", input); !errors.Is(err, memory.ErrInvalid) {
+		if _, err := service.Context(context.Background(), "owner-a", input); !errors.Is(err, memory.ErrInvalid) {
 			t.Fatalf("accepted invalid context %+v: %v", input, err)
 		}
 	}
@@ -81,8 +81,8 @@ func TestCompactContextUsesSharedValidation(t *testing.T) {
 func TestCompactContextRecentWindowAndEvidence(t *testing.T) {
 	when := time.Date(2026, 10, 19, 8, 0, 0, 0, time.FixedZone("local", 19800))
 	store := &contextStore{echoWindow: true, entries: []memory.Entry{{ID: "note", OccurredAt: when, Summary: "Learned about PKCE"}}}
-	in := ContextInput{Mode: "recent", Since: "2026-10-18T08:00:00+05:30", Until: "2026-10-19T08:00:00+05:30", Limit: 3}
-	out, err := compactContext(context.Background(), memory.Service{Store: store}, "owner-a", in)
+	in := memory.ContextInput{Mode: "recent", Since: "2026-10-18T08:00:00+05:30", Until: "2026-10-19T08:00:00+05:30", Limit: 3}
+	out, err := (memory.Service{Store: store}).Context(context.Background(), "owner-a", in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestCompactContextRecentWindowAndEvidence(t *testing.T) {
 	if out.Since != in.Since || out.Until != in.Until || out.Notes[0].OccurredAt != when.Format(time.RFC3339) {
 		t.Fatal("evidence metadata was lost")
 	}
-	for _, bad := range []ContextInput{
+	for _, bad := range []memory.ContextInput{
 		{Mode: "recent", Since: "yesterday"},
 		{Mode: "recent", Until: "2026-10-19"},
 		{Mode: "recent", Since: in.Until, Until: in.Since},
@@ -100,7 +100,7 @@ func TestCompactContextRecentWindowAndEvidence(t *testing.T) {
 		{Mode: "text", Query: "learning", Since: in.Since},
 		{Mode: "semantic", Query: "learning", Until: in.Until},
 	} {
-		if _, err := compactContext(context.Background(), memory.Service{Store: store}, "owner-a", bad); !errors.Is(err, memory.ErrInvalid) {
+		if _, err := (memory.Service{Store: store}).Context(context.Background(), "owner-a", bad); !errors.Is(err, memory.ErrInvalid) {
 			t.Fatalf("invalid window accepted: %+v %v", bad, err)
 		}
 	}
@@ -108,7 +108,7 @@ func TestCompactContextRecentWindowAndEvidence(t *testing.T) {
 
 func TestCompactContextRefusesUnverifiedStoreWindow(t *testing.T) {
 	store := &contextStore{}
-	_, err := compactContext(context.Background(), memory.Service{Store: store}, "owner-a", ContextInput{Mode: "recent", Since: "2026-10-18T00:00:00Z"})
+	_, err := (memory.Service{Store: store}).Context(context.Background(), "owner-a", memory.ContextInput{Mode: "recent", Since: "2026-10-18T00:00:00Z"})
 	if !errors.Is(err, memory.ErrUnavailable) {
 		t.Fatalf("older data API silently accepted: %v", err)
 	}

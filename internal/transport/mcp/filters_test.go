@@ -14,7 +14,7 @@ func TestContextPassesFiltersAndShowsRecordIdentity(t *testing.T) {
 	conf := 0.8
 	store := &contextStore{entries: []memory.Entry{{ID: "id", Summary: "s", Kind: "howto", Area: "build", Project: "p", Key: "build/howto", Status: "active", Rev: 3, Confidence: &conf, UpdatedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}}}
 	svc := memory.Service{Store: store}
-	out, err := compactContext(context.Background(), svc, "o", ContextInput{Query: "q", Kind: "howto", Area: "build", Project: "p", Status: "active"})
+	out, err := svc.Context(context.Background(), "o", memory.ContextInput{Query: "q", Kind: "howto", Area: "build", Project: "p", Status: "active"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,10 +26,10 @@ func TestContextPassesFiltersAndShowsRecordIdentity(t *testing.T) {
 	if n.Kind != "howto" || n.Key != "build/howto" || n.Status != "active" || n.Rev != 3 || n.Confidence == nil || !strings.HasPrefix(n.Updated, "2026-12-01") {
 		t.Fatalf("identity fields lost: %+v", n)
 	}
-	if _, err = compactContext(context.Background(), svc, "o", ContextInput{Query: "q", Kind: "bogus"}); !errors.Is(err, memory.ErrInvalid) || !strings.Contains(err.Error(), "allowed:") {
+	if _, err = svc.Context(context.Background(), "o", memory.ContextInput{Query: "q", Kind: "bogus"}); !errors.Is(err, memory.ErrInvalid) || !strings.Contains(err.Error(), "allowed:") {
 		t.Fatalf("bad kind error = %v", err)
 	}
-	if _, err = compactContext(context.Background(), svc, "o", ContextInput{Query: "q", MaxTokens: -5}); !errors.Is(err, memory.ErrInvalid) {
+	if _, err = svc.Context(context.Background(), "o", memory.ContextInput{Query: "q", MaxTokens: -5}); !errors.Is(err, memory.ErrInvalid) {
 		t.Fatalf("bad max_tokens = %v", err)
 	}
 }
@@ -41,15 +41,15 @@ func TestContextMaxTokens(t *testing.T) {
 		store.entries = append(store.entries, memory.Entry{ID: "id", Summary: long, Approach: &long})
 	}
 	svc := memory.Service{Store: store}
-	out, err := compactContext(context.Background(), svc, "o", ContextInput{Query: "q"})
+	out, err := svc.Context(context.Background(), "o", memory.ContextInput{Query: "q"})
 	if err != nil || len(out.Notes) != 3 || out.Truncated {
 		t.Fatalf("uncapped = %d %v %v", len(out.Notes), out.Truncated, err)
 	}
-	out, err = compactContext(context.Background(), svc, "o", ContextInput{Query: "q", MaxTokens: 60})
+	out, err = svc.Context(context.Background(), "o", memory.ContextInput{Query: "q", MaxTokens: 60})
 	if err != nil || len(out.Notes) != 1 || !out.Truncated || !out.HasMore {
 		t.Fatalf("capped = %d truncated=%v more=%v %v", len(out.Notes), out.Truncated, out.HasMore, err)
 	}
-	out, _ = compactContext(context.Background(), svc, "o", ContextInput{Query: "q", MaxTokens: 5})
+	out, _ = svc.Context(context.Background(), "o", memory.ContextInput{Query: "q", MaxTokens: 5})
 	n := out.Notes[0]
 	text := memory.EstimateTokens(n.Summary) + memory.EstimateTokens(n.Approach)
 	if len(out.Notes) != 1 || text > 8 {
@@ -87,7 +87,7 @@ func TestContextMaxTokensCountsMetadata(t *testing.T) {
 		store.entries = append(store.entries, memory.Entry{ID: "id", Summary: "s", Key: strings.Repeat("k", 400)})
 	}
 	svc := memory.Service{Store: store}
-	out, err := compactContext(context.Background(), svc, "o", ContextInput{Query: "q", MaxTokens: 150})
+	out, err := svc.Context(context.Background(), "o", memory.ContextInput{Query: "q", MaxTokens: 150})
 	if err != nil || len(out.Notes) != 1 || !out.Truncated {
 		t.Fatalf("metadata ignored: %d notes truncated=%v %v", len(out.Notes), out.Truncated, err)
 	}
