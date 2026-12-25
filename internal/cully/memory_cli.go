@@ -14,7 +14,7 @@ import (
 	"github.com/mcp-runtime/cully/internal/store/sqlite"
 )
 
-const localMemoryUsage = `Usage: cully memory COMMAND < input.json
+const localMemoryUsage = `usage: cully memory COMMAND < input.json
 
 Local SQLite memory commands take one JSON object on stdin and emit JSON on stdout.
   mode                       Show the saved agent transport (cli or mcp)
