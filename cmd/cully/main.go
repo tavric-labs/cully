@@ -26,6 +26,7 @@ Start here:
 
 Other commands:
   cully setup                 Set up agent integrations and services
+  cully enable COMPONENT      Enable a previously skipped setup component
   cully run AGENT [ARGS...]    Run a coding agent in the terminal
   cully update                Update Cully
   cully uninstall             Remove managed Cully setup
@@ -50,6 +51,8 @@ Usage:
   cully setup --terminal-only [--skip-terminal-test]
                                          Install zsh/Oh My Zsh, select a Nerd Font and verify the terminal
   cully setup --cursor-sandbox           Prepare a user-local Cursor AppArmor profile for administrator review
+  cully enable agents|memory|native-memory|advisor [options]
+                                         Enable skipped integrations, memory, or advisor; see cully enable --help
   cully terminal check|configure|shell|test|restore
                                          Inspect, repair, exercise or restore terminal preferences
   cully uninstall [--purge-data]           Stop local stack and remove managed agent setup
@@ -220,6 +223,8 @@ func run(args []string) error {
 		return runUninstall(args[1:])
 	case "update":
 		return cully.RunUpdate(os.Stdout, version, args[1:])
+	case "enable":
+		return cully.RunEnable(os.Stdout, args[1:])
 	case "harness":
 		return cully.RunHarness(os.Stdout, args[1:])
 	case "workflow":

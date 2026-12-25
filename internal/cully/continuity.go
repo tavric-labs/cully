@@ -65,7 +65,7 @@ func continuityNativeSessionID(agent string, in continuityHookInput) string {
 }
 
 func continuityPrompt(base, agent string, in continuityHookInput) string {
-	base = "Cully session active. For session controls, read " + runtimeSkillPath(agent) + ". " + base
+	base = "Cully session active. Before substantive work, read and follow the Cully skill at " + runtimeSkillPath(agent) + ". " + base
 	if ref := continuitySessionRef(agent, in); ref != "" {
 		prompt := base + " For this session, set cully_log.session_ref to " + ref
 		if id := continuityNativeSessionID(agent, in); id != "" {

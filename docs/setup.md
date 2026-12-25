@@ -55,6 +55,41 @@ Run `cully version`, restart the agent, and inspect its MCP list. For example, `
 
 Use `cully status` and `cully harness` for local diagnostics. A local setup that intentionally starts no daemon is not a failed stack installation. The standalone terminal advisor needs its daemon and real `cully run` signals; `cully setup --all` or the hosted setup path starts that daemon. Terminal glyphs, mouse gestures and external OAuth still need their own checks.
 
+### Enable a skipped component
+
+Use `cully enable` to add or repair a setup component without repeating the
+workflow interview or changing unrelated setup choices:
+
+```bash
+cully enable agents --agent all
+cully enable memory --agent all --mcp-url https://mcp.example.com/mcp --oauth
+# Choose local memory instead of hosted memory when that is your intended mode:
+cully enable memory --agent all --local
+cully enable native-memory --agent all
+cully enable advisor
+```
+
+`agents` repairs Cully skills and hooks for Claude, Codex and Cursor while
+preserving MCP connection choices. `memory` requires an explicit hosted URL or
+`--local` and refuses to replace a conflicting connection. It starts no memory
+server or Docker stack. `native-memory` opts into memory guidance for sessions
+started without `cully run`, preserving their existing MCP connections; other
+hooks still require the wrapper. `advisor` starts or checks only the daemon.
+Omitting `--agent` detects installed agents; `--agent all` explicitly installs
+the integrations for all three.
+
+Interactive and headless coding invocations through `cully run` activate the
+session hooks, including `claude --print`, `cursor-agent --print` and `codex
+exec`. Utilities such as model lists, login and MCP configuration retain their
+native behavior. The agent receives the Cully skill path and instructions to
+recall context before substantive work and save one concise outcome. These are
+agent instructions, not a guarantee that an agent made a successful tool call.
+
+Restart each affected agent, complete its Cully MCP authentication if needed,
+then verify a real recall and save through that agent. Neither the enable
+command nor the presence of a config file proves an authenticated connection.
+Never copy OAuth credentials between agents to bypass sign-in.
+
 ## Cursor sandbox on Linux VMs
 
 Cursor browser edit tasks run with its sandbox enabled. On Linux hosts where AppArmor restricts unprivileged user namespaces, setup reports when no matching Cully AppArmor profile was found. This is separate from signing in to the Cully MCP server.

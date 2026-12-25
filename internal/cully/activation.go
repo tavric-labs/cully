@@ -31,6 +31,9 @@ func nativeMemoryEnabled() bool { return fileExists(nativeMemoryMarker()) }
 // SetNativeMemory turns the opt-in on or off. It takes effect on hooks written afterwards.
 func SetNativeMemory(on bool) error {
 	if on {
+		if err := os.MkdirAll(cullyDir(), 0700); err != nil {
+			return err
+		}
 		return os.WriteFile(nativeMemoryMarker(), []byte("on\n"), 0o600)
 	}
 	if err := os.Remove(nativeMemoryMarker()); err != nil && !os.IsNotExist(err) {

@@ -91,6 +91,7 @@ func installAgents(endpoint string, oauth bool, targets ...string) error {
 			}
 		}
 	}
+	fmt.Println("Cully coding sessions, including exec/print runs, request the Cully skill and MCP recall/save workflow. MCP authentication and successful memory calls are not verified by installing configuration; restart the agent and complete its MCP sign-in if needed.")
 	return nil
 }
 
@@ -260,7 +261,12 @@ func installClaude() error {
 		fmt.Println("Registered /cully (status · suggestions · apply).")
 	}
 	fmt.Printf("\033[32mInstalled.\033[0m Registered cully in %s\n", settingsPath)
-	fmt.Println("Cully hooks stay inactive in native launches. Start through cully run to activate them.\nFor the terminal with live signals, start Claude with: cully run claude")
+	if nativeMemoryEnabled() {
+		fmt.Println("Native session-start memory guidance is enabled. Other Cully hooks activate through cully run.")
+	} else {
+		fmt.Println("Cully hooks stay inactive in native launches. Use cully enable native-memory to opt into native session-start memory guidance.")
+	}
+	fmt.Println("For the terminal with live signals, start Claude with: cully run claude")
 	fmt.Println("Accept a suggestion: cully apply <n>  (updates agent instructions, MCP, skills after you confirm)")
 	return nil
 }
@@ -852,6 +858,10 @@ func cullySkill() string {
 func reportSkillLocation(w io.Writer, agent, path string) {
 	fmt.Fprintf(w, "Cully skill for %s installed at %s\n", agent, path)
 	if harnessSeesSkill(agent, path) {
+		return
+	}
+	if nativeMemoryEnabled() {
+		fmt.Fprintf(w, "The native session-start hook points %s at this skill; restart the agent to load the refreshed hook.\n", agent)
 		return
 	}
 	if want := harnessExpectedSkillPath(agent, "cully"); want != "" {
