@@ -14,6 +14,8 @@
 
 - Added: `cully setup --local --no-mcp` and `cully enable memory --local --no-mcp` let Claude Code, Codex, and Cursor use direct CLI memory commands with the existing local SQLite database. Agents can recall, save, edit, and link notes without a Cully MCP connection.
 
+- Fixed: saving a task graph now snapshots tool results independently of live task updates.
+
 ## 0.44.2
 
 - Added: a message sent from the phone to a stopped task, or one left over from before a restart, now resumes it where it stopped, in the same folder and mode, as Resume does in the browser. The phone keeps one id for the task across resumes, so it is listed once. The iOS stopped footer says a reply resumes it.
