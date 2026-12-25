@@ -96,7 +96,10 @@ func localMemoryAction(command string, data []byte) (memoryCLIAction, error) {
 }
 
 func runLocalMemory(w io.Writer, in io.Reader, args []string) error {
-	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" || len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+	if len(args) == 0 {
+		return errors.New(localMemoryUsage)
+	}
+	if args[0] == "--help" || args[0] == "-h" || len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
 		_, err := fmt.Fprintln(w, localMemoryUsage)
 		return err
 	}
