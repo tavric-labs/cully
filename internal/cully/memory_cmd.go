@@ -27,7 +27,7 @@ const memoryUsage = `usage: cully memory backfill [--run] [--yes] [--cap TOKENS]
 // RunMemory is `cully memory`, for work on Cully's memory from the terminal.
 func RunMemory(w io.Writer, in io.Reader, args []string) error {
 	if len(args) == 0 || args[0] != "backfill" {
-		return errors.New(memoryUsage)
+		return runLocalMemory(w, in, args)
 	}
 	var run, yes bool
 	capTokens, list := uiBackfillDefaultCap, 20

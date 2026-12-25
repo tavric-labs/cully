@@ -19,7 +19,8 @@ Enable a skipped setup component without rerunning the setup interview.
 Options for agents, memory and native-memory:
   --agent claude|codex|cursor|all   Default: detect installed agents
 Options for memory only:
-  --local                         Register this Cully executable's stdio MCP
+  --local                         Use this computer's private memory
+  --no-mcp                        With --local, use CLI commands instead of stdio MCP
   --mcp-url URL                   Register an existing hosted Cully MCP
   --oauth                         Print hosted MCP sign-in instructions
 
@@ -41,6 +42,7 @@ func RunEnable(out io.Writer, args []string) error {
 	target := fs.String("agent", "", "coding agent; default: detect installed agents")
 	local := fs.Bool("local", false, "register local stdio memory")
 	endpoint := fs.String("mcp-url", "", "hosted MCP endpoint")
+	noMCP := fs.Bool("no-mcp", false, "use CLI memory without MCP with --local")
 	oauth := fs.Bool("oauth", false, "print MCP sign-in instructions")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -65,7 +67,7 @@ func RunEnable(out io.Writer, args []string) error {
 	if flagVisited(fs, "agent") && *target == "" || *target != "" && *target != "all" && *target != "claude" && *target != "codex" && *target != "cursor" {
 		return fmt.Errorf("--agent must be claude, codex, cursor or all")
 	}
-	if component != "memory" && (flagVisited(fs, "local") || flagVisited(fs, "mcp-url") || flagVisited(fs, "oauth")) {
+	if component != "memory" && (flagVisited(fs, "local") || flagVisited(fs, "mcp-url") || flagVisited(fs, "oauth") || flagVisited(fs, "no-mcp")) {
 		return fmt.Errorf("memory connection options require cully enable memory")
 	}
 	if component == "memory" {
@@ -75,7 +77,10 @@ func RunEnable(out io.Writer, args []string) error {
 		if *oauth && *local {
 			return fmt.Errorf("--oauth requires a hosted --mcp-url")
 		}
-		if *local {
+		if flagVisited(fs, "no-mcp") && !*local {
+			return fmt.Errorf("--no-mcp needs --local")
+		}
+		if *local && !*noMCP {
 			exe, err := os.Executable()
 			if err != nil {
 				return err
@@ -90,6 +95,14 @@ func RunEnable(out io.Writer, args []string) error {
 	if len(targets) == 0 {
 		return fmt.Errorf("no coding agents detected; select --agent claude, codex, cursor or all")
 	}
+	if *noMCP {
+		if err := InstallLocalMemoryCLI(nil, targets...); err != nil {
+			return err
+		}
+		RecordSetupMode("local", "")
+		_, err := fmt.Fprintln(out, "Local CLI memory configured. Restart your coding agents and use cully memory --help.")
+		return err
+	}
 	// Preflight all targets before the opt-in marker or any integration is written.
 	for _, agent := range targets {
 		if err := preflightInstall(agent, *endpoint); err != nil {
@@ -102,13 +115,21 @@ func RunEnable(out io.Writer, args []string) error {
 			return err
 		}
 	}
-	if err := installAgents(*endpoint, *oauth, targets...); err != nil {
+	install := installAgents
+	if component == "memory" {
+		install = InstallMemoryMCP
+	}
+	if err := install(*endpoint, *oauth, targets...); err != nil {
 		if component == "native-memory" && !previousNative {
 			return errors.Join(err, SetNativeMemory(false))
 		}
 		return err
 	}
 	fmt.Fprintln(out, "Agent hooks request the Cully skill, recall before substantive work, and one concise saved outcome.")
+	if LocalMemoryCLIEnabled() {
+		_, err := fmt.Fprintln(out, "Local CLI memory remains enabled. Restart your coding agents to load the refreshed hooks.")
+		return err
+	}
 	fmt.Fprintln(out, "MCP authentication and successful memory calls are not verified. Restart the agent and complete its Cully MCP sign-in if needed.")
 	if component == "agents" || component == "native-memory" {
 		fmt.Fprintln(out, "Existing MCP connection choices were preserved; use cully enable memory --mcp-url URL or --local to add a missing connection.")

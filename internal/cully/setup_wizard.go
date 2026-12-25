@@ -32,7 +32,7 @@ type SetupWizardOptions struct {
 // InstallAgentsOnly installs Cully's hooks and skills for detected agents
 // without starting any service. endpoint registers the Cully MCP when given.
 func InstallAgentsOnly(endpoint string, targets ...string) error {
-	return installAgents(endpoint, false, targets...)
+	return InstallMemoryMCP(endpoint, false, targets...)
 }
 
 // RecordSetupMode stores a mode that setup flags have already applied.
@@ -155,6 +155,11 @@ func (w *wizard) chooseMode() error {
 		install = func(endpoint string) error { return InstallAgentsOnly(endpoint) }
 	}
 	endpoint := url
+	if mode == "local" && LocalMemoryCLIEnabled() {
+		w.e.RecordMode(mode, url)
+		w.say("  Using the saved local CLI memory preference. Run cully setup --local to switch to stdio MCP.")
+		return nil
+	}
 	if mode == "local" {
 		var err error
 		endpoint, err = setupLocalMCPEndpoint()

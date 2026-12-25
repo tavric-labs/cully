@@ -25,7 +25,7 @@ func Install(targets ...string) error {
 // InstallWithMCP installs local guidance and optionally registers one MCP URL
 // for each selected agent. The operator deploys the server separately.
 func InstallWithMCP(endpoint string, oauth bool, targets ...string) error {
-	if err := installAgents(endpoint, oauth, targets...); err != nil {
+	if err := InstallMemoryMCP(endpoint, oauth, targets...); err != nil {
 		return err
 	}
 	fmt.Println("Starting or checking the advisor daemon")
@@ -36,6 +36,21 @@ func InstallWithMCP(endpoint string, oauth bool, targets ...string) error {
 	if endpoint == "" {
 		fmt.Println("Connect shared memory with: cully mcp add --url URL")
 	}
+	return nil
+}
+
+// InstallMemoryMCP installs the agent integration and explicitly selects MCP when an endpoint is supplied.
+func InstallMemoryMCP(endpoint string, oauth bool, targets ...string) error {
+	if err := installAgents(endpoint, oauth, targets...); err != nil {
+		return err
+	}
+	if endpoint == "" {
+		return nil
+	}
+	if err := setLocalMemoryCLI(false); err != nil {
+		return err
+	}
+	fmt.Println("Restart the agent to load the Cully MCP configuration and complete authentication if needed.")
 	return nil
 }
 
@@ -91,7 +106,6 @@ func installAgents(endpoint string, oauth bool, targets ...string) error {
 			}
 		}
 	}
-	fmt.Println("Cully coding sessions, including exec/print runs, request the Cully skill and MCP recall/save workflow. MCP authentication and successful memory calls are not verified by installing configuration; restart the agent and complete its MCP sign-in if needed.")
 	return nil
 }
 
