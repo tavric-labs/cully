@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: the setup E2E test no longer fails with a 404 when it runs after a release tag is pushed but before that release's files are published.
 - Docs: the website, README and documentation now open with "Find what slows your agents down. Fix it.", lead with session analysis and suggestions, then running, checking and remembering, and replace "solo meta-harness" with plain wording. The homepage is shorter and mentions the Cosign requirement next to the install command.
 
 ## 0.45.0

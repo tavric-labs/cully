@@ -7,8 +7,19 @@ set -euo pipefail
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 original_gopath="$(go env GOPATH)"
 original_gocache="$(go env GOCACHE)"
-stack_tag="$(git -C "$repo_root" describe --tags --abbrev=0 --match 'v[0-9]*')"
-[[ "$stack_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "No stable Cully release tag for the setup test" >&2; exit 1; }
+# A release tag is pushed before the release workflow publishes its files. When
+# testing this checkout's CLI, use the newest tag that can be downloaded.
+stack_tag=
+for tag in $(git -C "$repo_root" tag --merged HEAD --sort=-v:refname --list 'v[0-9]*'); do
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+  if [[ "${CULLY_E2E_PUBLISHED_CLI:-false}" == true ]] ||
+    curl -fsIL --retry 3 -o /dev/null "https://github.com/tavric-labs/cully/releases/download/$tag/checksums.txt"; then
+    stack_tag="$tag"
+    break
+  fi
+  echo "Release $tag has no published files yet; trying the previous tag" >&2
+done
+[[ -n "$stack_tag" ]] || { echo "No published Cully release for the setup test" >&2; exit 1; }
 
 e2e_root="$(mktemp -d "$RUNNER_TEMP/cully-e2e.XXXXXX")"
 trap 'rm -rf -- "$e2e_root"' EXIT
