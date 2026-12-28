@@ -1,19 +1,21 @@
 ---
 title: Cully documentation
-description: Session intelligence, private memory, recovery and an evidence-based improvement loop around your coding agents.
+description: Cully analyses your coding-agent sessions, shows where they loop, skip checks or stall, and suggests fixes you approve.
 ---
 
 # Cully docs
 
-**One task. Several sessions. A solo meta-harness.**
+**Find what slows your agents down. Fix it.**
 
-Cully gives your coding agents a wider view of the work: live session health, loop detection, private recall, recovery and an evaluation loop that proposes improvements you approve. Run Claude Code, Codex, Cursor or another agent from the same browser UI (`cully ui`). Each agent keeps its own reasoning, model and tools.
+Cully analyses your coding-agent sessions, shows where they loop, skip checks or stall, and suggests fixes you approve. Turn on [session analysis](/ui#sessions-and-health) to get health scores and [suggestions](/ui#suggestions-background-jobs-and-the-advisor) from your past sessions. Nothing changes until you approve it.
 
-Cully observes the session, keeps useful context between agents, shows what was checked, and helps you recover when work stalls. It evaluates its setup and guidance every five hours, turns failing checks into proposals, and lets you inspect the results after an approved change.
+It is also one browser workspace (`cully ui`) for Claude Code, Codex, Cursor and other coding agents:
 
-Use it on your own machine or as an individual contributor on shared infrastructure. Saved memory stays private to your identity. Solo and IC describe those uses; there is no mode flag. Team mode is a conditional future product: it will be pursued only if real adoption and community feedback demonstrate a clear need. Existing [experimental coordination APIs](/team-workflows) are technical foundations, not a promised Team launch.
+1. **Run any agent.** A [task](/tasks) is the work you want finished; a session is one agent run at it. Switch agents and the task keeps its goal, workspace and handoff.
+2. **Check its work.** Review changes and checks. The [advisor](/advisor) flags repeated failures and unchecked edits, and [replay](/session-intelligence) shows what happened.
+3. **Keep what it learns.** Agents save short [private notes](/memory) on what they tried, what worked and what is next.
 
-A [task](/tasks) is the work you want finished. A session is one agent run. Cully keeps browser tasks connected across Claude Code, Codex and Cursor sessions, with goals, workspace state, checks, memory and handoff context. Each agent keeps its own reasoning and tools.
+New here? Go to the [quickstart](/quickstart), then read [how Cully works](/how-cully-works).
 
 ## Start here
 
@@ -67,6 +69,6 @@ Solo's default stack runs on your laptop with one stable owner and no sign-in. S
 
 For project work, see [development](/development), the [roadmap](/roadmap) and the [changelog](https://github.com/tavric-labs/cully/blob/main/CHANGELOG.md).
 
-## Solo first, with a demand-led roadmap
+## Who it is for
 
-Cully is built for an individual developer working across agents and sessions. Team mode is a future possibility only if adoption and community demand justify it. The [experimental Team reference](/team-workflows) documents existing technical foundations separately from the current product focus. See [product direction](/product-direction).
+Cully is built for one developer working across several agents and sessions. Saved memory is private to your identity, on your own machine or on shared infrastructure. Team mode is a future possibility only if adoption and community demand justify it; the [experimental coordination APIs](/team-workflows) are not a promised launch. See [product direction](/product-direction).

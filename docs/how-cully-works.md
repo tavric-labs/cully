@@ -1,14 +1,18 @@
 ---
 title: How Cully works
-description: The Cully terminal, session journal, advisor and project memory around Claude Code, Codex, Cursor and other coding agents.
+description: What Cully does around your coding agent, and what it never touches.
 ---
 
 # How Cully works
 
-Cully is a solo meta-harness. Its browser workspace connects a task across sessions of the coding agents you already use, observes their tool activity, tracks checks, remembers useful context and helps you recover or continue. An optional terminal wrapper provides session health and advisor controls around a native agent CLI. Each agent keeps its own reasoning and tools.
+Cully sits around your coding agent, not between it and its model. The agent does the work. Cully keeps the record of it, warns you when it looks stuck or unchecked, and hands the task to the next session.
 
-> **Session intelligence. Private memory. A better harness.**
-> Work across agents, keep useful context, and improve the harness from measured evidence.
+A typical task goes like this:
+
+1. You describe the outcome and the checks that prove it, in the browser UI.
+2. An agent works on it. Cully notes which tools ran, which files changed and whether checks passed.
+3. If the same command keeps failing, or files changed after the last check, you are told.
+4. The session ends, or you switch agents. The next one starts from the goal, the evidence and the next step.
 
 [Solo](/solo) describes one developer's local setup. IC describes an individual contributor using shared services with private, authenticated memory. These are usage descriptions, not mode flags. Existing [experimental coordination APIs](/team-workflows) are separate from private memory. A Team product is conditional on adoption and demonstrated community demand. The diagram below shows the runtime shared by Solo and IC.
 

@@ -51,6 +51,7 @@ h1, h2, h3 { font-family: var(--display); }
 h1 { font-size: clamp(52px, 5.6vw, 80px); line-height: 1.09; letter-spacing: -.075em; margin: 26px 0 28px; max-width: 650px; }
 h1 em, h2 em { font-family: var(--serif); font-weight: 400; letter-spacing: -.07em; }
 h1 em { color: #54926b; }
+.hero h1 { font-size: clamp(40px, 4.4vw, 62px); }
 .hero-lead { max-width: 510px; font-size: 18px; line-height: 1.75; color: #516257; margin-bottom: 22px; }
 .hero-try { max-width: 540px; padding: 17px; margin-bottom: 24px; border: 1px solid #d5dfd2; border-radius: 13px; background: #fffefa; box-shadow: 0 12px 28px rgba(36, 73, 43, .06); }
 .hero-try-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 10px; }

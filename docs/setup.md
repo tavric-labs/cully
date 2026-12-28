@@ -5,7 +5,7 @@ description: Install Cully, start cully ui and finish setup from the browser or 
 
 # Set up Cully
 
-Cully is a solo meta-harness around your coding agents. Setup connects memory, configures your agents and lets you review one shared workflow-rules skill. Start with the browser or the terminal wizard; both use the same mode and rules engine. Local memory, a Docker stack and a hosted MCP are deployment choices for your own work, not different Solo and Team products.
+Setup connects memory, configures your agents and lets you review one shared workflow-rules skill. Start with the browser or the terminal wizard; both use the same mode and rules engine. Local memory, a Docker stack and a hosted MCP are deployment choices for your own work, not different Solo and Team products.
 
 ## Use local CLI memory without MCP
 

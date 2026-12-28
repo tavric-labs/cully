@@ -5,7 +5,7 @@ description: What Cully does today, what works only partly, and what is planned,
 
 # Current capabilities
 
-Cully's product focus is a solo meta-harness. This page separates working Solo features, partial capabilities and proposals. Team coordination has experimental technical foundations, described separately below; a Team product is conditional on real adoption and a clear community need.
+Cully's product focus is one developer working with several agents. This page separates working Solo features, partial capabilities and proposals. Team coordination has experimental technical foundations, described separately below; a Team product is conditional on real adoption and a clear community need.
 
 **Shipped** means it works as described and has tests. **Partial** means it works with limits listed here. **Planned** means it does not exist yet; see [product direction](/product-direction).
 

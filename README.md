@@ -4,15 +4,31 @@
 
 # Cully
 
-**A solo meta-harness for coding agents, tasks and private context.**
+**Find what slows your agents down. Fix it.**
 
 [Website](https://cully.net) · [Documentation](https://docs.cully.net)
 
-Cully runs Claude Code, Codex, Cursor and other coding agents from one browser UI, keeping a task connected across sessions with session health, advisor guidance and private project memory. Each agent keeps its own reasoning and tools; Cully supplies the session around it. It also scores itself every five hours and proposes fixes, which it writes only after you approve them.
+Cully analyses your coding-agent sessions, shows where they loop, skip checks or stall, and suggests fixes you approve. It is also one browser workspace to run Claude Code, Codex and Cursor on your own machine.
 
-## Why Cully
+## Session analysis
 
-Useful context should survive a session. Cully surfaces repeated failures and unchecked edits, and brings back saved decisions and next steps when you switch sessions or agents. See what happened, then continue with the context that matters.
+Turn it on and Cully reads your finished sessions:
+
+- **What went wrong.** A health score, how the session ended, whether it drifted and what could go better.
+- **What to change.** A suggested job, skill, MCP server, habit or eval, based on work you repeat or steps you skip.
+- **Your call.** Nothing is created until you approve it.
+
+Analysis is off by default. Claude does the reading, with secrets scrubbed and a daily token cap. See [session insights](https://docs.cully.net/ui#sessions-and-health).
+
+## While you work
+
+| Cully helps you | How |
+| --- | --- |
+| **Run any agent** | Start tasks in the browser and switch agents midway with a structured handoff. |
+| **Check its work** | Review diffs against your "done when". Get warned about repeated failures and unchecked edits. Replay what happened. |
+| **Keep what it learns** | Agents save short private notes on what they tried and what is next, and all of them can search those notes. |
+
+Cully is not another coding agent. It is the layer around the ones you already use.
 
 ## Get started
 
@@ -71,9 +87,9 @@ Signals depend on the agent's integrations. Token figures are estimates, not bil
 
 A task is the piece of work you want finished; a session is one agent's attempt to move it forward. A browser task can continue across multiple Claude Code, Codex and Cursor sessions. Cully keeps its goal, workspace, checks and handoff connected, while memory, the advisor and optional verification loops help you work through it. [Follow a task across sessions](https://docs.cully.net/tasks).
 
-## Solo today; Team only if the community needs it
+## Who it is for
 
-Cully's product focus is the **solo meta-harness**. Team mode is a possible future product, conditional on real adoption and a clear community need for shared workflows. It has no promised launch date. Existing experimental CLI/MCP coordination APIs are documented for technical evaluation; they are not a commitment to launch Team mode. [Product direction](https://docs.cully.net/product-direction) explains the distinction. Private memory across your own machines remains a Solo use case.
+One developer with several agents. That is the product today. Team mode is only a possibility, to be built if people adopt Cully and show a clear need; there is no launch date. Private memory across your own machines is part of solo use. See [product direction](https://docs.cully.net/product-direction).
 
 ## Privacy
 

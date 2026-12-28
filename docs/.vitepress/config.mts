@@ -4,7 +4,7 @@ import { installMermaidFence } from './mermaid-fence.mjs'
 export default defineConfig({
   markdown: { config: installMermaidFence },
   title: 'Cully',
-  description: 'Cully is a solo meta-harness for tasks across coding agents and sessions. Team mode is conditional on adoption and community need.',
+  description: 'Cully analyses your coding-agent sessions, shows where they loop, skip checks or stall, and suggests fixes you approve.',
   lang: 'en-US',
   appearance: false,
   cleanUrls: true,

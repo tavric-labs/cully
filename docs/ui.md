@@ -1,6 +1,6 @@
 ---
 title: The browser UI
-description: Run tasks across coding-agent sessions, review changes and checks, and manage your solo meta-harness from a desktop browser.
+description: Run tasks across coding-agent sessions, review changes and checks, and manage your agents from a desktop browser.
 ---
 
 # The browser UI

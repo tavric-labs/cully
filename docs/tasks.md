@@ -7,7 +7,7 @@ description: Keep one piece of work connected across Claude Code, Codex and Curs
 
 A **task** is the outcome you want: fix a bug, build a feature, or investigate a problem. A **session** is one agent run that works toward it. The task can continue after a session ends, and across Claude Code, Codex and Cursor.
 
-Cully is the solo meta-harness around those agents. It keeps the task's goal, workspace, checks and handoff context connected. Its advisor, private memory and optional verification loop help you make progress and inspect the result. Each coding agent still supplies its own reasoning, model and tools.
+Cully keeps the task's goal, workspace, checks and handoff context connected. Its advisor, private memory and optional verification loop help you make progress and inspect the result. Each coding agent still supplies its own reasoning, model and tools.
 
 ## A concrete example
 

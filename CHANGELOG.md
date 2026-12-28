@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: the website, README and documentation now open with "Find what slows your agents down. Fix it.", lead with session analysis and suggestions, then running, checking and remembering, and replace "solo meta-harness" with plain wording. The homepage is shorter and mentions the Cosign requirement next to the install command.
+
 ## 0.45.0
 
 - `cully enable agents|memory|native-memory|advisor` enables skipped setup

@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f5ef">
-  <meta name="description" content="Cully is a solo meta-harness for tasks that span sessions and coding agents. Keep goals, checks, handoffs and private memory together across Claude Code, Codex and Cursor.">
+  <meta name="description" content="Cully analyses your coding-agent sessions, shows where they loop, skip checks or stall, and suggests fixes you approve.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Cully — one task, across agents and sessions">
-  <meta property="og:description" content="One task can span many sessions. Cully keeps the goal, context and checks connected across Claude Code, Codex and Cursor.">
+  <meta property="og:title" content="Cully — find what slows your coding agents">
+  <meta property="og:description" content="Cully analyses your coding-agent sessions, shows where they loop, skip checks or stall, and suggests fixes you approve.">
   <meta property="og:url" content="https://cully.net/">
   <link rel="canonical" href="https://cully.net/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <script src="/main.js" defer></script>
-  <title>Cully — one task, across agents and sessions</title>
+  <title>Cully — find what slows your coding agents</title>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -22,9 +22,9 @@
       <a class="brand" href="/" aria-label="Cully home"><span class="brand-mark" aria-hidden="true"><span></span></span><span>cully<span class="brand-dot">.</span></span></a>
       <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open navigation"><span></span><span></span><span></span></button>
       <nav id="site-nav" class="site-nav" aria-label="Main navigation">
-        <a href="#product">The workspace</a>
+        <a href="#analysis">Session analysis</a>
+        <a href="#product">What it does</a>
         <a href="#how-it-works">How it works</a>
-        <a href="#direction">Solo first</a>
         <a href="https://docs.cully.net/">Docs</a>
         <a href="https://github.com/tavric-labs/cully" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
         <a class="nav-cta" href="#install">Get started <span aria-hidden="true">↓</span></a>
@@ -34,20 +34,20 @@
     <main id="main">
       <section class="hero section-wrap" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <div class="eyebrow"><span class="eyebrow-line"></span> The solo meta-harness</div>
-          <h1 id="hero-title">One task.<br>Any agent.<br><em>Keep moving.</em></h1>
-          <p class="hero-lead">A task can take more than one session. Cully keeps the goal, context and checks connected as you work across Claude Code, Codex and Cursor.</p>
-          <p class="hero-detail">Cully’s advisor, private memory and verification tools help you find the next useful step and carry the task through.</p>
+          <div class="eyebrow"><span class="eyebrow-line"></span> For Claude Code, Codex and Cursor</div>
+          <h1 id="hero-title">Find what slows<br>your agents down.<br><em>Fix it.</em></h1>
+          <p class="hero-lead">Cully analyses your coding-agent sessions, shows where they loop, skip checks or stall, and suggests fixes you approve.</p>
+          <p class="hero-detail">Plus one browser workspace to run Claude Code, Codex and Cursor, check their work and keep what they learn.</p>
           <div class="hero-actions">
             <a class="button button-primary" href="#install">Get started <span aria-hidden="true">↓</span></a>
-            <a class="button button-text" href="#product">Explore the workspace <span aria-hidden="true">↗</span></a>
+            <a class="button button-text" href="#analysis">See the analysis <span aria-hidden="true">↗</span></a>
           </div>
           <div id="install" class="hero-try">
-            <div class="hero-try-heading"><strong>Start on your machine</strong><span>macOS + Linux</span></div>
+            <div class="hero-try-heading"><strong>Install on your machine</strong><span>macOS + Linux</span></div>
             <div class="hero-command"><code>curl -fsSL https://cully.net/install.sh | sh</code><button class="copy-button" type="button" aria-label="Copy Cully install command">Copy</button></div>
-            <p>Then open a new terminal and run <code>cully ui</code>. Finish setup in the browser. <a href="https://docs.cully.net/quickstart">Full quickstart ↗</a></p>
+            <p>Needs <a href="https://docs.sigstore.dev/cosign/system_config/installation/" target="_blank" rel="noopener noreferrer">Cosign</a> to verify the download. Then open a new terminal and run <code>cully ui</code>. <a href="https://docs.cully.net/quickstart">Quickstart ↗</a></p>
           </div>
-          <div class="hero-footnote"><span class="pulse-dot" aria-hidden="true"></span><span>Open source. Solo first. Your context stays yours.</span></div>
+          <div class="hero-footnote"><span class="pulse-dot" aria-hidden="true"></span><span>Open source. Runs locally. No Docker needed to start.</span></div>
         </div>
 
         <figure class="workspace-preview" aria-labelledby="workspace-caption">
@@ -84,134 +84,56 @@
         </figure>
       </section>
 
-      <section class="agent-strip" aria-label="Supported agents"><div class="section-wrap agent-strip-inner"><span>Your agents. One task workspace.</span><div><span class="agent-symbol">✳</span> Claude Code</div><div><span class="agent-symbol codex-symbol">◈</span> Codex</div><div><span class="agent-symbol cursor-symbol">▰</span> Cursor CLI</div><a href="https://docs.cully.net/agents">See agent support <span aria-hidden="true">↗</span></a></div></section>
+      <section class="agent-strip" aria-label="Supported agents"><div class="section-wrap agent-strip-inner"><span>Bring the agent you already use</span><div><span class="agent-symbol">✳</span> Claude Code</div><div><span class="agent-symbol codex-symbol">◈</span> Codex</div><div><span class="agent-symbol cursor-symbol">▰</span> Cursor CLI</div><a href="https://docs.cully.net/agents">See agent support <span aria-hidden="true">↗</span></a></div></section>
+
+      <section id="analysis" class="section-wrap product-section" aria-labelledby="analysis-title">
+        <div class="section-intro"><div><div class="kicker">SESSION ANALYSIS</div><h2 id="analysis-title">Your sessions show<br><em>what to fix.</em></h2></div><p>The same failing command. Changes that were never tested. A chore you ask for every week. It is all in your past sessions, and nobody rereads them. Cully does.</p></div>
+        <div class="feature-grid">
+          <article class="feature-card feature-green"><div class="feature-number">01 <span aria-hidden="true">↗</span></div><div class="feature-visual preview-visual"><span>EXAMPLE SESSION</span><div class="preview-line"><i>!</i> Same test failed 4 times</div><div class="preview-line dim"><i>!</i> Edited, never re-tested</div><div class="preview-button">Needs a look</div></div><h3>See what went wrong.</h3><p>Each analysed session gets a health score and a plain account: what was asked, how it ended, whether it drifted and what could go better.</p><a href="https://docs.cully.net/ui#sessions-and-health">Session insights <span aria-hidden="true">→</span></a></article>
+          <article class="feature-card feature-cream"><div class="feature-number">02 <span aria-hidden="true">↗</span></div><div class="feature-visual preview-visual"><span>EXAMPLE SUGGESTION</span><div class="preview-line">Run tests after edits</div><div class="preview-line dim">Based on 7 sessions over 5 days</div><div class="preview-button">See the sessions →</div></div><h3>Get a specific fix.</h3><p>A job, skill, MCP server, habit or eval, proposed from work you repeat or steps you skip. It shows the sessions it rests on.</p><a href="https://docs.cully.net/ui#suggestions-background-jobs-and-the-advisor">Suggestions <span aria-hidden="true">→</span></a></article>
+          <article class="feature-card feature-peach"><div class="feature-number">03 <span aria-hidden="true">↗</span></div><div class="feature-visual preview-visual"><span>YOUR CALL</span><div class="preview-line"><i>✓</i> Read the exact command</div><div class="preview-line dim">Change the time, or reject it</div><div class="preview-button">Approve</div></div><h3>You decide what changes.</h3><p>Nothing is created until you approve it. Turn a finished session into an eval, or continue it as a task with a handoff.</p><a href="https://docs.cully.net/ui#every-session-on-this-machine">Your sessions <span aria-hidden="true">→</span></a></article>
+        </div>
+        <p class="optimization-caveat">Analysis is off until you turn it on. Claude then reads your finished sessions, with secrets scrubbed and a daily token cap; that uses tokens. Cursor records less, so its sessions are judged less. Suggestions are advice, not proven savings.</p>
+      </section>
 
       <section id="product" class="section-wrap product-section" aria-labelledby="product-title">
-        <div class="section-intro"><div><div class="kicker">01 / A TASK IS MORE THAN A CHAT</div><h2 id="product-title">Sessions end.<br><em>The task carries on.</em></h2></div><p>Keep the outcome in view from the first attempt to the final check. Cully connects the sessions around it, so a fresh agent can start from useful context instead of an empty chat.</p></div>
+        <div class="section-intro"><div><div class="kicker">AND WHILE YOU WORK</div><h2 id="product-title">Three jobs.<br><em>One workspace.</em></h2></div><p>Cully is not another coding agent. It is the workspace around the ones you have.</p></div>
         <div class="feature-grid">
-          <article class="feature-card feature-green"><div class="feature-number">01 <span>↗</span></div><div class="feature-visual status-visual"><div class="mini-line"><span>ADVISOR</span><b>LOOP</b></div><div class="meter"><span></span></div><div class="mini-line muted"><span>Same command</span><span>failed 3 times</span></div></div><h3>Know what needs attention.</h3><p>Follow the task, its tool calls and its checks in the browser. Advisor signals help you spot repeated failures or edits that still need verification.</p><a href="https://docs.cully.net/advisor">Explore the advisor <span aria-hidden="true">→</span></a></article>
-          <article class="feature-card feature-cream"><div class="feature-number">02 <span>↗</span></div><div class="feature-visual memory-visual"><div class="memory-visual-card"><span>▶ &nbsp; REPLAY</span><strong>Read resource.go → Edited resource.go → go test ✕ → go test ✓</strong><small>8 files touched · 2 checks failed · 1 loop</small></div><div class="memory-visual-shadow"></div></div><h3>Keep the evidence with the work.</h3><p>Inspect changed files, check results and session history. Private memory preserves useful decisions and next steps for the next session.</p><a href="https://docs.cully.net/session-intelligence">Explore session intelligence <span aria-hidden="true">→</span></a></article>
-          <article class="feature-card feature-peach"><div class="feature-number">03 <span>↗</span></div><div class="feature-visual preview-visual"><span>HANDOFF</span><div class="preview-line"><i>✓</i> 34 tests passed</div><div class="preview-line dim"><i>!</i> Integration check still pending</div><div class="preview-button">Continue in Claude Code →</div></div><h3>Change the agent. Keep the task.</h3><p>Continue the task in another session or switch harnesses with a structured handoff. Claude Code, Codex and Cursor can each pick up a part of the same work.</p><a href="https://docs.cully.net/session-intelligence#cully-handoff">Explore handoff <span aria-hidden="true">→</span></a></article>
+          <article class="feature-card feature-green"><div class="feature-number">01 <span aria-hidden="true">↗</span></div><div class="feature-visual preview-visual"><span>HANDOFF</span><div class="preview-line"><i>✓</i> 34 tests passed</div><div class="preview-line dim"><i>!</i> Integration check still pending</div><div class="preview-button">Continue in Claude Code →</div></div><h3>Run any agent.</h3><p>Give a task to Claude Code, Codex or Cursor and switch midway. The next one gets a structured handoff and, where available, the same branch and worktree.</p><a href="https://docs.cully.net/tasks">Tasks and sessions <span aria-hidden="true">→</span></a></article>
+          <article class="feature-card feature-cream"><div class="feature-number">02 <span aria-hidden="true">↗</span></div><div class="feature-visual status-visual"><div class="mini-line"><span>ADVISOR</span><b>LOOP</b></div><div class="meter"><span></span></div><div class="mini-line muted"><span>Same command</span><span>failed 3 times</span></div></div><h3>Check its work.</h3><p>Review the diff against your “done when”. Cully flags repeated failures and edits no check has covered, and can replay what happened.</p><a href="https://docs.cully.net/advisor">The advisor <span aria-hidden="true">→</span></a></article>
+          <article class="feature-card feature-peach"><div class="feature-number">03 <span aria-hidden="true">↗</span></div><div class="feature-visual memory-visual"><div class="memory-visual-card"><span>MEMORY NOTE</span><strong>Tried: cache the token<br>Result: stale after logout</strong><small>Illustrative · saved by your agent</small></div><div class="memory-visual-shadow"></div></div><h3>Keep what it learns.</h3><p>Your agent saves short notes on what it tried, what worked and what is next. Claude Code, Codex and Cursor all search the same private memory.</p><a href="https://docs.cully.net/memory">Private memory <span aria-hidden="true">→</span></a></article>
         </div>
-        <div class="task-analysis" aria-label="How Cully reads a task">
-          <div class="kicker">BEFORE THE FIRST EDIT</div>
-          <h3>Cully reads the task first, then picks the right help.</h3>
-          <ol>
-            <li><b>Recall.</b> The advisor looks for prior work on the same task in your private memory.</li>
-            <li><b>Scout.</b> Optionally, it searches the web for current practice and shows its sources.</li>
-            <li><b>Plan.</b> The agent states the outcome, the work items and the checks that prove it is done.</li>
-            <li><b>Carry on.</b> The advisor, replay and handoff keep the task moving across sessions and harnesses.</li>
-          </ol>
+      </section>
+
+      <section id="how-it-works" class="workflow-section" aria-labelledby="workflow-title"><div class="section-wrap workflow-inner"><div class="workflow-heading"><div class="kicker">HOW IT WORKS</div><h2 id="workflow-title">Describe the outcome.<br><em>Review the evidence.</em></h2><p>The browser workspace is the everyday way to use Cully. A terminal wrapper with a health bar is there if you prefer it.</p><a class="inline-link" href="https://docs.cully.net/quickstart">Read the quickstart <span aria-hidden="true">↗</span></a></div><div class="workflow-steps"><article><div class="step-number">01</div><div><h3>Start a task</h3><p>Say what you want and how you will know it is done. Pick an agent.</p></div></article><article><div class="step-number">02</div><div><h3>Watch and steer</h3><p>Approve tool requests, follow changed files and checks, and act on warnings.</p></div></article><article><div class="step-number">03</div><div><h3>Continue or hand off</h3><p>Come back tomorrow or switch agents. The task, its history and the next step are still there.</p></div></article></div></div></section>
+
+      <section id="modes" class="section-wrap paths-section" aria-labelledby="modes-title">
+        <div class="section-intro"><div><div class="kicker">WHERE YOUR DATA LIVES</div><h2 id="modes-title">Your machine first.<br><em>Yours either way.</em></h2></div><p>The live session journal records what kind of tool ran and whether it passed, never your prompts, file contents or command output. Session analysis is a separate, opt-in feature. Your agent talks to its model directly.</p></div>
+        <div class="paths-grid">
+          <article class="path-card"><span class="path-number">ONE MACHINE</span><h3>Local mode: SQLite files on your disk.</h3><p>Nothing to deploy and it works offline. Run <code>cully setup --local</code>.</p><div class="path-links"><a href="https://docs.cully.net/privacy">What Cully records <span aria-hidden="true">→</span></a></div></article>
+          <article class="path-card path-card-team"><span class="path-number">SEVERAL MACHINES</span><h3>Hosted mode: one private memory everywhere.</h3><p>Self-host the MCP service, Cully service, Postgres and Mem0 for semantic recall across laptop and VMs. Each signed-in user’s notes stay separate.</p><div class="path-links"><a href="https://docs.cully.net/choose-a-mode">Compare the modes <span aria-hidden="true">→</span></a></div></article>
         </div>
+      </section>
+
+      <section id="more" class="section-wrap product-section" aria-labelledby="more-title">
+        <div class="section-intro"><div><div class="kicker">WHEN YOU WANT MORE</div><h2 id="more-title">Measure it.<br><em>Then improve it.</em></h2></div><p>Optional tools for checking whether your setup, and Cully itself, are earning their keep.</p></div>
+        <div class="feature-grid">
+          <article class="feature-card feature-cream"><div class="feature-number">01 <span aria-hidden="true">↗</span></div><div class="feature-visual status-visual"><div class="mini-line"><span>HARNESS</span><b>READ-ONLY</b></div><code class="harness-command">cully harness</code><div class="mini-line muted"><span>Find setup gaps</span><span>Keep your settings</span></div></div><h3>Audit your setup.</h3><p>See what is configured across instructions, permissions, memory, skills and hooks, with one suggestion per gap.</p><a href="https://docs.cully.net/harness">Harness audit <span aria-hidden="true">→</span></a></article>
+          <article class="feature-card feature-green"><div class="feature-number">02 <span aria-hidden="true">↗</span></div><div class="feature-visual status-visual"><div class="mini-line"><span>IMPROVE</span><b>REVIEW</b></div><code class="harness-command">cully improve</code><div class="mini-line muted"><span>Read the failing checks</span><span>You approve</span></div></div><h3>Let Cully check itself.</h3><p>Scheduled evaluations turn failing checks into proposals. Nothing is written until you approve it.</p><a href="https://docs.cully.net/self-improvement">Self-improvement <span aria-hidden="true">→</span></a></article>
+          <article class="feature-card feature-peach"><div class="feature-number">03 <span aria-hidden="true">↗</span></div><div class="feature-visual status-visual"><div class="mini-line"><span>IMPACT</span><b>ESTIMATE</b></div><code class="harness-command">cully impact</code><div class="mini-line muted"><span>Memory hits, loops</span><span>Injected cost</span></div></div><h3>See what it costs.</h3><p>Memory and advice use tokens too. Inspect the overhead. These are estimates, not billing totals or proof of savings.</p><a href="https://docs.cully.net/token-impact">Token impact <span aria-hidden="true">→</span></a></article>
+        </div>
+        <p class="optimization-caveat">Also in Cully: <a href="https://docs.cully.net/teammates">read-only AI teammates</a> that review a session, <a href="https://docs.cully.net/scheduled-jobs">scheduled jobs</a>, <a href="https://docs.cully.net/ui#manage-cully-from-your-phone-webhook">control from your phone</a>, a <a href="https://docs.cully.net/terminal">terminal wrapper</a> and a <a href="https://docs.cully.net/mobile">mobile developer preview</a>.</p>
       </section>
 
       <section id="direction" class="section-wrap direction-section" aria-labelledby="direction-title">
-        <div class="direction-copy"><div class="kicker">SOLO TODAY. COMMUNITY SHAPES WHAT COMES NEXT.</div><h2 id="direction-title">Built for your work.<br><em>One developer at a time.</em></h2><p>Cully is a solo meta-harness: your tasks, your agents, your private context. That is the product we are focused on making useful.</p><a href="https://docs.cully.net/product-direction">Read the product direction <span aria-hidden="true">↗</span></a></div>
-        <div class="direction-roadmap"><span class="roadmap-label">TEAM MODE · CONDITIONAL ROADMAP</span><h3>Team mode comes only<br>with a clear community need.</h3><p>It is a possible next step, not a promised release. We will pursue it only if people adopt Cully and community feedback shows a clear need for shared team workflows.</p><a href="https://github.com/tavric-labs/cully/issues" target="_blank" rel="noopener noreferrer">Tell us what you need <span aria-hidden="true">↗</span></a> <a class="inline-link" href="mailto:admin@tavric-labs.net">or email admin@tavric-labs.net</a></div>
-      </section>
-
-      <section id="improve" class="section-wrap product-section" aria-labelledby="improve-title">
-        <div class="section-intro"><div><div class="kicker">03 / THE IMPROVEMENT LOOP</div><h2 id="improve-title">A better harness.<br><em>Built from evidence.</em></h2></div><p>Cully tests its own setup and guidance, turns failing checks into proposals, and lets you review the change before applying it. The next evaluation shows whether those checks improved.</p></div>
-        <div class="feature-grid">
-          <article class="feature-card feature-cream"><div class="feature-number">01 <span>↗</span></div><div class="feature-visual memory-visual"><div class="memory-visual-card"><span>01 / EVALUATE</span><strong>Setup · harness · advisor<br>Check against known failures</strong><small>Illustrative workflow · not a benchmark result</small></div><div class="memory-visual-shadow"></div></div><h3>Test the harness, too.</h3><p><code>cully eval</code> exercises real Cully code against planted failures. Find where setup detection, warnings or the improvement loop miss their expected behavior.</p><a href="https://docs.cully.net/evals">See how evaluation works <span aria-hidden="true">→</span></a></article>
-          <article class="feature-card feature-green"><div class="feature-number">02 <span>↗</span></div><div class="feature-visual status-visual"><div class="mini-line"><span>02 / PROPOSE</span><b>REVIEW</b></div><code class="harness-command">cully improve</code><div class="mini-line muted"><span>Read the failing checks</span><span>Preview the plan</span></div></div><h3>Turn failures into a plan.</h3><p>Open a proposal, inspect the checks behind it, and ask your coding agent to plan a change to Cully’s guidance. Read the exact plan before approving a write.</p><a href="https://docs.cully.net/self-improvement">Explore the improvement loop <span aria-hidden="true">→</span></a></article>
-          <article class="feature-card feature-peach"><div class="feature-number">03 <span>↗</span></div><div class="feature-visual preview-visual"><span>03 / CHECK AGAIN</span><div class="preview-line"><i>↻</i> Run the next evaluation</div><div class="preview-line dim">Compare failing checks over time</div><div class="preview-button">Keep the evidence in view</div></div><h3>See whether the fix holds.</h3><p>Follow evaluation history and before-and-after task measurements. Fewer failing checks are useful evidence; differences between tasks still need your judgment.</p><a href="https://docs.cully.net/evals">Read what the scores mean <span aria-hidden="true">→</span></a></article>
-        </div>
-      </section>
-
-      <section id="memory" class="section-wrap architecture-section" aria-labelledby="memory-title">
-        <div class="section-intro"><div><div class="kicker">PRIVATE MEMORY / ACROSS AGENTS</div><h2 id="memory-title">New session.<br><em>Less starting over.</em></h2></div><p>Keep the decision, the failed attempt and the next step. Give your next agent useful context without making it reconstruct the whole conversation.</p></div>
-        <div class="optimization-panel">
-          <div class="optimization-grid">
-            <article><span>01</span><h4>Save what mattered</h4><p>Your agent saves a concise note: what it tried, what worked, what blocked it and what comes next. Session references connect related notes.</p></article>
-            <article><span>02</span><h4>Find it by meaning</h4><p>Ask about the work in your own words. In local mode, SQLite keyword search always works and sqlite-vec adds recall by meaning from the vectors your agent supplies. In MCP mode, Mem0 indexes notes for semantic recall and PostgreSQL keeps the source records.</p></article>
-            <article><span>03</span><h4>Keep your own context</h4><p>Use the same private memory from Claude Code, Codex or Cursor. On an OAuth deployment, each signed-in contributor’s records stay scoped to their identity.</p></article>
-          </div>
-          <p class="optimization-caveat">A shared deployment does not share your notes. The session journal stays local; durable memory contains the summaries your agent saves.</p>
-          <a class="inline-link" href="https://docs.cully.net/memory">See how private memory works <span aria-hidden="true">↗</span></a>
-        </div>
-      </section>
-
-      <section id="harness" class="section-wrap product-section" aria-labelledby="harness-title">
-        <div class="section-intro"><div><div class="kicker">YOUR AGENT SETUP</div><h2 id="harness-title">Know what’s configured.<br><em>Measure what changes.</em></h2></div><p>Instructions, permissions, memory, skills and hooks shape how your agent works. Start with a read-only audit, then compare recent output before changing your setup.</p></div>
-        <div class="feature-grid">
-          <article class="feature-card feature-green"><div class="feature-number">01 <span aria-hidden="true">↗</span></div><div class="feature-visual status-visual"><div class="mini-line"><span>HARNESS</span><b>READ-ONLY</b></div><code class="harness-command">cully harness</code><div class="mini-line muted"><span>Find setup gaps</span><span>Keep your settings</span></div></div><h3>Check the setup around your agent.</h3><p>See which of seven components Cully finds, with one suggestion per gap. The terminal keeps readiness, pending checks and active loops in view. Optional plugins stay optional.</p><a href="https://docs.cully.net/harness">Read the harness guide <span aria-hidden="true">→</span></a></article>
-          <article class="feature-card feature-cream"><div class="feature-number">02 <span aria-hidden="true">↗</span></div><div class="feature-visual memory-visual"><div class="memory-visual-card"><span>OUTPUT BASELINE</span><strong>Oversized results<br>Estimated tokens / session</strong><small>Local Claude Code or Codex history · estimates</small></div><div class="memory-visual-shadow"></div></div><h3>Compare the output you measured.</h3><p>Find oversized tool results in supported Claude Code or Codex history, with extra file-read and Bash detail for Claude. Change one component and compare similar work to investigate its effect.</p><a href="https://docs.cully.net/harness#compare-measured-output">Understand the measurements <span aria-hidden="true">→</span></a></article>
-          <article class="feature-card feature-peach"><div class="feature-number">03 <span aria-hidden="true">↗</span></div><div class="feature-visual preview-visual"><span>YOUR WORKFLOW</span><div class="preview-line"><code>cully workflow</code></div><div class="preview-line dim">Build · test · review · release</div><div class="preview-button">Preview before saving</div></div><h3>Give the advisor your working rules.</h3><p>Create an optional private workflow profile with your build, test and release habits. Review it before saving. Your configured advisor model gets bounded, redacted context; the profile grants no access.</p><a href="https://docs.cully.net/installation#optional-workflow-skill">Set your workflow context <span aria-hidden="true">→</span></a></article>
-        </div>
-        <p class="optimization-caveat">Setup detection checks file names and configuration keys across supported agents; it does not verify a live connection. Historical output estimates follow the selected agent’s supported local history: Claude Code or Codex. Cursor history measurements are unavailable. <a href="https://docs.cully.net/privacy#harness-measurements">See what stays on your machine →</a></p>
-      </section>
-
-      <section id="terminal" class="section-wrap architecture-section" aria-labelledby="terminal-title">
-        <div class="section-intro"><div><div class="kicker">04 / ADVANCED: THE TERMINAL</div><h2 id="terminal-title">Prefer a terminal?<br><em>It is optional.</em></h2></div><p>The browser UI is the supported way to work. The optional terminal wrapper adds a health bar and advisor panel to a terminal session, using the agent exactly as before.</p></div>
-        <div class="optimization-panel">
-          <div class="optimization-grid">
-            <article><span>01</span><h4>Same wrapper everywhere</h4><p>Advanced: <code>cully run claude</code>, <code>codex</code>, <code>cursor</code> or any executable on your PATH gets the same health bar and advisor panel.</p></article>
-            <article><span>02</span><h4>Harness and session together</h4><p>The Harness column shows readiness and gaps. Session keeps context, tokens, quota and Git changes beside observed memory use, analyses avoided and estimated net tokens.</p></article>
-            <article><span>03</span><h4>An advisor you can click</h4><p>Click the panel or press Ctrl+] to open every suggestion. Press Enter to put a setup request in your prompt; nothing runs until you send it. Once an hour it can also research current agent techniques from public sources, without your private task details.</p></article>
-          </div>
-          <p class="optimization-caveat">Supported on macOS and Linux. Cursor support wraps the <code>cursor-agent</code> CLI. Cully's tool events come from each agent's hooks, so an agent without hooks gets the health bar and Git state but not loop detection or replay.</p>
-          <a class="inline-link" href="https://docs.cully.net/terminal">How the terminal works <span aria-hidden="true">↗</span></a>
-        </div>
-      </section>
-
-      <section id="token-impact" class="section-wrap architecture-section" aria-labelledby="impact-title">
-        <div class="section-intro"><div><div class="kicker">MEASURE THE OVERHEAD</div><h2 id="impact-title">Useful work.<br><em>Visible costs.</em></h2></div><p>Memory and advice have a cost too. Inspect the events Cully observed, the context it injected and how its advice performs on your own history.</p></div>
-        <div class="optimization-panel">
-          <div class="optimization-grid">
-            <article><span>01 / IMPACT</span><h4><code>cully impact</code></h4><p>Memory hits, empty lookups, analyses avoided, loops caught and oversized output flagged. Use <code>--explain</code> to inspect how the net estimate is built and see Cully’s measured injected cost alongside it.</p></article>
-            <article><span>02 / COST</span><h4><code>cully savings</code></h4><p>Estimate Cully results, arguments and schema tokens in supported Claude Code or Codex history. Compare early exploration with and without a memory hit, with a confidence label.</p></article>
-            <article><span>03 / EVALUATE</span><h4><code>cully eval</code></h4><p>Score setup, harness, advisor and memory against planted ground truth and published metrics. An optional live pass checks the advisor cites no figure it was not given.</p></article>
-          </div>
-          <p class="optimization-caveat">These are different samples and estimates, not billing totals or causal proof of savings. Historical transcript reports support Claude Code and Codex; unavailable measurements are labeled. Live evaluation consumes model tokens and can use web research.</p>
-          <a class="inline-link" href="https://docs.cully.net/token-impact">Read the measurement guide <span aria-hidden="true">↗</span></a>
-        </div>
-      </section>
-
-      <section id="modes" class="section-wrap paths-section" aria-labelledby="modes-title">
-        <div class="section-intro"><div><div class="kicker">ONE MACHINE OR MANY</div><h2 id="modes-title">Your memory.<br><em>Your choice of setup.</em></h2></div><p>Cully keeps your notes and recall in one of two ways. Choose by how many machines you work on, and switch later.</p></div>
-        <div class="paths-grid">
-          <article class="path-card"><span class="path-number">LOCAL MODE</span><h3>One machine: local mode is enough.</h3><p>Everything is SQLite files on your disk, with nothing to deploy and no Docker, Postgres or Mem0. Run <code>cully setup --local</code>, or <code>cully ui</code> for the browser UI. It also works offline.</p><ul class="local-files"><li><code>cully.db</code> holds the UI’s tasks, sessions, agents, evals, advice and settings.</li><li><code>memory.db</code> holds your saved notes, searched by keyword (FTS5) and by meaning (sqlite-vec).</li><li>Cully runs no embedding model. Your coding agent supplies the vectors, and without them recall falls back to keywords.</li></ul><div class="path-links"><a href="https://docs.cully.net/choose-a-mode">Compare the modes <span aria-hidden="true">→</span></a></div></article>
-          <article class="path-card path-card-team"><span class="path-number">MCP MODE</span><h3>Many machines or VMs: MCP mode, the preferred way if you can deploy it.</h3><p>Keep your own memory and semantic recall available across your VMs and laptop, with sessions and handoffs in one place. This is personal infrastructure, separate from the conditional Team roadmap. You deploy the MCP service, the Cully service, Postgres and Mem0, or start them on one machine with <code>cully setup --all</code>.</p><div class="path-links"><a href="https://docs.cully.net/hosting">Deploy MCP mode <span aria-hidden="true">→</span></a></div></article>
-        </div>
-        <div class="setup-strip" role="group" aria-label="Set up in minutes"><strong>Set up in minutes</strong><ol><li>Install Cully</li><li>Run <code>cully ui</code></li><li>Finish setup in the UI, or run <code>cully setup</code></li></ol><a href="https://docs.cully.net/setup">Read the setup guide <span aria-hidden="true">→</span></a></div>
-      </section>
-
-      <section id="mobile" class="section-wrap paths-section" aria-labelledby="mobile-title">
-        <div class="section-intro"><div><div class="kicker">SELF / DEVELOPER PREVIEW</div><h2 id="mobile-title">Return to your work.<br><em>Bring the context.</em></h2></div><p>Cully Self brings dated personal work notes, local tasks and read-only questions to Android and iOS. Available as source builds while device verification continues.</p></div>
-        <div class="paths-grid">
-          <article class="path-card"><span class="path-number">TODAY · TASKS · ADVISOR</span><h3>A small brief, with its evidence.</h3><p>See a sampled last 24 hours or seven days, recall a saved approach, and choose a next step. Dates and coverage stay visible. A last-planned handoff is a suggestion to review, not a live project status.</p><div class="path-links"><a href="https://docs.cully.net/mobile">Explore the preview <span aria-hidden="true">→</span></a></div></article>
-          <article class="path-card path-card-team"><span class="path-number">LOCAL MODELS · PRIVATE RECALL</span><h3>Ask in your own words.</h3><p>Type or explicitly start the microphone. Downloaded models run on-device and use bounded read-only recall over your signed-in Cully memory. Personal task changes stay local; no Team actions or remote coding agents are exposed.</p><div class="path-links"><a href="https://github.com/tavric-labs/cully/tree/main/apps">Build from source <span aria-hidden="true">↗</span></a><a href="https://docs.cully.net/mobile#build-and-verification-limits">Check verification limits <span aria-hidden="true">→</span></a></div></article>
-        </div>
-        <p class="optimization-caveat">Model setup downloads roughly 469–499 MiB after confirmation. History retrieval still needs network access. Store distribution is not configured, and physical iPhone sign-in, voice and chat remain unverified.</p>
-      </section>
-
-      <section id="how-it-works" class="workflow-section" aria-labelledby="workflow-title"><div class="section-wrap workflow-inner"><div class="workflow-heading"><div class="kicker">05 / GET GOING</div><h2 id="workflow-title">A clear path to<br><em>your first task.</em></h2><p>Install Cully, open the browser workspace, and describe the outcome you want. Already installed? Run <code>cully update --check</code> to check for a release, then <code>cully update</code> to install a verified CLI update. Services use your deployment tooling.</p><a class="inline-link" href="https://docs.cully.net/quickstart">Read the quickstart <span aria-hidden="true">↗</span></a></div><div class="workflow-steps"><article><div class="step-number">01</div><div><h3>Install Cully</h3><p>Add the Cully CLI with one command.</p></div></article><article><div class="step-number">02</div><div><h3>Set it up</h3><p>Run <code>cully ui</code> and finish setup in the browser, or <code>cully setup --local</code> / <code>--all</code> in the terminal, to connect your agents and memory.</p></div></article><article><div class="step-number">03</div><div><h3>Start a task</h3><p>Describe the work and how you will know it is done. Pick Claude Code, Codex or Cursor. Review the changes and checks, then continue or hand off as needed.</p></div></article></div></div></section>
-
-      <section class="section-wrap architecture-section" aria-labelledby="architecture-title">
-        <div class="section-intro"><div><div class="kicker">06 / UNDER THE HOOD</div><h2 id="architecture-title">Built around the agent,<br><em>not in its way.</em></h2></div><p>Your agent talks to its model and tools directly. Cully draws around it, records small events and keeps durable notes in your own services.</p></div>
-        <div class="architecture-flow">
-          <div class="flow-node"><span class="flow-icon">⌘</span><strong>Your coding agents</strong><small>Claude Code · Codex · Cursor CLI · others</small><p>Keep working in the tools you already use.</p></div>
-          <span class="flow-arrow" aria-hidden="true">↔</span>
-          <div class="flow-node"><span class="flow-icon">✳</span><strong>Cully at work</strong><small>Terminal · hooks · journal · advisor · MCP</small><p>Health bar, loop detection, replay, handoff and rescue, plus tools to save and recall context.</p></div>
-          <span class="flow-arrow" aria-hidden="true">↔</span>
-          <div class="flow-node"><span class="flow-icon">▤</span><strong>Your records</strong><small>PostgreSQL · self-hosted Mem0</small><p>Private source notes, session links and semantic recall across your coding agents.</p></div>
-        </div>
-        <p class="architecture-note">Run the memory stack locally or connect to an OAuth deployment. Verified sign-in keeps each contributor’s private records separate. <a href="https://docs.cully.net/hosting">Self-hosting guide →</a></p>
-        <div class="memory-foundation">
-          <div><div class="kicker">PRIVACY</div><h3>Your conversations aren't Cully's database.</h3><p>The local session journal keeps the time, the kind of tool, whether it passed, project-relative file paths and the program of a command. It never keeps prompts, file contents, command arguments or tool output, and you can turn off path recording. Private memory holds only the short notes your agent chooses to save. Harness and cost reports read supported local Claude Code or Codex history for aggregate counts and estimates. Replay evaluation can send signal summaries to your configured advisor when you explicitly request a live pass; these measurements never save or upload raw transcript text.</p></div>
-          <a class="inline-link" href="https://docs.cully.net/privacy">Read what Cully records <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="memory-foundation">
-          <div><div class="kicker">PRIVATE MEMORY</div><h3>Semantic recall, powered by Mem0.</h3><p>Cully uses self-hosted Mem0 to index saved decisions, lessons and task context by meaning. PostgreSQL keeps the source records; Mem0 powers semantic search across them.</p></div>
-          <a class="inline-link" href="https://mem0.ai/" target="_blank" rel="noopener noreferrer">Explore Mem0 <span aria-hidden="true">↗</span></a>
-        </div>
+        <div class="direction-copy"><div class="kicker">WHO IT IS FOR</div><h2 id="direction-title">Built for one developer<br><em>with several agents.</em></h2><p>That is the product today: your tasks, your agents, your private context.</p><a href="https://docs.cully.net/product-direction">Read the product direction <span aria-hidden="true">↗</span></a></div>
+        <div class="direction-roadmap"><span class="roadmap-label">TEAM MODE · NOT PROMISED</span><h3>Need this for a team?<br>Tell us.</h3><p>We will build shared workflows only if people adopt Cully and show a clear need. There is no launch date.</p><a href="https://github.com/tavric-labs/cully/issues" target="_blank" rel="noopener noreferrer">Open an issue <span aria-hidden="true">↗</span></a> <a class="inline-link" href="mailto:admin@tavric-labs.net">or email admin@tavric-labs.net</a></div>
       </section>
 
       <section id="testimonials" class="testimonials-section" aria-labelledby="testimonials-title">
         <div class="section-wrap">
           <div class="community-heading">
-            <div><div class="kicker">07 / COMMUNITY</div><h2 id="testimonials-title">From real sessions.<br><em>In their words.</em></h2><p>How does Cully fit into your workflow? We'd love to hear.</p></div>
+            <div><div class="kicker">COMMUNITY</div><h2 id="testimonials-title">Tried Cully?<br><em>Tell us how it went.</em></h2><p>How does Cully fit into your workflow? We'd love to hear.</p></div>
             <button class="button button-primary" type="button" data-open-testimonial>Share your experience <span aria-hidden="true">↗</span></button>
           </div>
           <div id="testimonial-gallery" hidden>
@@ -250,7 +172,7 @@
       </dialog>
     </main>
 
-    <footer class="site-footer section-wrap"><div><a class="brand" href="/" aria-label="Cully home"><span class="brand-mark" aria-hidden="true"><span></span></span><span>cully<span class="brand-dot">.</span></span></a><p>One task.<br>Across sessions.<br>With your context.</p></div><div class="footer-links"><div><strong>Explore</strong><a href="#product">The task workspace</a><a href="#improve">Improvement loop</a><a href="#memory">Private memory</a><a href="#direction">Solo first</a><a href="#how-it-works">How it works</a><a href="https://docs.cully.net/quickstart">Get started</a></div><div><strong>Resources</strong><a href="https://docs.cully.net/">Documentation</a><a href="https://docs.cully.net/capabilities">Current capabilities</a><a href="https://docs.cully.net/product-direction">Product vision</a><a href="https://github.com/tavric-labs/cully">GitHub</a><a href="https://github.com/tavric-labs/cully/releases">Releases</a><a href="mailto:admin@tavric-labs.net">Contact: admin@tavric-labs.net</a></div></div><div class="footer-bottom"><span>© <span id="year">2026</span> Cully. Built in the open.</span><span>Works across agents. Learns across sessions.</span></div></footer>
+    <footer class="site-footer section-wrap"><div><a class="brand" href="/" aria-label="Cully home"><span class="brand-mark" aria-hidden="true"><span></span></span><span>cully<span class="brand-dot">.</span></span></a><p>Find what slows<br>your agents down.<br>Fix it.</p></div><div class="footer-links"><div><strong>Explore</strong><a href="#analysis">Session analysis</a><a href="#product">What it does</a><a href="#how-it-works">How it works</a><a href="#modes">Where data lives</a><a href="https://docs.cully.net/quickstart">Get started</a></div><div><strong>Resources</strong><a href="https://docs.cully.net/">Documentation</a><a href="https://docs.cully.net/capabilities">Current capabilities</a><a href="https://docs.cully.net/product-direction">Product direction</a><a href="https://github.com/tavric-labs/cully">GitHub</a><a href="https://github.com/tavric-labs/cully/releases">Releases</a><a href="mailto:admin@tavric-labs.net">Contact: admin@tavric-labs.net</a></div></div><div class="footer-bottom"><span>© <span id="year">2026</span> Cully. Built in the open.</span><span>One task. Any agent.</span></div></footer>
   </div>
 </body>
 </html>

@@ -5,7 +5,7 @@ description: Choose local mode for a single machine or MCP mode for many machine
 
 # One machine or many?
 
-Cully is a solo meta-harness. It keeps your private notes and recall in one of two ways; pick by how many machines you work on. Hosted memory across your own machines is separate from a shared Team product. Team mode is a conditional future direction, driven by adoption and a clear community need; see [product direction](/product-direction).
+Cully keeps your private notes and recall in one of two ways; pick by how many machines you work on. Hosted memory across your own machines is separate from a shared Team product. Team mode is a conditional future direction, driven by adoption and a clear community need; see [product direction](/product-direction).
 
 The browser Setup page and `cully setup` wizard described in [Set up Cully](/setup) ask which mode you want. The design is in the [memory modes design](https://github.com/tavric-labs/cully/blob/main/docs/superpowers/specs/2026-11-26-memory-modes-design.md).
 

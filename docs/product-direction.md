@@ -1,11 +1,11 @@
 ---
 title: Product vision
-description: Cully is a solo meta-harness for tasks across coding agents and sessions. Team mode is conditional on adoption and demonstrated community demand.
+description: Cully is a workspace for one developer running tasks across coding agents and sessions. Team mode is conditional on adoption and demonstrated community demand.
 ---
 
 # Product vision
 
-**The solo meta-harness for tasks that outlast an agent session.**
+**For tasks that outlast an agent session.**
 
 Cully focuses on one developer using the coding agents they already trust. A task can span multiple sessions and harnesses; Cully keeps its goal, context, checks and handoffs connected. The browser UI is the primary workspace, with a terminal wrapper available as an advanced option. There are no `--solo` or `--team` setup flags.
 

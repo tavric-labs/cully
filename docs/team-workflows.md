@@ -6,7 +6,7 @@ description: Project tasks, portable checkpoints, review evidence and explicit l
 # Team mode: work across people and agents
 
 ::: info Solo is the product focus
-Cully is a solo meta-harness today. Team mode is a conditional future product, pursued only if adoption and community demand show a clear need; it has no promised launch date. This page documents existing experimental coordination APIs, not a general Team-mode launch.
+Cully is a single-developer product today. Team mode is a conditional future product, pursued only if adoption and community demand show a clear need; it has no promised launch date. This page documents existing experimental coordination APIs, not a general Team-mode launch.
 :::
 
 **Keep your team's agent work moving, whoever picks it up next.**

@@ -5,7 +5,7 @@ description: Set up Cully's solo task workspace, connect your coding agents and 
 
 # Quickstart
 
-Cully is a solo meta-harness: one task can continue through several sessions across Claude Code, Codex and Cursor. The browser workspace keeps its goal, context, checks and handoffs together. Each agent keeps its own model and tools.
+In a few minutes you will have a browser workspace where one task can continue across Claude Code, Codex and Cursor sessions, with its goal, checks and handoff kept together. Each agent keeps its own model and tools.
 
 Start locally without Docker. Use a hosted MCP when you want private memory across your own machines; that deployment choice is separate from the conditional future [Team product](/product-direction).
 

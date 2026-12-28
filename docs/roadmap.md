@@ -1,6 +1,6 @@
 # Roadmap
 
-Cully's current product is the [solo meta-harness](/solo): one developer, tasks across agents and sessions, and private memory. Team mode is a possible future direction only if adoption and community demand demonstrate a clear need; there is no promised launch date. The [Team reference](/team-workflows) documents experimental technical foundations. See [architecture](architecture.md) and [current capabilities](capabilities.md) for the implementation.
+Cully's current product is [solo use](/solo): one developer, tasks across agents and sessions, and private memory. Team mode is a possible future direction only if adoption and community demand demonstrate a clear need; there is no promised launch date. The [Team reference](/team-workflows) documents experimental technical foundations. See [architecture](architecture.md) and [current capabilities](capabilities.md) for the implementation.
 
 [Product direction](product-direction.md) describes feature proposals in detail, with what each reuses and what is missing. This page lists engineering work.
 
